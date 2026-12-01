@@ -4340,7 +4340,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (path === "/api/admin/badminton/leagues" && request.method === "PUT") {
         let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
         const cl = (v, n) => String(v || "").replace(/[\x00-\x1f\x7f<>]/g, " ").trim().slice(0, n);
-        const out = [], seen = new Set();
+        const out = [], seen = new Set(), before = await bmReadLeagues(env);
         for (const raw of (Array.isArray(b.leagues) ? b.leagues : []).slice(0, 12)) {
           const id = raw.id === "main" ? "main" : (String(raw.id || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || slugify(cl(raw.name, 40)).slice(0, 30));
           if (!id || seen.has(id)) continue; seen.add(id);
@@ -4351,11 +4351,13 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           const skip = [...new Set((Array.isArray(raw.skip) ? raw.skip : []).map(String).filter(isValidDateString))].sort().slice(-120);
           const sessions = {}; for (const [k, v] of Object.entries(raw.sessions && typeof raw.sessions === "object" ? raw.sessions : {}).slice(0, 120)) { if (!isValidDateString(k) || !v || typeof v !== "object") continue; const o = { title: cl(v.title, 60), start: t(v.start), end: t(v.end), place: cl(v.place, 120), note: cl(v.note, 300) }; for (const f of Object.keys(o)) if (!o[f]) delete o[f]; if (Object.keys(o).length) sessions[k] = o; }
           const caption = cl(raw.caption, 400), emoji = cl(raw.emoji, 8);
-          if (id !== "main" && !bmLeagueDates({ dates, repeat, skip }).length) return jsonResponse({ error: `Add at least one date for ${name} (or make it repeat every week)` }, 400, corsHeaders);
+          // finished = the day the organizer closed it (results-only, in the Archive). Editors that don't send it keep what's saved. A new tournament may have no dates yet.
+          const wasFinished = (before.find((x) => x.id === id) || {}).finished || "";
+          const finished = id === "main" ? "" : raw.finished === undefined ? wasFinished : isValidDateString(String(raw.finished || "")) ? String(raw.finished) : "";
           const rotation = id !== "main" && !!raw.rotation;
           const players = id === "main" ? [] : [...new Set((Array.isArray(raw.players) ? raw.players : []).map(String).filter((x) => /^[\w:.-]{1,64}$/.test(x)))].slice(0, 300);
           if (rotation && (players.length < 4 || players.length > 6)) return jsonResponse({ error: `${name}: a fixed-rotation leaderboard needs 4 to 6 players (it has ${players.length})` }, 400, corsHeaders);
-          out.push({ id, name, day: cl(raw.day, 20), start: t(raw.start), end: t(raw.end), place: cl(raw.place, 120), dates, players, rotation, ...(repeat ? { repeat } : {}), ...(skip.length ? { skip } : {}), ...(Object.keys(sessions).length ? { sessions } : {}), ...(caption ? { caption } : {}), ...(emoji ? { emoji } : {}) });
+          out.push({ id, name, day: cl(raw.day, 20), start: t(raw.start), end: t(raw.end), place: cl(raw.place, 120), dates, players, rotation, ...(repeat ? { repeat } : {}), ...(skip.length ? { skip } : {}), ...(Object.keys(sessions).length ? { sessions } : {}), ...(caption ? { caption } : {}), ...(emoji ? { emoji } : {}), ...(finished ? { finished } : {}) });
           const pw = bmKioskNorm(raw.kioskPassword);
           if (raw.kioskPassword && id !== "main") { if (pw.length < 4) return jsonResponse({ error: `Kiosk password for ${name}: use at least 4 letters or numbers` }, 400, corsHeaders); if (pw === "4DS1234") return jsonResponse({ error: "That password belongs to the main group's kiosk — pick a different one" }, 400, corsHeaders); await env.SITE_DATA.put(`bm:lgkey:${id}`, await sha256Hex(`bmlg:${id}:${pw}`)); }
         }
@@ -4477,7 +4479,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (path === "/api/bm/leagues" && request.method === "GET") {
           const list = await bmReadLeagues(env);
           if (!list.some((l) => l.id === "main")) list.unshift({ id: "main", name: "Ladies Badminton" });
-          return jsonResponse({ leagues: list.map((l) => ({ id: l.id, name: l.name || "", day: l.day || "", start: l.start || "", end: l.end || "", place: l.place || "", dates: bmLeagueDates(l), players: l.players || [], rotation: !!l.rotation, caption: l.caption || "", emoji: l.emoji || "", sessions: l.sessions || {} })) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+          return jsonResponse({ leagues: list.map((l) => ({ id: l.id, name: l.name || "", day: l.day || "", start: l.start || "", end: l.end || "", place: l.place || "", dates: bmLeagueDates(l), players: l.players || [], rotation: !!l.rotation, caption: l.caption || "", emoji: l.emoji || "", sessions: l.sessions || {}, finished: l.finished || "" })) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
         }
         if (path === "/api/bm/session" && request.method === "POST") {
           if (role === "owner") return jsonResponse({ session: { user: { id: BM_OWNER_ID, email: "owner" }, access_token: "owner" } }, 200, corsHeaders);
@@ -4654,6 +4656,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             if (!kLg) return bmErr("This iPad is not set up as the kiosk", 403);
             if (fn === "kiosk_ping") return jsonResponse({ data: kLg === String(a.p_league || "main"), error: null }, 200, corsHeaders);
             if (a.p_league !== undefined && String(a.p_league) !== kLg) return bmErr("This iPad is set up for a different leaderboard", 403);
+            if (kLg !== "main" && (await bmReadLeagues(env)).some((x) => x.id === kLg && x.finished)) return bmErr("This tournament is finished — the results are locked", 403);
             const lgSfx = kLg === "main" ? "" : ":" + kLg;
             const playerRow = async (id) => { const r = await env.DB.prepare("SELECT id, data FROM bm_players WHERE id = ?").bind(String(id)).first(); return r ? { id: r.id, data: JSON.parse(r.data) } : null; };
             if (fn === "kiosk_check_in") {
