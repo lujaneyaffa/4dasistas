@@ -3509,7 +3509,51 @@ async function openStepsHistory(u){
   if(el) el.innerHTML = `<h3 style="margin:0 0 10px;text-align:center;">👟 ${escapeCm(h && h.name ? h.name : 'Steps')}</h3>` + stepsHistHtml(h);
 }
 document.addEventListener('click', e => { const r = e.target.closest('.steps-lbrow'); if(!r || !getCmSession()) return; openStepsHistory(r.dataset.u || ''); });
+// Like the badminton page: everyone sees the public view (podium, countdown, standings); the main admin also gets an Admin view with all the controls.
 function stepsPageHtml(){
+  if(state.cmAdminLoggedIn !== true) return stepsPublicPageHtml();
+  const adm = state.stepsView === 'admin', chip = (k, l, on) => `<button type="button" class="filter-chip steps-view${on ? ' active' : ''}" data-view="${k}" style="flex:1;min-height:44px;">${l}</button>`;
+  const tabs = `<div style="max-width:560px;margin:0 auto 10px;display:flex;gap:8px;">${chip('public', '👀 Public view', !adm)}${chip('admin', '🛠 Admin view', adm)}</div>`;
+  if(!adm) return tabs + stepsPublicPageHtml();
+  return `${tabs}<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title">👟 STEPS CHALLENGE · ADMIN</h3><div style="max-width:720px;margin:0 auto;">${stepsAdminHtml()}</div>`;
+}
+function stepsCountdownText(r){
+  const now = Date.now(), start = new Date(r.start + 'T00:00:00').getTime(), end = new Date(r.end + 'T23:59:59').getTime(), to = now < start ? start : end;
+  if(now > end) return '';
+  const m = Math.max(0, Math.floor((to - now) / 60000)), part = (n, u) => `<b style="font-size:26px;">${n}</b> <small style="color:#776867;">${u}</small>`;
+  return `<div style="font-size:11px;font-weight:800;letter-spacing:.12em;color:#776867;">${now < start ? 'STARTS IN' : 'ENDS IN'}</div><div style="color:var(--brand-brown,#76220b);">${part(Math.floor(m / 1440), 'days')} &nbsp;${part(Math.floor(m / 60) % 24, 'hrs')} &nbsp;${part(m % 60, 'min')}</div>`;
+}
+function stepsPodiumHtml(r){
+  const top = (r.board || []).filter(x => x.steps > 0).slice(0, 3);
+  const spot = (i, medal, h) => { const x = top[i]; return `<div style="flex:1;min-width:0;text-align:center;"><div style="font-size:34px;line-height:1.2;">${x ? medal : '❓'}</div><div style="font-weight:800;font-size:13px;overflow-wrap:anywhere;">${x ? escapeCm(x.name) : '&nbsp;'}</div><div style="font-size:12px;color:#776867;">${x ? stepsFmt(x.steps) + ' steps' : '&nbsp;'}</div><div style="height:${h}px;border-radius:10px 10px 0 0;background:#f2d8d7;margin-top:6px;font-weight:800;display:flex;align-items:center;justify-content:center;color:#76220b;">${i + 1}</div></div>`; };
+  const cd = stepsCountdownText(r);
+  return `<div class="panel-card" style="max-width:560px;margin:0 auto 12px;padding:14px;text-align:center;"><p style="margin:0 0 8px;font-weight:800;">${r.status === 'finished' ? '🏁 Final podium' : '🏆 Podium'}</p><div style="display:flex;gap:8px;align-items:flex-end;">${spot(1, '🥈', 46)}${spot(0, '🥇', 64)}${spot(2, '🥉', 34)}</div>${cd ? `<div id="stepsCd" style="margin-top:12px;">${cd}</div>` : ''}</div>`;
+}
+function stepsBoardHtml(r){
+  const lb = r.board || [];
+  return `<div class="panel-card" style="max-width:560px;margin:12px auto 0;padding:14px;"><p style="margin:0 0 6px;font-weight:800;">📊 Standings</p>${lb.length ? lb.map((x, i) => `<div style="display:flex;gap:8px;padding:7px 0;border-top:1px solid rgba(0,0,0,.08);"><span style="width:28px;">${i + 1}</span><span style="flex:1;">${escapeCm(x.name)}</span><b>${stepsFmt(x.steps)}</b></div>`).join('') : '<p class="av-msg" style="margin:0;">No one has signed up yet — be the first! 👟</p>'}</div>`;
+}
+function stepsPayBoxHtml(r, m){
+  if(!r.form || !r.form.payment || !m.joined || !m.formDone) return '';
+  const p = m.pay || {};
+  if(p.paid) return '<p style="margin:0 0 10px;font-weight:700;color:#2a7a4a;">💚 Payment received — thank you!</p>';
+  const card = r.cardPay && Number(p.total) >= 0.5;
+  return `<div style="margin:0 0 12px;text-align:left;">${p.claimed ? '<p style="margin:0;font-weight:700;">⏳ Payment sent — waiting for the organizer to confirm.</p>' : calPayHtml(r.form, '💳 How to pay', p.addons || [])}${card && !p.claimed ? `<button type="button" class="club-guide-btn" id="stepsPayCard" style="width:100%;min-height:48px;margin-top:8px;">💳 Card · Apple Pay · Google Pay — ${stepsMoney(Number(p.total) + calFee(Number(p.total)))}</button><p class="ideas-hint" style="margin:4px 0 0;">Includes Stripe's ${stepsMoney(calFee(Number(p.total)))} processing fee.</p>` : ''}</div>`;
+}
+async function stepsCardPay(){
+  const j = await cmApiRaw('/api/me/steps/checkout', { method:'POST', headers: ideaHeaders() });
+  await calLoadStripeJs();
+  const { wrap, close } = ideaPopup('<h3 style="margin:0 0 8px;text-align:center;">💳 Pay securely</h3><div id="stepsStripeMount" style="min-height:120px;max-height:70vh;overflow-y:auto;"></div>');
+  const card = wrap.querySelector('.mem-pop-card'); card.style.width = 'min(480px,100%)'; card.style.padding = '18px 10px 12px';
+  let embedded = null; const kill = () => { try { if(embedded) embedded.destroy(); } catch {} embedded = null; };
+  wrap.addEventListener('click', e => { if(e.target === wrap || e.target.closest('.mem-pop-close')) kill(); });
+  try {
+    const stripe = window.Stripe(j.pk);
+    embedded = await (stripe.createEmbeddedCheckoutPage || stripe.initEmbeddedCheckout).call(stripe, { clientSecret: j.clientSecret, onComplete: () => { kill(); close(); admToastLite('✓ Paid — thank you! 💚'); setTimeout(() => { state.stepsData = null; if(state.tab === 'steps') render(); }, 2500); } });
+    embedded.mount('#stepsStripeMount');
+  } catch(err){ kill(); close(); throw err; }
+}
+function stepsPublicPageHtml(){
   const wrap = 'max-width:560px;margin:0 auto;';
   const head = `<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title">👟 STEPS CHALLENGE</h3>`;
   const d = state.stepsData;
@@ -3518,14 +3562,14 @@ function stepsPageHtml(){
   if(!r) return `${head}<div class="panel-card" style="${wrap}padding:16px;text-align:center;"><p style="margin:0;">The next challenge is coming soon 💛</p></div>`;
   const pct = r.goal ? Math.min(100, Math.round(r.steps / r.goal * 100)) : 0;
   const status = r.status === 'live' ? '🟢 Live now' : r.status === 'upcoming' ? '⏳ Starts ' + fmtD(r.start) : '🏁 Finished';
-  let html = `${head}<div class="panel-card" style="${wrap}padding:16px;text-align:center;"><p style="margin:0 0 2px;font-weight:800;font-size:18px;">${escapeCm(r.title)}</p>
+  let html = `${head}${stepsPodiumHtml(r)}<div class="panel-card" style="${wrap}padding:16px;text-align:center;"><p style="margin:0 0 2px;font-weight:800;font-size:18px;">${escapeCm(r.title)}</p>
     <p class="ideas-hint" style="margin:0 0 6px;">${escapeCm(fmtD(r.start))} → ${escapeCm(fmtD(r.end))} · ${status}${r.status === 'live' ? ' · ' + stepsDaysLeft(r.end) : ''}</p>
     ${r.description ? `<p style="margin:0 0 10px;font-size:14px;line-height:1.5;white-space:pre-wrap;">${escapeCm(r.description)}</p>` : ''}
     <div style="font-size:34px;font-weight:800;line-height:1.1;">${stepsFmt(r.steps)}</div><div style="color:#776867;font-size:13px;margin-bottom:8px;">steps by ${stepsFmt(r.people)} ${r.people === 1 ? 'person' : 'people'}${r.participants ? ' · ' + stepsFmt(r.participants) + ' taking part' : ''}</div>
     ${r.goal ? `<div style="height:12px;border-radius:99px;background:#f2d8d7;overflow:hidden;margin:6px 0 4px;"><div style="height:100%;width:${pct}%;background:var(--brand-rose,#ce8491);"></div></div><div style="font-size:12px;color:#776867;">${pct}% of the ${stepsFmt(r.goal)}-step goal</div>` : ''}
     ${r.charity ? `<p style="margin:12px 0 0;">💛 Raising <strong>${stepsMoney(r.raised)}</strong> for <strong>${escapeCm(r.charity)}</strong>${r.charityUrl ? ` — <a href="${escapeCm(r.charityUrl)}" target="_blank" rel="noopener">learn more / donate</a>` : ''}</p><p class="ideas-hint" style="margin:4px 0 0;">Pledges are paid directly to the charity. We only track the total.</p>` : ''}</div>`;
   if(!sess){
-    return html + `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;text-align:center;"><p style="margin:0 0 10px;">${r.status === 'finished' ? 'Members can see the leaderboard.' : 'Log in or create a free 4DS account to sign up for the challenge.'}</p><div style="display:flex;gap:10px;"><button type="button" class="club-guide-btn" id="stepsLogin" style="flex:1;min-height:44px;">Log in</button><button type="button" class="fall-cta-btn join-club-btn" id="stepsRegister" style="flex:1;">Create account</button></div></div>`;
+    return html + `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;text-align:center;"><p style="margin:0 0 10px;">${r.status === 'finished' ? 'Members can see the leaderboard.' : 'Log in or create a free 4DS account to sign up for the challenge.'}</p><div style="display:flex;gap:10px;"><button type="button" class="club-guide-btn" id="stepsLogin" style="flex:1;min-height:44px;">Log in</button><button type="button" class="fall-cta-btn join-club-btn" id="stepsRegister" style="flex:1;">Create account</button></div>${r.form && r.form.payment && r.form.payment.amount ? `<p class="ideas-hint" style="margin:8px 0 0;">Sign-up fee: ${escapeCm(r.form.payment.amount)}</p>` : ''}</div>` + stepsBoardHtml(r) + '<p style="text-align:center;margin:14px 0 0;"><button type="button" class="av-link" id="stepsAdminLogin" style="font-size:12px;">Admin login</button></p>';
   }
   const m = d.mine || {};
   const synced = m.lastSync ? new Date(m.lastSync).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
@@ -3541,7 +3585,7 @@ function stepsPageHtml(){
     <p class="ideas-hint" style="margin:8px 0 0;text-align:left;">Pick ONE — only that source counts, so steps are never doubled or mixed. <strong>Apple Health</strong> = what your iPhone / Apple Watch records. <strong>Google Health</strong> = Fitbit, Pixel Watch or your Google account (works on an iPhone too).</p>
     ${src === 'googlehealth' ? `<button type="button" id="stepsFitbit" class="adm-need-refresh" style="border:none;background:none;text-decoration:underline;cursor:pointer;padding:6px 0;">${m.ghConnected ? 'Reconnect Google Health' : 'Connect Google Health'}</button>` : ''}
     ${native && ((src === 'apple' && !/ios/i.test(plat)) || (src === 'google' && /ios/i.test(plat))) ? `<p class="ideas-hint" style="margin:6px 0 0;color:#a8505f;">⚠️ ${src === 'apple' ? 'Apple Health only exists on an iPhone' : 'Health Connect only exists on an Android phone'} — pick the one that matches this phone.</p>` : ''}`;
-  html += `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;"><p style="margin:0 0 8px;font-weight:800;">Your steps</p>${joinBox}
+  html += `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;"><p style="margin:0 0 8px;font-weight:800;">Your steps</p>${joinBox}${stepsPayBoxHtml(r, m)}
     <div style="display:flex;gap:8px;align-items:flex-end;text-align:center;">
       <div style="flex:1;"><div style="font-size:18px;font-weight:800;">${wkTotal === null ? '…' : stepsFmt(wkTotal)}</div><small style="color:#776867;">past 7 days</small></div>
       <div style="flex:1.4;"><div style="font-size:40px;font-weight:800;line-height:1;letter-spacing:-.02em;color:var(--brand-brown,#76220b);">${stepsFmt(m.today)}</div><small style="color:#776867;">today</small>
@@ -3569,16 +3613,23 @@ function stepsPageHtml(){
 }
 // The admin's sign-up form for a challenge — same questions and fields as event forms.
 function openStepsSignup(r){
-  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">📝 Sign up: ${escapeCm(r.title)}</h3>${r.form.intro ? `<div style="margin:0 0 10px;">${richHtml(r.form.intro)}</div>` : ''}${calFormFieldsHtml(r.form, {}, false)}<div id="ssMsg" style="color:#b3261e;font-size:13px;min-height:18px;margin:4px 0;"></div><button type="button" class="club-guide-btn" id="ssGo" style="width:100%;min-height:50px;text-align:center;background:var(--brand-rose);color:#fff;">Submit</button>`);
+  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">📝 Sign up: ${escapeCm(r.title)}</h3>${r.form.intro ? `<div style="margin:0 0 10px;">${richHtml(r.form.intro)}</div>` : ''}${calFormFieldsHtml(r.form, {}, false)}${calAddonsHtml(r.form, [])}${calPayInFormHtml(r.form, !!(r.cardPay && r.form.payment && calTotalFor(r.form, []).total != null))}<p class="ideas-hint" style="text-align:left;margin:10px 0 0;">Your first name, last initial and step total appear on the public standings.</p><div id="ssMsg" style="color:#b3261e;font-size:13px;min-height:18px;margin:4px 0;"></div><button type="button" class="club-guide-btn" id="ssGo" style="width:100%;min-height:50px;text-align:center;background:var(--brand-rose);color:#fff;">Submit</button>`);
   const card = wrap.querySelector('.mem-pop-card'); card.style.width = 'min(480px,100%)';
-  calWireSignatures(card); calMountLocations(card);
+  wireCalAddons(card, r.form); calMountLocations(card);
   wrap.querySelector('#ssGo').addEventListener('click', async e => {
-    const b = e.currentTarget, msg = wrap.querySelector('#ssMsg'); b.disabled = true; msg.textContent = '';
-    try { await cmApiRaw('/api/me/steps/join', { method:'POST', headers: Object.assign({ 'Content-Type':'application/json' }, ideaHeaders()), body: JSON.stringify({ answers: calFormCollect(card, r.form) }) }); close(); state.stepsData = null; render(); admToastLite("✓ You're signed up!"); }
+    const b = e.currentTarget, msg = wrap.querySelector('#ssMsg'), payErr = calPayCheck(card, r.form), how = calPayHow(card); msg.textContent = '';
+    if(payErr){ msg.textContent = payErr; return; }
+    b.disabled = true;
+    try { await cmApiRaw('/api/me/steps/join', { method:'POST', headers: Object.assign({ 'Content-Type':'application/json' }, ideaHeaders()), body: JSON.stringify({ answers: calFormCollect(card, r.form), addons: calAddonIds(card), paidClaim: calPayClaimed(card), payHow: how }) }); close(); state.stepsData = null; render(); admToastLite("✓ You're signed up!"); if(how === 'card'){ try { await stepsCardPay(); } catch(err){ alert("You're signed up, but the card form didn't open: " + err.message); } } }
     catch(err){ b.disabled = false; msg.textContent = err.message; }
   });
 }
 function wireStepsPage(){
+  document.querySelectorAll('.steps-view').forEach(b => b.addEventListener('click', () => { state.stepsView = b.dataset.view; if(state.stepsView === 'admin') state.stepsAdmin = null; else state.stepsData = null; render(); }));
+  if(state.cmAdminLoggedIn === true && state.stepsView === 'admin'){ wireStepsAdmin(); return; }
+  const al = document.getElementById('stepsAdminLogin'); if(al) al.addEventListener('click', () => goLogin(true));
+  const pc = document.getElementById('stepsPayCard'); if(pc) pc.addEventListener('click', async () => { pc.disabled = true; try { await stepsCardPay(); } catch(e){ alert(e.message); } pc.disabled = false; });
+  clearInterval(state.stepsCdTimer); state.stepsCdTimer = setInterval(() => { const el = document.getElementById('stepsCd'), r = state.stepsData && state.stepsData.round; if(!el || !r){ clearInterval(state.stepsCdTimer); return; } el.innerHTML = stepsCountdownText(r); }, 30000);
   document.querySelectorAll('.steps-src').forEach(b => b.addEventListener('click', async () => { try { const r = await cmApiRaw('/api/me/steps/source', { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ source: b.dataset.src }) }); if(state.stepsData && state.stepsData.mine) state.stepsData.mine.source = b.dataset.src; if(b.dataset.src === 'googlehealth'){ if(r && r.needsConnect) stepsFitbitConnect(); else if(r && r.error) alert(r.error); } else await stepsNativeSync(true); state.stepsData = null; state.stepsHist = {}; state.lbSteps = null; render(); } catch(e){ alert(e.message); } }));
   const sf = document.getElementById('stepsFitbit'); if(sf) sf.addEventListener('click', () => stepsFitbitConnect());
   const reg = document.getElementById('stepsRegister'); if(reg) reg.addEventListener('click', () => goSignup());
@@ -14966,18 +15017,25 @@ function wireBmImport(){
 async function loadStepsAdmin(){
   if(state.stepsAdminLoading) return; state.stepsAdminLoading = true;
   try { const r = await fetch('/api/admin/steps', { credentials:'include', cache:'no-store' }); const d = await r.json().catch(() => ({})); state.stepsAdmin = r.ok ? (d.rounds || []) : []; state.stepsAdminErr = r.ok ? '' : (d.error || 'Could not load'); } catch { state.stepsAdmin = []; state.stepsAdminErr = 'Could not load'; }
-  state.stepsAdminLoading = false; if(state.tab === 'admin') render();
+  state.stepsAdminLoading = false; if(state.tab === 'admin' || state.tab === 'steps') render();
 }
 function stepsAnswerText(v){ return admFormFmt(v === undefined ? '' : v); }
+function stepsPayLabel(p){
+  if(!p) return 'Not paid';
+  const amt = p.paidAmount ? stepsMoney(p.paidAmount) : (p.total != null ? stepsMoney(p.total) : '');
+  return p.paid ? '💚 Paid' + (amt ? ' ' + amt : '') + (p.paidVia === 'stripe' ? ' (card)' : '') : p.claimed ? '⏳ Says payment sent' + (amt ? ' ' + amt : '') + ' — please check' : 'Not paid' + (amt ? ' (owes ' + amt + ')' : '');
+}
 function stepsAnswersHtml(r){
-  const all = r.participantList || [], done = all.filter(x => x.answers), missing = all.length - done.length;
-  return `<details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;font-size:13px;">📋 Sign-up answers (${done.length})${missing ? ' · ' + missing + ' not filled in' : ''}</summary>
-    ${done.map(x => `<div style="border-top:1px solid rgba(0,0,0,.1);padding:6px 0;font-size:13px;"><b>${escapeCm(x.name)}</b>${r.form.fields.map(f => `<div><span style="color:#776867;">${escapeCm(richPlain(f.label))}:</span> ${escapeCm(stepsAnswerText(x.answers[f.id]) || '—')}</div>`).join('')}</div>`).join('') || '<p class="av-msg">No answers yet.</p>'}
-    ${done.length ? `<button type="button" class="fb-mini sr-csv" data-rid="${escapeCm(r.id)}" style="margin-top:6px;">⬇️ Download spreadsheet</button>` : ''}</details>`;
+  const all = r.participantList || [], pays = !!r.form.payment, done = all.filter(x => x.answers), list = pays ? all : done, missing = all.length - done.length, paid = all.filter(x => x.pay && x.pay.paid).length;
+  return `<details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;font-size:13px;">📋 Sign-ups (${done.length})${missing ? ' · ' + missing + ' not filled in' : ''}${pays ? ' · 💚 ' + paid + ' of ' + all.length + ' paid' : ''}</summary>
+    ${list.map(x => `<div style="border-top:1px solid rgba(0,0,0,.1);padding:6px 0;font-size:13px;"><b>${escapeCm(x.name)}</b>${x.answers ? r.form.fields.map(f => `<div><span style="color:#776867;">${escapeCm(richPlain(f.label))}:</span> ${escapeCm(stepsAnswerText(x.answers[f.id]) || '—')}</div>`).join('') : '<div style="color:#776867;">Hasn\'t filled in the form</div>'}
+      ${pays ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:2px;"><span style="font-weight:700;">${escapeCm(stepsPayLabel(x.pay))}</span>${x.pay && x.pay.paid && x.pay.paidVia === 'stripe' ? '' : `<button type="button" class="fb-mini sr-paid" data-rid="${escapeCm(r.id)}" data-uid="${escapeCm(x.id)}" data-paid="${x.pay && x.pay.paid ? '0' : '1'}">${x.pay && x.pay.paid ? 'Undo paid' : '✓ Mark paid'}</button>`}</div>` : ''}</div>`).join('') || '<p class="av-msg">No sign-ups yet.</p>'}
+    ${list.length ? `<button type="button" class="fb-mini sr-csv" data-rid="${escapeCm(r.id)}" style="margin-top:6px;">⬇️ Download spreadsheet</button>` : ''}</details>`;
 }
 function stepsAnswersCsv(r){
   const esc = v => { let t = String(v == null ? '' : v); if(/^[=+\-@\t]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
-  const rows = [['Name', 'Username'].concat(r.form.fields.map(f => richPlain(f.label)))].concat((r.participantList || []).filter(x => x.answers).map(x => [x.name, x.username].concat(r.form.fields.map(f => stepsAnswerText(x.answers[f.id])))));
+  const pays = !!r.form.payment;
+  const rows = [['Name', 'Username'].concat(pays ? ['Payment'] : []).concat(r.form.fields.map(f => richPlain(f.label)))].concat((r.participantList || []).filter(x => pays || x.answers).map(x => [x.name, x.username].concat(pays ? [stepsPayLabel(x.pay).replace(/[💚⏳]\s*/gu, '')] : []).concat(r.form.fields.map(f => stepsAnswerText((x.answers || {})[f.id])))));
   const blob = new Blob([rows.map(row => row.map(esc).join(',')).join('\n')], { type:'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (r.title || 'steps').replace(/[^\w-]+/g, '_') + '-signups.csv'; a.click();
 }
@@ -14989,7 +15047,7 @@ function stepsAdminHtml(){
     <textarea class="sr-desc" rows="3" maxlength="800" placeholder="Description — what's the challenge, any rules or prizes?" style="${inp}width:100%;margin-top:6px;font-family:inherit;">${escapeCm(r.description || '')}</textarea>
     <select class="sr-mode" style="${inp}width:100%;margin-top:6px;background:#fff;"><option value="open" ${r.mode !== 'invite' ? 'selected' : ''}>🌍 Open — any member can join</option><option value="invite" ${r.mode === 'invite' ? 'selected' : ''}>🔒 Invite only — I add the members myself</option></select>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"><input class="sr-charity" value="${escapeCm(r.charity || '')}" placeholder="Charity name" style="${inp}flex:1;min-width:140px;"><input class="sr-url" type="url" value="${escapeCm(r.charityUrl || '')}" placeholder="Charity link (https://…)" style="${inp}flex:2;min-width:160px;"><input class="sr-goal" type="number" value="${r.goal || ''}" placeholder="Step goal" style="${inp}flex:1;min-width:110px;"></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;"><button type="button" class="club-guide-btn sr-form" style="padding:6px 14px;">📝 ${r.form ? 'Edit sign-up form (' + r.form.fields.length + (r.form.fields.length === 1 ? ' question)' : ' questions)') : 'Create sign-up form'}</button><button type="button" class="fb-mini sr-link">🔗 Copy sign-up link</button></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;"><button type="button" class="club-guide-btn sr-form" style="padding:6px 14px;">📝 ${r.form ? 'Edit sign-up form (' + r.form.fields.length + (r.form.fields.length === 1 ? ' question' : ' questions') + (r.form.payment ? ' + payment)' : ')') : 'Create sign-up form &amp; payment'}</button><button type="button" class="fb-mini sr-link">🔗 Copy sign-up link</button></div>
     ${r.form ? stepsAnswersHtml(r) : '<p class="ideas-hint" style="text-align:left;margin:4px 0 0;">No form: people join with one tap.</p>'}
     <input type="hidden" class="sr-id" value="${escapeCm(r.id || '')}">
     ${r.id ? `<p style="font-size:13px;margin:8px 0 2px;">👟 <b>${stepsFmt(r.steps)}</b> steps · ${r.people} people · 💛 <b>${stepsMoney(r.raised)}</b> pledged</p>
@@ -15013,9 +15071,10 @@ function wireStepsAdmin(){
       cur[i].form = f; const msg = document.getElementById('srMsg');
       try { await leadApi('PUT', '/api/admin/step-rounds', { rounds: cur }); state.stepsAdmin = null; state.stepsData = null; render(); admToastLite(f ? '📝 Sign-up form saved' : 'Sign-up form removed'); }
       catch(e){ if(msg){ msg.style.color = '#c00'; msg.textContent = e.message; } alert('The form was not saved: ' + e.message); }
-    }, { noPayment:true, backLabel:'← Back (without saving)', hint:'People fill this in when they join the steps challenge. Tap ✓ Done to save.' });
+    }, { backLabel:'← Back (without saving)', hint:'People log in or sign up, then fill this in to join the steps challenge. To charge a fee, use the 💳 Payment box. Tap ✓ Done to save.' });
   }));
   document.querySelectorAll('.sr-link').forEach(b => b.addEventListener('click', async () => { const u = location.origin + '/#/steps'; try { await navigator.clipboard.writeText(u); b.textContent = 'Copied ✓'; } catch { window.prompt('Copy this link:', u); } }));
+  document.querySelectorAll('.sr-paid').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await leadApi('POST', '/api/admin/step-participants/paid', { roundId: b.dataset.rid, userId: b.dataset.uid, paid: b.dataset.paid === '1' }); state.stepsAdmin = null; render(); } catch(e){ b.disabled = false; alert(e.message); } }));
   document.querySelectorAll('.sr-csv').forEach(b => b.addEventListener('click', () => { const r = (state.stepsAdmin || []).find(x => x.id === b.dataset.rid); if(r) stepsAnswersCsv(r); }));
   document.getElementById('srAdd').addEventListener('click', () => {
     const cur = collect(), last = cur.map(r => r.end).filter(Boolean).sort().pop(), st = last ? new Date(new Date(last + 'T12:00:00').getTime() + 86400000) : new Date(), en = new Date(st.getTime() + 13 * 86400000), k = d => d.toISOString().slice(0, 10);
@@ -15034,7 +15093,7 @@ function wireStepsAdmin(){
   }));
   const addP = async (body, what) => { try { const d = await leadApi('POST', '/api/admin/step-participants', body); state.stepsAdmin = null; render(); admToastLite('✓ Added ' + d.added + (d.added === 1 ? ' person' : ' people') + (what || '')); } catch(e){ alert(e.message); } };
   document.querySelectorAll('[data-stepround] .adm-profile-link').forEach(b => b.addEventListener('click', () => openAdminProfile(b.dataset.userId)));
-  document.querySelectorAll('.spp-del').forEach(b => b.addEventListener('click', async () => { try { await leadApi('DELETE', '/api/admin/step-participants/' + encodeURIComponent(b.dataset.rid) + '/' + encodeURIComponent(b.dataset.uid)); state.stepsAdmin = null; render(); } catch(e){ alert(e.message); } }));
+  document.querySelectorAll('.spp-del').forEach(b => b.addEventListener('click', async () => { const rr = (state.stepsAdmin || []).find(x => x.id === b.dataset.rid), who = rr && (rr.participantList || []).find(x => x.id === b.dataset.uid); if(who && who.pay && who.pay.paid && !confirm(who.name + ' has PAID. Removing them also deletes their payment record here. Remove?')) return; try { await leadApi('DELETE', '/api/admin/step-participants/' + encodeURIComponent(b.dataset.rid) + '/' + encodeURIComponent(b.dataset.uid)); state.stepsAdmin = null; render(); } catch(e){ alert(e.message); } }));
   document.querySelectorAll('.spp-club-add').forEach(b => b.addEventListener('click', () => { const v = b.closest('[data-stepround]').querySelector('.spp-club').value; if(v) addP({ roundId: b.dataset.rid, clubId: v }, ' from that club'); }));
   document.querySelectorAll('.spp-all').forEach(b => b.addEventListener('click', () => { if(confirm('Add EVERY member to this challenge? They all get a notification.')) addP({ roundId: b.dataset.rid, everyone: true }); }));
   document.querySelectorAll('.spp-search').forEach(inp => inp.addEventListener('input', async () => {

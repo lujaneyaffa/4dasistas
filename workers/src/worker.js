@@ -766,7 +766,7 @@ const stepsEnsure = async (env) => {
     env.DB.prepare("CREATE TABLE IF NOT EXISTS step_participants (round_id TEXT NOT NULL, user_id TEXT NOT NULL, at INTEGER, added INTEGER DEFAULT 0, PRIMARY KEY (round_id, user_id))"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS step_sources (user_id TEXT PRIMARY KEY, source TEXT, at INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS step_diag (user_id TEXT PRIMARY KEY, at INTEGER, ok INTEGER, msg TEXT)"),
-  ]).then(() => env.DB.prepare("ALTER TABLE step_sources ADD COLUMN goal INTEGER").run().catch(() => {})).then(() => env.DB.prepare("ALTER TABLE step_participants ADD COLUMN answers TEXT").run().catch(() => {})).catch((e) => { _stepsReady = null; throw e; });
+  ]).then(() => env.DB.prepare("ALTER TABLE step_sources ADD COLUMN goal INTEGER").run().catch(() => {})).then(() => env.DB.prepare("ALTER TABLE step_participants ADD COLUMN answers TEXT").run().catch(() => {})).then(() => env.DB.prepare("ALTER TABLE step_participants ADD COLUMN pay TEXT").run().catch(() => {})).catch((e) => { _stepsReady = null; throw e; });
   await _stepsReady;
   return true;
 };
@@ -821,7 +821,8 @@ const ghSync = async (env, userId) => {
 const readStepRounds = async (env) => { try { const a = JSON.parse((await env.SITE_DATA.get(STEP_ROUNDS_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
 // Only a real (production) Persona key counts. A sandbox key returns simulated results, which must never mark a real person as verified.
 const personaLive = (env) => !!env.PERSONA_API_KEY && !String(env.PERSONA_API_KEY).startsWith("persona_sandbox_");
-const stepSignupForm = (f) => { const c = sanitizeCalForm(f); if (!c || !c.fields.length) return null; delete c.payment; delete c.rsvpBy; delete c.desc; return c; };
+const stepSignupForm = (f) => { const c = sanitizeCalForm(f); if (!c) return null; delete c.rsvpBy; delete c.desc; return c; };
+const stepPayRead = (t) => { try { return t ? JSON.parse(t) : null; } catch { return null; } };
 const cleanStepRound = (r) => {
   if (!r || !isValidDateString(r.start) || !isValidDateString(r.end) || r.end < r.start) return null;
   let url = ""; try { const u = new URL(String(r.charityUrl || "").trim()); if (u.protocol === "https:") url = u.href.slice(0, 500); } catch {}
@@ -839,12 +840,17 @@ const stepRoundTotals = async (env, round) => {
   let raised = 0; for (const x of pl) { const v = (x.per1000 * steps) / 1000; raised += x.cap ? Math.min(x.cap, v) : v; }
   return { steps, people, participants: (joined && joined.n) || 0, raised: Math.round(raised * 100) / 100, pledges: pl.length };
 };
+const stepRoundBoard = async (env, round) => { // public standings: first name + last initial and the step total, nothing else
+  const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC LIMIT 50").bind(round.start, round.end, round.id).all()).results || [], out = [];
+  for (const r of rows) { const u = await readUser(env, r.user_id); if (u) out.push({ name: pubName(u.name, u.username), steps: r.s }); }
+  return out;
+};
 let _stepsPublicMemo = { at: 0, data: null };
 const stepsPublicData = async (env) => {
   if (_stepsPublicMemo.data && Date.now() - _stepsPublicMemo.at < 60000) return _stepsPublicMemo.data;
   const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)), today = new Date().toISOString().slice(0, 10);
   const cur = currentStepRound(rounds, today);
-  const data = { round: cur ? { id: cur.id, title: cur.title, description: cur.description || "", mode: cur.mode || "open", start: cur.start, end: cur.end, charity: cur.charity, charityUrl: cur.charityUrl, goal: cur.goal, form: cur.form || null, status: cur.end < today ? "finished" : cur.start > today ? "upcoming" : "live", ...(await stepRoundTotals(env, cur)) } : null, previous: [] };
+  const data = { round: cur ? { id: cur.id, title: cur.title, description: cur.description || "", mode: cur.mode || "open", start: cur.start, end: cur.end, charity: cur.charity, charityUrl: cur.charityUrl, goal: cur.goal, form: cur.form || null, cardPay: stripeOn(env), board: await stepRoundBoard(env, cur), status: cur.end < today ? "finished" : cur.start > today ? "upcoming" : "live", ...(await stepRoundTotals(env, cur)) } : null, previous: [] };
   for (const r of rounds.filter((x) => cur && x.id !== cur.id && x.end < today).slice(0, 6)) data.previous.push({ title: r.title, start: r.start, end: r.end, charity: r.charity, ...(await stepRoundTotals(env, r)) });
   _stepsPublicMemo = { at: Date.now(), data };
   return data;
@@ -1581,7 +1587,7 @@ const calAddonSelection = (form, ids) => {
 const CAL_FEE_PCT = 0.029, CAL_FEE_FIXED = 0.30;
 const calCardFee = (total) => Math.round(((total + CAL_FEE_FIXED) / (1 - CAL_FEE_PCT) - total) * 100) / 100;
 const calStripeSession = async (env, ev, uid, payerName, total) => { // embedded Stripe Checkout (card · Apple Pay · Google Pay) for one sign-up
-  const mk = (uiMode) => new URLSearchParams({ mode: "payment", ui_mode: uiMode, ...(uiMode === "embedded" ? { redirect_on_completion: "never" } : { return_url: `${env.SITE_ORIGIN || "https://4dasistas.ca"}/?paid=1#/form/${ev.slug || ev.id}` }), client_reference_id: uid, "metadata[ev]": ev.id, "metadata[uid]": uid,
+  const mk = (uiMode) => new URLSearchParams({ mode: "payment", ui_mode: uiMode, ...(uiMode === "embedded" ? { redirect_on_completion: "never" } : { return_url: `${env.SITE_ORIGIN || "https://4dasistas.ca"}/?paid=1${ev.backHash || `#/form/${ev.slug || ev.id}`}` }), client_reference_id: uid, "metadata[ev]": ev.id, "metadata[uid]": uid,
     "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "cad", "line_items[0][price_data][unit_amount]": String(Math.round(total * 100)), "line_items[0][price_data][product_data][name]": String(ev.title).slice(0, 120), "line_items[1][quantity]": "1", "line_items[1][price_data][currency]": "cad", "line_items[1][price_data][unit_amount]": String(Math.round(calCardFee(total) * 100)), "line_items[1][price_data][product_data][name]": "Card processing fee (Stripe)", "payment_intent_data[description]": `${ev.title} — ${payerName}`.slice(0, 250) });
   for (const m of ["embedded_page", "embedded"]) {
     const sr = await fetch("https://api.stripe.com/v1/checkout/sessions", { method: "POST", headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "Content-Type": "application/x-www-form-urlencoded" }, body: mk(m) });
@@ -2850,7 +2856,14 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       let evt; try { evt = JSON.parse(raw); } catch { return jsonResponse({ error: "Bad body" }, 400, corsHeaders); }
       if (evt.type === "checkout.session.completed" || evt.type === "checkout.session.async_payment_succeeded") {
         const s = (evt.data && evt.data.object) || {}, md = s.metadata || {};
-        if (s.payment_status === "paid" && md.ev && md.uid) {
+        if (s.payment_status === "paid" && md.ev && md.uid && String(md.ev).startsWith("steps:")) {
+          if (await stepsEnsure(env)) {
+            const rid = String(md.ev).slice(6), row = await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(rid, md.uid).first();
+            if (row) { const rec = stepPayRead(row.pay) || {}; rec.paid = true; rec.paidVia = "stripe"; if (Number(s.amount_total) > 0) rec.paidAmount = Number(s.amount_total) / 100; delete rec.claimed;
+              await env.DB.prepare("UPDATE step_participants SET pay = ? WHERE round_id = ? AND user_id = ?").bind(JSON.stringify(rec), rid, md.uid).run(); }
+            else console.error("steps payment with no sign-up", rid, md.uid);
+          }
+        } else if (s.payment_status === "paid" && md.ev && md.uid) {
           let newly = false, rr = null;
           const upd = await calMutate(env, md.ev, (e) => { const r = (e.rsvps || []).find((x) => x.id === md.uid); if (r && !r.paid) { r.paid = true; r.paidVia = "stripe"; if (Number(s.amount_total) > 0) r.paidAmount = Number(s.amount_total) / 100; delete r.claimedPaid; newly = true; rr = r; } });
           if (newly && upd && rr) calPaidNotify(env, ctx, upd, rr);
@@ -3810,8 +3823,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       { const dg = await env.DB.prepare("SELECT at, ok, msg FROM step_diag WHERE user_id = ?").bind(me.id).first().catch(() => null); out.mine.diag = dg ? { at: dg.at, ok: !!dg.ok, msg: dg.msg } : null; }
       const last = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(me.id).first(); out.mine.lastSync = (last && last.u) || 0;
       if (round) {
-        const mineRow = await env.DB.prepare("SELECT answers FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, me.id).first();
-        out.mine.joined = !!mineRow; out.mine.formDone = !!(mineRow && mineRow.answers);
+        const mineRow = await env.DB.prepare("SELECT answers, pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, me.id).first();
+        out.mine.joined = !!mineRow; out.mine.formDone = !!(mineRow && mineRow.answers); out.mine.pay = mineRow ? stepPayRead(mineRow.pay) : null;
         const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC").bind(round.start, round.end, round.id).all()).results || [];
         const idx = rows.findIndex((r) => r.user_id === me.id);
         if (idx >= 0) { out.mine.round = rows[idx].s; out.mine.rank = idx + 1; }
@@ -3828,18 +3841,51 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!(await stepsEnsure(env))) return jsonResponse({ error: "Steps aren't available yet" }, 503, corsHeaders);
       const round = (await stepsPublicData(env)).round;
       if (!round) return jsonResponse({ error: "There's no challenge right now" }, 400, corsHeaders);
-      if (request.method === "DELETE") { await env.DB.prepare("DELETE FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).run(); _stepsPublicMemo = { at: 0, data: null }; return jsonResponse({ ok: true }, 200, corsHeaders); }
+      if (request.method === "DELETE") { const lp = await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).first(); if (lp && (stepPayRead(lp.pay) || {}).paid) return jsonResponse({ error: "You've already paid — message an admin if you need to leave" }, 400, corsHeaders); await env.DB.prepare("DELETE FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).run(); _stepsPublicMemo = { at: 0, data: null }; return jsonResponse({ ok: true }, 200, corsHeaders); }
       if (round.status === "finished") return jsonResponse({ error: "This challenge has finished" }, 400, corsHeaders);
       if (round.mode === "invite" && !(await env.DB.prepare("SELECT 1 AS x FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).first())) return jsonResponse({ error: "This challenge is invite-only — ask an admin to add you" }, 403, corsHeaders);
-      let answers = null;
+      let answers = null, payRec = null;
       if (round.form) { // the admin's sign-up form must be filled in (required questions enforced here, not just on screen)
         let jb = {}; try { jb = await request.json(); } catch {}
         if (!jb || !jb.answers) return jsonResponse({ error: "Please fill in the sign-up form to join (refresh the page if you don't see it)" }, 400, corsHeaders);
         const chk = checkCalAnswers(round.form, jb.answers); if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
         answers = JSON.stringify(chk.answers);
+        if (round.form.payment) {
+          const had = await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).first(), prev = had ? stepPayRead(had.pay) : null;
+          if (!(prev && prev.paid)) { // the price is always worked out here, never taken from the browser
+            const sel = calAddonSelection(round.form, jb.addons), byCard = jb.payHow === "card" && stripeOn(env) && sel.total >= 0.5;
+            if (round.form.payment.required && jb.paidClaim !== true && !byCard) return jsonResponse({ error: "Payment is required — pay using the details on the form, then tick that you've sent it" }, 400, corsHeaders);
+            payRec = JSON.stringify({ total: sel.total, addons: sel.ids, claimed: jb.paidClaim === true, paid: false });
+          }
+        }
       }
-      await env.DB.prepare("INSERT INTO step_participants (round_id, user_id, at, added, answers) VALUES (?, ?, ?, 0, ?) ON CONFLICT(round_id, user_id) DO UPDATE SET answers = COALESCE(excluded.answers, step_participants.answers)").bind(round.id, meId, Date.now(), answers).run();
+      await env.DB.prepare("INSERT INTO step_participants (round_id, user_id, at, added, answers, pay) VALUES (?, ?, ?, 0, ?, ?) ON CONFLICT(round_id, user_id) DO UPDATE SET answers = COALESCE(excluded.answers, step_participants.answers), pay = COALESCE(excluded.pay, step_participants.pay)").bind(round.id, meId, Date.now(), answers, payRec).run();
       _stepsPublicMemo = { at: 0, data: null };
+      return jsonResponse({ ok: true }, 200, corsHeaders);
+    }
+    if (path === "/api/me/steps/checkout" && request.method === "POST") { // card / Apple Pay / Google Pay for the challenge fee (same Stripe checkout as events)
+      const meId = await memberIdFromRequest();
+      const me = meId ? await readUser(env, meId) : null;
+      if (!me) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
+      if (!stripeOn(env)) return jsonResponse({ error: "Card payments aren't switched on yet" }, 503, corsHeaders);
+      if (!(await stepsEnsure(env))) return jsonResponse({ error: "Steps aren't available yet" }, 503, corsHeaders);
+      const round = (await stepsPublicData(env)).round, row = round ? await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, me.id).first() : null, rec = row ? stepPayRead(row.pay) : null;
+      if (!rec) return jsonResponse({ error: "Sign up for the challenge first" }, 403, corsHeaders);
+      if (rec.paid) return jsonResponse({ error: "You're already marked as paid" }, 400, corsHeaders);
+      const total = Number(rec.total);
+      if (!Number.isFinite(total) || total < 0.5 || total > 5000) return jsonResponse({ error: "There's no card amount — use the payment details instead" }, 400, corsHeaders);
+      const cs = await calStripeSession(env, { id: "steps:" + round.id, title: round.title, backHash: "#/steps" }, me.id, me.name, total);
+      if (!cs) return jsonResponse({ error: "Couldn't open the card form — please try again" }, 502, corsHeaders);
+      return jsonResponse({ ok: true, clientSecret: cs, pk: env.STRIPE_PUBLISHABLE_KEY || "" }, 200, corsHeaders);
+    }
+    if (path === "/api/admin/step-participants/paid" && request.method === "POST") {
+      if (!(await stepsEnsure(env))) return jsonResponse({ error: "No database attached" }, 503, corsHeaders);
+      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+      const row = await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(String(b.roundId), String(b.userId)).first();
+      if (!row) return jsonResponse({ error: "Not in this challenge" }, 404, corsHeaders);
+      const rec = stepPayRead(row.pay) || { total: null, addons: [], claimed: false };
+      rec.paid = b.paid === true; if (rec.paid) rec.paidVia = "admin"; else { delete rec.paidVia; delete rec.paidAmount; }
+      await env.DB.prepare("UPDATE step_participants SET pay = ? WHERE round_id = ? AND user_id = ?").bind(JSON.stringify(rec), String(b.roundId), String(b.userId)).run();
       return jsonResponse({ ok: true }, 200, corsHeaders);
     }
     if (path === "/api/me/google/start" && request.method === "POST") {
@@ -3967,7 +4013,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!(await stepsEnsure(env))) return jsonResponse({ error: "No database attached" }, 503, corsHeaders);
       const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)), out = [];
       for (const r of rounds) out.push({ ...r, ...(await stepRoundTotals(env, r)), pledgeList: ((await env.DB.prepare("SELECT id, name, per1000, cap, user_id FROM step_pledges WHERE round_id = ? ORDER BY at").bind(r.id).all()).results || []).map((x) => ({ id: x.id, name: x.name, per1000: x.per1000, cap: x.cap, member: !!x.user_id })),
-        participantList: await (async () => { const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, q.added AS added, MAX(q.answers) AS answers, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC").bind(r.start, r.end, r.id).all()).results || [], list = []; for (const x of rows) { const u = await readUser(env, x.user_id); const sr = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(x.user_id).first(), lu = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(x.user_id).first(), dg = await env.DB.prepare("SELECT at, ok, msg FROM step_diag WHERE user_id = ?").bind(x.user_id).first().catch(() => null); list.push({ id: x.user_id, name: u ? u.name : "(deleted)", username: u ? u.username : "", answers: (() => { try { return x.answers ? JSON.parse(x.answers) : null; } catch { return null; } })(), steps: x.s, added: !!x.added, source: (sr && sr.source) || "", lastSync: (lu && lu.u) || 0, diag: dg ? { at: dg.at, ok: !!dg.ok, msg: dg.msg } : null }); } return list; })() });
+        participantList: await (async () => { const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, q.added AS added, MAX(q.answers) AS answers, MAX(q.pay) AS pay, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC").bind(r.start, r.end, r.id).all()).results || [], list = []; for (const x of rows) { const u = await readUser(env, x.user_id); const sr = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(x.user_id).first(), lu = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(x.user_id).first(), dg = await env.DB.prepare("SELECT at, ok, msg FROM step_diag WHERE user_id = ?").bind(x.user_id).first().catch(() => null); list.push({ id: x.user_id, name: u ? u.name : "(deleted)", username: u ? u.username : "", answers: (() => { try { return x.answers ? JSON.parse(x.answers) : null; } catch { return null; } })(), pay: stepPayRead(x.pay), steps: x.s, added: !!x.added, source: (sr && sr.source) || "", lastSync: (lu && lu.u) || 0, diag: dg ? { at: dg.at, ok: !!dg.ok, msg: dg.msg } : null }); } return list; })() });
       return jsonResponse({ rounds: out }, 200, corsHeaders);
     }
     if (path === "/api/admin/step-rounds" && request.method === "PUT") {
