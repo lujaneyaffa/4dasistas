@@ -6123,7 +6123,7 @@ async function cmApiRaw(path, opts){
   const res = await fetch(path, Object.assign({ headers:{ 'Content-Type':'application/json' } }, opts));
   let data = null;
   try { data = await res.json(); } catch {}
-  if(!res.ok) throw new Error((data && data.error) || ('Request failed (' + res.status + ')'));
+  if(!res.ok) throw Object.assign(new Error((data && data.error) || ('Request failed (' + res.status + ')')), { status: res.status });
   return data;
 }
 
@@ -9357,15 +9357,26 @@ async function requestToJoinClub(clubId, extra){
   } catch(err){
     state.myPending = (state.myPending || []).filter(id => id !== clubId);
     state.joinReqError = err.message;
+    showJoinError(clubId, err);
   }
   render();
+}
+// A request that didn't send must be impossible to miss: pop it up wherever they tapped (the list or ⚙️ menu can be scrolled far from any inline message).
+function showJoinError(clubId, err){
+  const c = clubsData.find(x => x.id === clubId) || { title:'this club' };
+  const expired = err && err.status === 401;
+  const msg = expired ? 'Your sign-in has expired. Log in again, then send your request.' : (err && err.status ? err.message : "We couldn't reach the site. Check your internet and try again.");
+  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">Your request didn't send</h3><p style="margin:0 0 12px;">${escapeCm(c.title)}: ${escapeCm(msg)}</p><button type="button" class="club-guide-btn" id="jeGo" style="width:100%;min-height:46px;text-align:center;background:var(--brand-rose);color:#fff;">${expired ? 'Log in again' : 'OK'}</button>`);
+  wrap.querySelector('#jeGo').addEventListener('click', async () => {
+    close();
+    if(expired){ document.querySelectorAll('.mem-pop').forEach(x => x.remove()); await cmMemberSignOut(); goLogin(); }
+  });
 }
 function wireMyClubsSection(){
   const profBtn = document.getElementById('myEditProfileBtn');
   if(profBtn) profBtn.addEventListener('click', openEditProfilePopup);
   const outBtn = document.getElementById('mySignOutBtn');
   if(outBtn) outBtn.addEventListener('click', cmMemberSignOut);
-  document.querySelectorAll('.join-req-btn').forEach(b => b.addEventListener('click', async () => { const a = await askJoinReason(b.dataset.clubId); if(!a) return; b.disabled = true; requestToJoinClub(b.dataset.clubId, a); }));
 }
 function changePinButtonHtml(){
   const pill = 'min-height:44px;padding:10px 20px;border-radius:999px;border:2px solid var(--brand-brown);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;';
@@ -15661,6 +15672,7 @@ document.body.addEventListener('click', e => {
   const clubsPageBtn = e.target.closest('[data-clubspage]');
   if(clubsPageBtn){ setClubsPage(clubsPageBtn.dataset.clubspage); return; }
   { const pv = e.target.closest('[data-prevclub]'); if(pv){ openClubPublicPreview(pv.dataset.prevclub); return; } }
+  { const jb = e.target.closest('.join-req-btn'); if(jb){ if(!jb.disabled && !document.querySelector('#jrGo')) askJoinReason(jb.dataset.clubId).then(a => { if(a) requestToJoinClub(jb.dataset.clubId, a); }); return; } }
   const clubCard = e.target.closest('[data-club-id]');
   if(clubCard && !e.target.closest('a')){
     if(clubCard.classList.contains('club-card')){ if(calIsAdmin() && !getCmSession()) openClubIdeas(clubCard.dataset.clubId); else openClubPublicPreview(clubCard.dataset.clubId); }
