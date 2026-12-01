@@ -3525,15 +3525,16 @@ function stepsPageHtml(){
     ${r.goal ? `<div style="height:12px;border-radius:99px;background:#f2d8d7;overflow:hidden;margin:6px 0 4px;"><div style="height:100%;width:${pct}%;background:var(--brand-rose,#ce8491);"></div></div><div style="font-size:12px;color:#776867;">${pct}% of the ${stepsFmt(r.goal)}-step goal</div>` : ''}
     ${r.charity ? `<p style="margin:12px 0 0;">💛 Raising <strong>${stepsMoney(r.raised)}</strong> for <strong>${escapeCm(r.charity)}</strong>${r.charityUrl ? ` — <a href="${escapeCm(r.charityUrl)}" target="_blank" rel="noopener">learn more / donate</a>` : ''}</p><p class="ideas-hint" style="margin:4px 0 0;">Pledges are paid directly to the charity. We only track the total.</p>` : ''}</div>`;
   if(!sess){
-    return html + `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;text-align:center;"><p style="margin:0 0 10px;">Members can join the leaderboard and add a pledge.</p><button type="button" class="club-guide-btn" id="stepsLogin" style="min-height:44px;">Log in</button></div>`;
+    return html + `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;text-align:center;"><p style="margin:0 0 10px;">${r.status === 'finished' ? 'Members can see the leaderboard.' : 'Log in or create a free 4DS account to sign up for the challenge.'}</p><div style="display:flex;gap:10px;"><button type="button" class="club-guide-btn" id="stepsLogin" style="flex:1;min-height:44px;">Log in</button><button type="button" class="fall-cta-btn join-club-btn" id="stepsRegister" style="flex:1;">Create account</button></div></div>`;
   }
   const m = d.mine || {};
   const synced = m.lastSync ? new Date(m.lastSync).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
   const native = stepsIsNativeApp(), plat = native && window.Capacitor.getPlatform ? Capacitor.getPlatform() : '';
   const src = m.source || '', srcBtn = (k, l) => `<button type="button" class="steps-src filter-chip${src === k ? ' active' : ''}" data-src="${k}" style="min-height:44px;flex:1;">${l}</button>`;
-  const joinBox = m.joined ? `<p style="margin:0 0 8px;color:#2a7a4a;font-weight:700;">✅ You're in this challenge${r.status !== 'finished' ? ` <button type="button" id="stepsLeave" style="border:none;background:none;text-decoration:underline;cursor:pointer;color:#776867;font-weight:400;">Leave</button>` : ''}</p>`
+  const fillLater = m.joined && r.form && !m.formDone && r.status !== 'finished' ? '<button type="button" class="club-guide-btn" id="stepsFillForm" style="width:100%;min-height:46px;margin-bottom:10px;">📝 Fill in the sign-up form</button>' : '';
+  const joinBox = m.joined ? fillLater + `<p style="margin:0 0 8px;color:#2a7a4a;font-weight:700;">✅ You're in this challenge${r.status !== 'finished' ? ` <button type="button" id="stepsLeave" style="border:none;background:none;text-decoration:underline;cursor:pointer;color:#776867;font-weight:400;">Leave</button>` : ''}</p>`
     : r.status === 'finished' ? '' : r.mode === 'invite' ? `<p style="margin:0 0 8px;color:#776867;">🔒 This challenge is invite-only — ask an admin to add you.</p>`
-    : `<button type="button" class="club-guide-btn" id="stepsJoin" style="width:100%;min-height:48px;margin-bottom:10px;background:var(--brand-rose);color:#fff;">🙋 Join this challenge</button>`;
+    : `<button type="button" class="club-guide-btn" id="stepsJoin" style="width:100%;min-height:48px;margin-bottom:10px;background:var(--brand-rose);color:#fff;">🙋 ${r.form ? 'Sign up for this challenge' : 'Join this challenge'}</button>`;
   const wk = state.stepsHist && state.stepsHist[''], wkTotal = wk && wk.days ? wk.days.reduce((a, x) => a + x.steps, 0) : null, goal = m.goal || 10000, gp = Math.min(100, Math.round((m.today || 0) / goal * 100));
   const srcLabel = src === 'googlehealth' ? '🟢 Google Health' : src === 'apple' ? '🍎 Apple Health' : src === 'google' ? '🤖 Health Connect' : '';
   const chooser = `<div style="display:flex;gap:8px;flex-wrap:wrap;">${srcBtn('apple', '🍎 Apple Health')}${srcBtn('googlehealth', '🟢 Google Health')}${/android/i.test(plat) ? srcBtn('google', '🤖 Health Connect') : ''}</div>
@@ -3566,10 +3567,23 @@ function stepsPageHtml(){
   if((d.previous || []).length) html += `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;"><p style="margin:0 0 6px;font-weight:800;">Past rounds</p>${d.previous.map(p => `<div style="padding:6px 0;border-top:1px solid rgba(0,0,0,.08);font-size:14px;"><strong>${escapeCm(p.title)}</strong> · ${stepsFmt(p.steps)} steps · ${stepsMoney(p.raised)}${p.charity ? ' → ' + escapeCm(p.charity) : ''}</div>`).join('')}</div>`;
   return html;
 }
+// The admin's sign-up form for a challenge — same questions and fields as event forms.
+function openStepsSignup(r){
+  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">📝 Sign up: ${escapeCm(r.title)}</h3>${r.form.intro ? `<div style="margin:0 0 10px;">${richHtml(r.form.intro)}</div>` : ''}${calFormFieldsHtml(r.form, {}, false)}<div id="ssMsg" style="color:#b3261e;font-size:13px;min-height:18px;margin:4px 0;"></div><button type="button" class="club-guide-btn" id="ssGo" style="width:100%;min-height:50px;text-align:center;background:var(--brand-rose);color:#fff;">Submit</button>`);
+  const card = wrap.querySelector('.mem-pop-card'); card.style.width = 'min(480px,100%)';
+  calWireSignatures(card); calMountLocations(card);
+  wrap.querySelector('#ssGo').addEventListener('click', async e => {
+    const b = e.currentTarget, msg = wrap.querySelector('#ssMsg'); b.disabled = true; msg.textContent = '';
+    try { await cmApiRaw('/api/me/steps/join', { method:'POST', headers: Object.assign({ 'Content-Type':'application/json' }, ideaHeaders()), body: JSON.stringify({ answers: calFormCollect(card, r.form) }) }); close(); state.stepsData = null; render(); admToastLite("✓ You're signed up!"); }
+    catch(err){ b.disabled = false; msg.textContent = err.message; }
+  });
+}
 function wireStepsPage(){
   document.querySelectorAll('.steps-src').forEach(b => b.addEventListener('click', async () => { try { const r = await cmApiRaw('/api/me/steps/source', { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ source: b.dataset.src }) }); if(state.stepsData && state.stepsData.mine) state.stepsData.mine.source = b.dataset.src; if(b.dataset.src === 'googlehealth'){ if(r && r.needsConnect) stepsFitbitConnect(); else if(r && r.error) alert(r.error); } else await stepsNativeSync(true); state.stepsData = null; state.stepsHist = {}; state.lbSteps = null; render(); } catch(e){ alert(e.message); } }));
   const sf = document.getElementById('stepsFitbit'); if(sf) sf.addEventListener('click', () => stepsFitbitConnect());
-  const sj = document.getElementById('stepsJoin'); if(sj) sj.addEventListener('click', async () => { sj.disabled = true; try { await cmApiRaw('/api/me/steps/join', { method:'POST', headers: ideaHeaders() }); state.stepsData = null; render(); admToastLite("✓ You're in!"); } catch(e){ sj.disabled = false; alert(e.message); } });
+  const reg = document.getElementById('stepsRegister'); if(reg) reg.addEventListener('click', () => goSignup());
+  const ff = document.getElementById('stepsFillForm'); if(ff) ff.addEventListener('click', () => openStepsSignup(state.stepsData.round));
+  const sj = document.getElementById('stepsJoin'); if(sj) sj.addEventListener('click', async () => { const rr = state.stepsData && state.stepsData.round; if(rr && rr.form){ openStepsSignup(rr); return; } sj.disabled = true; try { await cmApiRaw('/api/me/steps/join', { method:'POST', headers: ideaHeaders() }); state.stepsData = null; render(); admToastLite("✓ You're in!"); } catch(e){ sj.disabled = false; alert(e.message); } });
   const sl = document.getElementById('stepsLeave'); if(sl) sl.addEventListener('click', async () => { if(!confirm('Leave this challenge?')) return; try { await cmApiRaw('/api/me/steps/join', { method:'DELETE', headers: ideaHeaders() }); state.stepsData = null; render(); } catch(e){ alert(e.message); } });
   const lg = document.getElementById('stepsLogin'); if(lg) lg.addEventListener('click', () => goLogin());
   const rc = document.getElementById('stepsReconnect'); if(rc) rc.addEventListener('click', () => stepsFitbitConnect());
@@ -3646,7 +3660,7 @@ async function stepsPromptOnce(){
     document.getElementById('spNo').addEventListener('click', done);
     document.getElementById('spYes').addEventListener('click', async () => {
       done();
-      try { if(!m.joined) await cmApiRaw('/api/me/steps/join', { method:'POST', headers: ideaHeaders() }); } catch {}
+      try { if(!m.joined && !r.form) await cmApiRaw('/api/me/steps/join', { method:'POST', headers: ideaHeaders() }); } catch {} // with a sign-up form, they fill it in on the steps page
       await stepsNativeSync(); state.stepsData = null; location.hash = '#/steps'; stepsLoad();
     });
   } catch {}
@@ -8097,9 +8111,9 @@ function openFormBuilder(initial, onDone, opts){
       ${f.type === 'choice' || f.type === 'multi' ? `<textarea class="fb-opts" data-i="${i}" rows="3" placeholder="One option per line (at least 2)" style="margin-top:8px;">${escapeCm((f.options || []).join('\n'))}</textarea>` : ''}
       <div class="fb-row"><button type="button" class="fb-mini fb-up" data-i="${i}" ${i === 0 ? 'disabled' : ''}>▲ Up</button><button type="button" class="fb-mini fb-down" data-i="${i}" ${i === form.fields.length - 1 ? 'disabled' : ''}>▼ Down</button><button type="button" class="fb-mini fb-del" data-i="${i}" style="margin-left:auto;background:#fdecea;">🗑 Remove</button></div></div>`).join('');
     page.innerHTML = `<div class="${emb ? '' : 'fb-wrap'}">
-      ${emb ? '' : `      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;"><button type="button" class="fb-mini" id="fbCancel">← Back to event</button><button type="button" class="club-guide-btn" id="fbDone" style="padding:8px 20px;text-align:center;background:var(--brand-rose);color:#fff;">✓ Done</button></div>
+      ${emb ? '' : `      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;"><button type="button" class="fb-mini" id="fbCancel">${(opts && opts.backLabel) || '← Back to event'}</button><button type="button" class="club-guide-btn" id="fbDone" style="padding:8px 20px;text-align:center;background:var(--brand-rose);color:#fff;">✓ Done</button></div>
       <h2 style="margin:0 0 8px;">📝 Create a form</h2>
-      <p class="ideas-hint" style="text-align:left;margin:0 0 10px;">Members fill this in from the event. Add as many questions as you like — you can edit it any time.</p>`}
+      <p class="ideas-hint" style="text-align:left;margin:0 0 10px;">${(opts && opts.hint) || 'Members fill this in from the event. Add as many questions as you like — you can edit it any time.'}</p>`}
       ${opts && opts.showRsvpBy ? `<div class="fb-card"><strong style="font-size:14px;">📄 Event description</strong><p class="ideas-hint" style="text-align:left;margin:2px 0 6px;">Shown at the top of the page under the date — separate from the questions below.</p><textarea id="fbEvDesc" data-rich rows="5" maxlength="3000" placeholder="What the event is, what to bring, where to meet…">${escapeCm(form.desc || '')}</textarea></div>` : ''}
       <div class="fb-card"><strong style="font-size:14px;">📄 Intro above the questions (optional)</strong><textarea id="fbIntro" data-rich rows="3" maxlength="2000" placeholder="e.g. We can't wait to see you! Fill this in to save your spot." style="margin-top:6px;">${escapeCm(form.intro)}</textarea></div>
       ${opts && opts.showRsvpBy ? `<div class="fb-card"><strong style="font-size:14px;">⏳ Last day to RSVP (optional)</strong><p class="ideas-hint" style="text-align:left;margin:2px 0 6px;">After this day the form closes — nobody new can sign up. It's the same date as the event's “last day to RSVP”.</p><input type="date" id="fbRsvpBy" value="${escapeCm(form.rsvpBy || '')}"></div>` : ''}
@@ -12959,7 +12973,7 @@ function verifyCardHtml(){
   if(!getCmSession() || state.cmAdminLoggedIn === true) return '';
   const v = state.verifyInfo;
   if(!v){ verifyLoadInfo().then(() => { try { if(state.tab === 'clubs') render(); } catch {} }); return ''; }
-  if(v.unavailable || v.verified) return v.verified ? `<div class="av-waitlist" style="background:#e6f4ff;">${vBadge({ verified:true }, true)} <strong>You're a Verified sister.</strong> Thank you!</div>` : '';
+  if(v.unavailable || v.verified || (v.available === false && v.status !== 'pending')) return v.verified ? `<div class="av-waitlist" style="background:#e6f4ff;">${vBadge({ verified:true }, true)} <strong>You're a Verified sister.</strong> Thank you!</div>` : '';
   if(v.status === 'pending') return `<div class="av-waitlist" style="background:#fff8e8;">🕓 Your ID check was sent — an admin will look at it soon. <button type="button" data-verify-open style="margin-left:6px;border:none;background:none;text-decoration:underline;cursor:pointer;font:inherit;color:inherit;">Details</button></div>`;
   if(verifyDismissed() && v.status !== 'declined') return '';
   return `<div class="av-waitlist" style="background:#e6f4ff;text-align:left;"><div style="font-weight:800;margin-bottom:4px;">${vBadge({ verified:true }, true)} Get your Verified badge <span style="font-weight:500;font-size:12px;">(optional)</span></div>
@@ -14954,6 +14968,19 @@ async function loadStepsAdmin(){
   try { const r = await fetch('/api/admin/steps', { credentials:'include', cache:'no-store' }); const d = await r.json().catch(() => ({})); state.stepsAdmin = r.ok ? (d.rounds || []) : []; state.stepsAdminErr = r.ok ? '' : (d.error || 'Could not load'); } catch { state.stepsAdmin = []; state.stepsAdminErr = 'Could not load'; }
   state.stepsAdminLoading = false; if(state.tab === 'admin') render();
 }
+function stepsAnswerText(v){ return admFormFmt(v === undefined ? '' : v); }
+function stepsAnswersHtml(r){
+  const all = r.participantList || [], done = all.filter(x => x.answers), missing = all.length - done.length;
+  return `<details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;font-size:13px;">📋 Sign-up answers (${done.length})${missing ? ' · ' + missing + ' not filled in' : ''}</summary>
+    ${done.map(x => `<div style="border-top:1px solid rgba(0,0,0,.1);padding:6px 0;font-size:13px;"><b>${escapeCm(x.name)}</b>${r.form.fields.map(f => `<div><span style="color:#776867;">${escapeCm(richPlain(f.label))}:</span> ${escapeCm(stepsAnswerText(x.answers[f.id]) || '—')}</div>`).join('')}</div>`).join('') || '<p class="av-msg">No answers yet.</p>'}
+    ${done.length ? `<button type="button" class="fb-mini sr-csv" data-rid="${escapeCm(r.id)}" style="margin-top:6px;">⬇️ Download spreadsheet</button>` : ''}</details>`;
+}
+function stepsAnswersCsv(r){
+  const esc = v => { let t = String(v == null ? '' : v); if(/^[=+\-@\t]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+  const rows = [['Name', 'Username'].concat(r.form.fields.map(f => richPlain(f.label)))].concat((r.participantList || []).filter(x => x.answers).map(x => [x.name, x.username].concat(r.form.fields.map(f => stepsAnswerText(x.answers[f.id])))));
+  const blob = new Blob([rows.map(row => row.map(esc).join(',')).join('\n')], { type:'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (r.title || 'steps').replace(/[^\w-]+/g, '_') + '-signups.csv'; a.click();
+}
 function stepsAdminHtml(){
   if(!state.stepsAdmin){ if(!state.stepsAdminLoading) loadStepsAdmin(); return '<p class="av-msg">Loading…</p>'; }
   const inp = 'padding:8px;border-radius:8px;border:2px solid var(--brand-brown);font-size:14px;box-sizing:border-box;';
@@ -14962,6 +14989,8 @@ function stepsAdminHtml(){
     <textarea class="sr-desc" rows="3" maxlength="800" placeholder="Description — what's the challenge, any rules or prizes?" style="${inp}width:100%;margin-top:6px;font-family:inherit;">${escapeCm(r.description || '')}</textarea>
     <select class="sr-mode" style="${inp}width:100%;margin-top:6px;background:#fff;"><option value="open" ${r.mode !== 'invite' ? 'selected' : ''}>🌍 Open — any member can join</option><option value="invite" ${r.mode === 'invite' ? 'selected' : ''}>🔒 Invite only — I add the members myself</option></select>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"><input class="sr-charity" value="${escapeCm(r.charity || '')}" placeholder="Charity name" style="${inp}flex:1;min-width:140px;"><input class="sr-url" type="url" value="${escapeCm(r.charityUrl || '')}" placeholder="Charity link (https://…)" style="${inp}flex:2;min-width:160px;"><input class="sr-goal" type="number" value="${r.goal || ''}" placeholder="Step goal" style="${inp}flex:1;min-width:110px;"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;"><button type="button" class="club-guide-btn sr-form" style="padding:6px 14px;">📝 ${r.form ? 'Edit sign-up form (' + r.form.fields.length + (r.form.fields.length === 1 ? ' question)' : ' questions)') : 'Create sign-up form'}</button><button type="button" class="fb-mini sr-link">🔗 Copy sign-up link</button></div>
+    ${r.form ? stepsAnswersHtml(r) : '<p class="ideas-hint" style="text-align:left;margin:4px 0 0;">No form: people join with one tap.</p>'}
     <input type="hidden" class="sr-id" value="${escapeCm(r.id || '')}">
     ${r.id ? `<p style="font-size:13px;margin:8px 0 2px;">👟 <b>${stepsFmt(r.steps)}</b> steps · ${r.people} people · 💛 <b>${stepsMoney(r.raised)}</b> pledged</p>
       ${(r.pledgeList || []).map(p => `<div style="display:flex;gap:6px;align-items:center;font-size:13px;padding:3px 0;"><span style="flex:1;">${escapeCm(p.name)}${p.member ? '' : ' <small>(sponsor)</small>'} — ${stepsMoney(p.per1000)}/1,000${p.cap ? ' (max ' + stepsMoney(p.cap) + ')' : ''}</span><button type="button" class="fb-mini sp-del" data-pid="${escapeCm(p.id)}">✕</button></div>`).join('')}
@@ -14977,7 +15006,17 @@ function stepsAdminHtml(){
 }
 function wireStepsAdmin(){
   const save = document.getElementById('srSave'); if(!save) return;
-  const collect = () => [...document.querySelectorAll('[data-stepround]')].map(c => ({ id: c.querySelector('.sr-id').value, title: c.querySelector('.sr-title').value, start: c.querySelector('.sr-start').value, end: c.querySelector('.sr-end').value, charity: c.querySelector('.sr-charity').value, charityUrl: c.querySelector('.sr-url').value, goal: c.querySelector('.sr-goal').value, description: c.querySelector('.sr-desc').value, mode: c.querySelector('.sr-mode').value }));
+  const collect = () => [...document.querySelectorAll('[data-stepround]')].map(c => ({ form: ((state.stepsAdmin || [])[Number(c.dataset.stepround)] || {}).form || null, id: c.querySelector('.sr-id').value, title: c.querySelector('.sr-title').value, start: c.querySelector('.sr-start').value, end: c.querySelector('.sr-end').value, charity: c.querySelector('.sr-charity').value, charityUrl: c.querySelector('.sr-url').value, goal: c.querySelector('.sr-goal').value, description: c.querySelector('.sr-desc').value, mode: c.querySelector('.sr-mode').value }));
+  document.querySelectorAll('.sr-form').forEach(b => b.addEventListener('click', () => {
+    const i = Number(b.closest('[data-stepround]').dataset.stepround), cur = collect();
+    openFormBuilder(cur[i].form, async f => {
+      cur[i].form = f; const msg = document.getElementById('srMsg');
+      try { await leadApi('PUT', '/api/admin/step-rounds', { rounds: cur }); state.stepsAdmin = null; state.stepsData = null; render(); admToastLite(f ? '📝 Sign-up form saved' : 'Sign-up form removed'); }
+      catch(e){ if(msg){ msg.style.color = '#c00'; msg.textContent = e.message; } alert('The form was not saved: ' + e.message); }
+    }, { noPayment:true, backLabel:'← Back (without saving)', hint:'People fill this in when they join the steps challenge. Tap ✓ Done to save.' });
+  }));
+  document.querySelectorAll('.sr-link').forEach(b => b.addEventListener('click', async () => { const u = location.origin + '/#/steps'; try { await navigator.clipboard.writeText(u); b.textContent = 'Copied ✓'; } catch { window.prompt('Copy this link:', u); } }));
+  document.querySelectorAll('.sr-csv').forEach(b => b.addEventListener('click', () => { const r = (state.stepsAdmin || []).find(x => x.id === b.dataset.rid); if(r) stepsAnswersCsv(r); }));
   document.getElementById('srAdd').addEventListener('click', () => {
     const cur = collect(), last = cur.map(r => r.end).filter(Boolean).sort().pop(), st = last ? new Date(new Date(last + 'T12:00:00').getTime() + 86400000) : new Date(), en = new Date(st.getTime() + 13 * 86400000), k = d => d.toISOString().slice(0, 10);
     state.stepsAdmin = cur.map(r => ({ ...r, ...((state.stepsAdmin || []).find(x => x.id === r.id) || {}), ...r })).concat([{ id:'', title:'Round ' + (cur.length + 1), start:k(st), end:k(en), charity:'', charityUrl:'', goal:0 }]); render();

@@ -766,7 +766,7 @@ const stepsEnsure = async (env) => {
     env.DB.prepare("CREATE TABLE IF NOT EXISTS step_participants (round_id TEXT NOT NULL, user_id TEXT NOT NULL, at INTEGER, added INTEGER DEFAULT 0, PRIMARY KEY (round_id, user_id))"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS step_sources (user_id TEXT PRIMARY KEY, source TEXT, at INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS step_diag (user_id TEXT PRIMARY KEY, at INTEGER, ok INTEGER, msg TEXT)"),
-  ]).then(() => env.DB.prepare("ALTER TABLE step_sources ADD COLUMN goal INTEGER").run().catch(() => {})).catch((e) => { _stepsReady = null; throw e; });
+  ]).then(() => env.DB.prepare("ALTER TABLE step_sources ADD COLUMN goal INTEGER").run().catch(() => {})).then(() => env.DB.prepare("ALTER TABLE step_participants ADD COLUMN answers TEXT").run().catch(() => {})).catch((e) => { _stepsReady = null; throw e; });
   await _stepsReady;
   return true;
 };
@@ -819,12 +819,15 @@ const ghSync = async (env, userId) => {
   return stmts.length;
 };
 const readStepRounds = async (env) => { try { const a = JSON.parse((await env.SITE_DATA.get(STEP_ROUNDS_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
+// Only a real (production) Persona key counts. A sandbox key returns simulated results, which must never mark a real person as verified.
+const personaLive = (env) => !!env.PERSONA_API_KEY && !String(env.PERSONA_API_KEY).startsWith("persona_sandbox_");
+const stepSignupForm = (f) => { const c = sanitizeCalForm(f); if (!c || !c.fields.length) return null; delete c.payment; delete c.rsvpBy; delete c.desc; return c; };
 const cleanStepRound = (r) => {
   if (!r || !isValidDateString(r.start) || !isValidDateString(r.end) || r.end < r.start) return null;
   let url = ""; try { const u = new URL(String(r.charityUrl || "").trim()); if (u.protocol === "https:") url = u.href.slice(0, 500); } catch {}
   return { id: /^[a-z0-9-]{3,40}$/.test(String(r.id || "")) ? String(r.id) : crypto.randomUUID().slice(0, 8), title: cleanCalText(r.title, 80) || "Steps round", start: r.start, end: r.end,
     charity: cleanCalText(r.charity, 100), charityUrl: url, goal: Math.max(0, Math.min(100000000, Math.round(Number(r.goal) || 0))),
-    description: String(r.description || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 800), mode: r.mode === "invite" ? "invite" : "open" };
+    description: String(r.description || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 800), mode: r.mode === "invite" ? "invite" : "open", form: stepSignupForm(r.form) };
 };
 // The round happening now; else the next one coming up; else the most recent finished one.
 const currentStepRound = (rounds, today) => rounds.find((r) => r.start <= today && today <= r.end) || rounds.filter((r) => r.start > today).sort((a, b) => a.start.localeCompare(b.start))[0] || rounds.slice().sort((a, b) => b.end.localeCompare(a.end))[0] || null;
@@ -841,7 +844,7 @@ const stepsPublicData = async (env) => {
   if (_stepsPublicMemo.data && Date.now() - _stepsPublicMemo.at < 60000) return _stepsPublicMemo.data;
   const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)), today = new Date().toISOString().slice(0, 10);
   const cur = currentStepRound(rounds, today);
-  const data = { round: cur ? { id: cur.id, title: cur.title, description: cur.description || "", mode: cur.mode || "open", start: cur.start, end: cur.end, charity: cur.charity, charityUrl: cur.charityUrl, goal: cur.goal, status: cur.end < today ? "finished" : cur.start > today ? "upcoming" : "live", ...(await stepRoundTotals(env, cur)) } : null, previous: [] };
+  const data = { round: cur ? { id: cur.id, title: cur.title, description: cur.description || "", mode: cur.mode || "open", start: cur.start, end: cur.end, charity: cur.charity, charityUrl: cur.charityUrl, goal: cur.goal, form: cur.form || null, status: cur.end < today ? "finished" : cur.start > today ? "upcoming" : "live", ...(await stepRoundTotals(env, cur)) } : null, previous: [] };
   for (const r of rounds.filter((x) => cur && x.id !== cur.id && x.end < today).slice(0, 6)) data.previous.push({ title: r.title, start: r.start, end: r.end, charity: r.charity, ...(await stepRoundTotals(env, r)) });
   _stepsPublicMemo = { at: Date.now(), data };
   return data;
@@ -3569,7 +3572,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!me) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
       if (!(await verEnsure(env))) return jsonResponse({ error: "Verification isn't available right now" }, 503, corsHeaders);
       const row = await env.DB.prepare("SELECT status, at, note FROM id_checks WHERE user_id = ?").bind(me.id).first();
-      if (request.method === "GET") return jsonResponse({ verified: !!me.verified, status: me.verified ? "verified" : (row ? row.status : "none"), note: row && row.status === "declined" ? (row.note || "") : "" }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      if (request.method === "GET") return jsonResponse({ available: personaLive(env), verified: !!me.verified, status: me.verified ? "verified" : (row ? row.status : "none"), note: row && row.status === "declined" ? (row.note || "") : "" }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
       if (request.method === "DELETE") { await env.DB.prepare("DELETE FROM id_checks WHERE user_id = ?").bind(me.id).run(); return jsonResponse({ ok: true }, 200, corsHeaders); }
       return jsonResponse({ error: "ID photos are now checked by Persona — use the Verify button" }, 410, corsHeaders);
     }
@@ -3579,7 +3582,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const meId = await memberIdFromRequest();
       const me = meId ? await readUser(env, meId) : null;
       if (!me) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
-      if (!env.PERSONA_API_KEY || !env.PERSONA_TEMPLATE_ID) return jsonResponse({ error: "ID verification isn't switched on yet — the site owner is finishing setting it up." }, 503, corsHeaders);
+      if (!personaLive(env) || !env.PERSONA_TEMPLATE_ID) return jsonResponse({ error: "ID verification isn't switched on yet — the site owner is finishing setting it up." }, 503, corsHeaders);
       if (me.verified) return jsonResponse({ ok: true, status: "verified" }, 200, corsHeaders);
       if (path === "/api/me/persona/start") {
         const u = new URL("https://inquiry.withpersona.com/verify");
@@ -3807,7 +3810,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       { const dg = await env.DB.prepare("SELECT at, ok, msg FROM step_diag WHERE user_id = ?").bind(me.id).first().catch(() => null); out.mine.diag = dg ? { at: dg.at, ok: !!dg.ok, msg: dg.msg } : null; }
       const last = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(me.id).first(); out.mine.lastSync = (last && last.u) || 0;
       if (round) {
-        out.mine.joined = !!(await env.DB.prepare("SELECT 1 AS x FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, me.id).first());
+        const mineRow = await env.DB.prepare("SELECT answers FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, me.id).first();
+        out.mine.joined = !!mineRow; out.mine.formDone = !!(mineRow && mineRow.answers);
         const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC").bind(round.start, round.end, round.id).all()).results || [];
         const idx = rows.findIndex((r) => r.user_id === me.id);
         if (idx >= 0) { out.mine.round = rows[idx].s; out.mine.rank = idx + 1; }
@@ -3827,7 +3831,14 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (request.method === "DELETE") { await env.DB.prepare("DELETE FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).run(); _stepsPublicMemo = { at: 0, data: null }; return jsonResponse({ ok: true }, 200, corsHeaders); }
       if (round.status === "finished") return jsonResponse({ error: "This challenge has finished" }, 400, corsHeaders);
       if (round.mode === "invite" && !(await env.DB.prepare("SELECT 1 AS x FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).first())) return jsonResponse({ error: "This challenge is invite-only — ask an admin to add you" }, 403, corsHeaders);
-      await env.DB.prepare("INSERT OR IGNORE INTO step_participants (round_id, user_id, at, added) VALUES (?, ?, ?, 0)").bind(round.id, meId, Date.now()).run();
+      let answers = null;
+      if (round.form) { // the admin's sign-up form must be filled in (required questions enforced here, not just on screen)
+        let jb = {}; try { jb = await request.json(); } catch {}
+        if (!jb || !jb.answers) return jsonResponse({ error: "Please fill in the sign-up form to join (refresh the page if you don't see it)" }, 400, corsHeaders);
+        const chk = checkCalAnswers(round.form, jb.answers); if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
+        answers = JSON.stringify(chk.answers);
+      }
+      await env.DB.prepare("INSERT INTO step_participants (round_id, user_id, at, added, answers) VALUES (?, ?, ?, 0, ?) ON CONFLICT(round_id, user_id) DO UPDATE SET answers = COALESCE(excluded.answers, step_participants.answers)").bind(round.id, meId, Date.now(), answers).run();
       _stepsPublicMemo = { at: 0, data: null };
       return jsonResponse({ ok: true }, 200, corsHeaders);
     }
@@ -3956,12 +3967,13 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!(await stepsEnsure(env))) return jsonResponse({ error: "No database attached" }, 503, corsHeaders);
       const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)), out = [];
       for (const r of rounds) out.push({ ...r, ...(await stepRoundTotals(env, r)), pledgeList: ((await env.DB.prepare("SELECT id, name, per1000, cap, user_id FROM step_pledges WHERE round_id = ? ORDER BY at").bind(r.id).all()).results || []).map((x) => ({ id: x.id, name: x.name, per1000: x.per1000, cap: x.cap, member: !!x.user_id })),
-        participantList: await (async () => { const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, q.added AS added, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC").bind(r.start, r.end, r.id).all()).results || [], list = []; for (const x of rows) { const u = await readUser(env, x.user_id); const sr = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(x.user_id).first(), lu = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(x.user_id).first(), dg = await env.DB.prepare("SELECT at, ok, msg FROM step_diag WHERE user_id = ?").bind(x.user_id).first().catch(() => null); list.push({ id: x.user_id, name: u ? u.name : "(deleted)", username: u ? u.username : "", steps: x.s, added: !!x.added, source: (sr && sr.source) || "", lastSync: (lu && lu.u) || 0, diag: dg ? { at: dg.at, ok: !!dg.ok, msg: dg.msg } : null }); } return list; })() });
+        participantList: await (async () => { const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, q.added AS added, MAX(q.answers) AS answers, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC").bind(r.start, r.end, r.id).all()).results || [], list = []; for (const x of rows) { const u = await readUser(env, x.user_id); const sr = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(x.user_id).first(), lu = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(x.user_id).first(), dg = await env.DB.prepare("SELECT at, ok, msg FROM step_diag WHERE user_id = ?").bind(x.user_id).first().catch(() => null); list.push({ id: x.user_id, name: u ? u.name : "(deleted)", username: u ? u.username : "", answers: (() => { try { return x.answers ? JSON.parse(x.answers) : null; } catch { return null; } })(), steps: x.s, added: !!x.added, source: (sr && sr.source) || "", lastSync: (lu && lu.u) || 0, diag: dg ? { at: dg.at, ok: !!dg.ok, msg: dg.msg } : null }); } return list; })() });
       return jsonResponse({ rounds: out }, 200, corsHeaders);
     }
     if (path === "/api/admin/step-rounds" && request.method === "PUT") {
       let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const rounds = (Array.isArray(b.rounds) ? b.rounds : []).slice(0, 60).map(cleanStepRound);
+      const before = await readStepRounds(env);
+      const rounds = (Array.isArray(b.rounds) ? b.rounds : []).slice(0, 60).map((r) => cleanStepRound(r && r.form === undefined ? { ...r, form: (before.find((x) => x.id === r.id) || {}).form } : r));
       if (rounds.some((r) => !r)) return jsonResponse({ error: "Every round needs a start date and an end date after it" }, 400, corsHeaders);
       await env.SITE_DATA.put(STEP_ROUNDS_KEY, JSON.stringify(rounds)); _stepsPublicMemo = { at: 0, data: null };
       return jsonResponse({ ok: true, rounds }, 200, corsHeaders);
