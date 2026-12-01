@@ -806,12 +806,12 @@ const ghSync = async (env, userId) => {
   const civ = (d) => ({ date: { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }, time: { hours: 0, minutes: 0, seconds: 0, nanos: 0 } });
   const r = await fetch("https://health.googleapis.com/v4/users/me/dataTypes/steps/dataPoints:dailyRollUp", { method: "POST", headers: { Authorization: "Bearer " + row.access, "Content-Type": "application/json" }, body: JSON.stringify({ range: { start: civ(start), end: civ(end) }, windowSizeDays: 1, pageSize: 20 }) });
   if (!r.ok) { await stepDiag(env, userId, false, "Google Health error " + r.status); const bt = (await r.text().catch(() => "")).slice(0, 400); throw new Error("Couldn't read Google Health steps (" + r.status + ") " + bt.replace(/\s+/g, " ").slice(0, 220)); }
-  const j = await r.json(), stmts = [], now = Date.now();
+  const j = await r.json(), stmts = [], now = Date.now(), allRounds = await readStepRounds(env), torontoDay = bmToronto();
   for (const x of j.rollupDataPoints || []) {
     const c = (x.civilStartTime || {}).date || {}; if (!c.year) continue;
     const day = `${c.year}-${String(c.month).padStart(2, "0")}-${String(c.day).padStart(2, "0")}`;
     const s = x.steps || {}; let steps = NaN; for (const k of Object.keys(s)) { const v = Number(s[k]); if (/count|sum|steps/i.test(k) && Number.isFinite(v)) { steps = Math.round(v); break; } }
-    if (isValidDateString(day) && Number.isFinite(steps) && steps >= 0) stmts.push(env.DB.prepare("INSERT INTO steps_daily (user_id, day, steps, source, updated) VALUES (?, ?, ?, 'googlehealth', ?) ON CONFLICT(user_id, day) DO UPDATE SET steps = excluded.steps, source = excluded.source, updated = excluded.updated").bind(userId, day, Math.min(steps, STEP_MAX_PER_DAY), now));
+    if (isValidDateString(day) && !stepDayFrozen(allRounds, day, torontoDay) && Number.isFinite(steps) && steps >= 0) stmts.push(env.DB.prepare("INSERT INTO steps_daily (user_id, day, steps, source, updated) VALUES (?, ?, ?, 'googlehealth', ?) ON CONFLICT(user_id, day) DO UPDATE SET steps = excluded.steps, source = excluded.source, updated = excluded.updated").bind(userId, day, Math.min(steps, STEP_MAX_PER_DAY), now));
   }
   if (stmts.length) await env.DB.batch(stmts);
   await stepDiag(env, userId, true, stmts.length ? "Synced " + stmts.length + " days from Google Health" : "Google Health had no steps for the last few days");
@@ -821,7 +821,10 @@ const ghSync = async (env, userId) => {
 const readStepRounds = async (env) => { try { const a = JSON.parse((await env.SITE_DATA.get(STEP_ROUNDS_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
 // Only a real (production) Persona key counts. A sandbox key returns simulated results, which must never mark a real person as verified.
 const personaLive = (env) => !!env.PERSONA_API_KEY && !String(env.PERSONA_API_KEY).startsWith("persona_sandbox_");
-const stepSignupForm = (f) => { const c = sanitizeCalForm(f); if (!c) return null; delete c.rsvpBy; delete c.desc; return c; };
+const stepSignupForm = (f) => { const c = sanitizeCalForm(f); if (!c) return null; delete c.rsvpBy; delete c.desc; if (c.payment) { delete c.payment.link; if (!c.payment.amount && !c.payment.note && !c.payment.addons) delete c.payment; } return c.fields.length || c.payment ? c : null; }; // steps fees are e-Transfer or Stripe only — never an outside payment link
+// A challenge gets one extra day for phones to send their last steps; after that its days are frozen so announced results can't change.
+const stepNextDay = (d) => new Date(Date.parse(d + "T12:00:00Z") + 86400000).toISOString().slice(0, 10);
+const stepDayFrozen = (rounds, day, today) => { const hit = rounds.filter((r) => r.start <= day && day <= r.end); return hit.length > 0 && hit.every((r) => today > stepNextDay(r.end)); };
 const stepPayRead = (t) => { try { return t ? JSON.parse(t) : null; } catch { return null; } };
 const cleanStepRound = (r) => {
   if (!r || !isValidDateString(r.start) || !isValidDateString(r.end) || r.end < r.start) return null;
@@ -848,9 +851,10 @@ const stepRoundBoard = async (env, round) => { // public standings: first name +
 let _stepsPublicMemo = { at: 0, data: null };
 const stepsPublicData = async (env) => {
   if (_stepsPublicMemo.data && Date.now() - _stepsPublicMemo.at < 60000) return _stepsPublicMemo.data;
-  const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)), today = new Date().toISOString().slice(0, 10);
+  const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)), today = bmToronto(); // challenge days are Toronto days (UTC would close a challenge the evening before)
+ 
   const cur = currentStepRound(rounds, today);
-  const data = { round: cur ? { id: cur.id, title: cur.title, description: cur.description || "", mode: cur.mode || "open", start: cur.start, end: cur.end, charity: cur.charity, charityUrl: cur.charityUrl, goal: cur.goal, form: cur.form || null, cardPay: stripeOn(env), board: await stepRoundBoard(env, cur), status: cur.end < today ? "finished" : cur.start > today ? "upcoming" : "live", ...(await stepRoundTotals(env, cur)) } : null, previous: [] };
+  const data = { round: cur ? { id: cur.id, title: cur.title, description: cur.description || "", mode: cur.mode || "open", start: cur.start, end: cur.end, charity: cur.charity, charityUrl: cur.charityUrl, goal: cur.goal, form: cur.form || null, cardPay: stripeOn(env), board: await stepRoundBoard(env, cur), status: cur.end < today ? "finished" : cur.start > today ? "upcoming" : "live", finalizing: cur.end < today && today <= stepNextDay(cur.end), ...(await stepRoundTotals(env, cur)) } : null, previous: [] };
   for (const r of rounds.filter((x) => cur && x.id !== cur.id && x.end < today).slice(0, 6)) data.previous.push({ title: r.title, start: r.start, end: r.end, charity: r.charity, ...(await stepRoundTotals(env, r)) });
   _stepsPublicMemo = { at: Date.now(), data };
   return data;
@@ -3804,13 +3808,14 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (!chosen) return jsonResponse({ ok: false, needsSource: true }, 200, corsHeaders);
         const sentSrc = Array.isArray(body.samples) && body.samples[0] && body.samples[0].source === "google" ? "google" : "apple";
         if (chosen !== sentSrc) return jsonResponse({ ok: true, skipped: chosen }, 200, corsHeaders); // their steps come from Fitbit — the phone's own health data is ignored
-        const stmts = [], now = Date.now();
+        const stmts = [], now = Date.now(), allRounds = await readStepRounds(env); let frozen = 0;
         for (const x of (Array.isArray(body.samples) ? body.samples : []).slice(0, 16)) {
           const steps = Math.round(Number(x && x.steps)), day = String((x && x.day) || ""), src = x && x.source === "apple" ? "apple" : x && x.source === "google" ? "google" : "";
           if (!isValidDateString(day) || day < minDay || day > maxDay || !src || !Number.isFinite(steps) || steps < 0) continue;
+          if (stepDayFrozen(allRounds, day, todayUtc)) { frozen++; continue; }
           stmts.push(env.DB.prepare("INSERT INTO steps_daily (user_id, day, steps, source, updated) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id, day) DO UPDATE SET steps = excluded.steps, source = excluded.source, updated = excluded.updated").bind(me.id, day, Math.min(steps, STEP_MAX_PER_DAY), src, now));
         }
-        if (!stmts.length) return jsonResponse({ error: "No valid step data" }, 400, corsHeaders);
+        if (!stmts.length) return frozen ? jsonResponse({ ok: true, saved: 0 }, 200, corsHeaders) : jsonResponse({ error: "No valid step data" }, 400, corsHeaders);
         await env.DB.batch(stmts); _stepsPublicMemo = { at: 0, data: null };
         await stepDiag(env, me.id, true, "Synced " + stmts.length + " days from " + (body.samples[0] && body.samples[0].source === "google" ? "Health Connect" : "Apple Health"));
         return jsonResponse({ ok: true, saved: stmts.length }, 200, corsHeaders);

@@ -3517,6 +3517,31 @@ function stepsPageHtml(){
   if(!adm) return tabs + stepsPublicPageHtml();
   return `${tabs}<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title">👟 STEPS CHALLENGE · ADMIN</h3><div style="max-width:720px;margin:0 auto;">${stepsAdminHtml()}</div>`;
 }
+const stepsAgo = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + (m === 1 ? ' minute ago' : ' minutes ago') : m < 1440 ? Math.floor(m / 60) + (m < 120 ? ' hour ago' : ' hours ago') : Math.floor(m / 1440) + (m < 2880 ? ' day ago' : ' days ago'); };
+// One answer to "are this person's steps arriving?" — ok = numbers came in during the last 24 hours and nothing has failed since.
+function stepsHealthOf(x){
+  const src = x.source || '', last = x.lastSync || 0, d = x.diag, failed = !!(d && !d.ok && d.at > last), msg = failed ? d.msg : '';
+  if(src && last && !failed && Date.now() - last < 86400000) return { ok:true, label:'✅ Synced ' + stepsAgo(last), fix:'' };
+  let fix;
+  if(!src) fix = 'Pick where your steps come from (Apple Health on an iPhone).';
+  else if(/update the 4DS app/i.test(msg)) fix = 'Update the 4DS app on your phone, then open it and tap Sync now.';
+  else if(src === 'googlehealth') fix = 'Tap Connect Google Health. Google is in test mode, so it only works for people the organizer added as testers, and it may ask you to reconnect every week.';
+  else if(src === 'apple') fix = 'In the 4DS app, tap Sync now. If nothing arrives: iPhone Settings → Health → Data Access & Devices → 4DS → turn on Steps.';
+  else fix = 'Open Health Connect → App permissions → 4DS → allow Steps, then tap Sync now in the 4DS app.';
+  return { ok:false, label: !src ? '⚠️ Not connected yet' : last && !failed ? '⚠️ Last synced ' + stepsAgo(last) : '⚠️ Not syncing', fix: !failed && last && src !== 'googlehealth' ? 'Open the 4DS app and tap Sync now.' : fix };
+}
+function stepsConnectCard(r, m, native){
+  if(r.status === 'finished' && !r.finalizing) return '';
+  const hs = stepsHealthOf(m), src = m.source || '', goog = src === 'googlehealth';
+  const row = (n, done, title, sub) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;"><span style="flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;background:${done ? '#2a7a4a' : '#f2d8d7'};color:${done ? '#fff' : '#76220b'};">${done ? '✓' : n}</span><span style="flex:1;min-width:0;"><b style="font-size:14px;">${title}</b>${sub && !done ? `<small style="display:block;color:#776867;line-height:1.45;">${sub}</small>` : ''}</span></div>`;
+  const badge = `<div role="status" style="padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.45;background:${hs.ok ? '#e6f4ea' : '#fdecea'};color:${hs.ok ? '#1f5c37' : '#76220b'};"><b>${escapeCm(hs.label)}</b>${hs.fix ? `<div style="margin-top:2px;">${escapeCm(hs.fix)}</div>` : ''}</div>`;
+  if(hs.ok) return `<div style="margin:0 0 12px;">${badge}</div>`;
+  return `<div style="margin:0 0 12px;text-align:left;border:2px solid #f2d8d7;border-radius:16px;padding:10px 12px;"><p style="margin:0 0 2px;font-weight:800;">🔗 Connect my steps</p>
+    ${row(1, native || goog || !!m.lastSync, 'Open the 4DS app on your phone', 'Steps can’t come through a web browser. If you don’t have the app, ask the organizer.')}
+    ${row(2, !!src, 'Choose Apple Health (or your step app)', 'Use the buttons below.')}
+    ${row(3, false, 'Allow “Steps”, then tap Sync now', '')}
+    <div style="margin-top:6px;">${badge}</div></div>`;
+}
 function stepsCountdownText(r){
   const now = Date.now(), start = new Date(r.start + 'T00:00:00').getTime(), end = new Date(r.end + 'T23:59:59').getTime(), to = now < start ? start : end;
   if(now > end) return '';
@@ -3527,7 +3552,7 @@ function stepsPodiumHtml(r){
   const top = (r.board || []).filter(x => x.steps > 0).slice(0, 3);
   const spot = (i, medal, h) => { const x = top[i]; return `<div style="flex:1;min-width:0;text-align:center;"><div style="font-size:34px;line-height:1.2;">${x ? medal : '❓'}</div><div style="font-weight:800;font-size:13px;overflow-wrap:anywhere;">${x ? escapeCm(x.name) : '&nbsp;'}</div><div style="font-size:12px;color:#776867;">${x ? stepsFmt(x.steps) + ' steps' : '&nbsp;'}</div><div style="height:${h}px;border-radius:10px 10px 0 0;background:#f2d8d7;margin-top:6px;font-weight:800;display:flex;align-items:center;justify-content:center;color:#76220b;">${i + 1}</div></div>`; };
   const cd = stepsCountdownText(r);
-  return `<div class="panel-card" style="max-width:560px;margin:0 auto 12px;padding:14px;text-align:center;"><p style="margin:0 0 8px;font-weight:800;">${r.status === 'finished' ? '🏁 Final podium' : '🏆 Podium'}</p><div style="display:flex;gap:8px;align-items:flex-end;">${spot(1, '🥈', 46)}${spot(0, '🥇', 64)}${spot(2, '🥉', 34)}</div>${cd ? `<div id="stepsCd" style="margin-top:12px;">${cd}</div>` : ''}</div>`;
+  return `<div class="panel-card" style="max-width:560px;margin:0 auto 12px;padding:14px;text-align:center;"><p style="margin:0 0 8px;font-weight:800;">${r.finalizing ? '⏳ Podium (not final yet)' : r.status === 'finished' ? '🏁 Final podium' : '🏆 Podium'}</p><div style="display:flex;gap:8px;align-items:flex-end;">${spot(1, '🥈', 46)}${spot(0, '🥇', 64)}${spot(2, '🥉', 34)}</div>${cd ? `<div id="stepsCd" style="margin-top:12px;">${cd}</div>` : ''}</div>`;
 }
 function stepsBoardHtml(r){
   const lb = r.board || [];
@@ -3561,8 +3586,9 @@ function stepsPublicPageHtml(){
   const r = d.round, sess = getCmSession(), fmtD = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' });
   if(!r) return `${head}<div class="panel-card" style="${wrap}padding:16px;text-align:center;"><p style="margin:0;">The next challenge is coming soon 💛</p></div>`;
   const pct = r.goal ? Math.min(100, Math.round(r.steps / r.goal * 100)) : 0;
-  const status = r.status === 'live' ? '🟢 Live now' : r.status === 'upcoming' ? '⏳ Starts ' + fmtD(r.start) : '🏁 Finished';
-  let html = `${head}${stepsPodiumHtml(r)}<div class="panel-card" style="${wrap}padding:16px;text-align:center;"><p style="margin:0 0 2px;font-weight:800;font-size:18px;">${escapeCm(r.title)}</p>
+  const status = r.status === 'live' ? '🟢 Live now' : r.status === 'upcoming' ? '⏳ Starts ' + fmtD(r.start) : r.finalizing ? '⏳ Final syncing' : '🏁 Finished';
+  const finalNote = r.finalizing ? `<div class="panel-card" style="${wrap}padding:12px 14px;margin-bottom:12px;text-align:center;background:#fff7e0;"><b>⏳ Final syncing day</b><br><small>Open the 4DS app today so your last steps count. Results are final after tonight (Toronto time).</small></div>` : '';
+  let html = `${head}${finalNote}${stepsPodiumHtml(r)}<div class="panel-card" style="${wrap}padding:16px;text-align:center;"><p style="margin:0 0 2px;font-weight:800;font-size:18px;">${escapeCm(r.title)}</p>
     <p class="ideas-hint" style="margin:0 0 6px;">${escapeCm(fmtD(r.start))} → ${escapeCm(fmtD(r.end))} · ${status}${r.status === 'live' ? ' · ' + stepsDaysLeft(r.end) : ''}</p>
     ${r.description ? `<p style="margin:0 0 10px;font-size:14px;line-height:1.5;white-space:pre-wrap;">${escapeCm(r.description)}</p>` : ''}
     <div style="font-size:34px;font-weight:800;line-height:1.1;">${stepsFmt(r.steps)}</div><div style="color:#776867;font-size:13px;margin-bottom:8px;">steps by ${stepsFmt(r.people)} ${r.people === 1 ? 'person' : 'people'}${r.participants ? ' · ' + stepsFmt(r.participants) + ' taking part' : ''}</div>
@@ -3585,7 +3611,7 @@ function stepsPublicPageHtml(){
     <p class="ideas-hint" style="margin:8px 0 0;text-align:left;">Pick ONE — only that source counts, so steps are never doubled or mixed. <strong>Apple Health</strong> = what your iPhone / Apple Watch records. <strong>Google Health</strong> = Fitbit, Pixel Watch or your Google account (works on an iPhone too).</p>
     ${src === 'googlehealth' ? `<button type="button" id="stepsFitbit" class="adm-need-refresh" style="border:none;background:none;text-decoration:underline;cursor:pointer;padding:6px 0;">${m.ghConnected ? 'Reconnect Google Health' : 'Connect Google Health'}</button>` : ''}
     ${native && ((src === 'apple' && !/ios/i.test(plat)) || (src === 'google' && /ios/i.test(plat))) ? `<p class="ideas-hint" style="margin:6px 0 0;color:#a8505f;">⚠️ ${src === 'apple' ? 'Apple Health only exists on an iPhone' : 'Health Connect only exists on an Android phone'} — pick the one that matches this phone.</p>` : ''}`;
-  html += `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;"><p style="margin:0 0 8px;font-weight:800;">Your steps</p>${joinBox}${stepsPayBoxHtml(r, m)}
+  html += `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;"><p style="margin:0 0 8px;font-weight:800;">Your steps</p>${joinBox}${stepsPayBoxHtml(r, m)}${m.joined ? stepsConnectCard(r, m, native) : ''}
     <div style="display:flex;gap:8px;align-items:flex-end;text-align:center;">
       <div style="flex:1;"><div style="font-size:18px;font-weight:800;">${wkTotal === null ? '…' : stepsFmt(wkTotal)}</div><small style="color:#776867;">past 7 days</small></div>
       <div style="flex:1.4;"><div style="font-size:40px;font-weight:800;line-height:1;letter-spacing:-.02em;color:var(--brand-brown,#76220b);">${stepsFmt(m.today)}</div><small style="color:#776867;">today</small>
@@ -3594,7 +3620,7 @@ function stepsPublicPageHtml(){
     </div>
     <p style="margin:10px 0 0;text-align:center;font-size:13px;color:#373d3b;">This round: <strong>${stepsFmt(m.round)}</strong> steps${m.rank ? ' · rank <strong>#' + m.rank + '</strong>' : ''}</p>
     <p style="margin:6px 0 0;text-align:center;font-size:12px;color:#776867;">${srcLabel ? srcLabel + ' · ' : ''}${synced ? 'Last synced ' + escapeCm(synced) : 'Not synced yet'}${src ? ` · <button type="button" id="stepsSyncBtn" style="border:none;background:none;text-decoration:underline;cursor:pointer;color:#76220b;font-weight:700;">🔄 Sync now</button>` : ''}</p>
-    ${m.diag && !m.diag.ok ? `<div style="margin:8px 0 0;padding:10px 12px;border-radius:14px;background:#fdecea;color:#76220b;font-size:13px;line-height:1.45;">⚠️ ${escapeCm(m.diag.msg)}${src === 'apple' && native ? '<br><small>' + escapeCm(STEPS_APPLE_HELP) + '</small>' : ''}</div>` : ''}
+    ${!m.joined && m.diag && !m.diag.ok ? `<div style="margin:8px 0 0;padding:10px 12px;border-radius:14px;background:#fdecea;color:#76220b;font-size:13px;line-height:1.45;">⚠️ ${escapeCm(m.diag.msg)}${src === 'apple' && native ? '<br><small>' + escapeCm(STEPS_APPLE_HELP) + '</small>' : ''}</div>` : ''}
     ${src === 'googlehealth' && m.ghConnected === false ? '<button type="button" class="club-guide-btn" id="stepsReconnect" style="width:100%;min-height:46px;margin-top:8px;background:var(--brand-rose);color:#fff;">🟢 Connect Google Health</button>' : ''}
     <div id="stepsHistMine" style="margin-top:14px;">${stepsHistBlockHtml()}</div>
     ${src ? `<details class="steps-settings" style="margin-top:14px;border-top:1px solid rgba(0,0,0,.08);padding-top:10px;"${state.stepsSettingsOpen ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;">⚙️ Challenge settings</summary>
@@ -8170,11 +8196,11 @@ function openFormBuilder(initial, onDone, opts){
       ${opts && opts.showRsvpBy ? `<div class="fb-card"><strong style="font-size:14px;">⏳ Last day to RSVP (optional)</strong><p class="ideas-hint" style="text-align:left;margin:2px 0 6px;">After this day the form closes — nobody new can sign up. It's the same date as the event's “last day to RSVP”.</p><input type="date" id="fbRsvpBy" value="${escapeCm(form.rsvpBy || '')}"></div>` : ''}
       ${cards || '<p class="av-msg" style="text-align:center;">No questions yet — add one below.</p>'}
       <div class="fb-card"><strong style="font-size:14px;">➕ Add a question</strong><div class="fb-row">${FB_TYPES.map(([k, l]) => `<button type="button" class="fb-mini fb-add" data-t="${k}">${l}</button>`).join('')}</div></div>
-      <div class="fb-card" ${opts && opts.noPayment ? 'hidden' : ''}><strong style="font-size:14px;">💳 Payment</strong><p class="ideas-hint" style="text-align:left;margin:2px 0 8px;">Set an amount and people pay as part of signing up: they tap Submit and the card form (Apple Pay / Google Pay) opens right away. Add an e-transfer or payment link below as another way to pay.</p>
+      <div class="fb-card" ${opts && opts.noPayment ? 'hidden' : ''}><strong style="font-size:14px;">💳 Payment</strong><p class="ideas-hint" style="text-align:left;margin:2px 0 8px;">${opts && opts.noPayLink ? 'People choose <b>e-Transfer</b> or <b>Card · Apple Pay · Google Pay</b> (through your Stripe). Add the amount and where to send the e-Transfer.' : 'Set an amount and people pay as part of signing up: they tap Submit and the card form (Apple Pay / Google Pay) opens right away. Add an e-transfer or payment link below as another way to pay.'}</p>
         <select id="fbPayMode" aria-label="Is payment required?" style="margin-bottom:8px;"><option value="optional" ${(form.payment || {}).required ? '' : 'selected'}>Optional — they can sign up first and pay later</option><option value="required" ${(form.payment || {}).required ? 'selected' : ''}>Required — they must tick “I’ve sent my payment” to submit</option></select>
         <input type="text" id="fbPayAmt" maxlength="30" placeholder="Amount (e.g. $15)" value="${escapeCm((form.payment || {}).amount || '')}">
-        <input type="text" id="fbPayLink" maxlength="500" placeholder="Payment link (https://…) — Square, PayPal, Stripe…" value="${escapeCm((form.payment || {}).link || '')}" style="margin-top:8px;" inputmode="url" autocapitalize="none">
-        <textarea id="fbPayNote" rows="3" maxlength="1000" placeholder="Instructions (e.g. Or e-Transfer to pay@example.com with your name in the message)" style="margin-top:8px;">${escapeCm((form.payment || {}).note || '')}</textarea>
+        <input type="text" id="fbPayLink" ${opts && opts.noPayLink ? 'hidden' : ''} maxlength="500" placeholder="Payment link (https://…) — Square, PayPal, Stripe…" value="${escapeCm(opts && opts.noPayLink ? '' : (form.payment || {}).link || '')}" style="margin-top:8px;" inputmode="url" autocapitalize="none">
+        <textarea id="fbPayNote" rows="3" maxlength="1000" placeholder="${opts && opts.noPayLink ? 'e-Transfer instructions (e.g. Send to pay@example.com with your name in the message)' : 'Instructions (e.g. Or e-Transfer to pay@example.com with your name in the message)'}" style="margin-top:8px;">${escapeCm((form.payment || {}).note || '')}</textarea>
         <div style="margin-top:12px;"><strong style="font-size:13px;">➕ Add-ons (optional extras people can tick)</strong>
           <p class="ideas-hint" style="text-align:left;margin:2px 0 6px;">e.g. “T-shirt” +$10. The total = the amount above + the add-ons they tick.</p>
           ${((form.payment || {}).addons || []).map((a, i) => `<div class="fb-row" style="margin-top:6px;flex-wrap:nowrap;"><input type="text" class="fb-ao-label" data-i="${i}" maxlength="60" placeholder="Add-on name" value="${escapeCm(a.label)}" style="flex:1;min-width:0;"><input type="number" class="fb-ao-price" data-i="${i}" min="0" step="0.01" placeholder="Price" value="${escapeCm(a.price === undefined || a.price === '' ? '' : a.price)}" style="width:92px;flex:0 0 92px;"><button type="button" class="fb-mini fb-ao-del" data-i="${i}" aria-label="Remove add-on" style="background:#fdecea;">🗑</button></div>`).join('')}
@@ -8233,6 +8259,7 @@ function openFormBuilder(initial, onDone, opts){
   const validate = () => { // true when every question is complete (otherwise shows what's missing)
     const bad = form.fields.findIndex(f => !String(f.label || '').trim() || ((f.type === 'choice' || f.type === 'multi') && (f.options || []).length < 2));
     if(form.payment && form.payment.addons){ form.payment.addons = form.payment.addons.filter(a => String(a.label || '').trim() && Number.isFinite(Number(a.price)) && a.price !== '').map(a => ({ id: a.id, label: a.label.trim(), price: Number(a.price) })); if(!form.payment.addons.length) delete form.payment.addons; }
+    if(opts && opts.noPayLink && form.payment){ delete form.payment.link; if(!(parseFloat(String(form.payment.amount || '').replace(/[^0-9.]/g, '')) >= 0.5) || !String(form.payment.note || '').trim()){ msg = 'To charge a fee, add the amount (at least $0.50) and your e-Transfer instructions. To make it free, clear the payment boxes and add-ons.'; paint(); alert(msg); return false; } }
     if(form.payment && form.payment.link && !/^https:\/\//i.test(form.payment.link)){ msg = 'The payment link must start with https://'; paint(); return false; }
     if(bad >= 0){ msg = `Question ${bad + 1} needs a label${['choice', 'multi'].includes(form.fields[bad].type) ? ' and at least 2 options' : ''}.`; paint(); return false; }
     return true;
@@ -15039,6 +15066,14 @@ function stepsAnswersCsv(r){
   const blob = new Blob([rows.map(row => row.map(esc).join(',')).join('\n')], { type:'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (r.title || 'steps').replace(/[^\w-]+/g, '_') + '-signups.csv'; a.click();
 }
+function stepsHelpHtml(r){
+  const all = r.participantList || [], today = new Date().toLocaleDateString('en-CA', { timeZone:'America/Toronto' }), day2 = new Date(new Date(r.end + 'T12:00:00Z').getTime() + 86400000).toISOString().slice(0, 10);
+  if(!all.length) return '';
+  const note = today > r.end && today <= day2 ? '<div style="margin-top:10px;padding:8px 10px;border-radius:12px;background:#fff7e0;font-size:13px;"><b>⏳ Final syncing day.</b> Announce the winners tomorrow.</div>' : '';
+  if(today > day2) return '';
+  const bad = all.map(x => ({ x, h: stepsHealthOf(x) })).filter(o => !o.h.ok);
+  return note + (bad.length ? `<div style="margin-top:10px;padding:10px;border-radius:12px;background:#fdecea;font-size:13px;"><b>🆘 Needs help syncing (${bad.length} of ${all.length})</b>${bad.map(o => `<div style="border-top:1px solid rgba(0,0,0,.1);padding:5px 0;margin-top:5px;"><b>${escapeCm(o.x.name)}</b> · ${escapeCm(o.h.label)}<div style="color:#776867;">Tell them: ${escapeCm(o.h.fix)}</div></div>`).join('')}</div>` : `<p style="margin:10px 0 0;font-size:13px;font-weight:700;color:#2a7a4a;">✅ All ${all.length} synced in the last 24 hours</p>`);
+}
 function stepsAdminHtml(){
   if(!state.stepsAdmin){ if(!state.stepsAdminLoading) loadStepsAdmin(); return '<p class="av-msg">Loading…</p>'; }
   const inp = 'padding:8px;border-radius:8px;border:2px solid var(--brand-brown);font-size:14px;box-sizing:border-box;';
@@ -15052,6 +15087,7 @@ function stepsAdminHtml(){
     <input type="hidden" class="sr-id" value="${escapeCm(r.id || '')}">
     ${r.id ? `<p style="font-size:13px;margin:8px 0 2px;">👟 <b>${stepsFmt(r.steps)}</b> steps · ${r.people} people · 💛 <b>${stepsMoney(r.raised)}</b> pledged</p>
       ${(r.pledgeList || []).map(p => `<div style="display:flex;gap:6px;align-items:center;font-size:13px;padding:3px 0;"><span style="flex:1;">${escapeCm(p.name)}${p.member ? '' : ' <small>(sponsor)</small>'} — ${stepsMoney(p.per1000)}/1,000${p.cap ? ' (max ' + stepsMoney(p.cap) + ')' : ''}</span><button type="button" class="fb-mini sp-del" data-pid="${escapeCm(p.id)}">✕</button></div>`).join('')}
+      ${stepsHelpHtml(r)}
       <p style="margin:12px 0 4px;font-weight:700;font-size:13px;">👥 Participants (${(r.participantList || []).length})</p>
       <div style="max-height:180px;overflow:auto;">${(r.participantList || []).map(x => `<div style="display:flex;gap:6px;align-items:center;font-size:13px;padding:3px 0;"><span style="flex:1;"><button type="button" class="adm-profile-link" data-user-id="${escapeCm(x.id)}" style="border:none;background:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit;">${escapeCm(x.name)}</button> <small style="color:#776867;">@${escapeCm(x.username)} · ${stepsFmt(x.steps)} steps${x.added ? ' · added by admin' : ''} · ${x.source === 'googlehealth' ? '🟢 Google' : x.source === 'apple' ? '🍎 Apple' : x.source === 'google' ? '🤖 Health Connect' : 'no source'} · ${x.lastSync ? 'synced ' + new Date(x.lastSync).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : 'never synced'}</small>${x.diag && !x.diag.ok ? `<br><small style="color:#a8505f;">⚠️ ${escapeCm(x.diag.msg)}</small>` : ''}</span><button type="button" class="fb-mini spp-del" data-rid="${escapeCm(r.id)}" data-uid="${escapeCm(x.id)}">✕</button></div>`).join('') || '<small style="color:#776867;">Nobody yet.</small>'}</div>
       <input class="spp-search" data-rid="${escapeCm(r.id)}" type="search" placeholder="🔍 Search a member to add…" autocomplete="off" style="${inp}width:100%;margin-top:6px;"><div class="spp-results"></div>
@@ -15071,7 +15107,7 @@ function wireStepsAdmin(){
       cur[i].form = f; const msg = document.getElementById('srMsg');
       try { await leadApi('PUT', '/api/admin/step-rounds', { rounds: cur }); state.stepsAdmin = null; state.stepsData = null; render(); admToastLite(f ? '📝 Sign-up form saved' : 'Sign-up form removed'); }
       catch(e){ if(msg){ msg.style.color = '#c00'; msg.textContent = e.message; } alert('The form was not saved: ' + e.message); }
-    }, { backLabel:'← Back (without saving)', hint:'People log in or sign up, then fill this in to join the steps challenge. To charge a fee, use the 💳 Payment box. Tap ✓ Done to save.' });
+    }, { noPayLink: true, backLabel:'← Back (without saving)', hint:'People log in or sign up, then fill this in to join the steps challenge. To charge a fee, use the 💳 Payment box. Tap ✓ Done to save.' });
   }));
   document.querySelectorAll('.sr-link').forEach(b => b.addEventListener('click', async () => { const u = location.origin + '/#/steps'; try { await navigator.clipboard.writeText(u); b.textContent = 'Copied ✓'; } catch { window.prompt('Copy this link:', u); } }));
   document.querySelectorAll('.sr-paid').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await leadApi('POST', '/api/admin/step-participants/paid', { roundId: b.dataset.rid, userId: b.dataset.uid, paid: b.dataset.paid === '1' }); state.stepsAdmin = null; render(); } catch(e){ b.disabled = false; alert(e.message); } }));
