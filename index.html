@@ -3562,7 +3562,7 @@ const stepsPotHtml = (p, forLeader) => !p ? '' : `<div style="margin:10px 0;padd
 function stepsLeaderPageHtml(){
   const head = '<button type="button" class="back-btn" onclick="goBackFromSub(\'steps\')">← Back</button><h3 class="clubs-popular-title">👑 STEPS LEADER</h3>';
   const box = t => `${head}<div class="panel-card" style="max-width:560px;margin:0 auto;padding:16px;text-align:center;">${t}</div>`;
-  if(!getCmSession()) return box('<p style="margin:0 0 10px;">🔒 This page is private. Log in with the account the organizer picked, then open this link again.</p><button type="button" class="club-guide-btn" id="stepsLogin" style="min-height:44px;width:100%;">Log in</button>');
+  if(!getCmSession()) return box('<p style="margin:0 0 10px;">🔒 This page is private. Log in with the account the organizer picked and you’ll come straight back here.</p><button type="button" class="club-guide-btn" id="stepsLogin" style="min-height:44px;width:100%;">Log in</button>');
   const d = state.stepsData; if(!d){ stepsLoad(); return box('<p class="av-msg">Loading…</p>'); }
   if(!d.leader) return box('<p style="margin:0;">🔒 Your account isn’t a Steps leader, so there’s nothing to see here.</p>');
   return head + stepsLeaderHtml();
@@ -6304,6 +6304,7 @@ function setCmSession(session){
   const prev = getCmSession();
   if(!prev || (session && prev.id !== session.id)) resetUserScopedState(); // a different person signed in on this browser
   localStorage.setItem(cmSessionKey(), JSON.stringify(session));
+  if(session && (!prev || prev.id !== session.id)) returnAfterLogin();
   setTimeout(availNagCheck, 1500); // new availability period not filled in yet? ask once per sign-in
   setTimeout(nativePushInit, 2500);
   rememberLastLogin(session); // per-device only: lets the login page offer "Log in as <this device's last user>"
@@ -11664,7 +11665,7 @@ async function cmGeneralLogin(){
       state.clubsStaffLogin = false;
       if(main){ state.cmAdminLoggedIn = true; if(state.cmAdminOpenPending){ state.cmAdminOpenPending = false; await cmAdminLoadAllMembers(); } }
       else { const sr = await (await fetch('/api/admin/session', { credentials:'include' })).json(); state.cmLead = sr.lead || null; state.cmAdminOpen = false; }
-      state.clubsLoginPickerOpen = false; goToTab('admin');
+      state.clubsLoginPickerOpen = false; goToTab('admin'); if(main) returnAfterLogin();
     } catch(err){ if(errEl) errEl.textContent = err.message; }
     return;
   }
@@ -15982,6 +15983,7 @@ function goBackOnePage(){
 }
 
 function goToTab(tabName){
+  if(['clubs','fallsignup','profile'].includes(tabName) && !getCmSession() && state.cmAdminLoggedIn !== true) rememberReturn(); // leaving a shared link to go and sign in
   if(tabName === 'supportgroups'){ state.resourceFilter = 'mentalhealth'; state.resourcePage = 1; tabName = 'resources'; }
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
   if(state.tab !== tabName && !goToTab._noPush){ (state.tabHistory = state.tabHistory || []).push(state.tab); if(state.tabHistory.length > 20) state.tabHistory.shift(); } // so 'Back' knows where you came from
@@ -16201,6 +16203,14 @@ updateTypeMultiUI();
 document.getElementById('detailCloseBtn').addEventListener('click', closeDetail);
 
 // Power-button account menu (top right): Log in / Sign up, or Log out.
+/* 🔁 Someone who opens a shared link (steps sign-up, leader page, a form, a club) and has to log in or sign up comes straight back to it afterwards. */
+const RETURN_KEY = 'returnAfterLogin';
+function rememberReturn(){ const h = location.hash || ''; if(!/^#\/(steps|form|event)(\/|$)/.test(h) && !/^#\/clubs\/(?!join$|quicklogin$|calendar$|vote$|availability$)[^/]+/.test(h)) return; try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ h, at: Date.now() })); } catch {} }
+function returnAfterLogin(){
+  let v = null; try { v = JSON.parse(sessionStorage.getItem(RETURN_KEY) || 'null'); sessionStorage.removeItem(RETURN_KEY); } catch {}
+  if(!v || !v.h || Date.now() - v.at > 20 * 60000) return;
+  setTimeout(() => { if(location.hash !== v.h) location.hash = v.h; else { state.stepsData = null; state.stepsLeader = null; render(); } window.scrollTo(0, 0); }, 500); // after the sign-in screen has finished its own navigation
+}
 function goLogin(staff){
   state.clubsStaffLogin = !!staff;
   state.clubsLoginPickerOpen = true; state.clubsMyClubsPickerOpen = false;
