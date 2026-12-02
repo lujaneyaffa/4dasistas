@@ -1368,13 +1368,18 @@ small{ font-size:12px; }
 .search-recent{ display:block; width:100%; text-align:left; padding:10px 12px; border:none; background:none; font:inherit; cursor:pointer; border-radius:10px; }
 </style>
 <style id="bmTlCss">
-.bmTL{margin:14px 0;padding:18px 14px 8px;border-radius:24px;color:#fff;text-align:left;background:radial-gradient(120% 80% at 15% 0%,#a8505f 0%,#5a1d2c 55%,#2c0d18 100%);box-shadow:0 0 0 1px rgba(255,190,205,.35),0 10px 34px rgba(206,132,145,.55);overflow:hidden}
-.bmTL-h{text-align:center;margin-bottom:12px}.bmTL-h span{display:block;font-size:11px;font-weight:800;letter-spacing:.32em;color:#ffd1da;text-shadow:0 0 12px #ff9fb3}.bmTL-h b{display:block;font-size:19px;margin-top:3px;overflow-wrap:anywhere}
-.bmTL ol{list-style:none;margin:0;padding:0;position:relative}.bmTL ol:before{content:'';position:absolute;left:21px;top:14px;bottom:52px;width:3px;border-radius:3px;background:linear-gradient(180deg,#ffd1da,#ff8fab 55%,#f4c542);box-shadow:0 0 12px #ff8fab,0 0 26px rgba(255,143,171,.7)}
-.bmTL li{display:flex;gap:12px;align-items:flex-start;position:relative;padding:0 0 12px}.bmTL li i{flex:none;position:relative;z-index:1;width:45px;height:45px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px;background:#4a1625;border:2px solid #ffb3c4;box-shadow:0 0 12px rgba(255,143,171,.65)}
-.bmTL-c{flex:1;min-width:0;padding:9px 13px;border-radius:16px;background:rgba(255,255,255,.09);border:1px solid rgba(255,209,218,.22)}.bmTL-c small{display:block;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#ffc4d1}.bmTL-c strong{display:block;font-size:16px;line-height:1.3;color:#fff}.bmTL-c span{display:block;font-size:12.5px;color:#f3dfe3;overflow-wrap:anywhere}
-.bmTL li.past .bmTL-c{opacity:.6}.bmTL li.past i{font-size:17px;border-color:#a97582;color:#f3dfe3;box-shadow:none}.bmTL li.now i{background:#ff8fab;border-color:#fff;animation:bmTlPulse 1.8s ease-in-out infinite}.bmTL li.now .bmTL-c{background:rgba(255,143,171,.24);border-color:#ffb3c4;box-shadow:0 0 20px rgba(255,143,171,.5)}
-.bmTL li.final i{background:radial-gradient(circle at 35% 30%,#ffe9a3,#d9a520);border-color:#fff3c4;box-shadow:0 0 18px #f4c542,0 0 36px rgba(244,197,66,.6)}.bmTL li.final .bmTL-c{background:linear-gradient(120deg,rgba(244,197,66,.32),rgba(255,143,171,.18));border-color:#f4c542;box-shadow:0 0 22px rgba(244,197,66,.45)}.bmTL li.final .bmTL-c small{color:#ffe9a3}
+.bmTL{margin:14px 0;padding:18px 0 6px;border-radius:24px;color:#fff;text-align:left;background:#34101c;box-shadow:0 0 0 1px rgba(255,190,205,.4),0 8px 28px rgba(206,132,145,.5);overflow:hidden}
+.bmTL-h{text-align:center;margin:0 14px 12px}.bmTL-h span{display:block;font-size:11px;font-weight:800;letter-spacing:.32em;color:#ffd1da;text-shadow:0 0 12px #ff9fb3}.bmTL-h b{display:block;font-size:19px;margin-top:3px;overflow-wrap:anywhere}.bmTL-h small{display:block;font-size:12.5px;color:#f3dfe3;margin-top:2px;overflow-wrap:anywhere}
+.bmTL ol{list-style:none;margin:0;padding:12px 8px 12px;display:flex;align-items:stretch;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#ff8fab transparent}
+.bmTL ol::-webkit-scrollbar{height:5px}.bmTL ol::-webkit-scrollbar-thumb{background:#ff8fab;border-radius:5px}
+.bmTL li{flex:1 0 112px;display:flex;flex-direction:column;align-items:center;position:relative;scroll-snap-align:center;padding:0 5px}
+.bmTL li:before,.bmTL li:after{content:'';position:absolute;top:21px;height:3px;width:50%;background:#ff8fab;box-shadow:0 0 10px #ff8fab,0 0 22px rgba(255,143,171,.7)}.bmTL li:before{left:0}.bmTL li:after{right:0}.bmTL li:first-child:before,.bmTL li:last-child:after{display:none}
+.bmTL li.final:before{background:#f4c542;box-shadow:0 0 10px #f4c542,0 0 22px rgba(244,197,66,.7)}
+.bmTL li i{position:relative;z-index:1;width:45px;height:45px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px;background:#4a1625;border:2px solid #ffb3c4;box-shadow:0 0 12px rgba(255,143,171,.75)}
+.bmTL-c{flex:1;width:100%;box-sizing:border-box;margin-top:12px;padding:9px 7px;border-radius:16px;text-align:center;background:#4a1b2a;border:1px solid rgba(255,209,218,.3)}.bmTL-c small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#ffc4d1}.bmTL-c strong{display:block;font-size:14px;line-height:1.25;color:#fff;margin-top:3px;overflow-wrap:anywhere}.bmTL-c span{display:block;font-size:11.5px;color:#f3dfe3;margin-top:3px;overflow-wrap:anywhere}.bmTL-c em{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.08em;background:#ff8fab;color:#34101c}
+.bmTL li.past .bmTL-c{opacity:.55}.bmTL li.past i{font-size:17px;border-color:#a97582;color:#f3dfe3;box-shadow:none}
+.bmTL li.now i{background:#ff8fab;border-color:#fff;animation:bmTlPulse 1.8s ease-in-out infinite}.bmTL li.now .bmTL-c{background:#6d2b40;border-color:#ffb3c4;box-shadow:0 0 18px rgba(255,143,171,.65)}
+.bmTL li.final i{background:#f4c542;border-color:#fff3c4;box-shadow:0 0 18px #f4c542,0 0 34px rgba(244,197,66,.65)}.bmTL li.final .bmTL-c{background:#513718;border-color:#f4c542;box-shadow:0 0 18px rgba(244,197,66,.55)}.bmTL li.final .bmTL-c small{color:#ffe9a3}
 @keyframes bmTlPulse{0%,100%{box-shadow:0 0 10px #ff8fab,0 0 0 0 rgba(255,143,171,.6)}50%{box-shadow:0 0 22px #ffd1da,0 0 0 9px rgba(255,143,171,0)}}
 @media (prefers-reduced-motion:reduce){.bmTL li.now i{animation:none}}
 </style>
@@ -7619,9 +7624,13 @@ function bmTimelineHtml(l){
   const dates = [...new Set(l.dates || [])].sort(); if(!dates.length) return '';
   const today = new Date().toLocaleDateString('en-CA', { timeZone:'America/Toronto' }), next = dates.find(d => d >= today), stages = bmTimelineStages(dates), ss = l.sessions || {};
   const t12 = v => { const m = String(v || '').match(/^(\d{1,2}):(\d{2})$/); if(!m) return ''; const h = +m[1]; return (h % 12 || 12) + (m[2] === '00' ? '' : ':' + m[2]) + (h < 12 ? 'am' : 'pm'); };
-  return `<div class="bmTL"><div class="bmTL-h"><span>✨ THE JOURNEY</span><b>${escapeCm(l.name || 'Tournament')}</b></div><ol>${dates.map((d, i) => { const o = ss[d] || {}, final = i === dates.length - 1, cls = (d < today ? 'past' : d === next ? 'now' : 'soon') + (final ? ' final' : ''), time = [t12(o.start || l.start), t12(o.end || l.end)].filter(Boolean).join(' – '), place = o.place || l.place || '';
-    return `<li class="${cls}"><i aria-hidden="true">${d < today ? '✓' : stages[i][1]}</i><div class="bmTL-c"><small>${escapeCm(new Date(d + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' }))}${d === today ? ' · TODAY' : d === next ? ' · UP NEXT' : ''}</small><strong>${escapeCm(o.title || stages[i][0])}</strong>${time || place ? `<span>${escapeCm([time, place].filter(Boolean).join(' · '))}</span>` : ''}${o.note ? `<span>${escapeCm(o.note)}</span>` : ''}</div></li>`; }).join('')}</ol></div>`;
+  const timeOf = (a, b) => [t12(a), t12(b)].filter(Boolean).join(' – '), usual = [timeOf(l.start, l.end), l.place || ''].filter(Boolean).join(' · ');
+  return `<div class="bmTL"><div class="bmTL-h"><span>✨ THE JOURNEY</span><b>${escapeCm(l.name || 'Tournament')}</b>${usual ? `<small>${escapeCm(usual)}</small>` : ''}</div><ol tabindex="0" aria-label="Tournament schedule, scroll sideways">${dates.map((d, i) => { const o = ss[d] || {}, final = i === dates.length - 1, cls = (d < today ? 'past' : d === next ? 'now' : 'soon') + (final ? ' final' : '');
+    const extra = [o.start || o.end ? timeOf(o.start || l.start, o.end || l.end) : '', o.place || '', o.note || ''].filter(Boolean); // only what differs from the usual time and place
+    return `<li class="${cls}"><i aria-hidden="true">${d < today ? '✓' : stages[i][1]}</i><div class="bmTL-c"><small>${escapeCm(new Date(d + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' }))}</small><strong>${escapeCm(o.title || stages[i][0])}</strong>${extra.map(x => `<span>${escapeCm(x)}</span>`).join('')}${d === today ? '<em>TODAY</em>' : d === next ? '<em>UP NEXT</em>' : ''}</div></li>`; }).join('')}</ol></div>`;
 }
+// slide a long timeline so the next night is in view
+function bmTimelineCentre(root){ const ol = root && root.querySelector('.bmTL ol'), li = ol && ol.querySelector('li.now'); if(li) ol.scrollLeft = Math.max(0, li.offsetLeft - ol.offsetLeft - (ol.clientWidth - li.offsetWidth) / 2); }
 let _tlLeagues = null, _tlAt = 0;
 async function bmTimelineMount(box, d){
   try {
@@ -7631,6 +7640,7 @@ async function bmTimelineMount(box, d){
     const el = document.createElement('div'); el.className = 'efs'; el.innerHTML = html;
     const f = box.querySelector('[data-s="form"]');
     if(f){ if(f.style.order) el.style.order = String(Number(f.style.order) - 1); f.parentNode.insertBefore(el, f); } else box.appendChild(el);
+    bmTimelineCentre(el);
   } catch {}
 }
 function wireCalCopy(root){
@@ -15180,7 +15190,7 @@ async function openTournamentSettings(id){
         close(); await clubCalLoad(true); admToastLite('📋 Form copied'); const ev = (state.clubCal || []).find(e => e.id === r.id); if(ev) clubCalForm(ev); else clubCalOpenAny(r.id);
       } catch(err){ const m = $q('#tmMsg'); m.style.color = '#b3261e'; m.textContent = 'Tournament saved. ' + err.message; } }); });
     const lk = $q('#tmLink'); if(lk) lk.addEventListener('click', async () => { try { const ev = ((await clubCalAdminCall('', 'GET')).events || []).find(e => e.id === l.signupEvent); if(!ev) throw new Error('The sign-up form was not found'); const u = location.origin + '/#/form/' + (ev.slug || ev.id); try { await navigator.clipboard.writeText(u); lk.textContent = 'Copied ✓'; } catch { window.prompt('Copy this link:', u); } } catch(err){ alert(err.message); } });
-    const tlb = $q('#tmTimeline'); if(tlb) tlb.addEventListener('click', () => { read(); const box = $q('#tmTlBox'); if(box.innerHTML){ box.innerHTML = ''; return; } const bad = pending(); box.innerHTML = bad ? '' : bmTimelineHtml(l) || '<p class="av-msg">Add game dates to see the timeline.</p>'; });
+    const tlb = $q('#tmTimeline'); if(tlb) tlb.addEventListener('click', () => { read(); const box = $q('#tmTlBox'); if(box.innerHTML){ box.innerHTML = ''; return; } const bad = pending(); box.innerHTML = bad ? '' : bmTimelineHtml(l) || '<p class="av-msg">Add game dates to see the timeline.</p>'; bmTimelineCentre(box); });
     const fin = $q('#tmFinish'); if(fin) fin.addEventListener('click', () => { const done = !l.finished; if(!confirm(done ? 'Finish this tournament?\n\nEveryone sees the final results, the kiosk locks, and it moves to the Archive. Upcoming calendar dates with no sign-ups are removed.' : 'Reopen this tournament?')) return; l.finished = done ? new Date().toLocaleDateString('en-CA') : ''; save(); });
     const del = $q('#tmDel'); if(del) del.addEventListener('click', async () => { if(!confirm('Remove “' + (l.name || 'this tournament') + '”? Its games stay saved, but its page and kiosk stop working.')) return; try { await put(true); close(); refreshList(); admToastLite('✓ Removed'); } catch(err){ $q('#tmMsg').textContent = err.message; } });
   };
