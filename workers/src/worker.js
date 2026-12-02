@@ -864,6 +864,14 @@ const stepPot = async (env, round) => {
 };
 // 📲 "Tracked in StepUp" challenges: 4DS only takes sign-ups; the standings are the ones the admin brings over from a StepUp export.
 const readStepImport = async (env, id) => { try { const d = JSON.parse((await env.SITE_DATA.get(`steps:board:${id}`)) || "null"); return d && Array.isArray(d.rows) ? d : { rows: [], at: 0 }; } catch { return { rows: [], at: 0 }; } };
+// Saving an imported leaderboard (admin or a Steps leader). The one it replaces is kept so the admin can undo a wrong upload.
+const saveStepImport = async (env, round, input, by) => {
+  const rows = (Array.isArray(input) ? input : []).slice(0, 500).map((x) => ({ name: cleanCalText(x && x.name, 60), steps: Math.round(Number(x && x.steps)) })).filter((x) => x.name && Number.isFinite(x.steps) && x.steps >= 0 && x.steps <= 20000000).sort((a, b) => b.steps - a.steps);
+  const old = await readStepImport(env, round.id);
+  await env.SITE_DATA.put(`steps:board:${round.id}`, JSON.stringify({ rows, at: Date.now(), by, prev: old.at ? { rows: old.rows, at: old.at, by: old.by || "" } : null }));
+  _stepsPublicMemo = { at: 0, data: null };
+  return rows.length;
+};
 const stepRoundBoard = async (env, round) => { // public standings: first name + last initial and the step total, nothing else
   const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC LIMIT 50").bind(round.start, round.end, round.id).all()).results || [], out = [];
   for (const r of rows) { const u = await readUser(env, r.user_id); if (u) out.push({ name: pubName(u.name, u.username), steps: r.s }); }
@@ -3929,7 +3937,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           const p = stepPayRead(x.pay);
           people.push({ name: names.get(x.user_id), at: x.at || 0, added: !!x.added, method: stepPayMethod(p), paid: !!(p && p.paid), claimed: !!(p && p.claimed), amount: p ? (p.paidAmount || p.total || null) : null });
         }
-        out.push({ id: r.id, title: r.title, start: r.start, end: r.end, hasFee: !!(r.form && r.form.payment), pot: await stepPot(env, r), people });
+        const imp = r.tracker === "stepup" ? await readStepImport(env, r.id) : null;
+        out.push({ id: r.id, title: r.title, start: r.start, end: r.end, tracker: r.tracker || "", board: imp ? { count: imp.rows.length, at: imp.at, by: imp.by || "" } : null, hasFee: !!(r.form && r.form.payment), pot: await stepPot(env, r), people });
       }
       return jsonResponse({ rounds: out }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
@@ -3938,9 +3947,24 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
       const round = (await readStepRounds(env)).find((r) => r.id === b.roundId);
       if (!round) return jsonResponse({ error: "Save the challenge first" }, 404, corsHeaders);
-      const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 500).map((x) => ({ name: cleanCalText(x && x.name, 60), steps: Math.round(Number(x && x.steps)) })).filter((x) => x.name && Number.isFinite(x.steps) && x.steps >= 0 && x.steps <= 20000000).sort((a, b) => b.steps - a.steps);
-      await env.SITE_DATA.put(`steps:board:${round.id}`, JSON.stringify({ rows, at: Date.now() })); _stepsPublicMemo = { at: 0, data: null };
-      return jsonResponse({ ok: true, saved: rows.length }, 200, corsHeaders);
+      if (b.undo === true) {
+        const cur = await readStepImport(env, round.id);
+        if (!cur.prev) return jsonResponse({ error: "There's no earlier upload to go back to" }, 400, corsHeaders);
+        await env.SITE_DATA.put(`steps:board:${round.id}`, JSON.stringify({ ...cur.prev, prev: null })); _stepsPublicMemo = { at: 0, data: null };
+        return jsonResponse({ ok: true, saved: cur.prev.rows.length }, 200, corsHeaders);
+      }
+      return jsonResponse({ ok: true, saved: await saveStepImport(env, round, b.rows, "Admin") }, 200, corsHeaders);
+    }
+    if (path === "/api/me/steps/board" && request.method === "PUT") { // a Steps leader brings over the latest StepUp export
+      const meId = await memberIdFromRequest();
+      if (!meId) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
+      if (!(await readStepLeaders(env)).includes(meId)) return jsonResponse({ error: "Only a Steps leader can do this" }, 403, corsHeaders);
+      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+      const round = (await readStepRounds(env)).find((r) => r.id === b.roundId && r.tracker === "stepup");
+      if (!round) return jsonResponse({ error: "That challenge isn't counted in StepUp" }, 404, corsHeaders);
+      if (!Array.isArray(b.rows) || !b.rows.length) return jsonResponse({ error: "No names and step counts to save" }, 400, corsHeaders);
+      const u = await readUser(env, meId);
+      return jsonResponse({ ok: true, saved: await saveStepImport(env, round, b.rows, (u && u.name) || "Steps leader") }, 200, corsHeaders);
     }
     if (path === "/api/admin/steps-board") return jsonResponse({ error: "Not found" }, 404, corsHeaders);
     if (path === "/api/admin/steps-leaders" && request.method === "PUT") {
