@@ -825,6 +825,10 @@ const readStepRounds = async (env) => { try { const a = JSON.parse((await env.SI
 const personaLive = (env) => !!env.PERSONA_API_KEY && !String(env.PERSONA_API_KEY).startsWith("persona_sandbox_");
 // The Steps challenge is hidden from members and visitors until the main admin publishes it (Admin → Steps). The admin always sees it.
 const stepsPublished = async (env) => (await env.SITE_DATA.get("steps:public")) === "1";
+// 👑 Steps leaders: members the main admin picks. They can see who signed up (name, when, payment method and status) — nothing else.
+const readStepLeaders = async (env) => { try { const a = JSON.parse((await env.SITE_DATA.get("steps:leaders")) || "[]"); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } };
+const stepPayMethod = (p) => (!p ? "" : p.method || (p.paidVia === "stripe" ? "card" : p.claimed ? "etransfer" : ""));
+const stepLeaderList = async (env) => { const out = []; for (const id of await readStepLeaders(env)) { const u = await readUser(env, id); if (u) out.push({ id, name: u.name || "", username: u.username || "" }); } return out; };
 const stepsLocked = async (env, request) => !(await stepsPublished(env)) && !(await isAdminRequest(env, request));
 const STEPS_HIDDEN_MSG = "The steps challenge isn't available right now";
 const stepSignupForm = (f) => { const c = sanitizeCalForm(f); if (!c) return null; if (!isValidDateString(String(c.rsvpBy || ""))) delete c.rsvpBy; delete c.desc; if (c.payment) { delete c.payment.link; if (!c.payment.amount && !c.payment.note && !c.payment.addons) delete c.payment; } return c.fields.length || c.payment || c.rsvpBy ? c : null; }; // steps fees are e-Transfer or Stripe only — never an outside payment link
@@ -3878,7 +3882,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       }
       try { const sr0 = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(me.id).first(); if (sr0 && sr0.source === "googlehealth") { const lu = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(me.id).first(); if (url.searchParams.get("sync") === "1" || !lu || !lu.u || Date.now() - lu.u > 2 * 60000) await ghSync(env, me.id); } } catch (e) { if (url.searchParams.get("sync") === "1") return jsonResponse({ error: String((e && e.message) || e) }, 502, corsHeaders); }
       const shown = await stepsPublished(env), pub = shown || (await isAdminRequest(env, request)) ? await stepsPublicData(env) : { hidden: true, round: null, previous: [] }, round = pub.round;
-      const out = { ...pub, shown, mine: { round: 0, today: 0, lastSync: 0, rank: null, joined: false, source: "" }, leaderboard: [], pledges: [] };
+      const out = { ...pub, shown, leader: (await readStepLeaders(env)).includes(me.id), mine: { round: 0, today: 0, lastSync: 0, rank: null, joined: false, source: "" }, leaderboard: [], pledges: [] };
       { const sr = await env.DB.prepare("SELECT source, goal FROM step_sources WHERE user_id = ?").bind(me.id).first().catch(() => null); out.mine.source = (sr && sr.source) || ""; out.mine.goal = (sr && sr.goal) || 10000; }
       try { await ghEnsure(env); out.mine.ghConnected = !!(await env.DB.prepare("SELECT 1 AS x FROM gh_tokens WHERE user_id = ?").bind(me.id).first()); } catch { out.mine.ghConnected = false; }
       { const dg = await env.DB.prepare("SELECT at, ok, msg FROM step_diag WHERE user_id = ?").bind(me.id).first().catch(() => null); out.mine.diag = dg ? { at: dg.at, ok: !!dg.ok, msg: dg.msg } : null; }
@@ -3896,6 +3900,36 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       }
       return jsonResponse(out, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
+    if (path === "/api/me/steps/leader" && request.method === "GET") { // sign-ups, for the people the admin made Steps leaders (works even while the challenge is hidden)
+      const meId = await memberIdFromRequest();
+      if (!meId) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
+      if (!(await readStepLeaders(env)).includes(meId)) return jsonResponse({ error: "Only a Steps leader can see this" }, 403, corsHeaders);
+      if (!(await stepsEnsure(env))) return jsonResponse({ error: "Steps aren't available yet" }, 503, corsHeaders);
+      const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)).slice(0, 12), out = [], names = new Map();
+      for (const r of rounds) {
+        const rows = (await env.DB.prepare("SELECT user_id, at, added, pay FROM step_participants WHERE round_id = ? ORDER BY at DESC").bind(r.id).all()).results || [], people = [];
+        for (const x of rows) {
+          if (!names.has(x.user_id)) { const u = await readUser(env, x.user_id); names.set(x.user_id, u ? u.name || u.username || "Member" : null); }
+          if (!names.get(x.user_id)) continue;
+          const p = stepPayRead(x.pay);
+          people.push({ name: names.get(x.user_id), at: x.at || 0, added: !!x.added, method: stepPayMethod(p), paid: !!(p && p.paid), claimed: !!(p && p.claimed), amount: p ? (p.paidAmount || p.total || null) : null });
+        }
+        out.push({ id: r.id, title: r.title, start: r.start, end: r.end, hasFee: !!(r.form && r.form.payment), people });
+      }
+      return jsonResponse({ rounds: out }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+    }
+    if (path === "/api/admin/steps-leaders" && request.method === "PUT") {
+      if (!(await isAdminRequest(env, request))) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
+      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+      const id = String(b.userId || ""), on = b.on === true; let list = await readStepLeaders(env);
+      if (on) {
+        if (!(await readUser(env, id))) return jsonResponse({ error: "Member not found" }, 404, corsHeaders);
+        if (!list.includes(id)) { if (list.length >= 10) return jsonResponse({ error: "That's already 10 leaders" }, 400, corsHeaders); list.push(id); ctx.waitUntil(sendPushToUser(env, id, { title: "You're a Steps leader 👑", body: "You can now see who signed up for the steps challenge.", url: "/#/steps" })); }
+      } else list = list.filter((x) => x !== id);
+      await env.SITE_DATA.put("steps:leaders", JSON.stringify(list));
+      return jsonResponse({ ok: true, leaders: await stepLeaderList(env) }, 200, corsHeaders);
+    }
+    if (path === "/api/admin/steps-leaders") return jsonResponse({ error: "Not found" }, 404, corsHeaders);
     if (path === "/api/me/steps/join" && (request.method === "POST" || request.method === "DELETE")) {
       if (await stepsLocked(env, request)) return jsonResponse({ error: STEPS_HIDDEN_MSG }, 403, corsHeaders);
       const meId = await memberIdFromRequest();
@@ -3921,7 +3955,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (!(prev && prev.paid)) { // the price is always worked out here, never taken from the browser
             const sel = calAddonSelection(round.form, jb.addons), byCard = jb.payHow === "card" && stripeOn(env) && sel.total >= 0.5;
             if (round.form.payment.required && jb.paidClaim !== true && !byCard) return jsonResponse({ error: "Payment is required — pay using the details on the form, then tick that you've sent it" }, 400, corsHeaders);
-            payRec = JSON.stringify({ total: sel.total, addons: sel.ids, claimed: jb.paidClaim === true, paid: false });
+            payRec = JSON.stringify({ total: sel.total, addons: sel.ids, claimed: jb.paidClaim === true, paid: false, method: byCard ? "card" : jb.payHow === "etransfer" || jb.paidClaim === true ? "etransfer" : "" });
           }
         }
       }
@@ -3941,6 +3975,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (rec.paid) return jsonResponse({ error: "You're already marked as paid" }, 400, corsHeaders);
       const total = Number(rec.total);
       if (!Number.isFinite(total) || total < 0.5 || total > 5000) return jsonResponse({ error: "There's no card amount — use the payment details instead" }, 400, corsHeaders);
+      if (rec.method !== "card") { rec.method = "card"; await env.DB.prepare("UPDATE step_participants SET pay = ? WHERE round_id = ? AND user_id = ?").bind(JSON.stringify(rec), round.id, me.id).run(); }
       const cs = await calStripeSession(env, { id: "steps:" + round.id, title: round.title, backHash: "#/steps" }, me.id, me.name, total);
       if (!cs) return jsonResponse({ error: "Couldn't open the card form — please try again" }, 502, corsHeaders);
       return jsonResponse({ ok: true, clientSecret: cs, pk: env.STRIPE_PUBLISHABLE_KEY || "" }, 200, corsHeaders);
@@ -4083,7 +4118,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)), out = [];
       for (const r of rounds) out.push({ ...r, ...(await stepRoundTotals(env, r)), pledgeList: ((await env.DB.prepare("SELECT id, name, per1000, cap, user_id FROM step_pledges WHERE round_id = ? ORDER BY at").bind(r.id).all()).results || []).map((x) => ({ id: x.id, name: x.name, per1000: x.per1000, cap: x.cap, member: !!x.user_id })),
         participantList: await (async () => { const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, q.added AS added, MAX(q.answers) AS answers, MAX(q.pay) AS pay, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC").bind(r.start, r.end, r.id).all()).results || [], list = []; for (const x of rows) { const u = await readUser(env, x.user_id); const sr = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(x.user_id).first(), lu = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(x.user_id).first(), dg = await env.DB.prepare("SELECT at, ok, msg FROM step_diag WHERE user_id = ?").bind(x.user_id).first().catch(() => null); list.push({ id: x.user_id, name: u ? u.name : "(deleted)", username: u ? u.username : "", answers: (() => { try { return x.answers ? JSON.parse(x.answers) : null; } catch { return null; } })(), pay: stepPayRead(x.pay), steps: x.s, added: !!x.added, source: (sr && sr.source) || "", lastSync: (lu && lu.u) || 0, diag: dg ? { at: dg.at, ok: !!dg.ok, msg: dg.msg } : null }); } return list; })() });
-      return jsonResponse({ rounds: out, shown: await stepsPublished(env) }, 200, corsHeaders);
+      return jsonResponse({ rounds: out, shown: await stepsPublished(env), leaders: await stepLeaderList(env) }, 200, corsHeaders);
     }
     if (path === "/api/admin/step-rounds/visibility" && request.method === "PUT") {
       if (!(await isAdminRequest(env, request))) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);

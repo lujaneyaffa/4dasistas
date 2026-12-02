@@ -3460,7 +3460,7 @@ async function stepsLoad(){
     if(sess && stepsIsNativeApp()) { try { await stepsNativeSync(); } catch {} } // fresh totals every time the page opens
     state.stepsData = sess ? await cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }) : await cmApiRaw('/api/steps/public');
     if(sess && state.stepsHist) delete state.stepsHist[''];
-    stepsNoteShown(state.stepsData); state.stepsData._member = !!sess; state.stepsErr = '';
+    stepsNoteShown(state.stepsData); state.stepsData._member = !!sess; state.stepsErr = ''; state.stepsLeader = null;
   } catch(err){ state.stepsErr = err.message; if(!state.stepsData) state.stepsData = { round:null, previous:[] }; }
   state.stepsLoading = false; if(state.tab === 'steps') render();
 }
@@ -3515,6 +3515,21 @@ async function openStepsHistory(u){
 }
 document.addEventListener('click', e => { const r = e.target.closest('.steps-lbrow'); if(!r || !getCmSession()) return; openStepsHistory(r.dataset.u || ''); });
 // Like the badminton page: everyone sees the public view (podium, countdown, standings); the main admin also gets an Admin view with all the controls.
+// 👑 Leader view: who signed up, when, and how they're paying.
+async function stepsLeaderLoad(){
+  if(state.stepsLeaderLoading) return; state.stepsLeaderLoading = true;
+  try { state.stepsLeader = await cmApiRaw('/api/me/steps/leader', { headers: ideaHeaders(), cache:'no-store' }); } catch(e){ state.stepsLeader = { error: e.message }; }
+  state.stepsLeaderLoading = false; if(state.tab === 'steps') render();
+}
+const stepsMethodLabel = m => m === 'card' ? '💳 Card · Apple/Google Pay' : m === 'etransfer' ? '🏦 e-Transfer' : 'Not chosen';
+function stepsLeaderHtml(){
+  const d = state.stepsData; if(!d || !d.leader || !getCmSession()) return '';
+  const L = state.stepsLeader; if(!L) stepsLeaderLoad();
+  const when = t => t ? new Date(t).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '—';
+  const body = !L ? '<p class="av-msg">Loading sign-ups…</p>' : L.error ? `<p style="color:#b3261e;font-size:13px;">${escapeCm(L.error)}</p>` : !L.rounds.length ? '<p class="av-msg">No challenges yet.</p>' : L.rounds.map((r, i) => `<details ${i === 0 ? 'open' : ''} style="border-top:1px solid rgba(0,0,0,.1);padding:6px 0;"><summary style="cursor:pointer;font-weight:800;">${escapeCm(r.title)} · ${r.people.length} signed up</summary>
+    ${r.people.map(p => `<div style="padding:8px 0;border-top:1px solid rgba(0,0,0,.08);font-size:14px;"><b>${escapeCm(p.name)}</b><div style="color:#776867;font-size:12.5px;">${p.added ? 'Added by admin' : 'Signed up'} ${escapeCm(when(p.at))}</div>${r.hasFee ? `<div style="font-size:13px;">${stepsMethodLabel(p.method)} · <b style="color:${p.paid ? '#2a7a4a' : p.claimed ? '#9a6a00' : '#b3261e'};">${p.paid ? 'Paid' : p.claimed ? 'Says sent' : 'Not paid'}</b>${p.amount ? ' · ' + stepsMoney(p.amount) : ''}</div>` : ''}</div>`).join('') || '<p class="av-msg">Nobody yet.</p>'}</details>`).join('');
+  return `<div class="panel-card" id="stepsLeaderBox" style="max-width:560px;margin:0 auto 12px;padding:14px;text-align:left;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b>👑 Leader: sign-ups</b><button type="button" class="fb-mini" id="stepsLeaderRefresh">↻ Refresh</button></div><p class="ideas-hint" style="text-align:left;margin:4px 0 6px;">Only you and the organizer can see this.</p>${body}</div>`;
+}
 function stepsPageHtml(){
   if(state.cmAdminLoggedIn !== true) return stepsPublicPageHtml();
   const hiddenNote = state.stepsData && state.stepsData.shown === false ? '<div style="max-width:560px;margin:0 auto 10px;padding:10px 12px;border-radius:14px;background:#fff7e0;text-align:center;font-size:13px;"><b>🙈 Hidden from members.</b> Publish it in the Admin view when you’re ready.</div>' : '';
@@ -3590,11 +3605,11 @@ function stepsPublicPageHtml(){
   const d = state.stepsData;
   if(!d){ stepsLoad(); return `${head}<p class="av-msg" style="text-align:center;">Loading…</p>`; }
   const r = d.round, sess = getCmSession(), fmtD = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' });
-  if(!r) return `${head}<div class="panel-card" style="${wrap}padding:16px;text-align:center;"><p style="margin:0;">${d.hidden ? 'The steps challenge isn’t available right now 💛' : 'The next challenge is coming soon 💛'}</p>${d.hidden && !sess ? '<button type="button" class="av-link" id="stepsAdminLogin" style="font-size:12px;margin-top:10px;">Admin login</button>' : ''}</div>`;
+  if(!r) return `${head}${stepsLeaderHtml()}<div class="panel-card" style="${wrap}padding:16px;text-align:center;"><p style="margin:0;">${d.hidden ? 'The steps challenge isn’t available right now 💛' : 'The next challenge is coming soon 💛'}</p>${d.hidden && !sess ? '<button type="button" class="av-link" id="stepsAdminLogin" style="font-size:12px;margin-top:10px;">Admin login</button>' : ''}</div>`;
   const pct = r.goal ? Math.min(100, Math.round(r.steps / r.goal * 100)) : 0;
   const status = r.status === 'live' ? '🟢 Live now' : r.status === 'upcoming' ? '⏳ Starts ' + fmtD(r.start) : r.finalizing ? '⏳ Final syncing' : '🏁 Finished';
   const finalNote = r.finalizing ? `<div class="panel-card" style="${wrap}padding:12px 14px;margin-bottom:12px;text-align:center;background:#fff7e0;"><b>⏳ Final syncing day</b><br><small>Open the 4DS app today so your last steps count. Results are final after tonight (Toronto time).</small></div>` : '';
-  let html = `${head}${finalNote}${stepsPodiumHtml(r)}<div class="panel-card" style="${wrap}padding:16px;text-align:center;"><p style="margin:0 0 2px;font-weight:800;font-size:18px;">${escapeCm(r.title)}</p>
+  let html = `${head}${stepsLeaderHtml()}${finalNote}${stepsPodiumHtml(r)}<div class="panel-card" style="${wrap}padding:16px;text-align:center;"><p style="margin:0 0 2px;font-weight:800;font-size:18px;">${escapeCm(r.title)}</p>
     <p class="ideas-hint" style="margin:0 0 6px;">${escapeCm(fmtD(r.start))} → ${escapeCm(fmtD(r.end))} · ${status}${r.status === 'live' ? ' · ' + stepsDaysLeft(r.end) : ''}</p>
     ${r.description ? `<p style="margin:0 0 10px;font-size:14px;line-height:1.5;white-space:pre-wrap;">${escapeCm(r.description)}</p>` : ''}
     <div style="font-size:34px;font-weight:800;line-height:1.1;">${stepsFmt(r.steps)}</div><div style="color:#776867;font-size:13px;margin-bottom:8px;">steps by ${stepsFmt(r.people)} ${r.people === 1 ? 'person' : 'people'}${r.participants ? ' · ' + stepsFmt(r.participants) + ' taking part' : ''}</div>
@@ -3657,6 +3672,7 @@ function openStepsSignup(r){
   });
 }
 function wireStepsPage(){
+  { const lr = document.getElementById('stepsLeaderRefresh'); if(lr) lr.addEventListener('click', () => { state.stepsLeader = null; render(); }); }
   document.querySelectorAll('.steps-view').forEach(b => b.addEventListener('click', () => { state.stepsView = b.dataset.view; if(state.stepsView === 'admin') state.stepsAdmin = null; else state.stepsData = null; render(); }));
   if(state.cmAdminLoggedIn === true && state.stepsView === 'admin'){ wireStepsAdmin(); return; }
   const al = document.getElementById('stepsAdminLogin'); if(al) al.addEventListener('click', () => goLogin(true));
@@ -15128,14 +15144,16 @@ function wireBmImport(){
 // 👟 Steps challenge admin: biweekly rounds (dates, charity, goal) + sponsor pledges, with live totals.
 async function loadStepsAdmin(){
   if(state.stepsAdminLoading) return; state.stepsAdminLoading = true;
-  try { const r = await fetch('/api/admin/steps', { credentials:'include', cache:'no-store' }); const d = await r.json().catch(() => ({})); state.stepsAdmin = r.ok ? (d.rounds || []) : []; if(r.ok){ state.stepsPublished = d.shown === true; stepsNoteShown(d); } state.stepsAdminErr = r.ok ? '' : (d.error || 'Could not load'); } catch { state.stepsAdmin = []; state.stepsAdminErr = 'Could not load'; }
+  try { const r = await fetch('/api/admin/steps', { credentials:'include', cache:'no-store' }); const d = await r.json().catch(() => ({})); state.stepsAdmin = r.ok ? (d.rounds || []) : []; if(r.ok){ state.stepsPublished = d.shown === true; state.stepsLeaders = d.leaders || []; stepsNoteShown(d); } state.stepsAdminErr = r.ok ? '' : (d.error || 'Could not load'); } catch { state.stepsAdmin = []; state.stepsAdminErr = 'Could not load'; }
   state.stepsAdminLoading = false; if(state.tab === 'admin' || state.tab === 'steps') render();
 }
 function stepsAnswerText(v){ return admFormFmt(v === undefined ? '' : v); }
 function stepsPayLabel(p){
   if(!p) return 'Not paid';
   const amt = p.paidAmount ? stepsMoney(p.paidAmount) : (p.total != null ? stepsMoney(p.total) : '');
-  return p.paid ? '💚 Paid' + (amt ? ' ' + amt : '') + (p.paidVia === 'stripe' ? ' (card)' : '') : p.claimed ? '⏳ Says payment sent' + (amt ? ' ' + amt : '') + ' — please check' : 'Not paid' + (amt ? ' (owes ' + amt + ')' : '');
+  const how = p.method === 'card' || p.paidVia === 'stripe' ? ' (card)' : p.method === 'etransfer' || p.claimed ? ' (e-Transfer)' : '';
+  if(!p.paid && !p.claimed && how) return 'Not paid' + (amt ? ' (owes ' + amt + ')' : '') + how;
+  return p.paid ? '💚 Paid' + (amt ? ' ' + amt : '') + how : p.claimed ? '⏳ Says payment sent' + (amt ? ' ' + amt : '') + ' — please check' : 'Not paid' + (amt ? ' (owes ' + amt + ')' : '');
 }
 function stepsAnswersHtml(r){
   const all = r.participantList || [], pays = !!r.form.payment, done = all.filter(x => x.answers), list = pays ? all : done, missing = all.length - done.length, paid = all.filter(x => x.pay && x.pay.paid).length;
@@ -15181,12 +15199,17 @@ function stepsAdminHtml(){
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;"><input class="sp-name" placeholder="Sponsor name" style="${inp}flex:2;min-width:110px;"><input class="sp-per" type="number" step="0.01" placeholder="$ per 1,000" style="${inp}flex:1;min-width:90px;"><input class="sp-cap" type="number" placeholder="Max $" style="${inp}flex:1;min-width:70px;"><button type="button" class="fb-mini sp-add" data-rid="${escapeCm(r.id)}">+ Add sponsor pledge</button></div>` : '<p class="ideas-hint" style="margin:6px 0 0;">Save to start collecting steps &amp; pledges.</p>'}
     <button type="button" class="fb-mini sr-remove" style="margin-top:6px;">🗑 Remove round</button></div>`).join('');
   const vis = state.stepsAdminErr ? '' : `<div style="border:3px solid ${state.stepsPublished ? '#2a7a4a' : '#f4c542'};background:${state.stepsPublished ? '#e6f4ea' : '#fff7e0'};border-radius:16px;padding:12px;margin:0 0 10px;"><b style="font-size:16px;">${state.stepsPublished ? '🌍 Published — members can see it' : '🙈 Hidden from the website'}</b><p style="margin:4px 0 8px;font-size:13px;line-height:1.45;">${state.stepsPublished ? 'It shows on the home page, leaderboards and the Steps page.' : 'Members and visitors can’t see it or sign up. You can still set it up here.'}</p><button type="button" class="club-guide-btn" id="srVisible" data-to="${state.stepsPublished ? '0' : '1'}" style="width:100%;min-height:46px;${state.stepsPublished ? '' : 'background:var(--brand-rose);color:#fff;'}">${state.stepsPublished ? '🙈 Hide the Steps challenge' : '🌍 Publish the Steps challenge'}</button></div>`;
-  return `<div class="cp-box">${vis}<p style="font-size:13px;margin:0 0 6px;line-height:1.5;">Each round is a fixed window (usually 14 days). Steps come only from the 4DS app (Apple Health / Health Connect, hourly) — nobody types them in. When published, everyone sees the public standings (first name, last initial, steps); sign-up answers and payments are only in this admin view.</p>
+  const leaders = state.stepsAdminErr ? '' : `<div style="border:2px solid #ce8491;border-radius:16px;padding:12px;margin:0 0 10px;"><b style="font-size:16px;">👑 Steps leaders</b><p style="margin:4px 0 8px;font-size:13px;line-height:1.45;">They log in with their normal account and open the Steps page to see who signed up, when, their payment method and whether they’ve paid. They can’t change anything.</p>${(state.stepsLeaders || []).map(x => `<div style="display:flex;gap:8px;align-items:center;padding:4px 0;"><span style="flex:1;">${escapeCm(x.name)} <small style="color:#776867;">@${escapeCm(x.username)}</small></span><button type="button" class="fb-mini sl-del" data-uid="${escapeCm(x.id)}">Remove</button></div>`).join('') || '<small style="color:#776867;">No leader yet.</small>'}<input id="slSearch" type="search" placeholder="🔍 Search a member to make leader…" autocomplete="off" style="${inp}width:100%;margin-top:8px;"><div id="slResults"></div><button type="button" class="fb-mini" id="slLink" style="margin-top:6px;">🔗 Copy the leader’s link</button></div>`;
+  return `<div class="cp-box">${vis}${leaders}<p style="font-size:13px;margin:0 0 6px;line-height:1.5;">Each round is a fixed window (usually 14 days). Steps come only from the 4DS app (Apple Health / Health Connect, hourly) — nobody types them in. When published, everyone sees the public standings (first name, last initial, steps); sign-up answers and payments are only in this admin view.</p>
     ${state.stepsAdminErr ? `<p style="color:#c00;font-size:13px;">${escapeCm(state.stepsAdminErr)}</p>` : ''}${rows || '<p class="av-msg">No rounds yet.</p>'}
     <div style="display:flex;gap:8px;margin-top:10px;"><button type="button" class="club-guide-btn" id="srAdd" style="padding:6px 14px;">+ Add a round</button><button type="button" class="club-guide-btn" id="srSave" style="padding:6px 14px;background:var(--brand-rose);color:#fff;">Save rounds</button></div><div id="srMsg" style="font-size:13px;min-height:16px;margin-top:6px;"></div></div>`;
 }
 function wireStepsAdmin(){
   const save = document.getElementById('srSave'); if(!save) return;
+  const setLeader = async (userId, on) => { try { const d = await leadApi('PUT', '/api/admin/steps-leaders', { userId, on }); state.stepsLeaders = d.leaders || []; state.stepsData = null; render(); admToastLite(on ? '👑 Leader added' : '✓ Removed'); } catch(e){ alert(e.message); } };
+  document.querySelectorAll('.sl-del').forEach(b => b.addEventListener('click', () => { if(confirm('Remove this Steps leader?')) setLeader(b.dataset.uid, false); }));
+  const sls = document.getElementById('slSearch'); if(sls) sls.addEventListener('input', async () => { const q = sls.value.trim().toLowerCase(), box = document.getElementById('slResults'); if(q.length < 2){ box.innerHTML = ''; return; } const users = await calLoadUsers(); box.innerHTML = users.filter(u => `${u.name} ${u.username}`.toLowerCase().includes(q)).slice(0, 6).map(u => `<button type="button" class="fb-mini sl-pick" data-uid="${escapeCm(u.id)}" data-name="${escapeCm(u.name)}" style="display:block;width:100%;text-align:left;margin:2px 0;">${escapeCm(u.name)} <small>@${escapeCm(u.username || '')}</small></button>`).join('') || '<small style="color:#776867;">No match.</small>'; box.querySelectorAll('.sl-pick').forEach(b => b.addEventListener('click', () => { if(confirm('Make ' + b.dataset.name + ' a Steps leader? They will see who signed up and their payment method.')) setLeader(b.dataset.uid, true); })); });
+  const slk = document.getElementById('slLink'); if(slk) slk.addEventListener('click', async () => { const u = location.origin + '/#/steps'; try { await navigator.clipboard.writeText(u); slk.textContent = 'Copied ✓'; } catch { window.prompt('Copy this link:', u); } });
   const vb = document.getElementById('srVisible'); if(vb) vb.addEventListener('click', async () => { const to = vb.dataset.to === '1'; if(to && !confirm('Publish the Steps challenge? Members and visitors will see it, including first names, last initials and step totals.')) return; vb.disabled = true; try { const d = await leadApi('PUT', '/api/admin/step-rounds/visibility', { shown: to }); state.stepsPublished = d.shown; stepsNoteShown(d); state.stepsData = null; render(); admToastLite(d.shown ? '🌍 Published' : '🙈 Hidden'); } catch(e){ vb.disabled = false; alert(e.message); } });
   const collect = () => [...document.querySelectorAll('[data-stepround]')].map(c => ({ form: ((state.stepsAdmin || [])[Number(c.dataset.stepround)] || {}).form || null, id: c.querySelector('.sr-id').value, title: c.querySelector('.sr-title').value, start: c.querySelector('.sr-start').value, end: c.querySelector('.sr-end').value, charity: c.querySelector('.sr-charity').value, charityUrl: c.querySelector('.sr-url').value, goal: c.querySelector('.sr-goal').value, capacity: c.querySelector('.sr-cap').value, description: c.querySelector('.sr-desc').value, mode: c.querySelector('.sr-mode').value }));
   document.querySelectorAll('.sr-form').forEach(b => b.addEventListener('click', () => {
@@ -16482,7 +16505,8 @@ function wizardizeSignup(){
 }
 // Home (signed in): today's steps against the goal, at a glance
 function homeStepsCardHtml(){
-  if(!getCmSession() || !stepsOn()) return '';
+  if(!getCmSession()) return '';
+  if(!stepsOn()) return state.lbSteps && state.lbSteps.leader ? '<button type="button" class="nt-row" data-gosteps="1" style="margin:0 0 12px;"><span class="nt-ic">👑</span><span class="nt-tx"><b>Steps leader</b><small>See who signed up</small></span><span class="nt-ch">›</span></button>' : '';
   if(!state.lbSteps && !state.homeStepsLoading){ state.homeStepsLoading = true; cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }).then(d => { state.lbSteps = d; }).catch(() => {}).then(() => { state.homeStepsLoading = false; if(state.tab === 'home') render(); }); }
   const m = state.lbSteps && state.lbSteps.mine; if(!m || !m.joined) return state.lbSteps && state.lbSteps.round ? '<button type="button" class="nt-row" data-gosteps="1" style="margin:0 0 12px;"><span class="nt-ic">👟</span><span class="nt-tx"><b>Join the steps challenge</b><small>' + escapeCm(state.lbSteps.round.title || '') + '</small></span><span class="nt-ch">›</span></button>' : '';
   const goal = m.goal || 10000, pct = Math.min(100, Math.round((m.today || 0) / goal * 100));
