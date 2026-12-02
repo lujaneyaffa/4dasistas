@@ -1370,9 +1370,9 @@ small{ font-size:12px; }
 <style id="bmTlCss">
 .bmTL{margin:14px 0;padding:18px 0 6px;border-radius:24px;color:#fff;text-align:left;background:#34101c;box-shadow:0 0 0 1px rgba(255,190,205,.4),0 8px 28px rgba(206,132,145,.5);overflow:hidden}
 .bmTL-h{text-align:center;margin:0 14px 12px}.bmTL-h span{display:block;font-size:11px;font-weight:800;letter-spacing:.32em;color:#ffd1da;text-shadow:0 0 12px #ff9fb3}.bmTL-h b{display:block;font-size:19px;margin-top:3px;overflow-wrap:anywhere}.bmTL-h small{display:block;font-size:12.5px;color:#f3dfe3;margin-top:2px;overflow-wrap:anywhere}
-.bmTL ol{list-style:none;margin:0;padding:12px 8px 12px;display:flex;align-items:stretch;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#ff8fab transparent}
+.bmTL ol,.rules-content .bmTL ol{list-style:none;margin:0;padding:12px 8px 12px;display:flex;flex-direction:row;flex-wrap:nowrap;gap:0;align-items:stretch;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#ff8fab transparent}
 .bmTL ol::-webkit-scrollbar{height:5px}.bmTL ol::-webkit-scrollbar-thumb{background:#ff8fab;border-radius:5px}
-.bmTL li{flex:1 0 112px;display:flex;flex-direction:column;align-items:center;position:relative;scroll-snap-align:center;padding:0 5px}
+.bmTL li,.rules-content .bmTL li{margin:0;flex:1 0 112px;display:flex;flex-direction:column;align-items:center;position:relative;scroll-snap-align:center;padding:0 5px}
 .bmTL li:before,.bmTL li:after{content:'';position:absolute;top:21px;height:3px;width:50%;background:#ff8fab;box-shadow:0 0 10px #ff8fab,0 0 22px rgba(255,143,171,.7)}.bmTL li:before{left:0}.bmTL li:after{right:0}.bmTL li:first-child:before,.bmTL li:last-child:after{display:none}
 .bmTL li.final:before{background:#f4c542;box-shadow:0 0 10px #f4c542,0 0 22px rgba(244,197,66,.7)}
 .bmTL li i{position:relative;z-index:1;width:45px;height:45px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px;background:#4a1625;border:2px solid #ffb3c4;box-shadow:0 0 12px rgba(255,143,171,.75)}
