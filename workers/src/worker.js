@@ -841,7 +841,7 @@ const cleanStepRound = (r) => {
   let url = ""; try { const u = new URL(String(r.charityUrl || "").trim()); if (u.protocol === "https:") url = u.href.slice(0, 500); } catch {}
   return { id: /^[a-z0-9-]{3,40}$/.test(String(r.id || "")) ? String(r.id) : crypto.randomUUID().slice(0, 8), title: cleanCalText(r.title, 80) || "Steps round", start: r.start, end: r.end,
     charity: cleanCalText(r.charity, 100), charityUrl: url, goal: Math.max(0, Math.min(100000000, Math.round(Number(r.goal) || 0))),
-    description: String(r.description || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 800), mode: r.mode === "invite" ? "invite" : "open", winnerPct: Math.max(0, Math.min(100, parseInt(r.winnerPct, 10) || 0)), capacity: Math.max(0, Math.min(5000, parseInt(r.capacity, 10) || 0)), form: stepSignupForm(r.form) };
+    description: String(r.description || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 800), mode: r.mode === "invite" ? "invite" : "open", tracker: r.tracker === "stepup" ? "stepup" : "", trackerLink: (() => { try { const u = new URL(String(r.trackerLink || "").trim()); return u.protocol === "https:" ? u.href.slice(0, 500) : ""; } catch { return ""; } })(), winnerPct: Math.max(0, Math.min(100, parseInt(r.winnerPct, 10) || 0)), capacity: Math.max(0, Math.min(5000, parseInt(r.capacity, 10) || 0)), form: stepSignupForm(r.form) };
 };
 // The round happening now; else the next one coming up; else the most recent finished one.
 const currentStepRound = (rounds, today) => rounds.find((r) => r.start <= today && today <= r.end) || rounds.filter((r) => r.start > today).sort((a, b) => a.start.localeCompare(b.start))[0] || rounds.slice().sort((a, b) => b.end.localeCompare(a.end))[0] || null;
@@ -862,6 +862,8 @@ const stepPot = async (env, round) => {
   const money = (n) => Math.round(n * 100) / 100, total = money(confirmed + waiting), winnerPct = round.winnerPct || 0;
   return { total, confirmed: money(confirmed), waiting: money(waiting), winnerPct, prize: money((total * winnerPct) / 100) };
 };
+// 📲 "Tracked in StepUp" challenges: 4DS only takes sign-ups; the standings are the ones the admin brings over from a StepUp export.
+const readStepImport = async (env, id) => { try { const d = JSON.parse((await env.SITE_DATA.get(`steps:board:${id}`)) || "null"); return d && Array.isArray(d.rows) ? d : { rows: [], at: 0 }; } catch { return { rows: [], at: 0 }; } };
 const stepRoundBoard = async (env, round) => { // public standings: first name + last initial and the step total, nothing else
   const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC LIMIT 50").bind(round.start, round.end, round.id).all()).results || [], out = [];
   for (const r of rows) { const u = await readUser(env, r.user_id); if (u) out.push({ name: pubName(u.name, u.username), steps: r.s }); }
@@ -874,6 +876,10 @@ const stepsPublicData = async (env) => {
  
   const cur = currentStepRound(rounds, today);
   const data = { round: cur ? { id: cur.id, title: cur.title, description: cur.description || "", mode: cur.mode || "open", start: cur.start, end: cur.end, charity: cur.charity, charityUrl: cur.charityUrl, goal: cur.goal, pot: cur.winnerPct ? await stepPot(env, cur) : null, capacity: cur.capacity || 0, form: cur.form || null, cardPay: stripeOn(env), board: await stepRoundBoard(env, cur), status: cur.end < today ? "finished" : cur.start > today ? "upcoming" : "live", finalizing: cur.end < today && today <= stepNextDay(cur.end), ...(await stepRoundTotals(env, cur)) } : null, previous: [] };
+  if (data.round && cur.tracker === "stepup") {
+    const imp = await readStepImport(env, cur.id);
+    Object.assign(data.round, { tracker: "stepup", trackerLink: cur.trackerLink || "", boardAt: imp.at, board: imp.rows.slice(0, 100).map((x) => ({ name: pubName(x.name, "Member"), steps: x.steps })), steps: imp.rows.reduce((t, x) => t + x.steps, 0), people: imp.rows.length });
+  }
   for (const r of rounds.filter((x) => cur && x.id !== cur.id && x.end < today).slice(0, 6)) data.previous.push({ title: r.title, start: r.start, end: r.end, charity: r.charity, ...(await stepRoundTotals(env, r)) });
   _stepsPublicMemo = { at: Date.now(), data };
   return data;
@@ -3927,6 +3933,16 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       }
       return jsonResponse({ rounds: out }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
+    if (path === "/api/admin/steps-board" && request.method === "PUT") {
+      if (!(await isAdminRequest(env, request))) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
+      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+      const round = (await readStepRounds(env)).find((r) => r.id === b.roundId);
+      if (!round) return jsonResponse({ error: "Save the challenge first" }, 404, corsHeaders);
+      const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 500).map((x) => ({ name: cleanCalText(x && x.name, 60), steps: Math.round(Number(x && x.steps)) })).filter((x) => x.name && Number.isFinite(x.steps) && x.steps >= 0 && x.steps <= 20000000).sort((a, b) => b.steps - a.steps);
+      await env.SITE_DATA.put(`steps:board:${round.id}`, JSON.stringify({ rows, at: Date.now() })); _stepsPublicMemo = { at: 0, data: null };
+      return jsonResponse({ ok: true, saved: rows.length }, 200, corsHeaders);
+    }
+    if (path === "/api/admin/steps-board") return jsonResponse({ error: "Not found" }, 404, corsHeaders);
     if (path === "/api/admin/steps-leaders" && request.method === "PUT") {
       if (!(await isAdminRequest(env, request))) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
       let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
@@ -4126,7 +4142,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (path === "/api/admin/steps" && request.method === "GET") {
       if (!(await stepsEnsure(env))) return jsonResponse({ error: "No database attached" }, 503, corsHeaders);
       const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)), out = [];
-      for (const r of rounds) out.push({ ...r, pot: await stepPot(env, r), ...(await stepRoundTotals(env, r)), pledgeList: ((await env.DB.prepare("SELECT id, name, per1000, cap, user_id FROM step_pledges WHERE round_id = ? ORDER BY at").bind(r.id).all()).results || []).map((x) => ({ id: x.id, name: x.name, per1000: x.per1000, cap: x.cap, member: !!x.user_id })),
+      for (const r of rounds) out.push({ ...r, imported: await readStepImport(env, r.id), pot: await stepPot(env, r), ...(await stepRoundTotals(env, r)), pledgeList: ((await env.DB.prepare("SELECT id, name, per1000, cap, user_id FROM step_pledges WHERE round_id = ? ORDER BY at").bind(r.id).all()).results || []).map((x) => ({ id: x.id, name: x.name, per1000: x.per1000, cap: x.cap, member: !!x.user_id })),
         participantList: await (async () => { const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, q.added AS added, MAX(q.answers) AS answers, MAX(q.pay) AS pay, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC").bind(r.start, r.end, r.id).all()).results || [], list = []; for (const x of rows) { const u = await readUser(env, x.user_id); const sr = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(x.user_id).first(), lu = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(x.user_id).first(), dg = await env.DB.prepare("SELECT at, ok, msg FROM step_diag WHERE user_id = ?").bind(x.user_id).first().catch(() => null); list.push({ id: x.user_id, name: u ? u.name : "(deleted)", username: u ? u.username : "", answers: (() => { try { return x.answers ? JSON.parse(x.answers) : null; } catch { return null; } })(), pay: stepPayRead(x.pay), steps: x.s, added: !!x.added, source: (sr && sr.source) || "", lastSync: (lu && lu.u) || 0, diag: dg ? { at: dg.at, ok: !!dg.ok, msg: dg.msg } : null }); } return list; })() });
       return jsonResponse({ rounds: out, shown: await stepsPublished(env), leaders: await stepLeaderList(env) }, 200, corsHeaders);
     }
@@ -4141,7 +4157,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (path === "/api/admin/step-rounds" && request.method === "PUT") {
       let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
       const before = await readStepRounds(env);
-      const rounds = (Array.isArray(b.rounds) ? b.rounds : []).slice(0, 60).map((r) => cleanStepRound(r && { ...r, ...(r.form === undefined ? { form: (before.find((x) => x.id === r.id) || {}).form } : {}), ...(r.capacity === undefined ? { capacity: (before.find((x) => x.id === r.id) || {}).capacity } : {}), ...(r.winnerPct === undefined ? { winnerPct: (before.find((x) => x.id === r.id) || {}).winnerPct } : {}) }));
+      const rounds = (Array.isArray(b.rounds) ? b.rounds : []).slice(0, 60).map((r) => cleanStepRound(r && { ...r, ...(r.form === undefined ? { form: (before.find((x) => x.id === r.id) || {}).form } : {}), ...(r.capacity === undefined ? { capacity: (before.find((x) => x.id === r.id) || {}).capacity } : {}), ...(r.winnerPct === undefined ? { winnerPct: (before.find((x) => x.id === r.id) || {}).winnerPct } : {}), ...(r.tracker === undefined ? { tracker: (before.find((x) => x.id === r.id) || {}).tracker } : {}), ...(r.trackerLink === undefined ? { trackerLink: (before.find((x) => x.id === r.id) || {}).trackerLink } : {}) }));
       if (rounds.some((r) => !r)) return jsonResponse({ error: "Every round needs a start date and an end date after it" }, 400, corsHeaders);
       await env.SITE_DATA.put(STEP_ROUNDS_KEY, JSON.stringify(rounds)); _stepsPublicMemo = { at: 0, data: null };
       return jsonResponse({ ok: true, rounds }, 200, corsHeaders);

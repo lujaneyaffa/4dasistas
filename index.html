@@ -1367,6 +1367,15 @@ small{ font-size:12px; }
 .lb-more-chip{ text-align:center; justify-content:center; }
 .search-recent{ display:block; width:100%; text-align:left; padding:10px 12px; border:none; background:none; font:inherit; cursor:pointer; border-radius:10px; }
 </style>
+<style id="sgbCss">
+.sgb{border-radius:24px;padding:18px 12px;background:#34101c;color:#fff;box-shadow:0 0 0 1px rgba(255,190,205,.4),0 8px 28px rgba(206,132,145,.5);text-align:center}
+.sgb-h span{display:block;font-size:12px;font-weight:800;letter-spacing:.3em;color:#ffd1da;text-shadow:0 0 12px #ff9fb3}.sgb-h em{display:block;font-style:normal;font-size:12px;color:#f3dfe3;margin-top:3px}
+.sgb-pod{display:flex;align-items:flex-end;gap:8px;margin:16px 0 0}.sgb-spot{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}.sgb-spot i{font-style:normal;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:27px;background:#4a1625;border:2px solid #ffb3c4;box-shadow:0 0 16px rgba(255,143,171,.75)}.sgb-spot strong{font-size:13.5px;margin-top:7px;overflow-wrap:anywhere;line-height:1.2}.sgb-spot span{font-size:13px;font-weight:800;color:#ffc4d1}
+.sgb-spot b{display:block;width:100%;margin-top:8px;border-radius:14px 14px 0 0;background:#4a1b2a;border:1px solid rgba(255,209,218,.35);border-bottom:0;font-size:22px;line-height:44px;box-sizing:border-box}.sgb-spot.s2 b{line-height:60px}.sgb-spot.s1 b{line-height:86px;background:#513718;border-color:#f4c542;box-shadow:0 0 20px rgba(244,197,66,.55)}.sgb-spot.s1 i{width:72px;height:72px;font-size:36px;background:#f4c542;border-color:#fff3c4;box-shadow:0 0 22px #f4c542,0 0 40px rgba(244,197,66,.6)}.sgb-spot.s1 span{color:#ffe9a3}
+.sgb-tot{margin:12px 0 4px;font-size:13px;color:#f3dfe3}.sgb-tot b{font-size:20px;color:#fff;text-shadow:0 0 14px #ff8fab}
+.sgb-row{display:flex;gap:10px;align-items:center;text-align:left;margin-top:8px;padding:9px 11px;border-radius:14px;background:#4a1b2a;border:1px solid rgba(255,209,218,.22)}.sgb-row u{text-decoration:none;width:24px;text-align:center;font-weight:800;color:#ffc4d1}.sgb-row>div{flex:1;min-width:0}.sgb-row p{display:flex;justify-content:space-between;gap:8px;margin:0 0 5px;font-size:14px}.sgb-row p strong{overflow-wrap:anywhere}.sgb-row s{display:block;text-decoration:none;height:6px;border-radius:6px;background:rgba(255,255,255,.12)}.sgb-row s s{background:#ff8fab;box-shadow:0 0 10px #ff8fab}
+.sgb-empty{margin:18px 0 6px;font-size:15px;color:#f3dfe3}
+</style>
 <style id="bmTlCss">
 .bmTL{margin:14px 0;padding:18px 0 6px;border-radius:24px;color:#fff;text-align:left;background:#34101c;box-shadow:0 0 0 1px rgba(255,190,205,.4),0 8px 28px rgba(206,132,145,.5);overflow:hidden}
 .bmTL-h{text-align:center;margin:0 14px 12px}.bmTL-h span{display:block;font-size:11px;font-weight:800;letter-spacing:.32em;color:#ffd1da;text-shadow:0 0 12px #ff9fb3}.bmTL-h b{display:block;font-size:19px;margin-top:3px;overflow-wrap:anywhere}.bmTL-h small{display:block;font-size:12.5px;color:#f3dfe3;margin-top:2px;overflow-wrap:anywhere}
@@ -3557,8 +3566,64 @@ function stepsLeaderPageHtml(){
   if(!d.leader) return box('<p style="margin:0;">🔒 Your account isn’t a Steps leader, so there’s nothing to see here.</p>');
   return head + stepsLeaderHtml();
 }
+// 🏆 Our own StepUp leaderboard: solid, glowing, podium first.
+function stepsGlowBoardHtml(r){
+  const lb = r.board || [], top = lb.slice(0, 3), max = (lb[0] || {}).steps || 1;
+  const spot = (i, medal) => { const x = top[i]; return `<div class="sgb-spot s${i + 1}"><i aria-hidden="true">${medal}</i><strong>${x ? escapeCm(x.name) : '—'}</strong><span>${x ? stepsFmt(x.steps) : ''}</span><b>${i + 1}</b></div>`; };
+  return `<div class="sgb"><div class="sgb-h"><span>👟 LEADERBOARD</span><em>${r.boardAt ? 'Updated ' + escapeCm(new Date(r.boardAt).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' })) + ' · from StepUp' : 'Waiting for the first StepUp update'}</em></div>
+    ${lb.length ? `<div class="sgb-pod">${spot(1, '🥈')}${spot(0, '👑')}${spot(2, '🥉')}</div><div class="sgb-tot"><b>${stepsFmt(r.steps)}</b> steps together · ${r.people} ${r.people === 1 ? 'walker' : 'walkers'}</div>${lb.slice(3).map((x, i) => `<div class="sgb-row"><u>${i + 4}</u><div><p><strong>${escapeCm(x.name)}</strong><span>${stepsFmt(x.steps)}</span></p><s><s style="width:${Math.max(3, Math.round(x.steps / max * 100))}%"></s></s></div></div>`).join('')}` : '<p class="sgb-empty">Who will take the crown? 👑</p>'}</div>`;
+}
+// Sign-up part of a challenge (used on the StepUp page and on the shareable sign-up link).
+function stepsSignupBlockHtml(r, d){
+  const sess = getCmSession(), m = d.mine || {}, today = new Date().toLocaleDateString('en-CA', { timeZone:'America/Toronto' });
+  const box = t => `<div class="panel-card" style="max-width:560px;margin:12px auto 0;padding:16px;text-align:center;">${t}</div>`;
+  const fee = r.form && r.form.payment && r.form.payment.amount ? `<p class="ideas-hint" style="margin:8px 0 0;">Sign-up fee: ${escapeCm(r.form.payment.amount)}</p>` : '';
+  const join = r.tracker === 'stepup' ? `<div style="margin-top:10px;padding:12px;border-radius:14px;background:#fef7f4;border:2px dashed #ce8491;font-size:14px;line-height:1.5;"><b>Next: join us in the StepUp app 📲</b><br>It counts your steps and runs the live standings.${r.trackerLink ? `<a class="club-guide-btn" href="${escapeCm(r.trackerLink)}" target="_blank" rel="noopener" style="display:block;margin-top:8px;text-align:center;text-decoration:none;min-height:44px;line-height:28px;">Open our StepUp group</a>` : '<br>The organizer will send you the group invite.'}</div>` : '';
+  if(!sess) return box(`<p style="margin:0 0 10px;">${r.status === 'finished' ? 'This challenge has finished.' : 'Log in or create a free 4DS account to sign up.'}</p>${r.status === 'finished' ? '' : '<div style="display:flex;gap:10px;"><button type="button" class="club-guide-btn" id="stepsLogin" style="flex:1;min-height:46px;">Log in</button><button type="button" class="fall-cta-btn join-club-btn" id="stepsRegister" style="flex:1;">Create account</button></div>' + fee}`);
+  if(m.joined) return box(`<p style="margin:0;color:#2a7a4a;font-weight:800;font-size:17px;">✅ You're signed up!</p>${r.form && !m.formDone ? '<button type="button" class="club-guide-btn" id="stepsFillForm" style="width:100%;min-height:46px;margin-top:10px;">📝 Fill in the sign-up form</button>' : ''}<div style="margin-top:10px;">${stepsPayBoxHtml(r, m)}</div>${join}`);
+  if(r.status === 'finished') return box('<p style="margin:0;">This challenge has finished.</p>');
+  if(r.form && r.form.rsvpBy && today > r.form.rsvpBy) return box('<p style="margin:0;">⏳ Sign-ups have closed.</p>');
+  if(r.capacity && r.participants >= r.capacity) return box('<p style="margin:0;">This challenge is full.</p>');
+  if(r.mode === 'invite') return box('<p style="margin:0;">🔒 This challenge is invite-only.</p>');
+  return box(`<button type="button" class="club-guide-btn" id="stepsJoin" style="width:100%;min-height:52px;background:var(--brand-rose);color:#fff;text-align:center;justify-content:center;">🙋 Sign up for this challenge</button>${fee}`);
+}
+function stepsTitleCardHtml(r){
+  const f = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' });
+  return `<div class="panel-card" style="max-width:560px;margin:0 auto 12px;padding:16px;text-align:center;"><p style="margin:0;font-weight:800;font-size:20px;">${escapeCm(r.title)}</p><p class="ideas-hint" style="margin:2px 0 0;">${escapeCm(f(r.start))} → ${escapeCm(f(r.end))}</p>${r.description ? `<p style="margin:8px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap;">${escapeCm(r.description)}</p>` : ''}${r.charity ? `<p style="margin:8px 0 0;">💛 For <strong>${escapeCm(r.charity)}</strong></p>` : ''}${r.pot ? stepsPotHtml(r.pot, false) : ''}</div>`;
+}
+function stepsStepUpPageHtml(signupOnly){
+  const head = `<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title">👟 ${signupOnly ? 'STEPS SIGN-UP' : 'STEPS CHALLENGE'}</h3>`;
+  const d = state.stepsData; if(!d){ stepsLoad(); return `${head}<p class="av-msg" style="text-align:center;">Loading…</p>`; }
+  const r = d.round; if(!r) return `${head}<div class="panel-card" style="max-width:560px;margin:0 auto;padding:16px;text-align:center;"><p style="margin:0;">${d.hidden ? 'Sign-ups aren’t open right now 💛' : 'The next challenge is coming soon 💛'}</p></div>`;
+  return head + stepsLeaderButton() + stepsTitleCardHtml(r) + (signupOnly ? stepsSignupBlockHtml(r, d) + (r.tracker === 'stepup' && (r.board || []).length ? '<p style="text-align:center;margin:12px 0 0;"><a href="#/steps" class="av-link">🏆 See the leaderboard</a></p>' : '') : `<div style="max-width:560px;margin:0 auto;">${stepsGlowBoardHtml(r)}</div>${stepsSignupBlockHtml(r, d)}`) + (getCmSession() ? '' : '<p style="text-align:center;margin:14px 0 0;"><button type="button" class="av-link" id="stepsAdminLogin" style="font-size:12px;">Admin login</button></p>');
+}
+// 📥 Bring a StepUp export over: upload the file or paste the list; you see it before anything is saved.
+function parseStepRows(text){
+  const lines = String(text || '').replace(/\r/g, '').split('\n').map(x => x.trim()).filter(Boolean); if(!lines.length) return [];
+  const split = (line, sep) => { const out = []; let cur = '', q = false; for(let i = 0; i < line.length; i++){ const c = line[i]; if(c === '"'){ if(q && line[i + 1] === '"'){ cur += '"'; i++; } else q = !q; } else if(c === sep && !q){ out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(x => x.trim()); };
+  const num = v => { const t = String(v || '').replace(/[\s,']/g, '').replace(/steps?$/i, ''); return /^\d+(\.0+)?$/.test(t) ? Math.round(Number(t)) : NaN; };
+  const sum = new Map(), add = (name, n) => { const k = String(name || '').replace(/^["']|["']$/g, '').trim(); if(k && Number.isFinite(n) && !/^(total|name|member|average)$/i.test(k)) sum.set(k, (sum.get(k) || 0) + n); };
+  for(const sep of ['\t', ',', ';']){
+    const head = split(lines[0], sep).map(x => x.toLowerCase());
+    const ni = head.findIndex(x => /name|member|user|participant/.test(x) && !/group|team/.test(x));
+    let si = head.findIndex(x => /total.*step|^steps?$/.test(x)); if(si < 0) si = head.findIndex(x => /step/.test(x) && !/avg|average|daily|goal/.test(x));
+    if(head.length > 1 && ni >= 0 && si >= 0 && ni !== si){ for(const l of lines.slice(1)){ const c = split(l, sep); add(c[ni], num(c[si])); } if(sum.size) return [...sum].map(([name, steps]) => ({ name, steps })).sort((a, b) => b.steps - a.steps); }
+  }
+  for(const l of lines){ const m = l.match(/^(?:#?\d{1,3}[.)]\s*)?(.*?[^\d\s,;:|])["']?[\s,;:|–—-]+["']?(\d{1,3}(?:[ ,]\d{3})+|\d+)["']?\s*(?:steps?)?$/i); if(m) add(m[1], num(m[2])); }
+  return [...sum].map(([name, steps]) => ({ name, steps })).sort((a, b) => b.steps - a.steps);
+}
+function openStepImport(round){
+  const had = ((round.imported || {}).rows || []).length;
+  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">📥 Update the leaderboard from StepUp</h3><p class="ideas-hint" style="text-align:left;margin:0 0 8px;">In StepUp, export your group’s report (Manage Groups → Export Reports). Choose that file here, or paste the names and steps, one person per line. This <b>replaces</b> the current leaderboard${had ? ' (' + had + ' people)' : ''}.</p><input type="file" id="siFile" accept=".csv,.tsv,.txt,text/csv,text/plain" style="margin-bottom:8px;max-width:100%;"><textarea id="siText" rows="6" placeholder="Aya Sample, 12450&#10;Noor Example, 9800" style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;"></textarea><div id="siPrev" style="max-height:32vh;overflow:auto;margin:8px 0;font-size:14px;"></div><button type="button" class="club-guide-btn" id="siSave" disabled style="width:100%;min-height:48px;text-align:center;justify-content:center;">Save leaderboard</button>`);
+  const ta = wrap.querySelector('#siText'), prev = wrap.querySelector('#siPrev'), save = wrap.querySelector('#siSave'); let rows = [];
+  const paint = () => { rows = parseStepRows(ta.value); save.disabled = !rows.length; save.textContent = rows.length ? 'Save leaderboard (' + rows.length + ' people)' : 'Save leaderboard'; prev.innerHTML = !ta.value.trim() ? '' : rows.length ? '<b>Check this before saving:</b>' + rows.slice(0, 100).map((x, i) => `<div style="display:flex;gap:8px;padding:4px 0;border-top:1px solid rgba(0,0,0,.08);"><span style="width:26px;">${i + 1}</span><span style="flex:1;">${escapeCm(x.name)}</span><b>${stepsFmt(x.steps)}</b></div>`).join('') : '<span style="color:#b3261e;">I couldn’t find names with step numbers in that.</span>'; };
+  ta.addEventListener('input', paint);
+  wrap.querySelector('#siFile').addEventListener('change', async e => { const f = e.target.files[0]; if(!f) return; if(f.size > 2000000){ prev.textContent = 'That file is too big.'; return; } ta.value = await f.text(); paint(); });
+  save.addEventListener('click', async () => { save.disabled = true; try { const r = await leadApi('PUT', '/api/admin/steps-board', { roundId: round.id, rows }); close(); state.stepsAdmin = null; state.stepsData = null; render(); admToastLite('🏆 Leaderboard updated (' + r.saved + ')'); } catch(err){ save.disabled = false; alert(err.message); } });
+}
 function stepsPageHtml(){
   if(state.stepsLeaderPage) return stepsLeaderPageHtml();
+  if(state.stepsSignupPage) return stepsStepUpPageHtml(true);
   if(state.cmAdminLoggedIn !== true) return stepsPublicPageHtml();
   const hiddenNote = state.stepsData && state.stepsData.shown === false ? '<div style="max-width:560px;margin:0 auto 10px;padding:10px 12px;border-radius:14px;background:#fff7e0;text-align:center;font-size:13px;"><b>🙈 Hidden from members.</b> Publish it in the Admin view when you’re ready.</div>' : '';
   const adm = state.stepsView === 'admin', chip = (k, l, on) => `<button type="button" class="filter-chip steps-view${on ? ' active' : ''}" data-view="${k}" style="flex:1;min-height:44px;">${l}</button>`;
@@ -3628,6 +3693,7 @@ async function stepsCardPay(){
   } catch(err){ kill(); close(); throw err; }
 }
 function stepsPublicPageHtml(){
+  if(state.stepsData && state.stepsData.round && state.stepsData.round.tracker === 'stepup') return stepsStepUpPageHtml(false);
   const wrap = 'max-width:560px;margin:0 auto;';
   const head = `<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title">👟 STEPS CHALLENGE</h3>`;
   const d = state.stepsData;
@@ -3775,7 +3841,7 @@ async function stepsPromptOnce(){
   try {
     if(!stepsIsNativeApp() || !getCmSession() || document.getElementById('stepsPrompt')) return;
     const d = await cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }); const r = d && d.round; stepsNoteShown(d);
-    if(!r || r.status === 'finished' || d.shown === false) return;
+    if(!r || r.status === 'finished' || d.shown === false || r.tracker === 'stepup') return;
     const key = 'stepsPrompted:' + (r.id || r.title || r.start); let seen = ''; try { seen = localStorage.getItem(key) || ''; } catch {}
     if(seen) return;
     const m = d.mine || {}; if(m.joined && m.source) { try { localStorage.setItem(key, '1'); } catch {} return; }
@@ -15277,6 +15343,9 @@ function stepsAdminHtml(){
     <div style="display:flex;gap:6px;flex-wrap:wrap;"><input class="sr-title" value="${escapeCm(r.title)}" placeholder="Challenge name" style="${inp}flex:2;min-width:140px;"><label style="flex:1;min-width:130px;font-size:11px;color:#776867;">Start<input class="sr-start" type="date" value="${escapeCm(r.start)}" style="${inp}width:100%;"></label><label style="flex:1;min-width:130px;font-size:11px;color:#776867;">Deadline (last day)<input class="sr-end" type="date" value="${escapeCm(r.end)}" style="${inp}width:100%;"></label></div>
     <textarea class="sr-desc" rows="3" maxlength="800" placeholder="Description — what's the challenge, any rules or prizes?" style="${inp}width:100%;margin-top:6px;font-family:inherit;">${escapeCm(r.description || '')}</textarea>
     <select class="sr-mode" style="${inp}width:100%;margin-top:6px;background:#fff;"><option value="open" ${r.mode !== 'invite' ? 'selected' : ''}>🌍 Open — any member can join</option><option value="invite" ${r.mode === 'invite' ? 'selected' : ''}>🔒 Invite only — I add the members myself</option></select>
+    <label style="display:block;font-size:12px;font-weight:700;color:#776867;margin-top:8px;">📲 Where are steps counted?<select class="sr-tracker" style="${inp}width:100%;background:#fff;"><option value="" ${r.tracker !== 'stepup' ? 'selected' : ''}>In the 4DS app</option><option value="stepup" ${r.tracker === 'stepup' ? 'selected' : ''}>In the StepUp app (4DS takes sign-ups and shows our leaderboard)</option></select></label>
+    <input class="sr-tlink" type="url" value="${escapeCm(r.trackerLink || '')}" placeholder="StepUp group invite link (https://…) — shown after sign-up" style="${inp}width:100%;margin-top:6px;">
+    ${r.tracker === 'stepup' && r.id ? `<button type="button" class="club-guide-btn sr-import" style="width:100%;min-height:46px;margin-top:6px;text-align:center;justify-content:center;background:var(--brand-rose);color:#fff;">📥 Update leaderboard from StepUp${(r.imported || {}).rows && r.imported.rows.length ? ' (' + r.imported.rows.length + ')' : ''}</button>` : ''}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"><input class="sr-charity" value="${escapeCm(r.charity || '')}" placeholder="Charity name" style="${inp}flex:1;min-width:140px;"><input class="sr-url" type="url" value="${escapeCm(r.charityUrl || '')}" placeholder="Charity link (https://…)" style="${inp}flex:2;min-width:160px;"><input class="sr-goal" type="number" value="${r.goal || ''}" placeholder="Step goal" style="${inp}flex:1;min-width:110px;"></div>
     <label style="display:block;font-size:12px;font-weight:700;color:#776867;margin-top:8px;">Max spots (empty = no limit)<input class="sr-cap" type="number" inputmode="numeric" min="0" max="5000" value="${r.capacity || ''}" style="${inp}width:100%;"></label>
     <label style="display:block;font-size:12px;font-weight:700;color:#776867;margin-top:8px;">🏆 Winner gets this % of sign-up fees (empty = no prize shown)<input class="sr-win" type="number" inputmode="numeric" min="0" max="100" value="${r.winnerPct || ''}" placeholder="e.g. 50" style="${inp}width:100%;"></label>
@@ -15306,7 +15375,7 @@ function wireStepsAdmin(){
   const sls = document.getElementById('slSearch'); if(sls) sls.addEventListener('input', async () => { const q = sls.value.trim().toLowerCase(), box = document.getElementById('slResults'); if(q.length < 2){ box.innerHTML = ''; return; } const users = await calLoadUsers(); box.innerHTML = users.filter(u => `${u.name} ${u.username}`.toLowerCase().includes(q)).slice(0, 6).map(u => `<button type="button" class="fb-mini sl-pick" data-uid="${escapeCm(u.id)}" data-name="${escapeCm(u.name)}" style="display:block;width:100%;text-align:left;margin:2px 0;">${escapeCm(u.name)} <small>@${escapeCm(u.username || '')}</small></button>`).join('') || '<small style="color:#776867;">No match.</small>'; box.querySelectorAll('.sl-pick').forEach(b => b.addEventListener('click', () => { if(confirm('Make ' + b.dataset.name + ' a Steps leader? They will see who signed up and their payment method.')) setLeader(b.dataset.uid, true); })); });
   const slk = document.getElementById('slLink'); if(slk) slk.addEventListener('click', async () => { const u = location.origin + '/#/steps/leader'; try { await navigator.clipboard.writeText(u); slk.textContent = 'Copied ✓'; } catch { window.prompt('Copy this link:', u); } });
   const vb = document.getElementById('srVisible'); if(vb) vb.addEventListener('click', async () => { const to = vb.dataset.to === '1'; if(to && !confirm('Publish the Steps challenge? Members and visitors will see it, including first names, last initials and step totals.')) return; vb.disabled = true; try { const d = await leadApi('PUT', '/api/admin/step-rounds/visibility', { shown: to }); state.stepsPublished = d.shown; stepsNoteShown(d); state.stepsData = null; render(); admToastLite(d.shown ? '🌍 Published' : '🙈 Hidden'); } catch(e){ vb.disabled = false; alert(e.message); } });
-  const collect = () => [...document.querySelectorAll('[data-stepround]')].map(c => ({ form: ((state.stepsAdmin || [])[Number(c.dataset.stepround)] || {}).form || null, id: c.querySelector('.sr-id').value, title: c.querySelector('.sr-title').value, start: c.querySelector('.sr-start').value, end: c.querySelector('.sr-end').value, charity: c.querySelector('.sr-charity').value, charityUrl: c.querySelector('.sr-url').value, goal: c.querySelector('.sr-goal').value, capacity: c.querySelector('.sr-cap').value, winnerPct: c.querySelector('.sr-win').value, description: c.querySelector('.sr-desc').value, mode: c.querySelector('.sr-mode').value }));
+  const collect = () => [...document.querySelectorAll('[data-stepround]')].map(c => ({ form: ((state.stepsAdmin || [])[Number(c.dataset.stepround)] || {}).form || null, id: c.querySelector('.sr-id').value, title: c.querySelector('.sr-title').value, start: c.querySelector('.sr-start').value, end: c.querySelector('.sr-end').value, charity: c.querySelector('.sr-charity').value, charityUrl: c.querySelector('.sr-url').value, goal: c.querySelector('.sr-goal').value, capacity: c.querySelector('.sr-cap').value, tracker: c.querySelector('.sr-tracker').value, trackerLink: c.querySelector('.sr-tlink').value.trim(), winnerPct: c.querySelector('.sr-win').value, description: c.querySelector('.sr-desc').value, mode: c.querySelector('.sr-mode').value }));
   document.querySelectorAll('.sr-form').forEach(b => b.addEventListener('click', () => {
     const i = Number(b.closest('[data-stepround]').dataset.stepround), cur = collect();
     openFormBuilder(cur[i].form, async f => {
@@ -15323,7 +15392,11 @@ function wireStepsAdmin(){
     cur[i].form = pick.form; if(pick.capacity && !Number(cur[i].capacity)) cur[i].capacity = pick.capacity;
     try { await leadApi('PUT', '/api/admin/step-rounds', { rounds: cur }); state.stepsAdmin = null; state.stepsData = null; render(); admToastLite('📋 Form copied' + (pick.form.payment ? ' · check the payment details' : '')); } catch(e){ alert('The form was not copied: ' + e.message); }
   }));
-  document.querySelectorAll('.sr-link').forEach(b => b.addEventListener('click', async () => { const u = location.origin + '/#/steps'; try { await navigator.clipboard.writeText(u); b.textContent = 'Copied ✓'; } catch { window.prompt('Copy this link:', u); } }));
+  document.querySelectorAll('.sr-import').forEach(b => b.addEventListener('click', () => { const r = (state.stepsAdmin || [])[Number(b.closest('[data-stepround]').dataset.stepround)]; if(r) openStepImport(r); }));
+  document.querySelectorAll('.sr-link').forEach(b => b.addEventListener('click', async () => { const r = (state.stepsAdmin || [])[Number(b.closest('[data-stepround]').dataset.stepround)] || {}, today = new Date().toLocaleDateString('en-CA', { timeZone:'America/Toronto' });
+    const why = !r.id ? 'This challenge isn’t saved yet. Tap “Save rounds” first.' : r.end < today ? 'This challenge ended on ' + r.end + ', so nobody can sign up. Add a new round with new dates.' : !state.stepsPublished ? 'The Steps challenge is hidden, so this link will say sign-ups aren’t open. Publish it (top of this page) when you’re ready.' : '';
+    if(why) alert(why + '\n\nThe link will still be copied.');
+    const u = location.origin + '/#/steps/signup'; try { await navigator.clipboard.writeText(u); b.textContent = 'Copied ✓'; } catch { window.prompt('Copy this link:', u); } }));
   document.querySelectorAll('.sr-paid').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await leadApi('POST', '/api/admin/step-participants/paid', { roundId: b.dataset.rid, userId: b.dataset.uid, paid: b.dataset.paid === '1' }); state.stepsAdmin = null; render(); } catch(e){ b.disabled = false; alert(e.message); } }));
   document.querySelectorAll('.sr-csv').forEach(b => b.addEventListener('click', () => { const r = (state.stepsAdmin || []).find(x => x.id === b.dataset.rid); if(r) stepsAnswersCsv(r); }));
   document.getElementById('srAdd').addEventListener('click', () => {
@@ -15670,7 +15743,7 @@ function currentSlugParts(){
   if(t === 'fallsignup' && state.fallQuickLogin) return ['clubs', 'quicklogin'];
   if(CLUB_SUBPAGE_SLUGS[t]) return ['clubs', CLUB_SUBPAGE_SLUGS[t]];
   const parts = [TAB_SLUGS[t] || t];
-  if(t === 'steps' && state.stepsLeaderPage) parts.push('leader');
+  if(t === 'steps' && state.stepsLeaderPage) parts.push('leader'); else if(t === 'steps' && state.stepsSignupPage) parts.push('signup');
   if(t === 'events'){
     const cat = state.categoryFilter;
     if(cat !== 'all') parts.push(CAT_SLUG_OUT[cat] || cat);
@@ -15700,7 +15773,7 @@ function applySlugParts(parts){
   if(slug === 'reset-pin' && rest[0]){ state.tab = 'clubs'; state.clubsPage = ''; const t = safeDecode(rest[0]); setTimeout(() => openResetPin(t), 400); return; } // the emailed PIN-reset link
   if(slug === 'edit-event' && rest[0]){ state.tab = 'eventedit'; state.editToken = safeDecode(rest[0]); return; } // the private "anyone with this link can edit the page" link
   let tab = slug === 'squads' ? 'clubs' : slug === 'fall-signup' ? 'fallsignup' : (SLUG_TO_TAB[slug] || slug); // squads no longer exist: old links land on Clubs
-  if(tab === 'steps'){ state.stepsData = null; state.stepsLeaderPage = rest[0] === 'leader'; state.stepsLeader = null; }
+  if(tab === 'steps'){ state.stepsData = null; state.stepsLeaderPage = rest[0] === 'leader'; state.stepsSignupPage = rest[0] === 'signup'; state.stepsLeader = null; }
   if(tab === 'stay'){ state.stayInfo = null; state.stayDone = null; state.stayErr = ''; }
   if(tab === 'clubs') state.clubsPage = ({ vote:'vote', availability:'avail', calendar:'cal' })[rest[0]] || '';
   if(tab === 'clubs' && rest[0]){
