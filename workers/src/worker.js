@@ -825,7 +825,7 @@ const personaLive = (env) => !!env.PERSONA_API_KEY && !String(env.PERSONA_API_KE
 const stepsPublished = async (env) => (await env.SITE_DATA.get("steps:public")) === "1";
 const stepsLocked = async (env, request) => !(await stepsPublished(env)) && !(await isAdminRequest(env, request));
 const STEPS_HIDDEN_MSG = "The steps challenge isn't available right now";
-const stepSignupForm = (f) => { const c = sanitizeCalForm(f); if (!c) return null; delete c.rsvpBy; delete c.desc; if (c.payment) { delete c.payment.link; if (!c.payment.amount && !c.payment.note && !c.payment.addons) delete c.payment; } return c.fields.length || c.payment ? c : null; }; // steps fees are e-Transfer or Stripe only — never an outside payment link
+const stepSignupForm = (f) => { const c = sanitizeCalForm(f); if (!c) return null; if (!isValidDateString(String(c.rsvpBy || ""))) delete c.rsvpBy; delete c.desc; if (c.payment) { delete c.payment.link; if (!c.payment.amount && !c.payment.note && !c.payment.addons) delete c.payment; } return c.fields.length || c.payment || c.rsvpBy ? c : null; }; // steps fees are e-Transfer or Stripe only — never an outside payment link
 // A challenge gets one extra day for phones to send their last steps; after that its days are frozen so announced results can't change.
 const stepNextDay = (d) => new Date(Date.parse(d + "T12:00:00Z") + 86400000).toISOString().slice(0, 10);
 const stepDayFrozen = (rounds, day, today) => { const hit = rounds.filter((r) => r.start <= day && day <= r.end); return hit.length > 0 && hit.every((r) => today > stepNextDay(r.end)); };
@@ -835,7 +835,7 @@ const cleanStepRound = (r) => {
   let url = ""; try { const u = new URL(String(r.charityUrl || "").trim()); if (u.protocol === "https:") url = u.href.slice(0, 500); } catch {}
   return { id: /^[a-z0-9-]{3,40}$/.test(String(r.id || "")) ? String(r.id) : crypto.randomUUID().slice(0, 8), title: cleanCalText(r.title, 80) || "Steps round", start: r.start, end: r.end,
     charity: cleanCalText(r.charity, 100), charityUrl: url, goal: Math.max(0, Math.min(100000000, Math.round(Number(r.goal) || 0))),
-    description: String(r.description || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 800), mode: r.mode === "invite" ? "invite" : "open", form: stepSignupForm(r.form) };
+    description: String(r.description || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 800), mode: r.mode === "invite" ? "invite" : "open", capacity: Math.max(0, Math.min(5000, parseInt(r.capacity, 10) || 0)), form: stepSignupForm(r.form) };
 };
 // The round happening now; else the next one coming up; else the most recent finished one.
 const currentStepRound = (rounds, today) => rounds.find((r) => r.start <= today && today <= r.end) || rounds.filter((r) => r.start > today).sort((a, b) => a.start.localeCompare(b.start))[0] || rounds.slice().sort((a, b) => b.end.localeCompare(a.end))[0] || null;
@@ -858,7 +858,7 @@ const stepsPublicData = async (env) => {
   const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)), today = bmToronto(); // challenge days are Toronto days (UTC would close a challenge the evening before)
  
   const cur = currentStepRound(rounds, today);
-  const data = { round: cur ? { id: cur.id, title: cur.title, description: cur.description || "", mode: cur.mode || "open", start: cur.start, end: cur.end, charity: cur.charity, charityUrl: cur.charityUrl, goal: cur.goal, form: cur.form || null, cardPay: stripeOn(env), board: await stepRoundBoard(env, cur), status: cur.end < today ? "finished" : cur.start > today ? "upcoming" : "live", finalizing: cur.end < today && today <= stepNextDay(cur.end), ...(await stepRoundTotals(env, cur)) } : null, previous: [] };
+  const data = { round: cur ? { id: cur.id, title: cur.title, description: cur.description || "", mode: cur.mode || "open", start: cur.start, end: cur.end, charity: cur.charity, charityUrl: cur.charityUrl, goal: cur.goal, capacity: cur.capacity || 0, form: cur.form || null, cardPay: stripeOn(env), board: await stepRoundBoard(env, cur), status: cur.end < today ? "finished" : cur.start > today ? "upcoming" : "live", finalizing: cur.end < today && today <= stepNextDay(cur.end), ...(await stepRoundTotals(env, cur)) } : null, previous: [] };
   for (const r of rounds.filter((x) => cur && x.id !== cur.id && x.end < today).slice(0, 6)) data.previous.push({ title: r.title, start: r.start, end: r.end, charity: r.charity, ...(await stepRoundTotals(env, r)) });
   _stepsPublicMemo = { at: Date.now(), data };
   return data;
@@ -1061,6 +1061,48 @@ const bmLeagueDates = (l) => {
     for (let i = 0; i < 60; i++) { const k = d.toISOString().slice(0, 10); if (k > end) break; out.add(k); d.setUTCDate(d.getUTCDate() + 7); }
   }
   const skip = new Set(l.skip || []); return [...out].filter((x) => !skip.has(x)).sort();
+};
+// Three ways to rank a tournament. Fixed-rotation ones default to win %, everything else to the original game-points system.
+const bmScoring = (l) => ["winpct", "points", "margin"].includes(l && l.scoring) ? l.scoring : l && l.rotation ? "winpct" : "points";
+const bm12h = (t) => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})$/); if (!m) return ""; const h = +m[1]; return `${h % 12 || 12}${m[2] === "00" ? "" : ":" + m[2]}${h < 12 ? "am" : "pm"}`; };
+const bmEventTime = (l) => { const a = bm12h(l.start), b = bm12h(l.end); return a ? (b ? `${a} – ${b}` : a) : ""; };
+const bmNewEvent = (all, l, date, extra) => { const ev = { id: crypto.randomUUID(), clubId: BM_BADMINTON_CLUB, clubIds: [BM_BADMINTON_CLUB], title: String(l.name || "Badminton").slice(0, 80), date, time: bmEventTime(l), place: l.place || "", desc: l.caption || "", capacity: 0, rsvps: [], at: Date.now(), bmLeague: l.id, ...(extra || {}) }; ev.slug = calMakeSlug(all, ev); return ev; };
+// Saving a leaderboard's dates keeps the calendar (4DS calendar + main calendar show the same club events) in step. Only what changed in this save is touched, and an event somebody signed up for is never deleted.
+const bmSyncCalendar = async (env, before, after) => {
+  const today = bmToronto(), all = await readClubCal(env), out = { added: 0, updated: 0, removed: 0, kept: [] };
+  const isBm = (e) => calClubs(e).includes(BM_BADMINTON_CLUB), drop = new Set();
+  const busy = async (e) => (e.rsvps || []).length > 0 || !!(await env.SITE_DATA.get(calFormKey(e.id)));
+  const remove = async (e) => { if (await busy(e)) { out.kept.push(e.date); return; } drop.add(e.id); out.removed++; };
+  const future = (l) => (l && !l.finished ? bmLeagueDates(l).filter((d) => d >= today) : []);
+  for (const l of after) {
+    const old = before.find((x) => x.id === l.id), now = future(l), was = future(old);
+    const datesChanged = now.join() !== was.join(), meta = !!old && ["name", "start", "end", "place"].some((k) => String(old[k] || "") !== String(l[k] || ""));
+    if (l.id === "main") { // Thursday Rallies already live on the calendar as "ISNA Rallies": add new dates, take away removed ones
+      if (!datesChanged) continue;
+      const rallies = () => all.filter((e) => isBm(e) && !drop.has(e.id) && !e.bmSignup && /^isna rallies$/i.test(String(e.title || "").trim()));
+      for (const d of now.filter((x) => !was.includes(x))) {
+        if (rallies().some((e) => e.date === d)) continue;
+        const t = rallies().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+        const c = t ? { ...JSON.parse(JSON.stringify(t)), id: crypto.randomUUID(), date: d, endDate: "", rsvps: [], at: Date.now(), bmLeague: "main" } : bmNewEvent(all, { ...l, name: "ISNA Rallies" }, d);
+        if (t) { delete c.slug; delete c.oldSlugs; delete c.editToken; c.slug = calMakeSlug(all, c); }
+        all.push(c); out.added++;
+      }
+      if (bmLeagueDates(l).length) for (const d of was.filter((x) => !now.includes(x))) for (const e of rallies().filter((x) => x.date === d)) await remove(e);
+      continue;
+    }
+    if (!datesChanged && !meta) continue;
+    const mine = all.filter((e) => e.bmLeague === l.id && !e.bmSignup && e.date >= today);
+    for (const d of now) {
+      let e = mine.find((x) => x.date === d) || all.find((x) => isBm(x) && !x.bmSignup && !x.bmLeague && x.date === d && String(x.title || "").trim().toLowerCase() === String(l.name || "").trim().toLowerCase());
+      if (!e) { all.push(bmNewEvent(all, l, d)); out.added++; continue; }
+      e.bmLeague = l.id;
+      if (meta) { e.title = String(l.name || e.title).slice(0, 80); e.time = bmEventTime(l); e.place = l.place || ""; out.updated++; }
+    }
+    for (const e of mine.filter((x) => !now.includes(x.date))) await remove(e);
+  }
+  for (const old of before.filter((o) => o.id !== "main" && !after.some((l) => l.id === o.id))) for (const e of all.filter((x) => x.bmLeague === old.id && !x.bmSignup && x.date >= today)) await remove(e);
+  if (out.added || out.updated || out.removed) await writeClubCal(env, all.filter((e) => !drop.has(e.id)));
+  return out;
 };
 const bmReadLeagues = async (env) => { try { const l = JSON.parse((await env.SITE_DATA.get("bm:leagues")) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
 const bmKioskLeague = async (env, key) => {
@@ -3857,6 +3899,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (request.method === "DELETE") { const lp = await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).first(); if (lp && (stepPayRead(lp.pay) || {}).paid) return jsonResponse({ error: "You've already paid — message an admin if you need to leave" }, 400, corsHeaders); await env.DB.prepare("DELETE FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).run(); _stepsPublicMemo = { at: 0, data: null }; return jsonResponse({ ok: true }, 200, corsHeaders); }
       if (round.status === "finished") return jsonResponse({ error: "This challenge has finished" }, 400, corsHeaders);
       if (round.mode === "invite" && !(await env.DB.prepare("SELECT 1 AS x FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).first())) return jsonResponse({ error: "This challenge is invite-only — ask an admin to add you" }, 403, corsHeaders);
+      if (!(await env.DB.prepare("SELECT 1 AS x FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).first())) { // new sign-ups only
+        if (round.form && round.form.rsvpBy && bmToronto() > round.form.rsvpBy) return jsonResponse({ error: "Sign-ups for this challenge have closed" }, 400, corsHeaders);
+        if (round.capacity && ((await env.DB.prepare("SELECT COUNT(*) AS n FROM step_participants WHERE round_id = ?").bind(round.id).first()) || {}).n >= round.capacity) return jsonResponse({ error: "This challenge is full" }, 400, corsHeaders);
+      }
       let answers = null, payRec = null;
       if (round.form) { // the admin's sign-up form must be filled in (required questions enforced here, not just on screen)
         let jb = {}; try { jb = await request.json(); } catch {}
@@ -4043,7 +4089,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (path === "/api/admin/step-rounds" && request.method === "PUT") {
       let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
       const before = await readStepRounds(env);
-      const rounds = (Array.isArray(b.rounds) ? b.rounds : []).slice(0, 60).map((r) => cleanStepRound(r && r.form === undefined ? { ...r, form: (before.find((x) => x.id === r.id) || {}).form } : r));
+      const rounds = (Array.isArray(b.rounds) ? b.rounds : []).slice(0, 60).map((r) => cleanStepRound(r && { ...r, ...(r.form === undefined ? { form: (before.find((x) => x.id === r.id) || {}).form } : {}), ...(r.capacity === undefined ? { capacity: (before.find((x) => x.id === r.id) || {}).capacity } : {}) }));
       if (rounds.some((r) => !r)) return jsonResponse({ error: "Every round needs a start date and an end date after it" }, 400, corsHeaders);
       await env.SITE_DATA.put(STEP_ROUNDS_KEY, JSON.stringify(rounds)); _stepsPublicMemo = { at: 0, data: null };
       return jsonResponse({ ok: true, rounds }, 200, corsHeaders);
@@ -4376,13 +4422,28 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           const rotation = id !== "main" && !!raw.rotation;
           const players = id === "main" ? [] : [...new Set((Array.isArray(raw.players) ? raw.players : []).map(String).filter((x) => /^[\w:.-]{1,64}$/.test(x)))].slice(0, 300);
           if (rotation && (players.length < 4 || players.length > 6)) return jsonResponse({ error: `${name}: a fixed-rotation leaderboard needs 4 to 6 players (it has ${players.length})` }, 400, corsHeaders);
-          out.push({ id, name, day: cl(raw.day, 20), start: t(raw.start), end: t(raw.end), place: cl(raw.place, 120), dates, players, rotation, ...(repeat ? { repeat } : {}), ...(skip.length ? { skip } : {}), ...(Object.keys(sessions).length ? { sessions } : {}), ...(caption ? { caption } : {}), ...(emoji ? { emoji } : {}), ...(finished ? { finished } : {}) });
+          const prevL = before.find((x) => x.id === id) || {};
+          const scoring = ["winpct", "points", "margin"].includes(raw.scoring) ? raw.scoring : prevL.scoring || "", signupEvent = prevL.signupEvent || "";
+          out.push({ ...(scoring ? { scoring } : {}), ...(signupEvent ? { signupEvent } : {}), id, name, day: cl(raw.day, 20), start: t(raw.start), end: t(raw.end), place: cl(raw.place, 120), dates, players, rotation, ...(repeat ? { repeat } : {}), ...(skip.length ? { skip } : {}), ...(Object.keys(sessions).length ? { sessions } : {}), ...(caption ? { caption } : {}), ...(emoji ? { emoji } : {}), ...(finished ? { finished } : {}) });
           const pw = bmKioskNorm(raw.kioskPassword);
           if (raw.kioskPassword && id !== "main") { if (pw.length < 4) return jsonResponse({ error: `Kiosk password for ${name}: use at least 4 letters or numbers` }, 400, corsHeaders); if (pw === "4DS1234") return jsonResponse({ error: "That password belongs to the main group's kiosk — pick a different one" }, 400, corsHeaders); await env.SITE_DATA.put(`bm:lgkey:${id}`, await sha256Hex(`bmlg:${id}:${pw}`)); }
         }
         await env.SITE_DATA.put("bm:leagues", JSON.stringify(out));
+        let calendar = null; try { calendar = await bmSyncCalendar(env, before, out); } catch (e) { calendar = { error: String((e && e.message) || e).slice(0, 160) }; }
         const withKiosk = []; for (const l of out) withKiosk.push({ ...l, hasKiosk: l.id === "main" || !!(await env.SITE_DATA.get(`bm:lgkey:${l.id}`)) });
-        return jsonResponse({ leagues: withKiosk }, 200, corsHeaders);
+        return jsonResponse({ leagues: withKiosk, calendar }, 200, corsHeaders);
+      }
+      if (path === "/api/admin/badminton/signup-event" && request.method === "POST") { // a tournament's sign-up form IS a calendar event, so it has every option an event has
+        let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+        const lgs = await bmReadLeagues(env), l = lgs.find((x) => x.id === b.leagueId && x.id !== "main");
+        if (!l) return jsonResponse({ error: "Save the tournament first" }, 404, corsHeaders);
+        const all = await readClubCal(env);
+        if (l.signupEvent && all.some((e) => e.id === l.signupEvent)) return jsonResponse({ id: l.signupEvent, created: false }, 200, corsHeaders);
+        const first = bmLeagueDates(l).find((d) => d >= bmToronto());
+        if (!first) return jsonResponse({ error: "Add an upcoming game date and Save first" }, 400, corsHeaders);
+        const ev = bmNewEvent(all, l, first, { bmSignup: true }); ev.title = `${l.name} — Sign-up`.slice(0, 80); delete ev.slug; ev.slug = calMakeSlug(all, ev);
+        all.push(ev); await writeClubCal(env, all); l.signupEvent = ev.id; await env.SITE_DATA.put("bm:leagues", JSON.stringify(lgs));
+        return jsonResponse({ id: ev.id, created: true }, 201, corsHeaders);
       }
       if (path === "/api/admin/badminton/leagues" && request.method === "GET") {
         const out = await bmReadLeagues(env); if (!out.some((l) => l.id === "main")) out.unshift({ id: "main", name: "Ladies Badminton", day: "", start: "", end: "", place: "", dates: [] });
@@ -4498,7 +4559,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (path === "/api/bm/leagues" && request.method === "GET") {
           const list = await bmReadLeagues(env);
           if (!list.some((l) => l.id === "main")) list.unshift({ id: "main", name: "Ladies Badminton" });
-          return jsonResponse({ leagues: list.map((l) => ({ id: l.id, name: l.name || "", day: l.day || "", start: l.start || "", end: l.end || "", place: l.place || "", dates: bmLeagueDates(l), players: l.players || [], rotation: !!l.rotation, caption: l.caption || "", emoji: l.emoji || "", sessions: l.sessions || {}, finished: l.finished || "" })) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+          const evs = list.some((l) => l.signupEvent) ? await readClubCal(env) : [];
+          const signupLink = (l) => { const e = l.signupEvent && evs.find((x) => x.id === l.signupEvent); return e && !l.finished ? `/#/form/${e.slug || e.id}` : ""; };
+          return jsonResponse({ leagues: list.map((l) => ({ scoring: bmScoring(l), signupLink: signupLink(l), id: l.id, name: l.name || "", day: l.day || "", start: l.start || "", end: l.end || "", place: l.place || "", dates: bmLeagueDates(l), players: l.players || [], rotation: !!l.rotation, caption: l.caption || "", emoji: l.emoji || "", sessions: l.sessions || {}, finished: l.finished || "" })) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
         }
         if (path === "/api/bm/session" && request.method === "POST") {
           if (role === "owner") return jsonResponse({ session: { user: { id: BM_OWNER_ID, email: "owner" }, access_token: "owner" } }, 200, corsHeaders);
