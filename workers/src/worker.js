@@ -450,10 +450,12 @@ ${footer ? `<div style="margin-top:18px;padding-top:14px;border-top:2px dashed #
 </table></td></tr></table></body></html>`;
 };
 // What someone put on the sign-up form (clubs they ranked, comments, whether they'd lead). Shown to the admin on their profile.
+// How many clubs a new member starts with (Admin → Sign ups; 2 unless changed). Every other pick is saved for later.
+const clubStartLimit = async (env) => { try { const r = await fetchSiteFile(env, "/data/sitetext.json"), d = await r.json(), n = parseInt((d.fields || d).signupStartClubs, 10); return n >= 1 && n <= 6 ? n : 2; } catch { return 2; } };
 const sanitizeSignupForm = (f, source) => {
   if (!f || typeof f !== "object") return null;
   const clean = (v, n) => String(v == null ? "" : v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, " ").trim().slice(0, n);
-  const ranked = (Array.isArray(f.ranked) ? f.ranked : []).map((x) => clean(x, 40)).filter(Boolean).slice(0, 6);
+  const ranked = (Array.isArray(f.ranked) ? f.ranked : []).map((x) => clean(x, 40)).filter(Boolean).slice(0, 30);
   const form = { ranked, other: clean(f.other, 60), why: clean(f.why, 1500), lead: clean(f.lead, 30), at: Number(f.at) > 0 ? Number(f.at) : Date.now(), source: source || "site" };
   return (ranked.length || form.why || form.other) ? form : null;
 };
@@ -1133,7 +1135,7 @@ const notifyAdminOfJoinRequest = (env, ctx, user, club, req) => {
   if (!env.RESEND_API_KEY) return;
   const origin = env.SITE_ORIGIN || "https://4dasistas.ca";
   const f = user.form || {};
-  const picks = Array.isArray(f.ranked) && f.ranked.length ? `<p style="margin:0 0 6px"><strong>Their picks:</strong> ${f.ranked.slice(0, 4).map((c, i) => `${i + 1}. ${escapeHtml(c)}`).join(" &nbsp; ")}</p>` : "";
+  const picks = Array.isArray(f.ranked) && f.ranked.length ? `<p style="margin:0 0 6px"><strong>Their picks:</strong> ${f.ranked.slice(0, 30).map((c, i) => `${i + 1}. ${escapeHtml(c)}`).join(" &nbsp; ")}</p>` : "";
   const html = emailShell(env, { emoji: "🙋‍♀️", title: "New club join request", preheader: `${user.name} → ${club.title}`,
     body: `<p style="margin:0 0 6px"><strong>${escapeHtml(user.name)}</strong> <span style="color:#776867">@${escapeHtml(user.username)}</span> asked to join</p><p style="margin:0 0 14px">${emailChip(escapeHtml(club.title))}</p>${user.phone ? `<p style="margin:0 0 6px">📞 ${escapeHtml(user.phone)}</p>` : ""}${picks}${(req && req.why) ? emailNote(`<div style="font-size:12px;opacity:.8;margin-bottom:2px">💬 Why they like this club</div>${escapeHtml(String(req.why).slice(0, 500)).replace(/\n/g, "<br>")}<div style="margin-top:8px">✅ Says they can commit for the next month</div>`) : ""}${f.why ? emailNote(`<div style="font-size:12px;opacity:.8;margin-bottom:2px">💬 What they wrote</div>${escapeHtml(String(f.why).slice(0, 400)).replace(/\n/g, "<br>")}`) : ""}<p style="margin:16px 0 4px">${emailBtn(origin + "/#/admin", "Review the request →")}</p>`,
     footer: "Accept or decline under 🏛️ Clubs → Notifications on your admin page." });
@@ -2599,7 +2601,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
 
       if (await findUserIdByUsername(env, username)) return jsonResponse({ error: "That login was just taken — please try submitting again" }, 409, corsHeaders);
 
-      const waitlist = clubId ? [...new Set((Array.isArray(body.waitlist) ? body.waitlist : []).map(String))].filter((id) => clubIds.has(id) && id !== clubId).slice(0, 1) : []; // 2 clubs total: the #1 pick (requested) + one on standby
+      // They may pick as many clubs as they like, in order. The first ones (2 by default) become join requests; the rest are saved for later.
+      const picks = clubId ? [...new Set([clubId, ...(Array.isArray(body.waitlist) ? body.waitlist : []).map(String)])].filter((id) => clubIds.has(id)).slice(0, 30) : [];
+      const startLimit = picks.length ? await clubStartLimit(env) : 2, requested = picks.slice(0, startLimit), waitlist = picks.slice(startLimit);
       const user = { id: crypto.randomUUID(), name, username, pinHash: await sha256Hex(pin), photo: null, waitlist, createdAt: Date.now() };
       user.lastLoginAt = user.createdAt; user.lastSeenAt = user.createdAt;
       { const sf = sanitizeSignupForm(body.form, "site"); if (sf) user.form = sf; }
@@ -2612,9 +2616,12 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       // Signing up no longer drops anyone straight into a club - their #1 pick becomes a request an admin
       // approves (the account itself, and the form that goes to organizers, are unchanged).
       if (clubId) {
-        await env.SITE_DATA.put(joinReqKey(clubId, user.id), JSON.stringify({ at: Date.now() }));
-        const club = (await readClubRoster(env)).find((c) => c.id === clubId);
-        if (club) notifyAdminOfJoinRequest(env, ctx, user, club);
+        const roster = await readClubRoster(env);
+        for (const id of requested) {
+          await env.SITE_DATA.put(joinReqKey(id, user.id), JSON.stringify({ at: Date.now() }));
+          const club = roster.find((c) => c.id === id);
+          if (club) notifyAdminOfJoinRequest(env, ctx, user, club);
+        }
       } else {
         // signed up without asking for a club: still tell the admin there's a new member (the join-request email covers the other case)
         sendAdminEmail(env, ctx, `New member: ${user.name}`, emailShell(env, { emoji: "🎉", title: "New member signed up", preheader: `${user.name} just created an account`,
@@ -2626,7 +2633,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       ]);
       const token = await createMemberSession(env, user.id);
       const clubs = await allClubIdsContaining(env, user.id);
-      return jsonResponse({ ...publicUser(user), clubs, pending: clubId ? [clubId] : [], waitlist: visibleWaitlist(user, clubs), token }, 201, corsHeaders);
+      return jsonResponse({ ...publicUser(user), clubs, pending: requested, waitlist: visibleWaitlist(user, clubs), token }, 201, corsHeaders);
     }
 
     if (cmMembersMatch && request.method === "GET") {
@@ -5270,12 +5277,13 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     // ---- Admin: approve / decline club join requests ----
     if (path === "/api/admin/join-requests" && request.method === "GET") {
       const roster = await readClubRoster(env);
-      const out = [];
+      const out = [], startClubs = await clubStartLimit(env), memberLists = [];
+      for (const c of roster) if (!COMMUNITY_CLUBS.has(c.id)) memberLists.push(await readClubMemberIds(env, c.id)); // how many real clubs each person is already in
       for (const r of (await listJoinRequests(env)).sort((a, b) => a.at - b.at)) {
         if (leadCtx && !leadCtx.clubs.includes(r.clubId)) continue;
         const user = await readUser(env, r.userId);
         if (!user) continue;
-        out.push({ clubId: r.clubId, clubTitle: (roster.find((c) => c.id === r.clubId) || {}).title || r.clubId, userId: r.userId, name: user.name, username: user.username, phone: user.phone || "", at: r.at, ranked: (user.form && Array.isArray(user.form.ranked)) ? user.form.ranked : [], why: r.why || ((user.form && user.form.why) ? String(user.form.why).slice(0, 300) : ""), commit: r.commit === true, lead: (user.form && user.form.lead) || "", standby: Array.isArray(user.waitlist) ? user.waitlist : [] });
+        out.push({ clubId: r.clubId, clubTitle: (roster.find((c) => c.id === r.clubId) || {}).title || r.clubId, userId: r.userId, name: user.name, username: user.username, phone: user.phone || "", at: r.at, ranked: (user.form && Array.isArray(user.form.ranked)) ? user.form.ranked : [], why: r.why || ((user.form && user.form.why) ? String(user.form.why).slice(0, 300) : ""), commit: r.commit === true, lead: (user.form && user.form.lead) || "", standby: Array.isArray(user.waitlist) ? user.waitlist : [], inClubs: memberLists.filter((ids) => ids.includes(r.userId)).length, startClubs });
       }
       return jsonResponse({ requests: out }, 200, corsHeaders);
     }

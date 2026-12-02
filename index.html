@@ -3334,6 +3334,8 @@ function setupFallQuickLoginForm(){
   });
 }
 
+// How many clubs a new member starts with (Admin → Sign ups).
+function startClubs(){ const n = parseInt((typeof siteText !== 'undefined' && siteText.signupStartClubs) || 2, 10); return n >= 1 && n <= 6 ? n : 2; }
 function setupFallSignupForm(){
   const form = document.getElementById('fallSignupForm');
   if(!form) return;
@@ -3363,8 +3365,6 @@ function setupFallSignupForm(){
     } else {
       clubOrder = clubOrder.filter(c => c !== cb);
     }
-    const checkedCount = checks.filter(c => c.checked).length;
-    checks.forEach(c => { if(!c.checked) c.disabled = checkedCount >= 2; });
     updateClubRanks();
   }));
 
@@ -3385,7 +3385,7 @@ function setupFallSignupForm(){
     if(!isNativeApp() && siteText.signupWaRequired !== false && !form.whatsapp.value.trim()) missing.push('add your WhatsApp number');
     if(!/^\d{4}$/.test(enteredPin)) missing.push('choose a 4-digit PIN');
     else if(enteredPin !== (document.getElementById('fallPin2').value || '').trim()) missing.push("type the same PIN twice (the two PINs don't match)");
-    if(checkedClubCount !== 2) missing.push('select exactly 2 clubs above');
+    if(!checkedClubCount) missing.push('pick at least one club above');
     if(!form.terms.checked) missing.push('agree to the community terms & conditions');
 
     if(missing.length){
@@ -3401,7 +3401,7 @@ function setupFallSignupForm(){
     submitBtn.textContent = 'Creating your account…';
 
     // 1) Create the login first (so a taken username can be fixed before anything is sent to organizers).
-    //    Their #1 listed club = member now; their other listed picks = standby.
+    //    Their first picks are sent for approval; the rest are saved for later (the server decides how many).
     const rankedClubs = clubOrder.map(cb => clubsData.find(c => c.title === cb.value)).filter(Boolean);
     const firstClub = rankedClubs[0];
     let account;
@@ -4150,7 +4150,7 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
       <div class="fall-signup">
         <div class="fall-hero">
           <h2>${escapeCm(siteText.signupTitle || 'Pick Your Clubs — Fall Season 🌸')}</h2>
-          ${state.fallQuickLogin ? `<p><strong>Already filled out a form (DM, paper, WhatsApp)?</strong> Just set up your login below — an organizer will add you to your club(s) once they match you up.</p>` : `${siteText.signupIntro ? `<p>${escapeCm(siteText.signupIntro).replace(/\n/g, '<br>')}</p>` : `<p><strong>Enter your name + a PIN below and you'll be signed in right away; an admin then approves your #1 pick</strong> — your other picks go on the standby list. Fill out the form to choose your club(s) for the season! Max 2 clubs for now — a 3rd can open after 1 month of activity. Not ready to commit to one of your picks yet? Mention it in the notes below and we'll put you on <strong>STANDBY</strong> for it instead of a firm YES.</p>`}`}
+          ${state.fallQuickLogin ? `<p><strong>Already filled out a form (DM, paper, WhatsApp)?</strong> Just set up your login below — an organizer will add you to your club(s) once they match you up.</p>` : `${siteText.signupIntro ? `<p>${escapeCm(siteText.signupIntro).replace(/\n/g, '<br>')}</p>` : `<p><strong>Enter your name + a PIN below and you'll be signed in right away.</strong> Pick every club that interests you, favourites first. You'll start with up to ${startClubs()} (an admin approves them), and you can join more once you've shown commitment.</p>`}`}
           ${state.fallQuickLogin ? `<button type="button" class="av-link" id="fallQuickLoginToggle" style="font-size:14px;margin-top:6px;">← Back to the full sign-up form</button>` : ''}
         </div>
         ${state.fallQuickLogin ? `
@@ -4189,7 +4189,7 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
             <input type="tel" name="whatsapp" placeholder="e.g. 416-555-0123" class="fall-text-input">
           </div>
           <div class="fall-section">
-            <h3>Which club(s) are you interested in? <span class="fall-hint">(pick exactly 2 — your 1st pick is sent to an admin for approval, your 2nd goes on standby)</span></h3>
+            <h3>Which club(s) are you interested in? <span class="fall-hint">(pick as many as you like, favourites first. You start with up to ${startClubs()}: ${startClubs() === 1 ? 'your 1st pick goes' : 'your first ' + startClubs() + ' picks go'} to an admin for approval. The rest are saved, and you can join more once you’ve shown commitment.)</span></h3>
             <input type="hidden" name="clubsRanked" id="fallClubsRanked">
             <div class="fall-checkbox-grid" id="fallClubChecks">${clubsData.map(c => `
               <label class="fall-option">
@@ -4201,8 +4201,8 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
             </div>
           </div>
           ${siteText.signupShowWhy === false ? '' : `<div class="fall-section">
-            <h3>Why do you want to join this club / what would you like to see? <span class="fall-hint">(mention if you want STANDBY instead of a firm YES for any pick)</span></h3>
-            <textarea name="whyJoin" rows="3" placeholder="Events, frequency, vibe, etc. — and let us know if you're STANDBY on any pick above."></textarea>
+            <h3>Why do you want to join this club / what would you like to see? </h3>
+            <textarea name="whyJoin" rows="3" placeholder="Events, frequency, vibe, etc."></textarea>
           </div>`}
           ${siteText.signupShowLead === false ? '' : `<div class="fall-section">
             <h3>Are you interested in leading a club, or do you have a new club idea?</h3>
@@ -4216,6 +4216,7 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
             <h3>A few good-to-knows 📋</h3>
             ${siteText.signupGood ? '<ul>' + String(siteText.signupGood).split('\n').map(x => x.trim()).filter(Boolean).map(x => '<li>' + escapeCm(x) + '</li>').join('') + '</ul>' : `<ul>
               <li><strong>Max 12 active members per club.</strong> Uncommunicated inactivity may get you removed — let us know if you're in a busy period, other girls may be waitlisted!</li>
+              <li><strong>🌱 Start with ${startClubs()}, grow from there:</strong> pick as many clubs as interest you. Once you've shown commitment (showing up and taking part), you can join more.</li>
               <li><strong>🔄 Changing clubs:</strong> life happens — you're free to switch if a club isn't the right fit. Max 2 changes per month.</li>
               <li><strong>💡 Want to start a new club?</strong> You'll need 1 person with an idea, a DM to an Admin with the club's purpose & proposed activities, and 2 meetups with admin before we publicize/trial it.</li>
               <li><strong>👑 Leadership:</strong> each member can lead only one club at a time. Admin sits in every club as a backup lead/moderator only. Clubs with 7+ members should have two co-leaders, not one.</li>
@@ -6274,7 +6275,7 @@ function clubsWelcomeNoticeHtml(session){
   const waitIds = (session.waitlist || []).filter(id => !clubs.includes(id));
   const waitNames = waitIds.map(id => `<strong>${escapeCm(avClubTitle(id))}</strong>`);
   const waitHtml = waitIds.length
-    ? `<div class="av-waitlist">You're on the <strong>standby list</strong> for ${waitNames.length > 1 ? waitNames.slice(0, -1).join(', ') + ' and ' + waitNames[waitNames.length - 1] : waitNames[0]}. An organizer will let you know if a spot opens up.</div>`
+    ? `<div class="av-waitlist"><strong>Saved for later:</strong> ${waitNames.length > 1 ? waitNames.slice(0, -1).join(', ') + ' and ' + waitNames[waitNames.length - 1] : waitNames[0]}. You can join more clubs once you've shown commitment.</div>`
     : '';
   const welcomeHtml = state.availWelcome
     ? `<div class="av-welcome"><span>You're in! Your username is <strong>${escapeCm(state.availWelcome)}</strong> — use it with your PIN to log in next time.</span><button type="button" class="av-link" id="avWelcomeClose">Got it</button></div>`
@@ -6321,7 +6322,7 @@ function renderAvailabilityPanel(session){
   const waitIds = (session.waitlist || []).filter(id => !clubs.includes(id));
   const waitNames = waitIds.map(id => `<strong>${escapeCm(avClubTitle(id))}</strong>`);
   const waitHtml = waitIds.length
-    ? `<div class="av-waitlist">You're on the <strong>standby list</strong> for ${waitNames.length > 1 ? waitNames.slice(0, -1).join(', ') + ' and ' + waitNames[waitNames.length - 1] : waitNames[0]}. An organizer will let you know if a spot opens up.</div>`
+    ? `<div class="av-waitlist"><strong>Saved for later:</strong> ${waitNames.length > 1 ? waitNames.slice(0, -1).join(', ') + ' and ' + waitNames[waitNames.length - 1] : waitNames[0]}. You can join more clubs once you've shown commitment.</div>`
     : '';
   const welcomeHtml = state.availWelcome
     ? `<div class="av-welcome"><span>You're in! Your username is <strong>${escapeCm(state.availWelcome)}</strong> — use it with your PIN to log in next time.</span><button type="button" class="av-link" id="avWelcomeClose">Got it</button></div>`
@@ -9428,6 +9429,7 @@ function askJoinReason(clubId){
       <label style="display:block;font-weight:700;margin:8px 0 4px;">Why do you like this club?</label>
       <textarea id="jrWhy" rows="4" maxlength="500" placeholder="Tell us a little…" style="width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;"></textarea>
       <label style="display:flex;align-items:flex-start;gap:10px;margin:12px 0;font-size:15px;line-height:1.35;"><input type="checkbox" id="jrCommit" style="width:22px;height:22px;flex:none;margin-top:1px;"> I'm sure I can commit to this club for the next month</label>
+      ${((getCmSession() || {}).clubs || []).filter(id => !COMMUNITY_CLUB_IDS.includes(id)).length >= startClubs() ? '<p style="margin:0 0 8px;padding:9px 11px;border-radius:12px;background:#fff7e0;font-size:13px;line-height:1.45;">🌱 Members start with ' + startClubs() + ' clubs. You can ask for more, and an admin will approve it once you’ve shown commitment.</p>' : ''}
       <div id="jrErr" style="color:#b3261e;font-size:13px;min-height:16px;"></div>
       <button type="button" class="club-guide-btn" id="jrGo" style="width:100%;min-height:46px;text-align:center;background:var(--brand-rose);color:#fff;">Send request</button>`);
     let done = false; const fin = v => { if(done) return; done = true; close(); res(v); };
@@ -13183,7 +13185,7 @@ async function openAdminProfile(userId){
         <div style="margin-top:4px;"><strong>Comments:</strong> ${u.form.why ? `<span style="white-space:pre-wrap;">${escapeCm(u.form.why)}</span>` : '<span style="opacity:.7;">none left</span>'}</div>
       </div>` : ''}
       ${(u.pending || []).length ? row('Requested', tags(u.pending)) : ''}
-      ${(u.waitlist || []).filter(c => !(u.clubs || []).includes(c)).length ? row('Standby for', tags(u.waitlist.filter(c => !(u.clubs || []).includes(c)))) : ''}
+      ${(u.waitlist || []).filter(c => !(u.clubs || []).includes(c)).length ? row('Saved for later', tags(u.waitlist.filter(c => !(u.clubs || []).includes(c)))) : ''}
       <p class="ideas-hint" style="margin:10px 0 0;">Sign-in times only start being recorded from now, so older members show "Not recorded yet" until they next sign in.</p>
       <div style="margin-top:14px;text-align:center;"><button type="button" id="admProfEditBtn" style="min-height:46px;padding:11px 26px;border-radius:999px;border:2px solid var(--brand-brown);background:var(--brand-blush);color:var(--brand-brown);font-weight:700;font-size:15px;cursor:pointer;">${state.cmAdminLoggedIn === true ? '✏️ Edit profile' : '✏️ Edit my clubs'}</button></div>`;
     if(admWhatsAppLink(u.phone, 'x')){
@@ -13341,7 +13343,7 @@ function joinRequestsAdminHtml(){
   return `<div class="cp-box"><h4 style="margin:0 0 6px;">Join requests${reqs.length ? ` (${reqs.length})` : ''}</h4>
     ${reqs.length ? reqs.map(r => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(0,0,0,0.1);">
       <span><button type="button" class="adm-profile-link" data-user-id="${escapeCm(r.userId)}" style="border:none;background:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit;">${escapeCm(r.name)}</button> <span style="color:#776867;font-size:12px;">${escapeCm(r.username)}</span><br>wants to join <strong>${escapeCm(r.clubTitle)}</strong>${r.phone ? ` · <a href="tel:${escapeCm(String(r.phone).replace(/[^\d+]/g, ''))}" style="color:inherit;">${escapeCm(r.phone)}</a>` : ''}
-        ${(r.ranked || []).length ? `<br><span style="font-size:12px;"><strong>Their picks:</strong> ${(r.ranked || []).slice(0, 4).map((c, i) => `${i + 1}. ${escapeCm(c)}`).join(' &nbsp; ')}</span>` : ''}
+        ${(r.ranked || []).length ? `<br><span style="font-size:12px;"><strong>Their picks:</strong> ${(r.ranked || []).map((c, i) => `${i + 1}. ${escapeCm(c)}`).join(' &nbsp; ')}</span>` : ''}${r.startClubs && r.inClubs >= r.startClubs ? `<br><span style="font-size:12px;font-weight:700;color:#9a6a00;">🌱 Already in ${r.inClubs} clubs. Accept once commitment is shown.</span>` : ''}
         ${r.why ? `<br><span style="font-size:12px;color:#776867;white-space:pre-wrap;">“${escapeCm(r.why.length > 300 ? r.why.slice(0, 300) + '…' : r.why)}”</span>` : ''}${r.commit ? `<br><span style="font-size:12px;color:#2a7a4a;font-weight:700;">✅ Can commit for the next month</span>` : ''}
         ${r.lead && /yes/i.test(r.lead) ? `<br><span style="font-size:12px;">🌟 Interested in leading</span>` : ''}</span>
       <span style="display:flex;gap:6px;"><button type="button" class="club-guide-btn join-req-accept" data-club-id="${escapeCm(r.clubId)}" data-user-id="${escapeCm(r.userId)}" style="padding:8px 14px;background:var(--brand-blush);text-align:center;">Accept</button><button type="button" class="club-guide-btn join-req-decline" data-club-id="${escapeCm(r.clubId)}" data-user-id="${escapeCm(r.userId)}" style="padding:8px 14px;background:transparent;text-align:center;">Decline</button></span></div>`).join('') : '<p style="font-size:13px;margin:0;">No pending requests.</p>'}
@@ -13613,6 +13615,7 @@ function admOpenPanel(){
 async function admAnswerJoin(clubId, userId, action){
   const id = `j:${clubId}:${userId}`;
   const req = (admNotif.items.find(i => i.id === id) || {}).r || (state.cmAdminJoinRequests || []).find(r => r.clubId === clubId && r.userId === userId);
+  if(action === 'accept' && req && req.startClubs && req.inClubs >= req.startClubs && !confirm((req.name || 'This member') + ' is already in ' + req.inClubs + ' clubs (members start with ' + req.startClubs + ').\n\nAccept this extra club?')) return;
   // INSTANT: the row disappears the moment you tap; the server call runs in the background and the row returns only if it fails.
   admHideRequestRows({ 'club-id': clubId, 'user-id': userId });
   const keepItems = admNotif.items, keepReqs = state.cmAdminJoinRequests;
@@ -14225,6 +14228,7 @@ function signupCfgHtml(){
     ${chk('suShowWhy', t.signupShowWhy !== false, 'Show the “Why do you want to join?” question')}
     ${chk('suShowLead', t.signupShowLead !== false, 'Show the “Interested in leading a club?” question')}
     ${chk('suShowGood', t.signupShowGood !== false, 'Show the “good-to-knows” box')}
+    ${lab('Clubs a new member starts with (they can pick as many as they like)')}<select id="suStart" style="${inp}background:#fff;">${[1, 2, 3, 4].map(n => `<option value="${n}" ${startClubs() === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
     ${lab('Good-to-knows: one point per line (empty = standard list)')}<textarea id="suGood" rows="5" maxlength="2500" placeholder="Max 12 active members per club…&#10;Changing clubs: …" style="${inp}">${escapeCm(t.signupGood || '')}</textarea>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><button type="button" class="club-guide-btn" id="suSave" style="background:var(--brand-rose);color:#fff;">💾 Save sign-up form</button><button type="button" class="fb-mini" id="suReset">Reset to standard</button><button type="button" class="fb-mini" id="suOpen">👁 Open the form</button></div>
     <div id="suMsg" style="font-size:13px;min-height:18px;margin-top:6px;"></div></div>`;
@@ -14235,8 +14239,8 @@ document.addEventListener('submit', e => { if(state.signupPreview && state.tab =
 document.addEventListener('click', async e => {
   const sv = e.target.closest('#suSave, #suReset'); if(!sv) return;
   const msg = document.getElementById('suMsg'), reset = sv.id === 'suReset', v = id => (document.getElementById(id) || {}).value || '', c = id => !!(document.getElementById(id) || {}).checked;
-  const fields = reset ? { signupTitle: '', signupIntro: '', signupWaLabel: '', signupWaRequired: true, signupShowWhy: true, signupShowLead: true, signupShowGood: true, signupGood: '' }
-    : { signupTitle: v('suTitle').trim(), signupIntro: v('suIntro').trim(), signupWaLabel: v('suWaLabel').trim(), signupWaRequired: c('suWaReq'), signupShowWhy: c('suShowWhy'), signupShowLead: c('suShowLead'), signupShowGood: c('suShowGood'), signupGood: v('suGood').trim() };
+  const fields = reset ? { signupTitle: '', signupIntro: '', signupWaLabel: '', signupWaRequired: true, signupShowWhy: true, signupShowLead: true, signupShowGood: true, signupGood: '', signupStartClubs: 2 }
+    : { signupTitle: v('suTitle').trim(), signupIntro: v('suIntro').trim(), signupWaLabel: v('suWaLabel').trim(), signupWaRequired: c('suWaReq'), signupShowWhy: c('suShowWhy'), signupShowLead: c('suShowLead'), signupShowGood: c('suShowGood'), signupGood: v('suGood').trim(), signupStartClubs: parseInt(v('suStart'), 10) || 2 };
   if(reset && !confirm('Put the sign-up form back to the standard wording and questions?')) return;
   msg.style.color = '#776867'; msg.textContent = 'Saving…'; sv.disabled = true;
   try {
