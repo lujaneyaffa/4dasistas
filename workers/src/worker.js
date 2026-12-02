@@ -821,6 +821,10 @@ const ghSync = async (env, userId) => {
 const readStepRounds = async (env) => { try { const a = JSON.parse((await env.SITE_DATA.get(STEP_ROUNDS_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
 // Only a real (production) Persona key counts. A sandbox key returns simulated results, which must never mark a real person as verified.
 const personaLive = (env) => !!env.PERSONA_API_KEY && !String(env.PERSONA_API_KEY).startsWith("persona_sandbox_");
+// The Steps challenge is hidden from members and visitors until the main admin publishes it (Admin → Steps). The admin always sees it.
+const stepsPublished = async (env) => (await env.SITE_DATA.get("steps:public")) === "1";
+const stepsLocked = async (env, request) => !(await stepsPublished(env)) && !(await isAdminRequest(env, request));
+const STEPS_HIDDEN_MSG = "The steps challenge isn't available right now";
 const stepSignupForm = (f) => { const c = sanitizeCalForm(f); if (!c) return null; delete c.rsvpBy; delete c.desc; if (c.payment) { delete c.payment.link; if (!c.payment.amount && !c.payment.note && !c.payment.addons) delete c.payment; } return c.fields.length || c.payment ? c : null; }; // steps fees are e-Transfer or Stripe only — never an outside payment link
 // A challenge gets one extra day for phones to send their last steps; after that its days are frozen so announced results can't change.
 const stepNextDay = (d) => new Date(Date.parse(d + "T12:00:00Z") + 86400000).toISOString().slice(0, 10);
@@ -3380,7 +3384,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const badges = [B("first", "🌱", "First step", "Go to your first 4DS event", n >= 1, "0 / 1"), B("regular", "⭐", "Regular", "Go to 5 events", n >= 5, `${n} / 5`), B("star", "🌟", "Superstar", "Go to 15 events", n >= 15, `${n} / 15`),
         B("explorer", "🧭", "Explorer", "Go to events from 3 different clubs", clubsAt.size >= 3, `${clubsAt.size} / 3`), B("reviewer", "💗", "Reviewer", "Rate 3 events you went to", nReviews >= 3, `${nReviews} / 3`),
         B("connector", "🤝", "Connector", "Invite a friend who joins", refs.length >= 1, `${refs.length} / 1`), B("superconnector", "💐", "Super connector", "Invite 5 friends who join", refs.length >= 5, `${refs.length} / 5`),
-        B("stepper", "👟", "Stepper", "Join a steps challenge", stepper, ""), B("year", "🎂", "One year", "Be a 4DS member for a year", days >= 365, `${days} / 365 days`)];
+        ...(stepper || (await stepsPublished(env)) ? [B("stepper", "👟", "Stepper", "Join a steps challenge", stepper, "")] : []), B("year", "🎂", "One year", "Be a 4DS member for a year", days >= 365, `${days} / 365 days`)];
       return jsonResponse({ name: u.name, username: u.username, next, rate, badges, attended: n, refs: { count: refs.length, names: refs.slice(-10).map((r) => pubName(r.name)) } }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
     if (path === "/api/ig-ok" && request.method === "GET") { // does this Instagram profile embed actually show (not private / renamed)? cached 3 days
@@ -3784,14 +3788,16 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     // ---- Steps challenge ----
     if (path === "/api/steps/public" && request.method === "GET") {
       if (!(await stepsEnsure(env))) return jsonResponse({ round: null, previous: [] }, 200, corsHeaders);
-      const pubData = await stepsPublicData(env), out = { ...pubData, leaderboard: [] };
+      const shown = await stepsPublished(env), admin = await isAdminRequest(env, request);
+      if (!shown && !admin) return jsonResponse({ shown: false, hidden: true, round: null, previous: [], leaderboard: [] }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      const pubData = await stepsPublicData(env), out = { ...pubData, shown, leaderboard: [] };
       if (pubData.round) {
         try {
           const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC LIMIT 8").bind(pubData.round.start, pubData.round.end, pubData.round.id).all()).results || [];
           for (const r of rows) { const u = await readUser(env, r.user_id); out.leaderboard.push({ name: u ? pubName(u.name, u.username) : "member", steps: r.s }); } // visitors see masked names
         } catch {}
       }
-      return jsonResponse(out, 200, { ...corsHeaders, "Cache-Control": "public, max-age=60" });
+      return jsonResponse(out, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
     if (path === "/api/me/steps" && (request.method === "GET" || request.method === "POST")) {
       const meId = await memberIdFromRequest();
@@ -3821,8 +3827,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         return jsonResponse({ ok: true, saved: stmts.length }, 200, corsHeaders);
       }
       try { const sr0 = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(me.id).first(); if (sr0 && sr0.source === "googlehealth") { const lu = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(me.id).first(); if (url.searchParams.get("sync") === "1" || !lu || !lu.u || Date.now() - lu.u > 2 * 60000) await ghSync(env, me.id); } } catch (e) { if (url.searchParams.get("sync") === "1") return jsonResponse({ error: String((e && e.message) || e) }, 502, corsHeaders); }
-      const pub = await stepsPublicData(env), round = pub.round;
-      const out = { ...pub, mine: { round: 0, today: 0, lastSync: 0, rank: null, joined: false, source: "" }, leaderboard: [], pledges: [] };
+      const shown = await stepsPublished(env), pub = shown || (await isAdminRequest(env, request)) ? await stepsPublicData(env) : { hidden: true, round: null, previous: [] }, round = pub.round;
+      const out = { ...pub, shown, mine: { round: 0, today: 0, lastSync: 0, rank: null, joined: false, source: "" }, leaderboard: [], pledges: [] };
       { const sr = await env.DB.prepare("SELECT source, goal FROM step_sources WHERE user_id = ?").bind(me.id).first().catch(() => null); out.mine.source = (sr && sr.source) || ""; out.mine.goal = (sr && sr.goal) || 10000; }
       try { await ghEnsure(env); out.mine.ghConnected = !!(await env.DB.prepare("SELECT 1 AS x FROM gh_tokens WHERE user_id = ?").bind(me.id).first()); } catch { out.mine.ghConnected = false; }
       { const dg = await env.DB.prepare("SELECT at, ok, msg FROM step_diag WHERE user_id = ?").bind(me.id).first().catch(() => null); out.mine.diag = dg ? { at: dg.at, ok: !!dg.ok, msg: dg.msg } : null; }
@@ -3841,6 +3847,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse(out, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
     if (path === "/api/me/steps/join" && (request.method === "POST" || request.method === "DELETE")) {
+      if (await stepsLocked(env, request)) return jsonResponse({ error: STEPS_HIDDEN_MSG }, 403, corsHeaders);
       const meId = await memberIdFromRequest();
       if (!meId) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
       if (!(await stepsEnsure(env))) return jsonResponse({ error: "Steps aren't available yet" }, 503, corsHeaders);
@@ -3869,6 +3876,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({ ok: true }, 200, corsHeaders);
     }
     if (path === "/api/me/steps/checkout" && request.method === "POST") { // card / Apple Pay / Google Pay for the challenge fee (same Stripe checkout as events)
+      if (await stepsLocked(env, request)) return jsonResponse({ error: STEPS_HIDDEN_MSG }, 403, corsHeaders);
       const meId = await memberIdFromRequest();
       const me = meId ? await readUser(env, meId) : null;
       if (!me) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
@@ -3922,6 +3930,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       try { const n = await ghSync(env, meId); return jsonResponse({ ok: true, days: n }, 200, corsHeaders); } catch (e) { return jsonResponse({ error: e.message }, 502, corsHeaders); }
     }
     if (path === "/api/me/steps/history" && request.method === "GET") { // last 7 days for me, or for anyone in the current challenge (signed-in members only)
+      if (await stepsLocked(env, request)) return jsonResponse({ error: STEPS_HIDDEN_MSG }, 403, corsHeaders);
       const meId = await memberIdFromRequest();
       const me = meId ? await readUser(env, meId) : null;
       if (!me) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
@@ -3997,6 +4006,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({ ok: true, source, needsConnect, error: err }, 200, corsHeaders);
     }
     if (path === "/api/me/steps/pledge" && (request.method === "POST" || request.method === "DELETE")) {
+      if (await stepsLocked(env, request)) return jsonResponse({ error: STEPS_HIDDEN_MSG }, 403, corsHeaders);
       const meId = await memberIdFromRequest();
       const me = meId ? await readUser(env, meId) : null;
       if (!me) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
@@ -4019,8 +4029,16 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)), out = [];
       for (const r of rounds) out.push({ ...r, ...(await stepRoundTotals(env, r)), pledgeList: ((await env.DB.prepare("SELECT id, name, per1000, cap, user_id FROM step_pledges WHERE round_id = ? ORDER BY at").bind(r.id).all()).results || []).map((x) => ({ id: x.id, name: x.name, per1000: x.per1000, cap: x.cap, member: !!x.user_id })),
         participantList: await (async () => { const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, q.added AS added, MAX(q.answers) AS answers, MAX(q.pay) AS pay, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC").bind(r.start, r.end, r.id).all()).results || [], list = []; for (const x of rows) { const u = await readUser(env, x.user_id); const sr = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(x.user_id).first(), lu = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(x.user_id).first(), dg = await env.DB.prepare("SELECT at, ok, msg FROM step_diag WHERE user_id = ?").bind(x.user_id).first().catch(() => null); list.push({ id: x.user_id, name: u ? u.name : "(deleted)", username: u ? u.username : "", answers: (() => { try { return x.answers ? JSON.parse(x.answers) : null; } catch { return null; } })(), pay: stepPayRead(x.pay), steps: x.s, added: !!x.added, source: (sr && sr.source) || "", lastSync: (lu && lu.u) || 0, diag: dg ? { at: dg.at, ok: !!dg.ok, msg: dg.msg } : null }); } return list; })() });
-      return jsonResponse({ rounds: out }, 200, corsHeaders);
+      return jsonResponse({ rounds: out, shown: await stepsPublished(env) }, 200, corsHeaders);
     }
+    if (path === "/api/admin/step-rounds/visibility" && request.method === "PUT") {
+      if (!(await isAdminRequest(env, request))) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
+      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+      if (typeof b.shown !== "boolean") return jsonResponse({ error: "Invalid request" }, 400, corsHeaders);
+      await env.SITE_DATA.put("steps:public", b.shown ? "1" : "0");
+      return jsonResponse({ ok: true, shown: b.shown }, 200, corsHeaders);
+    }
+    if (path === "/api/admin/step-rounds/visibility") return jsonResponse({ error: "Not found" }, 404, corsHeaders);
     if (path === "/api/admin/step-rounds" && request.method === "PUT") {
       let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
       const before = await readStepRounds(env);
@@ -4050,7 +4068,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const stmts = []; for (const id of ids) { if (existing.has(id)) continue; if (!(await readUser(env, id))) continue; added.push(id); stmts.push(env.DB.prepare("INSERT OR IGNORE INTO step_participants (round_id, user_id, at, added) VALUES (?, ?, ?, 1)").bind(round.id, id, Date.now())); }
       for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
       _stepsPublicMemo = { at: 0, data: null };
-      if (b.notify !== false) for (const id of added.slice(0, 200)) ctx.waitUntil(sendPushToUser(env, id, { title: "You're in the challenge! 👟", body: `You were added to ${round.title}. Open 4DS to connect your steps.`, url: "/#/steps", cat: "events" }).catch(() => {}));
+      if (b.notify !== false && (await stepsPublished(env))) for (const id of added.slice(0, 200)) ctx.waitUntil(sendPushToUser(env, id, { title: "You're in the challenge! 👟", body: `You were added to ${round.title}. Open 4DS to connect your steps.`, url: "/#/steps", cat: "events" }).catch(() => {}));
       return jsonResponse({ ok: true, added: added.length }, 200, corsHeaders);
     }
     const stepPartDel = path.match(/^\/api\/admin\/step-participants\/([^/]+)\/([^/]+)\/?$/);

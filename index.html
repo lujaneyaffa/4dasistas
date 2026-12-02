@@ -3447,6 +3447,10 @@ function admHideRequestRows(attrs){
 }
 
 /* ---- 👟 Steps challenge: biweekly rounds; steps sync from Apple Health / Health Connect inside the 4DS app (no manual entry); pledges are per 1,000 steps and paid to the charity directly. ---- */
+// Hidden until the main admin publishes it (Admin → Steps). Every steps reply says whether it's published; remembered so the site never flashes it.
+const stepsOn = () => { try { return localStorage.getItem('stepsShown') === '1'; } catch { return false; } };
+function stepsNoteShown(d){ if(!d || typeof d.shown !== 'boolean' || d.shown === stepsOn()) return; try { localStorage.setItem('stepsShown', d.shown ? '1' : '0'); if(!d.shown){ localStorage.removeItem('lbStepsCache'); localStorage.removeItem('lbStepsCacheM'); } } catch { return; } if(!d.shown) state.lbSteps = null; if(['home','clubs','trophy','profile','steps'].includes(state.tab)) setTimeout(render, 0); }
+setTimeout(() => { fetch('/api/steps/public', { cache:'no-store' }).then(r => r.json()).then(stepsNoteShown).catch(() => {}); }, 300);
 const stepsIsNativeApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
 async function stepsLoad(){
   if(state.stepsLoading) return; state.stepsLoading = true;
@@ -3455,7 +3459,7 @@ async function stepsLoad(){
     if(sess && stepsIsNativeApp()) { try { await stepsNativeSync(); } catch {} } // fresh totals every time the page opens
     state.stepsData = sess ? await cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }) : await cmApiRaw('/api/steps/public');
     if(sess && state.stepsHist) delete state.stepsHist[''];
-    state.stepsData._member = !!sess; state.stepsErr = '';
+    stepsNoteShown(state.stepsData); state.stepsData._member = !!sess; state.stepsErr = '';
   } catch(err){ state.stepsErr = err.message; if(!state.stepsData) state.stepsData = { round:null, previous:[] }; }
   state.stepsLoading = false; if(state.tab === 'steps') render();
 }
@@ -3512,9 +3516,10 @@ document.addEventListener('click', e => { const r = e.target.closest('.steps-lbr
 // Like the badminton page: everyone sees the public view (podium, countdown, standings); the main admin also gets an Admin view with all the controls.
 function stepsPageHtml(){
   if(state.cmAdminLoggedIn !== true) return stepsPublicPageHtml();
+  const hiddenNote = state.stepsData && state.stepsData.shown === false ? '<div style="max-width:560px;margin:0 auto 10px;padding:10px 12px;border-radius:14px;background:#fff7e0;text-align:center;font-size:13px;"><b>🙈 Hidden from members.</b> Publish it in the Admin view when you’re ready.</div>' : '';
   const adm = state.stepsView === 'admin', chip = (k, l, on) => `<button type="button" class="filter-chip steps-view${on ? ' active' : ''}" data-view="${k}" style="flex:1;min-height:44px;">${l}</button>`;
   const tabs = `<div style="max-width:560px;margin:0 auto 10px;display:flex;gap:8px;">${chip('public', '👀 Public view', !adm)}${chip('admin', '🛠 Admin view', adm)}</div>`;
-  if(!adm) return tabs + stepsPublicPageHtml();
+  if(!adm) return tabs + hiddenNote + stepsPublicPageHtml();
   return `${tabs}<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title">👟 STEPS CHALLENGE · ADMIN</h3><div style="max-width:720px;margin:0 auto;">${stepsAdminHtml()}</div>`;
 }
 const stepsAgo = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + (m === 1 ? ' minute ago' : ' minutes ago') : m < 1440 ? Math.floor(m / 60) + (m < 120 ? ' hour ago' : ' hours ago') : Math.floor(m / 1440) + (m < 2880 ? ' day ago' : ' days ago'); };
@@ -3584,7 +3589,7 @@ function stepsPublicPageHtml(){
   const d = state.stepsData;
   if(!d){ stepsLoad(); return `${head}<p class="av-msg" style="text-align:center;">Loading…</p>`; }
   const r = d.round, sess = getCmSession(), fmtD = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' });
-  if(!r) return `${head}<div class="panel-card" style="${wrap}padding:16px;text-align:center;"><p style="margin:0;">The next challenge is coming soon 💛</p></div>`;
+  if(!r) return `${head}<div class="panel-card" style="${wrap}padding:16px;text-align:center;"><p style="margin:0;">${d.hidden ? 'The steps challenge isn’t available right now 💛' : 'The next challenge is coming soon 💛'}</p>${d.hidden && !sess ? '<button type="button" class="av-link" id="stepsAdminLogin" style="font-size:12px;margin-top:10px;">Admin login</button>' : ''}</div>`;
   const pct = r.goal ? Math.min(100, Math.round(r.steps / r.goal * 100)) : 0;
   const status = r.status === 'live' ? '🟢 Live now' : r.status === 'upcoming' ? '⏳ Starts ' + fmtD(r.start) : r.finalizing ? '⏳ Final syncing' : '🏁 Finished';
   const finalNote = r.finalizing ? `<div class="panel-card" style="${wrap}padding:12px 14px;margin-bottom:12px;text-align:center;background:#fff7e0;"><b>⏳ Final syncing day</b><br><small>Open the 4DS app today so your last steps count. Results are final after tonight (Toronto time).</small></div>` : '';
@@ -3724,8 +3729,8 @@ async function stepsNativeSync(force){
 async function stepsPromptOnce(){
   try {
     if(!stepsIsNativeApp() || !getCmSession() || document.getElementById('stepsPrompt')) return;
-    const d = await cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }); const r = d && d.round;
-    if(!r || r.status === 'finished') return;
+    const d = await cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }); const r = d && d.round; stepsNoteShown(d);
+    if(!r || r.status === 'finished' || d.shown === false) return;
     const key = 'stepsPrompted:' + (r.id || r.title || r.start); let seen = ''; try { seen = localStorage.getItem(key) || ''; } catch {}
     if(seen) return;
     const m = d.mine || {}; if(m.joined && m.source) { try { localStorage.setItem(key, '1'); } catch {} return; }
@@ -8966,7 +8971,7 @@ function openCommunityClub(id){
   const col = clubCol(id), today = new Date().toISOString().slice(0, 10);
   if(!state.clubCal) clubCalLoad();
   const evs = (state.clubCal || []).filter(e => e.date >= today && !String(e.id).startsWith('idea:') && (e.clubIds || [e.clubId]).includes(id)).slice(0, 4);
-  const link = id === 'club-badminton' ? ['🏸 See standings', '#bmstandings'] : id === 'club-steps' ? ['👟 Open the Steps challenge', '#/steps'] : null;
+  const link = id === 'club-badminton' ? ['🏸 See standings', '#bmstandings'] : id === 'club-steps' && stepsOn() ? ['👟 Open the Steps challenge', '#/steps'] : null;
   const { wrap, close } = ideaPopup(`<div style="text-align:center;">${c.logo ? `<img src="${escapeCm(c.logo)}" alt="" style="width:86px;height:86px;object-fit:contain;border-radius:50%;background:${col.bg};">` : `<div style="font-size:48px;">${escapeCm(c.emoji || '')}</div>`}<h3 style="margin:8px 0 4px;">${escapeCm(c.title)}</h3></div>
     <p style="margin:0 0 10px;font-size:14px;line-height:1.5;text-align:center;">${escapeCm(c.desc || '')}</p>
     ${link ? `<a class="club-guide-btn" href="${link[1]}" style="display:block;text-align:center;text-decoration:none;min-height:48px;line-height:30px;margin-bottom:8px;">${link[0]}</a>` : ''}
@@ -9559,7 +9564,7 @@ function openSettingsPopup(){
     const denied = Notification.permission === 'denied', on = state.pushRegistered && Notification.permission === 'granted';
     box.innerHTML = `<p style="margin:0 0 8px;">${on ? '✅ Notifications are <strong>on</strong> for this account.' : denied ? '🚫 Notifications are blocked in your browser settings — allow them there, then come back.' : '🔕 Notifications are <strong>off</strong>.'}</p>
       ${denied ? '' : `<button type="button" id="stNotifBtn" style="${pill}">${on ? '🔕 Turn notifications off' : '🔔 Turn notifications on'}</button>`}<div id="stNotifMsg" style="font-size:13px;min-height:18px;margin-top:4px;color:#c00;"></div>`;
-    const CATS = [['reminders', '⏰ Availability reminders'], ['eventreminders', '🔔 Reminders for events you signed up for'], ['announcements', '📣 Announcements (new availability period, news)'], ['clubs', '🏛️ Club updates (requests approved or declined)'], ['events', '📅 New club events'], ['steps', '👟 Steps challenge updates'], ['badminton', '🏸 Badminton news']];
+    const CATS = [['reminders', '⏰ Availability reminders'], ['eventreminders', '🔔 Reminders for events you signed up for'], ['announcements', '📣 Announcements (new availability period, news)'], ['clubs', '🏛️ Club updates (requests approved or declined)'], ['events', '📅 New club events'], ...(stepsOn() ? [['steps', '👟 Steps challenge updates']] : []), ['badminton', '🏸 Badminton news']];
     const offSet = new Set(state.notifOff || []);
     box.insertAdjacentHTML('beforeend', `<p class="ideas-hint" style="text-align:left;margin:12px 0 4px;">Choose what you hear about:</p>${CATS.map(([k, l]) => `<label style="display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px;"><input type="checkbox" class="stCat" data-cat="${k}" ${offSet.has(k) ? '' : 'checked'} style="width:20px;height:20px;"> ${l}</label>`).join('')}<div id="stCatMsg" style="font-size:12px;min-height:16px;color:#2a7a4a;"></div>`);
     box.querySelectorAll('.stCat').forEach(c => c.addEventListener('change', async () => {
@@ -9951,7 +9956,7 @@ function homeCustomize(){
   const hidden = new Set(state.homeHidden || []);
   const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">Customize my home</h3><p class="ideas-hint" style="text-align:left;margin:0 0 8px;">Your clubs always show. Choose which extras you want:</p>
     <label style="display:flex;gap:10px;align-items:center;min-height:44px;opacity:.6;"><input type="checkbox" checked disabled style="width:22px;height:22px;"> 🏛️ My clubs (always shown)</label>
-    ${HOME_SECTIONS.map(([k, l]) => `<label style="display:flex;gap:10px;align-items:center;min-height:44px;"><input type="checkbox" class="home-pref" value="${k}" ${hidden.has(k) ? '' : 'checked'} style="width:22px;height:22px;"> ${l}</label>`).join('')}
+    ${HOME_SECTIONS.filter(([k]) => k !== 'steps' || stepsOn()).map(([k, l]) => `<label style="display:flex;gap:10px;align-items:center;min-height:44px;"><input type="checkbox" class="home-pref" value="${k}" ${hidden.has(k) ? '' : 'checked'} style="width:22px;height:22px;"> ${l}</label>`).join('')}
     <button type="button" class="club-guide-btn" id="homePrefSave" style="width:100%;margin-top:10px;text-align:center;background:var(--brand-rose);color:#fff;min-height:44px;">Save</button>`);
   wrap.querySelector('#homePrefSave').addEventListener('click', async () => {
     state.homeHidden = [...wrap.querySelectorAll('.home-pref')].filter(c => !c.checked).map(c => c.value);
@@ -10114,7 +10119,7 @@ function profileBadgesHtml(sess){
   let streak = 0; { let cur = wk(new Date().toLocaleDateString('en-CA')); if(!weeks.includes(cur)) cur = prevWk(cur); while(weeks.includes(cur)){ streak++; cur = prevWk(cur); } }
   let best = 0; { let run = 0, last = null; weeks.slice().reverse().forEach(w => { run = last && prevWk(w) === last ? run + 1 : 1; last = w; best = Math.max(best, run); }); }
   const a = { events: acts.length, bestStreak: best, invited: state.meInvited || 0, clubs: (sess.clubs || []).length, steps: !!(state.lbSteps && state.lbSteps.mine && state.lbSteps.mine.joined) };
-  const got = PF_BADGES.filter(b => b[3](a)), next = PF_BADGES.find(b => !b[3](a));
+  const badges = PF_BADGES.filter(b => b[0] !== 'stepper' || stepsOn()), got = badges.filter(b => b[3](a)), next = badges.find(b => !b[3](a));
   return `<div class="pf-card" style="padding:14px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>🏅 My badges</b><span style="font-weight:800;color:#76220b;">${streak ? `🔥 ${streak}-week streak` : '<span style="font-weight:400;color:#776867;font-size:13px;">Come to an event this week to start a streak</span>'}</span></div>
     ${state.meAttended ? `<div style="display:flex;flex-wrap:wrap;gap:8px;">${got.length ? got.map(b => `<span title="${escapeCm(b[2])}" style="display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:999px;background:#fef7f4;border:2px solid #f2d8d7;font-size:13px;font-weight:700;">${b[1]} ${escapeCm(b[2])}</span>`).join('') : '<span class="ideas-hint">Your first badge comes with your first event 🌱</span>'}</div>${next ? `<p class="ideas-hint" style="text-align:left;margin:8px 0 0;">Next: ${next[1]} ${escapeCm(next[2])}</p>` : ''}` : '<p class="av-msg" style="margin:0;">Loading…</p>'}</div>`;
 }
@@ -10316,7 +10321,7 @@ document.addEventListener('click', async e => {
 function mountLeaderboards(){
   const host = document.getElementById('directory-view'); if(!host || host.querySelector('#lbBox')) return;
   const box = document.createElement('div'); box.id = 'lbBox'; box.style.cssText = 'max-width:640px;margin:18px auto 0;';
-  box.innerHTML = `<h3 class="clubs-popular-title" style="margin-top:6px;">🏆 LEADERBOARDS</h3><div class="lb-cols"><div class="panel-card" style="padding:12px 14px;margin:0 0 12px;" id="lbSteps"><p style="margin:0 0 6px;font-weight:800;">👟 Steps challenge</p><p class="av-msg" style="margin:0;">Loading…</p></div>
+  box.innerHTML = `<h3 class="clubs-popular-title" style="margin-top:6px;">🏆 LEADERBOARDS</h3><div class="lb-cols">${stepsOn() ? '<div class="panel-card" style="padding:12px 14px;margin:0 0 12px;" id="lbSteps"><p style="margin:0 0 6px;font-weight:800;">👟 Steps challenge</p><p class="av-msg" style="margin:0;">Loading…</p></div>' : ''}
     <div class="panel-card" style="padding:12px 14px;margin:0 0 12px;" id="lbBmBox"></div></div>`;
   host.appendChild(box);
   const paint = d => {
@@ -15043,7 +15048,7 @@ function wireBmImport(){
 // 👟 Steps challenge admin: biweekly rounds (dates, charity, goal) + sponsor pledges, with live totals.
 async function loadStepsAdmin(){
   if(state.stepsAdminLoading) return; state.stepsAdminLoading = true;
-  try { const r = await fetch('/api/admin/steps', { credentials:'include', cache:'no-store' }); const d = await r.json().catch(() => ({})); state.stepsAdmin = r.ok ? (d.rounds || []) : []; state.stepsAdminErr = r.ok ? '' : (d.error || 'Could not load'); } catch { state.stepsAdmin = []; state.stepsAdminErr = 'Could not load'; }
+  try { const r = await fetch('/api/admin/steps', { credentials:'include', cache:'no-store' }); const d = await r.json().catch(() => ({})); state.stepsAdmin = r.ok ? (d.rounds || []) : []; if(r.ok){ state.stepsPublished = d.shown === true; stepsNoteShown(d); } state.stepsAdminErr = r.ok ? '' : (d.error || 'Could not load'); } catch { state.stepsAdmin = []; state.stepsAdminErr = 'Could not load'; }
   state.stepsAdminLoading = false; if(state.tab === 'admin' || state.tab === 'steps') render();
 }
 function stepsAnswerText(v){ return admFormFmt(v === undefined ? '' : v); }
@@ -15094,12 +15099,14 @@ function stepsAdminHtml(){
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"><select class="spp-club" style="${inp}flex:1;min-width:140px;background:#fff;"><option value="">Add a whole club…</option>${(typeof clubsData !== 'undefined' ? clubsData : []).map(c => `<option value="${escapeCm(c.id)}">${escapeCm(c.title)}</option>`).join('')}</select><button type="button" class="fb-mini spp-club-add" data-rid="${escapeCm(r.id)}">Add club</button><button type="button" class="fb-mini spp-all" data-rid="${escapeCm(r.id)}">Add everyone</button></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;"><input class="sp-name" placeholder="Sponsor name" style="${inp}flex:2;min-width:110px;"><input class="sp-per" type="number" step="0.01" placeholder="$ per 1,000" style="${inp}flex:1;min-width:90px;"><input class="sp-cap" type="number" placeholder="Max $" style="${inp}flex:1;min-width:70px;"><button type="button" class="fb-mini sp-add" data-rid="${escapeCm(r.id)}">+ Add sponsor pledge</button></div>` : '<p class="ideas-hint" style="margin:6px 0 0;">Save to start collecting steps &amp; pledges.</p>'}
     <button type="button" class="fb-mini sr-remove" style="margin-top:6px;">🗑 Remove round</button></div>`).join('');
-  return `<div class="cp-box"><p style="font-size:13px;margin:0 0 6px;line-height:1.5;">Each round is a fixed window (usually 14 days). Steps come only from the 4DS app (Apple Health / Health Connect, hourly) — nobody types them in. Everyone sees the public standings (first name, last initial, steps); sign-up answers and payments are only in this admin view.</p>
+  const vis = state.stepsAdminErr ? '' : `<div style="border:3px solid ${state.stepsPublished ? '#2a7a4a' : '#f4c542'};background:${state.stepsPublished ? '#e6f4ea' : '#fff7e0'};border-radius:16px;padding:12px;margin:0 0 10px;"><b style="font-size:16px;">${state.stepsPublished ? '🌍 Published — members can see it' : '🙈 Hidden from the website'}</b><p style="margin:4px 0 8px;font-size:13px;line-height:1.45;">${state.stepsPublished ? 'It shows on the home page, leaderboards and the Steps page.' : 'Members and visitors can’t see it or sign up. You can still set it up here.'}</p><button type="button" class="club-guide-btn" id="srVisible" data-to="${state.stepsPublished ? '0' : '1'}" style="width:100%;min-height:46px;${state.stepsPublished ? '' : 'background:var(--brand-rose);color:#fff;'}">${state.stepsPublished ? '🙈 Hide the Steps challenge' : '🌍 Publish the Steps challenge'}</button></div>`;
+  return `<div class="cp-box">${vis}<p style="font-size:13px;margin:0 0 6px;line-height:1.5;">Each round is a fixed window (usually 14 days). Steps come only from the 4DS app (Apple Health / Health Connect, hourly) — nobody types them in. When published, everyone sees the public standings (first name, last initial, steps); sign-up answers and payments are only in this admin view.</p>
     ${state.stepsAdminErr ? `<p style="color:#c00;font-size:13px;">${escapeCm(state.stepsAdminErr)}</p>` : ''}${rows || '<p class="av-msg">No rounds yet.</p>'}
     <div style="display:flex;gap:8px;margin-top:10px;"><button type="button" class="club-guide-btn" id="srAdd" style="padding:6px 14px;">+ Add a round</button><button type="button" class="club-guide-btn" id="srSave" style="padding:6px 14px;background:var(--brand-rose);color:#fff;">Save rounds</button></div><div id="srMsg" style="font-size:13px;min-height:16px;margin-top:6px;"></div></div>`;
 }
 function wireStepsAdmin(){
   const save = document.getElementById('srSave'); if(!save) return;
+  const vb = document.getElementById('srVisible'); if(vb) vb.addEventListener('click', async () => { const to = vb.dataset.to === '1'; if(to && !confirm('Publish the Steps challenge? Members and visitors will see it, including first names, last initials and step totals.')) return; vb.disabled = true; try { const d = await leadApi('PUT', '/api/admin/step-rounds/visibility', { shown: to }); state.stepsPublished = d.shown; stepsNoteShown(d); state.stepsData = null; render(); admToastLite(d.shown ? '🌍 Published' : '🙈 Hidden'); } catch(e){ vb.disabled = false; alert(e.message); } });
   const collect = () => [...document.querySelectorAll('[data-stepround]')].map(c => ({ form: ((state.stepsAdmin || [])[Number(c.dataset.stepround)] || {}).form || null, id: c.querySelector('.sr-id').value, title: c.querySelector('.sr-title').value, start: c.querySelector('.sr-start').value, end: c.querySelector('.sr-end').value, charity: c.querySelector('.sr-charity').value, charityUrl: c.querySelector('.sr-url').value, goal: c.querySelector('.sr-goal').value, description: c.querySelector('.sr-desc').value, mode: c.querySelector('.sr-mode').value }));
   document.querySelectorAll('.sr-form').forEach(b => b.addEventListener('click', () => {
     const i = Number(b.closest('[data-stepround]').dataset.stepround), cur = collect();
@@ -16394,7 +16401,7 @@ function wizardizeSignup(){
 }
 // Home (signed in): today's steps against the goal, at a glance
 function homeStepsCardHtml(){
-  if(!getCmSession()) return '';
+  if(!getCmSession() || !stepsOn()) return '';
   if(!state.lbSteps && !state.homeStepsLoading){ state.homeStepsLoading = true; cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }).then(d => { state.lbSteps = d; }).catch(() => {}).then(() => { state.homeStepsLoading = false; if(state.tab === 'home') render(); }); }
   const m = state.lbSteps && state.lbSteps.mine; if(!m || !m.joined) return state.lbSteps && state.lbSteps.round ? '<button type="button" class="nt-row" data-gosteps="1" style="margin:0 0 12px;"><span class="nt-ic">👟</span><span class="nt-tx"><b>Join the steps challenge</b><small>' + escapeCm(state.lbSteps.round.title || '') + '</small></span><span class="nt-ch">›</span></button>' : '';
   const goal = m.goal || 10000, pct = Math.min(100, Math.round((m.today || 0) / goal * 100));
