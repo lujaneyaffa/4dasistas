@@ -3587,7 +3587,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     }
     // The member's customised home page: which optional sections they've hidden (their clubs always show). Kept on their account so it follows them between devices.
     // Optional ID check — the member sends a selfie + ID photo (only the main admin can see them); GET shows where it stands; DELETE withdraws it.
-    if (path === "/api/me/verify" && (request.method === "GET" || request.method === "POST" || request.method === "DELETE")) {
+    if ((path === "/api/me/verify" && request.method === "POST") || path === "/api/me/persona/start") return jsonResponse({ error: "ID checks are switched off for now" }, 503, corsHeaders);
+    if (path === "/api/me/verify" && (request.method === "GET" || request.method === "DELETE")) {
       const meId = await memberIdFromRequest();
       const me = meId ? await readUser(env, meId) : null;
       if (!me) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
@@ -4625,6 +4626,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             const club = (await readClubRoster(env)).find((c) => c.id === BM_BADMINTON_CLUB);
             if (club) { const ids = await readClubMemberIds(env, club.id); if (!ids.includes(made.user.id)) await writeClubMemberIds(env, club.id, [...ids, made.user.id]); }
             const pl = await bmPlayerFor(env, made.user); await setPlayer(pl, { level });
+            if (a.p_kiosk) { await env.SITE_DATA.delete(`membersession:${made.token}`).catch(() => {}); return jsonResponse({ data: { kiosk: true }, error: null }, 200, corsHeaders); } // shared iPad: never hand out a login
             return jsonResponse({ data: { token: made.token }, error: null }, 200, corsHeaders);
           }
           if (fn === "set_my_rsvp" || fn === "set_tournament_interest") {

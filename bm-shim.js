@@ -39,7 +39,7 @@
       ls('cmSession', JSON.stringify(ld)); // (the same sign-in works on the rest of 4DS)
     }
     var r = await post('/api/bm/rpc', { name:name, args:args });
-    if(name === 'signup_player' && r.data && r.data.token){ // sign them in to 4DS too (same account everywhere)
+    if(name === 'signup_player' && !(args && args.p_kiosk) && r.data && r.data.token){ // sign them in to 4DS too (same account everywhere)
       try { var lr2 = await fetch(API + '/api/login', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ username:args.p_phone, pin:args.p_pin }) }); var ld2 = await lr2.json().catch(function(){ return {}; }); if(lr2.ok) ls('cmSession', JSON.stringify(ld2)); } catch(e){}
     }
     return r;

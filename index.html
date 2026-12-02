@@ -1323,6 +1323,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
     .sp-grid .home-search{ grid-column:1 / -1; }
     #lbBox{ max-width:1000px !important; }
     #lbBox .lb-cols{ display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; }
+    #lbBox .lb-cols > :only-child{ grid-column:1 / -1; width:100%; max-width:560px; justify-self:center; }
   }
 
   .my-home > p, .my-home > div > p{ text-align:center; }
@@ -13061,7 +13062,9 @@ async function verifyLoadInfo(force){
 }
 function verifyDismissed(){ try { return localStorage.getItem('4ds_verify_later') === '1'; } catch { return false; } }
 // The little invitation card shown on the Clubs page to anyone who isn't verified yet (optional — "Maybe later" hides it on this device).
+const ID_CHECKS_ON = false; // switched off for now; set true (and the same in the Worker) to bring ID checks back
 function verifyCardHtml(){
+  if(!ID_CHECKS_ON) return '';
   if(!getCmSession() || state.cmAdminLoggedIn === true) return '';
   const v = state.verifyInfo;
   if(!v){ verifyLoadInfo().then(() => { try { if(state.tab === 'clubs') render(); } catch {} }); return ''; }
@@ -13192,8 +13195,8 @@ async function openAdminProfile(userId){
     card.querySelector('#admProfEditBtn').insertAdjacentHTML('afterend', ` <button type="button" id="admProfArchiveBtn" style="min-height:46px;padding:11px 22px;border-radius:999px;border:2px solid var(--brand-brown);background:#fff3cf;color:var(--brand-brown);font-weight:700;font-size:15px;cursor:pointer;margin-left:6px;">${admIsArchived(u) ? '♻️ Restore' : '📦 Archive'}</button>`);
     card.querySelector('#admProfArchiveBtn').addEventListener('click', () => admArchiveDialog(u, wrap));
     if(state.cmAdminLoggedIn === true){
-      card.querySelector('#admProfEditBtn').parentElement.insertAdjacentHTML('beforebegin', `<div style="margin-top:12px;text-align:center;"><button type="button" id="admProfVerifyBtn" style="min-height:44px;padding:10px 22px;border-radius:999px;border:2px solid #1d9bf0;background:${u.verified ? '#fff' : '#e6f4ff'};color:#0b5fa5;font-weight:700;font-size:14px;cursor:pointer;">${u.verified ? 'Remove Verified badge' : '✓ Give Verified badge (I know her)'}</button></div>`);
-      card.querySelector('#admProfVerifyBtn').addEventListener('click', () => admSetVerified(u, !u.verified, wrap));
+      if(ID_CHECKS_ON){ card.querySelector('#admProfEditBtn').parentElement.insertAdjacentHTML('beforebegin', `<div style="margin-top:12px;text-align:center;"><button type="button" id="admProfVerifyBtn" style="min-height:44px;padding:10px 22px;border-radius:999px;border:2px solid #1d9bf0;background:${u.verified ? '#fff' : '#e6f4ff'};color:#0b5fa5;font-weight:700;font-size:14px;cursor:pointer;">${u.verified ? 'Remove Verified badge' : '✓ Give Verified badge (I know her)'}</button></div>`);
+      card.querySelector('#admProfVerifyBtn').addEventListener('click', () => admSetVerified(u, !u.verified, wrap)); }
       card.querySelector('#admProfArchiveBtn').insertAdjacentHTML('afterend', `<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;"><button type="button" id="admProfMergeBtn" style="min-height:46px;padding:11px 22px;border-radius:999px;border:2px solid var(--brand-brown);background:#e9e3f7;color:var(--brand-brown);font-weight:700;font-size:15px;cursor:pointer;">🧬 Merge with another account</button><button type="button" id="admProfDelBtn" style="min-height:46px;padding:11px 22px;border-radius:999px;border:2px solid #b3261e;background:#fdecea;color:#b3261e;font-weight:700;font-size:15px;cursor:pointer;">🗑 Delete</button></div>`);
       card.querySelector('#admProfMergeBtn').addEventListener('click', () => admMergeDialog(u, wrap));
       card.querySelector('#admProfDelBtn').addEventListener('click', async () => { await cmAdminDeleteProfile(u.id, u.name || u.username); });
@@ -14111,7 +14114,7 @@ function renderClubAdminPanel(){
     <div style="margin:14px 0 26px;">${renderAdminAllMembersPanels()}</div>
     <h3 style="margin:18px 0 6px;">Tools</h3>
     ${(lead || !/[?&]importforms/.test(location.search)) ? '' : admSec('formimport', '📥 Import sign-up forms (from your email)', formImportHtml(), false)}
-    ${lead ? '' : admSec('idchecks', '🪪 ID checks (optional member verification)' + ((state.admNeeds || {}).verifyPending ? ` <span class="adm-badge">${state.admNeeds.verifyPending}</span>` : ''), `<div class="cp-box"><p style="font-size:12px;color:#776867;margin:0 0 8px;">Members can choose to verify with Persona (government ID + selfie) — it approves them automatically. Anything Persona or the site wants a human to check shows up here. You can also give the ✓ badge by hand: open anyone's profile → "Give Verified badge".</p><button type="button" class="club-guide-btn" id="admIdChecksBtn" style="width:100%;min-height:46px;">Review ID checks</button></div>`, true)}
+    ${lead || !ID_CHECKS_ON ? '' : admSec('idchecks', '🪪 ID checks (optional member verification)' + ((state.admNeeds || {}).verifyPending ? ` <span class="adm-badge">${state.admNeeds.verifyPending}</span>` : ''), `<div class="cp-box"><p style="font-size:12px;color:#776867;margin:0 0 8px;">Members can choose to verify with Persona (government ID + selfie) — it approves them automatically. Anything Persona or the site wants a human to check shows up here. You can also give the ✓ badge by hand: open anyone's profile → "Give Verified badge".</p><button type="button" class="club-guide-btn" id="admIdChecksBtn" style="width:100%;min-height:46px;">Review ID checks</button></div>`, true)}
     ${admSec('newprofile', '➕ Create a profile', `
     <div class="cp-box">
       <h4 style="margin:0 0 6px;">Create a profile</h4>
@@ -14252,7 +14255,7 @@ function admGroupTilesHtml(lead, cur){
     ${lead ? '' : tile('calendar', '📅', 'Public Calendar', 'Add &amp; edit public events', '')}
     ${tile('clubs', '🏛️', 'Clubs', lead ? 'Requests · availability' : 'Clubs · availability · club admins', lead ? admJoinCount() : '')}
     ${lead ? '' : tile('signups', '📝', 'Sign ups', 'Club requests · sign-up &amp; log-in form', admJoinCount())}
-    ${tile('people', '👥', 'People', lead ? 'Profiles' : 'Profiles · ID checks · messages', lead ? '' : (n.verifyPending || ''))}
+    ${tile('people', '👥', 'People', lead ? 'Profiles' : 'Profiles · messages', '')}
     ${lead ? '' : tile('badminton', '🏸', 'Badminton', 'Leaderboards · players · kiosk', '')}
     ${lead ? '' : tile('steps', '👟', 'Steps', 'Rounds · pledges · leaderboard', n.stepsStuck || '')}
     ${lead ? '' : tile('settings', '⚙️', 'Site settings', 'Featured · club links · public links · labels', '')}
@@ -14895,7 +14898,6 @@ function bmImportHtml(){
   return `<div class="cp-box"><p style="font-size:13px;margin:0 0 8px;line-height:1.5;">The badminton app now runs on 4DS at <a href="/badminton" target="_blank">4dasistas.ca/badminton</a>. Players log in with their phone number (or 4DS username) and 4DS PIN.</p>
     <p style="margin:0 0 4px;font-weight:700;">🏆 Leaderboards</p><p style="font-size:12px;color:#776867;margin:0 0 6px;">Each leaderboard is its own group with its own day, time, place, dates, standings and kiosk. The same player can play in more than one. Rankings are never combined.</p>
     <div id="bmLgBox"><p class="av-msg">Loading…</p></div>
-    <div style="margin:8px 0;"><button type="button" class="fb-mini" id="bmSyncRallies">📅 Make the calendar’s “ISNA Rallies” match the Thursday schedule</button><div id="bmSyncMsg" style="font-size:13px;min-height:18px;margin-top:4px;"></div></div>
     <hr style="border:none;border-top:1px solid rgba(0,0,0,.1);margin:10px 0;">
     <div id="bmMsg" style="font-size:13px;line-height:1.5;margin:8px 0;white-space:pre-wrap;"></div>
     <hr style="border:none;border-top:1px solid rgba(0,0,0,.1);margin:10px 0;">
@@ -15022,7 +15024,7 @@ async function bmLeaguesMount(){
   const tile = 'display:flex;flex-direction:column;gap:4px;min-height:130px;padding:14px;border-radius:16px;text-decoration:none;color:inherit;box-sizing:border-box;';
   const href = l => '/badminton' + (l.id === 'main' ? '' : '?league=' + encodeURIComponent(l.id));
   const lab = l => l.id === 'main' ? 'Thursday Rallies' : (/nov/i.test(l.name || '') ? 'November Tournament' : (l.name || 'Badminton'));
-  box.innerHTML = `<p style="font-size:12px;color:#776867;margin:0 0 8px;">Tap a tournament to open its page with editing on (settings, players, dates, games). Rankings are never combined.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;">${lgs.map(l => { const n = (l.dates || []).length || (l.repeat ? '∞' : 0); return `<a href="${href(l)}" class="bmLgTile" style="${tile}background:#fff;border:2px solid var(--brand-brown);"><span style="font-size:26px;">${escapeCm(l.emoji || '🏸')}</span><strong style="font-size:16px;line-height:1.2;">${escapeCm(lab(l))}</strong><span style="font-size:12px;color:#776867;">${[l.day ? l.day + 's' : '', l.start ? l.start + (l.end ? '–' + l.end : '') : ''].filter(Boolean).join(' · ') || '&nbsp;'}</span>${l.place ? `<span style="font-size:12px;color:#776867;overflow-wrap:anywhere;">📍 ${escapeCm(l.place)}</span>` : ''}<span style="font-size:12px;margin-top:auto;">${l.id === 'main' ? '👥 everyone' : '👥 ' + (l.players || []).length + (l.rotation ? ' · 🔄' : '')} · 📅 ${n}</span></a>`; }).join('')}<button type="button" id="lgNew" style="${tile}align-items:center;justify-content:center;background:transparent;border:2px dashed var(--brand-brown);cursor:pointer;font:inherit;color:var(--brand-brown);"><span style="font-size:40px;line-height:1;">＋</span><strong>Add a tournament</strong></button></div><div id="lgMsg" style="font-size:13px;min-height:16px;margin-top:8px;"></div>`;
+  box.innerHTML = `<p style="font-size:12px;color:#776867;margin:0 0 8px;">Tap a tournament to open its page with editing on (settings, players, dates, games). Rankings are never combined.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;">${lgs.filter(l => !l.finished).map(l => { const n = (l.dates || []).length || (l.repeat ? '∞' : 0); return `<a href="${href(l)}" class="bmLgTile" style="${tile}background:#fff;border:2px solid var(--brand-brown);"><span style="font-size:26px;">${escapeCm(l.emoji || '🏸')}</span><strong style="font-size:16px;line-height:1.2;">${escapeCm(lab(l))}</strong><span style="font-size:12px;color:#776867;">${[l.day ? l.day + 's' : '', l.start ? l.start + (l.end ? '–' + l.end : '') : ''].filter(Boolean).join(' · ') || '&nbsp;'}</span>${l.place ? `<span style="font-size:12px;color:#776867;overflow-wrap:anywhere;">📍 ${escapeCm(l.place)}</span>` : ''}<span style="font-size:12px;margin-top:auto;">${l.id === 'main' ? '👥 everyone' : '👥 ' + (l.players || []).length + (l.rotation ? ' · 🔄' : '')} · 📅 ${n}</span></a>`; }).join('')}<button type="button" id="lgNew" style="${tile}align-items:center;justify-content:center;background:transparent;border:2px dashed var(--brand-brown);cursor:pointer;font:inherit;color:var(--brand-brown);"><span style="font-size:40px;line-height:1;">＋</span><strong>Add a tournament</strong></button></div><div id="lgMsg" style="font-size:13px;min-height:16px;margin-top:8px;"></div><div style="margin-top:12px;padding-top:12px;border-top:2px dashed rgba(118,34,11,.25);"><p style="margin:0 0 8px;font-weight:800;">📁 Archived tournaments</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;">${lgs.filter(l => l.finished).sort((a, b) => String(b.finished).localeCompare(String(a.finished))).map(l => `<a href="${href(l)}" style="${tile}min-height:96px;background:#fff7e0;border:2px solid #d9a520;"><span style="font-size:22px;">🏆</span><strong style="font-size:15px;line-height:1.2;">${escapeCm(lab(l))}</strong><span style="font-size:12px;color:#776867;margin-top:auto;">Finished ${escapeCm(calDateLabel(l.finished))}</span></a>`).join('')}<a href="/badminton?season=isna-2026" style="${tile}min-height:96px;background:#fff7e0;border:2px solid #d9a520;"><span style="font-size:22px;">🏆</span><strong style="font-size:15px;line-height:1.2;">ISNA Season</strong><span style="font-size:12px;color:#776867;margin-top:auto;">July – Sep 2026</span></a></div></div>`;
   box.querySelector('#lgNew').addEventListener('click', async e => {
     const m = box.querySelector('#lgMsg'); e.currentTarget.disabled = true; m.style.color = '#776867'; m.textContent = 'Creating…';
     const id = 'tn-' + Date.now().toString(36);
@@ -16422,15 +16424,5 @@ function homeStepsCardHtml(){
 document.addEventListener('click', e => { if(e.target.closest('[data-gosteps]')) location.hash = '#/steps'; });
 </script>
 
-<script>
-document.addEventListener('click', async e => {
-  const b = e.target.closest && e.target.closest('#bmSyncRallies'); if(!b) return;
-  const m = document.getElementById('bmSyncMsg');
-  if(!confirm('Move the upcoming “ISNA Rallies” events on the 4DS calendar to the Thursday leaderboard’s schedule dates? (Dates are changed; sign-ups stay with each event.)')) return;
-  b.disabled = true; m.style.color = '#776867'; m.textContent = 'Syncing…';
-  try { const j = await clubCalAdminCall('/sync-rallies', 'POST', {}); m.style.color = '#2a7a4a'; m.textContent = '✓ Done — ' + j.moved + ' moved, ' + j.added + ' added' + (j.extra && j.extra.length ? '. These extra events are no longer on the schedule (delete them if you want): ' + j.extra.join(', ') : '.'); state.clubCal = null; }
-  catch(err){ m.style.color = '#c00'; m.textContent = err.message; } b.disabled = false;
-});
-</script>
 </body>
 </html>
