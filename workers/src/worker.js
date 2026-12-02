@@ -4357,7 +4357,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           const rotation = id !== "main" && !!raw.rotation;
           const players = id === "main" ? [] : [...new Set((Array.isArray(raw.players) ? raw.players : []).map(String).filter((x) => /^[\w:.-]{1,64}$/.test(x)))].slice(0, 300);
           if (rotation && (players.length < 4 || players.length > 6)) return jsonResponse({ error: `${name}: a fixed-rotation leaderboard needs 4 to 6 players (it has ${players.length})` }, 400, corsHeaders);
-          out.push({ id, name, day: cl(raw.day, 20), start: t(raw.start), end: t(raw.end), place: cl(raw.place, 120), dates, players, rotation, ...(repeat ? { repeat } : {}), ...(skip.length ? { skip } : {}), ...(Object.keys(sessions).length ? { sessions } : {}), ...(caption ? { caption } : {}), ...(emoji ? { emoji } : {}), ...(finished ? { finished } : {}) });
+          // pointsMode: "score" (default, the site's built-in per-game score formula) or "classic" (win +2 / lose +0 / participation +1 per game played / +1 smash bonus for a 10+ point win). Ignored for rotation leagues, which are always ranked by win %.
+          const pointsMode = id !== "main" && String(raw.pointsMode || "") === "classic" ? "classic" : "score";
+          // trophyMaxMiss: most sessions a player may miss and still qualify for trophies/medals; null/absent = no limit.
+          const trophyMaxMiss = Number.isFinite(+raw.trophyMaxMiss) && +raw.trophyMaxMiss >= 0 ? Math.min(Math.round(+raw.trophyMaxMiss), 80) : null;
+          out.push({ id, name, day: cl(raw.day, 20), start: t(raw.start), end: t(raw.end), place: cl(raw.place, 120), dates, players, rotation, ...(repeat ? { repeat } : {}), ...(skip.length ? { skip } : {}), ...(Object.keys(sessions).length ? { sessions } : {}), ...(caption ? { caption } : {}), ...(emoji ? { emoji } : {}), ...(finished ? { finished } : {}), ...(pointsMode === "classic" ? { pointsMode } : {}), ...(trophyMaxMiss !== null ? { trophyMaxMiss } : {}) });
           const pw = bmKioskNorm(raw.kioskPassword);
           if (raw.kioskPassword && id !== "main") { if (pw.length < 4) return jsonResponse({ error: `Kiosk password for ${name}: use at least 4 letters or numbers` }, 400, corsHeaders); if (pw === "4DS1234") return jsonResponse({ error: "That password belongs to the main group's kiosk — pick a different one" }, 400, corsHeaders); await env.SITE_DATA.put(`bm:lgkey:${id}`, await sha256Hex(`bmlg:${id}:${pw}`)); }
         }
@@ -4479,7 +4483,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (path === "/api/bm/leagues" && request.method === "GET") {
           const list = await bmReadLeagues(env);
           if (!list.some((l) => l.id === "main")) list.unshift({ id: "main", name: "Ladies Badminton" });
-          return jsonResponse({ leagues: list.map((l) => ({ id: l.id, name: l.name || "", day: l.day || "", start: l.start || "", end: l.end || "", place: l.place || "", dates: bmLeagueDates(l), players: l.players || [], rotation: !!l.rotation, caption: l.caption || "", emoji: l.emoji || "", sessions: l.sessions || {}, finished: l.finished || "" })) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+          return jsonResponse({ leagues: list.map((l) => ({ id: l.id, name: l.name || "", day: l.day || "", start: l.start || "", end: l.end || "", place: l.place || "", dates: bmLeagueDates(l), players: l.players || [], rotation: !!l.rotation, caption: l.caption || "", emoji: l.emoji || "", sessions: l.sessions || {}, finished: l.finished || "", pointsMode: l.pointsMode === "classic" ? "classic" : "score", trophyMaxMiss: Number.isFinite(l.trophyMaxMiss) ? l.trophyMaxMiss : null })) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
         }
         if (path === "/api/bm/session" && request.method === "POST") {
           if (role === "owner") return jsonResponse({ session: { user: { id: BM_OWNER_ID, email: "owner" }, access_token: "owner" } }, 200, corsHeaders);
