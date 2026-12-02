@@ -2797,7 +2797,7 @@ function renderCalendar(){
     detail.innerHTML = `<button class="calendar-day-detail-close" type="button" aria-label="Close day schedule">×</button><h3>${heading}</h3><div class="calendar-day-events">${dayItems.map(item => `<div class="calendar-day-event" style="--event-color:${eventColor(item)}" data-id="${item.id}"><div class="calendar-day-event-time">${eventTimeLabel(item)}</div><div><div class="calendar-day-event-title">${emojiTitle(item)}</div>${cityLabel(item) ? `<div class="calendar-day-event-type">${cityLabel(item)}</div>` : ''}</div></div>`).join('') || '<p class="calendar-scope-note">Nothing scheduled for this day.</p>'}</div>`;
     if(state.cmAdminLoggedIn === true){
       detail.insertAdjacentHTML('beforeend', `<button type="button" class="club-guide-btn" id="calDayAdd" style="width:100%;margin-top:12px;text-align:center;background:var(--brand-rose);color:#fff;">➕ Add an event on this date</button>`);
-      detail.querySelector('#calDayAdd').addEventListener('click', () => { detail.classList.remove('open'); openEventCreate(dateStr); });
+      detail.querySelector('#calDayAdd').addEventListener('click', () => { detail.classList.remove('open'); if(state.cal4dsOnly) clubCalForm(null, dateStr); else openEventCreate(dateStr); });
     }
     detail.classList.add('open');
     detail.querySelector('.calendar-day-detail-close').addEventListener('click', () => detail.classList.remove('open'));
@@ -4134,7 +4134,7 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
         <h3>Need help?</h3>
         <p>If there is harassment, a privacy breach, a payment concern, or conflict, contact a 4DASISTAS Admin privately. For immediate danger or an emergency, contact local emergency services first.</p>
       </div>`;
-  } else if(state.tab === 'fallsignup' && getCmSession()){
+  } else if(state.tab === 'fallsignup' && getCmSession() && !state.signupPreview){
     document.getElementById('resourcePagination').innerHTML = '';
     el.innerHTML = `<button class="back-btn" data-hometab="clubs">← Back</button>
       <div class="fall-signup"><div class="fall-hero"><h2>You're already logged in</h2>
@@ -11207,8 +11207,15 @@ function openAvatarMaker(welcome){
   const ICONS = [['\u{1F9D5}', 1], ['\u{1F469}', 1], ['\u{1F64B}‍♀️', 1], ['\u{1F4AA}', 1], ['\u{1F338}', 0], ['\u{1F98B}', 0], ['\u{1F319}', 0], ['⭐', 0], ['\u{1F3F8}', 0], ['\u{1F4D6}', 0], ['\u{1F33F}', 0], ['\u{1F370}', 0], ['☕', 0], ['\u{1F431}', 0], ['\u{1F3A8}', 0], ['\u{1F49A}', 0]];
   const BGS = ['#f8d7da', '#fdebc8', '#fff3b0', '#d9ead3', '#d5f0ee', '#d9e8f5', '#e8dcf5', '#fbe0ec'];
   const st = { skin: 1, icon: 0, bg: 0 };
-  const glyph = () => { const ic = ICONS[st.icon], m = SKINS[st.skin][0]; if(!ic[1] || !m) return ic[0]; const c = Array.from(ic[0]); c.splice(1, 0, m); return c.join(''); }; // skin tone goes right after the base person
-  const draw = () => { const c = document.createElement('canvas'); c.width = c.height = 240; const x = c.getContext('2d'); x.fillStyle = BGS[st.bg]; x.fillRect(0, 0, 240, 240); x.font = '140px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(glyph(), 120, 130); return c.toDataURL('image/png'); };
+  const toned = i => { const ic = ICONS[i], m = SKINS[st.skin][0]; if(!ic[1] || !m) return ic[0]; const c = Array.from(ic[0]); c.splice(1, 0, m); return c.join(''); }; // skin tone goes right after the base person
+  const FONT = '140px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif';
+  const draw = () => { const c = document.createElement('canvas'); c.width = c.height = 240; const x = c.getContext('2d'); x.fillStyle = BGS[st.bg]; x.fillRect(0, 0, 240, 240);
+    // draw the emoji on its own first, find where its pixels really are, then place that box in the middle
+    const t = document.createElement('canvas'); t.width = t.height = 400; const tx = t.getContext('2d', { willReadFrequently: true }); tx.font = FONT; tx.textAlign = 'center'; tx.textBaseline = 'middle'; tx.fillText(toned(st.icon), 200, 200);
+    const d = tx.getImageData(0, 0, 400, 400).data; let l = 400, r = -1, top = 400, bot = -1;
+    for(let y = 0; y < 400; y++) for(let px = 0; px < 400; px++) if(d[(y * 400 + px) * 4 + 3] > 40){ if(px < l) l = px; if(px > r) r = px; if(y < top) top = y; if(y > bot) bot = y; }
+    if(r >= 0){ const w = r - l + 1, hh = bot - top + 1, k = Math.min(1, 164 / Math.max(w, hh)); x.drawImage(t, l, top, w, hh, 120 - w * k / 2, 122 - hh * k / 2, w * k, hh * k); }
+    return c.toDataURL('image/png'); };
   const circ = (on, bg, extra) => `border:3px solid ${on ? '#76220b' : 'transparent'};background:${bg};border-radius:50%;cursor:pointer;padding:0;${extra || ''}`;
   const { wrap, close } = ideaPopup(`<div style="text-align:center;">
       <div style="font-size:38px;line-height:1;">${welcome ? '🌸' : '🎨'}</div>
@@ -11226,7 +11233,7 @@ function openAvatarMaker(welcome){
   const paint = () => {
     wrap.querySelector('#avPrev').innerHTML = `<img src="${draw()}" alt="" style="width:100%;height:100%;display:block;">`;
     wrap.querySelector('#avSkin').innerHTML = SKINS.map((k, i) => `<button type="button" data-i="${i}" aria-label="${k[2]}" style="${circ(st.skin === i, k[1], 'width:38px;height:38px;')}"></button>`).join('');
-    wrap.querySelector('#avIcon').innerHTML = ICONS.map((k, i) => `<button type="button" data-i="${i}" style="${circ(st.icon === i, '#fff', 'width:44px;height:44px;font-size:24px;line-height:1;border-radius:12px;')}">${k[0]}</button>`).join('');
+    wrap.querySelector('#avIcon').innerHTML = ICONS.map((k, i) => `<button type="button" data-i="${i}" style="${circ(st.icon === i, '#fff', 'width:44px;height:44px;font-size:24px;line-height:1;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;')}">${toned(i)}</button>`).join('');
     wrap.querySelector('#avBg').innerHTML = BGS.map((k, i) => `<button type="button" data-i="${i}" style="${circ(st.bg === i, k, 'width:32px;height:32px;')}"></button>`).join('');
     [['#avSkin', 'skin'], ['#avIcon', 'icon'], ['#avBg', 'bg']].forEach(([q, k]) => wrap.querySelectorAll(q + ' button').forEach(b => b.addEventListener('click', () => { st[k] = Number(b.dataset.i); paint(); })));
   };
@@ -12248,7 +12255,7 @@ function admEvMiniHtml(mode){ // the SAME month view as the public calendar (eve
   for(let d = 1; d <= daysInMonth; d++){
     const dateStr = `${year}-${pad(month+1)}-${pad(d)}`;
     const dayItems = [...(dateMap[dateStr] || [])].sort((a, b) => eventTimeMinutes(a) - eventTimeMinutes(b));
-    html += `<div class="day-cell${dateStr === todayStr ? ' today' : ''}${row % 2 === 0 ? ' row-even' : ' row-odd'}" data-admday="${dateStr}"><div class="day-weekday">${dayLabelsFull[new Date(year, month, d).getDay()]}</div><div class="day-num">${d}</div>`;
+    html += `<div class="day-cell${dateStr === todayStr ? ' today' : ''}${row % 2 === 0 ? ' row-even' : ' row-odd'}" data-admday="${dateStr}" data-admmode="${mode}"><div class="day-weekday">${dayLabelsFull[new Date(year, month, d).getDay()]}</div><div class="day-num">${d}</div>`;
     dayItems.forEach(e => { html += `<span class="day-pip ${tagClass(e)}"${clubTint(e)}>${emojiTitle(e)}</span>`; });
     html += '</div>';
     if((isMobileGrid ? d : (startDay + d)) % (isMobileGrid ? 4 : 7) === 0 && d !== daysInMonth) row++;
@@ -12262,13 +12269,15 @@ function admEvOpenAny(id){
   if(e && isEditableCalendarItem(e)) return openEventEdit(id);
   location.hash = '#/event/' + id;
 }
-function admEvDayPopup(key){
+function admEvDayPopup(key, mode){
   const evs = [...((state.admEvDateMap || {})[key] || [])].sort((a, b) => eventTimeMinutes(a) - eventTimeMinutes(b));
+  const addNew = () => mode === '4ds' ? clubCalForm(null, key) : openEventCreate(key);
+  if(mode === '4ds' && !evs.length){ addNew(); return; } // an empty day on the 4DS calendar: straight to a new 4DS event
   const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 8px;">${escapeCm(ideaLongDate(key))}</h3>
     ${evs.length ? evs.map(e => `<button type="button" class="adm-day-ev" data-evid="${escapeCm(String(e.id))}" style="--event-color:${eventColor(e)}"><span class="adm-day-ev-t">${escapeCm(eventTimeLabel(e) || '')}</span><span style="flex:1;min-width:0;"><strong>${emojiTitle(e)}</strong>${cityLabel(e) ? `<br><small style="color:#776867;">${cityLabel(e)}</small>` : ''}</span><span class="adm-day-ev-go">✏️ Edit</span></button>`).join('') : '<p class="av-msg">Nothing on this day yet.</p>'}
-    <button type="button" class="club-guide-btn" id="admDayAdd" style="width:100%;margin-top:12px;text-align:center;background:var(--brand-rose);color:#fff;">➕ Add an event on this date</button>`);
+    <button type="button" class="club-guide-btn" id="admDayAdd" style="width:100%;margin-top:12px;text-align:center;background:var(--brand-rose);color:#fff;">${mode === '4ds' ? '➕ Add a 4DS event on this date' : '➕ Add a public event on this date'}</button>`);
   wrap.querySelectorAll('.adm-day-ev').forEach(b => b.addEventListener('click', () => { close(); admEvOpenAny(b.dataset.evid); }));
-  wrap.querySelector('#admDayAdd').addEventListener('click', () => { close(); openEventCreate(key); });
+  wrap.querySelector('#admDayAdd').addEventListener('click', () => { close(); addNew(); });
 }
 function admAlbumsHtml(){
   if(!state.admAlbums){ if(!state.admAlbumsLoading){ state.admAlbumsLoading = true; fetch('/api/admin/albums', { credentials:'include', cache:'no-store' }).then(r => r.ok ? r.json() : { pending:[] }).catch(() => ({ pending:[] })).then(j => { state.admAlbums = j.pending || []; state.admAlbumsLoading = false; if(state.tab === 'admin') render(); }); } return '<p class="av-msg">Loading…</p>'; }
@@ -12797,7 +12806,7 @@ function wireAdmCalendar(){
   const q = document.getElementById('admEvQ');
   const wireEdits = root => root.querySelectorAll('.adm-ev-edit').forEach(b => b.addEventListener('click', () => openEventEdit(b.dataset.evid)));
   if(q){ q.addEventListener('input', () => { state.admEvQ = q.value; const r = document.getElementById('admEvResults'); r.innerHTML = admEvResultsHtml(); wireEdits(r); }); wireEdits(document.getElementById('admEvResults')); }
-  document.querySelectorAll('[data-admday]').forEach(b => b.addEventListener('click', () => admEvDayPopup(b.dataset.admday)));
+  document.querySelectorAll('[data-admday]').forEach(b => b.addEventListener('click', () => admEvDayPopup(b.dataset.admday, b.dataset.admmode)));
   document.querySelectorAll('[data-admnav]').forEach(b => b.addEventListener('click', () => { const [y, m] = (state.admEvMonth || new Date().toISOString().slice(0, 7)).split('-').map(Number), d = new Date(y, m - 1 + Number(b.dataset.admnav), 1); state.admEvMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); render(); }));
   const rf = document.getElementById('admEvSubsRefresh'); if(rf) rf.addEventListener('click', () => { state.cmAdminEventSugs = null; render(); });
   const fe = document.getElementById('evFormEdit');
@@ -14213,9 +14222,12 @@ function signupCfgHtml(){
     ${chk('suShowLead', t.signupShowLead !== false, 'Show the “Interested in leading a club?” question')}
     ${chk('suShowGood', t.signupShowGood !== false, 'Show the “good-to-knows” box')}
     ${lab('Good-to-knows: one point per line (empty = standard list)')}<textarea id="suGood" rows="5" maxlength="2500" placeholder="Max 12 active members per club…&#10;Changing clubs: …" style="${inp}">${escapeCm(t.signupGood || '')}</textarea>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><button type="button" class="club-guide-btn" id="suSave" style="background:var(--brand-rose);color:#fff;">💾 Save sign-up form</button><button type="button" class="fb-mini" id="suReset">Reset to standard</button><a class="fb-mini" href="#/fall-signup" target="_blank" rel="noopener" style="text-decoration:none;">👁 Open the form</a></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><button type="button" class="club-guide-btn" id="suSave" style="background:var(--brand-rose);color:#fff;">💾 Save sign-up form</button><button type="button" class="fb-mini" id="suReset">Reset to standard</button><button type="button" class="fb-mini" id="suOpen">👁 Open the form</button></div>
     <div id="suMsg" style="font-size:13px;min-height:18px;margin-top:6px;"></div></div>`;
 }
+// 👁 The admin's preview of the sign-up page: the same form new people see, even though you're logged in. Nothing can be sent from a preview.
+document.addEventListener('click', e => { if(!e.target.closest('#suOpen')) return; state.signupPreview = true; state.fallQuickLogin = false; goToTab('fallsignup'); window.scrollTo(0, 0); });
+document.addEventListener('submit', e => { if(state.signupPreview && state.tab === 'fallsignup' && e.target.closest('.fall-signup')){ e.preventDefault(); e.stopImmediatePropagation(); alert('This is a preview, so nothing was sent.'); } }, true);
 document.addEventListener('click', async e => {
   const sv = e.target.closest('#suSave, #suReset'); if(!sv) return;
   const msg = document.getElementById('suMsg'), reset = sv.id === 'suReset', v = id => (document.getElementById(id) || {}).value || '', c = id => !!(document.getElementById(id) || {}).checked;
@@ -15491,7 +15503,7 @@ function applySlugParts(parts){
   if(slug === 'form' && rest[0]){ state.formFromApp = false; state.tab = 'eventform'; state.formEventId = safeDecode(rest[0]); state.formInvite = rest[1] ? safeDecode(rest[1]) : ''; return; }
   if(slug === 'reset-pin' && rest[0]){ state.tab = 'clubs'; state.clubsPage = ''; const t = safeDecode(rest[0]); setTimeout(() => openResetPin(t), 400); return; } // the emailed PIN-reset link
   if(slug === 'edit-event' && rest[0]){ state.tab = 'eventedit'; state.editToken = safeDecode(rest[0]); return; } // the private "anyone with this link can edit the page" link
-  let tab = slug === 'squads' ? 'clubs' : (SLUG_TO_TAB[slug] || slug); // squads no longer exist: old links land on Clubs
+  let tab = slug === 'squads' ? 'clubs' : slug === 'fall-signup' ? 'fallsignup' : (SLUG_TO_TAB[slug] || slug); // squads no longer exist: old links land on Clubs
   if(tab === 'steps'){ state.stepsData = null; }
   if(tab === 'stay'){ state.stayInfo = null; state.stayDone = null; state.stayErr = ''; }
   if(tab === 'clubs') state.clubsPage = ({ vote:'vote', availability:'avail', calendar:'cal' })[rest[0]] || '';
@@ -16351,7 +16363,7 @@ loadData().then(() => Promise.all([loadLabels(), loadAvailPeriod()])).then(() =>
   });
 })();
 
-(function(){ var o = render; render = function(){ var r = o.apply(this, arguments); window.__rendered = true; try { if(state.tab === 'fallsignup') wizardizeSignup(); } catch(e){} return r; }; })();
+(function(){ var o = render; render = function(){ if(state.tab !== 'fallsignup') state.signupPreview = false; var r = o.apply(this, arguments); window.__rendered = true; try { if(state.tab === 'fallsignup') wizardizeSignup(); if(state.signupPreview){ const f = document.querySelector('#directory-view .fall-signup'); if(f && !document.getElementById('suPrevBar')) f.insertAdjacentHTML('afterbegin', '<div id="suPrevBar" style="padding:10px 12px;margin-bottom:10px;border-radius:14px;background:#fff7e0;border:2px solid #f4c542;text-align:center;font-size:13px;"><b>👁 Preview</b> — this is what new people see. Nothing gets sent. <button type="button" class="av-link" onclick="goToTab(\'admin\')">Back to admin</button></div>'); } } catch(e){} return r; }; })();
 
 /* ---- UX polish: offline pill, preview-as-member, screen-reader labels, sign-up steps, home steps card, recent searches ---- */
 (function(){
