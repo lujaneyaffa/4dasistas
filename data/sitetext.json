@@ -24,5 +24,13 @@
   "homeTileEventsDesc": "Sports, gatherings, day activities & trips — see what's coming up.",
   "homeTileTravelDesc": "Explore women-friendly trips, retreats, and group travel.",
   "introResources": "A directory of Muslim women-owned and Muslim-supporting resources across the GTA.",
-  "introActivities": "Special activities, Workshops & Social Experiences 🌸🎨🧁🌊"
+  "introActivities": "Special activities, Workshops & Social Experiences 🌸🎨🧁🌊",
+  "signupTitle": "Join a life-changing community <3",
+  "signupIntro": "",
+  "signupWaLabel": "",
+  "signupWaRequired": true,
+  "signupShowWhy": true,
+  "signupShowLead": true,
+  "signupShowGood": true,
+  "signupGood": ""
 }
