@@ -1584,6 +1584,30 @@ const sanitizeCalForm = (f) => {
 // ---- Event page design: text uses a tiny markup the browser renders safely (**bold**, *italic*, links…); the page is also a list of BLOCKS (text, photo, map, button, video, divider) plus a theme ----
 const calPlain = (s) => String(s || "").replace(/\{[a-z ]+\}|\{\/\}/g, "").replace(/\[([^\]]+)\]\([^)\s]+\)/g, "$1").replace(/\*\*|__|~~|==/g, "").replace(/(^|[^*\w])\*([^*\n]+)\*/g, "$1$2");
 const CAL_IMG_RE = /^[a-z0-9]{8,24}$/;
+// The picture a shared event link shows: the first photo uploaded to its page, else the 4DS card.
+const calShareImage = (env, ev) => {
+  const site = env.SITE_ORIGIN || "https://4dasistas.ca", up = (id) => `${site}/api/cal-img/${id}`;
+  if (ev) {
+    for (const b of ev.blocks || []) {
+      if (b.type === "image") return b.img ? up(b.img) : b.url;
+      if (b.type === "photos" && (b.imgs || []).length) return up(b.imgs[0]);
+    }
+    if (ev.theme && ev.theme.cover) return up(ev.theme.cover);
+  }
+  return "";
+};
+const calSharePage = (env, ev, pageUrl, dest) => {
+  const site = env.SITE_ORIGIN || "https://4dasistas.ca", photo = calShareImage(env, ev), img = photo || `${site}/assets/og-4ds.png`;
+  const title = ev ? `${ev.title}` : "4DASISTAS";
+  const when = ev && !ev.tbd && ev.date ? new Date(ev.date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) : "";
+  const about = ev ? calPlain(ev.desc || "").replace(/(^|\n)\s*(#+|[-•]|>)\s*/g, "$1").replace(/\s+/g, " ").trim() : "";
+  const desc = (ev ? [when, ev.time || "", ev.placePrivate ? "" : ev.place || "", about].filter(Boolean).join(" · ") : "Community events for Muslim women in the GTA.").slice(0, 200);
+  const m = (k, v) => `<meta ${k.startsWith("og:") ? "property" : "name"}="${k}" content="${escapeHtml(v)}">`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${escapeHtml(title)} — 4DASISTAS</title>
+${m("description", desc)}${m("og:title", title)}${m("og:description", desc)}${m("og:image", img)}${photo ? "" : m("og:image:width", "1200") + m("og:image:height", "630")}${m("og:url", pageUrl)}${m("og:type", "website")}${m("og:site_name", "4DASISTAS")}${m("twitter:card", "summary_large_image")}${m("twitter:title", title)}${m("twitter:description", desc)}${m("twitter:image", img)}
+<script>location.replace(${JSON.stringify(dest).replace(/</g, "\\u003c")});</script><noscript><meta http-equiv="refresh" content="0; url=${escapeHtml(dest)}"></noscript>
+</head><body>Opening 4DASISTAS… <a href="${escapeHtml(dest)}">Tap here</a> if nothing happens.</body></html>`;
+};
 const calHttps = (v, n = 500) => { try { const u = new URL(String(v || "").trim()); return u.protocol === "https:" && u.href.length <= n ? u.href : ""; } catch { return ""; } };
 const calLinkOk = (v) => { const t = String(v || "").trim(); if (/^(mailto:|tel:)[^\s<>"']{3,120}$/i.test(t)) return t; return calHttps(t); };
 const calEmbedSrc = (v) => { // a Google Maps "Embed a map" iframe (or just its src) -> the safe src, else ""
@@ -2267,6 +2291,16 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: corsHeaders });
     }
+
+    // An event's SHARE link (4dasistas.ca/form/<event>): a chat app reads this page's preview tags (it never sees anything after a "#"),
+    // so the event's own photo, name and date show in the preview. A person who taps it goes straight to the event page.
+    { const u1 = new URL(request.url); const m1 = u1.pathname.match(/^\/(?:(?:%23|#)\/)?form\/([^/]+)(?:\/([^/]+))?\/?$/i);
+      if (m1 && (request.method === "GET" || request.method === "HEAD")) {
+        const dec = (v) => { try { return decodeURIComponent(v || ""); } catch { return v || ""; } };
+        let ev = null; try { ev = calFind(await readClubCal(env), dec(m1[1])); } catch {}
+        const dest = `/#/form/${encodeURIComponent(dec(m1[1]))}${m1[2] ? "/" + encodeURIComponent(dec(m1[2])) : ""}${u1.search}`;
+        return new Response(calSharePage(env, ev, `${u1.origin}${u1.pathname}`, dest), { headers: { "Content-Type": "text/html; charset=UTF-8", "Cache-Control": "no-store, must-revalidate" } });
+      } }
 
     // Instagram (and some chat apps) turn the "#" in 4dasistas.ca/#/form/xyz into "%23", which the browser then asks the server for as a path. Send those to the real page.
     { const u0 = new URL(request.url); const m0 = u0.pathname.match(/^\/(?:%23|#)\/(.+)$/i);
@@ -6034,7 +6068,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (adminCalInviteMatch && request.method === "GET") {
       const ev = (await readClubCal(env)).find((e) => e.id === adminCalInviteMatch[1]);
       if (!ev) return jsonResponse({ error: "Event not found" }, 404, corsHeaders);
-      return jsonResponse({ link: `${env.SITE_ORIGIN || "https://4dasistas.ca"}/#/form/${ev.slug || ev.id}/${await calInviteCode(env, ev)}` }, 200, corsHeaders);
+      return jsonResponse({ link: `${env.SITE_ORIGIN || "https://4dasistas.ca"}/form/${ev.slug || ev.id}/${await calInviteCode(env, ev)}` }, 200, corsHeaders);
     }
     const adminCalCancelMatch = path.match(/^\/api\/admin\/club-cal\/([^/]+)\/cancel-registration\/?$/);
     if (adminCalCancelMatch && request.method === "POST") {
