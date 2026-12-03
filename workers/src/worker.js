@@ -1541,9 +1541,11 @@ const sanitizeCalForm = (f) => {
     seen.add(id);
     const fld = { id, type: x.type, label, required: !!x.required };
     if (x.type === "choice" || x.type === "multi") {
-      fld.options = (Array.isArray(x.options) ? x.options : []).map((o) => cleanCalText(o, 160)).filter(Boolean).slice(0, 20); if (fld.options.length < 2) continue;
+      fld.options = (Array.isArray(x.options) ? x.options : []).map((o) => cleanCalText(o, 160)).filter(Boolean).slice(0, 120); if (fld.options.length < 2) continue;
+      if (x.unique) { fld.unique = true; fld.options = [...new Set(fld.options)]; } // one person per choice (e.g. jersey numbers)
       // Optional spot limit per choice (time slots / activities): { "10:00 AM": 6 }
       const caps = {}; if (x.caps && typeof x.caps === "object") for (const o of fld.options) { const n = Math.floor(Number(x.caps[o])); if (Number.isFinite(n) && n >= 1 && n <= 5000) caps[o] = n; }
+      if (fld.unique) for (const o of fld.options) caps[o] = 1;
       if (Object.keys(caps).length) fld.caps = caps;
       if (x.type === "multi" && Array.isArray(x.locked)) { const lk = fld.options.filter((o) => x.locked.includes(o)); if (lk.length) fld.locked = lk; } // always included; people can't untick them
       if (x.type === "multi" && Array.isArray(x.defaults)) { const df = fld.options.filter((o) => x.defaults.includes(o)); if (df.length) fld.defaults = df; } // ticked for new sign-ups; they can untick
@@ -1765,7 +1767,7 @@ const calCapsUsed = (form, map, exceptPid) => {
   const used = {};
   for (const f of (form && form.fields) || []) if (f.caps) { used[f.id] = {}; for (const o of Object.keys(f.caps)) used[f.id][o] = 0; }
   for (const [pid, ent] of Object.entries(map || {})) {
-    if (pid === exceptPid) continue;
+    if (pid === exceptPid || (ent && ent.cancelledAt)) continue; // someone who cancelled frees their picks
     const a = (ent && ent.answers) || {};
     for (const f of form.fields) { if (!f.caps) continue; const v = a[f.id], arr = Array.isArray(v) ? v : (v ? [v] : []); for (const o of arr) if (o in used[f.id]) used[f.id][o]++; }
   }
@@ -1777,10 +1779,43 @@ const calCapsPre = async (env, ev, pid, answers) => {
   const used = calCapsUsed(form, map, pid);
   for (const f of form.fields) {
     if (!f.caps) continue; const v = answers && answers[f.id], arr = Array.isArray(v) ? v : (v ? [v] : []);
-    for (const o of arr) if (f.caps[o] && used[f.id][o] >= f.caps[o]) return `Sorry, “${o}” just filled up — please pick another one.`;
+    for (const o of arr) if (f.caps[o] && used[f.id][o] >= f.caps[o]) return f.unique ? `Sorry, “${o}” is already taken — please pick another one.` : `Sorry, “${o}” just filled up — please pick another one.`;
   }
   return "";
 };
+// "One person per choice" (jersey numbers…): the pick is claimed in D1, so two people pressing Submit at the same moment can't both get it.
+let _picksReady = null;
+const calClaimPicks = async (env, ev, pid, answers) => {
+  const fields = ((ev.form && ev.form.fields) || []).filter((f) => f.unique); if (!fields.length || !env.DB) return "";
+  if (!_picksReady) _picksReady = env.DB.prepare("CREATE TABLE IF NOT EXISTS cal_picks (ev TEXT NOT NULL, fid TEXT NOT NULL, opt TEXT NOT NULL, pid TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (ev, fid, opt))").run().catch((e) => { _picksReady = null; throw e; });
+  await _picksReady;
+  let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+  const picksOf = (ent, fid) => { const v = ent && !ent.cancelledAt && ent.answers && ent.answers[fid]; return Array.isArray(v) ? v : v ? [v] : []; };
+  const mine = [], added = [];
+  for (const f of fields) {
+    const v = answers && answers[f.id];
+    for (const o of Array.isArray(v) ? v : v ? [v] : []) {
+      const get = () => env.DB.prepare("SELECT pid, at FROM cal_picks WHERE ev = ? AND fid = ? AND opt = ?").bind(ev.id, f.id, o).first();
+      const held = await get();
+      // a claim whose owner no longer has that pick (cancelled, changed their answer, sign-up never finished) is let go after 2 minutes
+      if (held && held.pid !== pid && Date.now() - held.at > 120000 && !picksOf(map[held.pid], f.id).includes(o)) await env.DB.prepare("DELETE FROM cal_picks WHERE ev = ? AND fid = ? AND opt = ? AND pid = ?").bind(ev.id, f.id, o, held.pid).run();
+      const r = await env.DB.prepare("INSERT OR IGNORE INTO cal_picks (ev, fid, opt, pid, at) VALUES (?, ?, ?, ?, ?)").bind(ev.id, f.id, o, pid, Date.now()).run();
+      const now = await get();
+      if (!now || now.pid !== pid) {
+        for (const [fid, opt] of added) await env.DB.prepare("DELETE FROM cal_picks WHERE ev = ? AND fid = ? AND opt = ? AND pid = ?").bind(ev.id, fid, opt, pid).run();
+        return `Sorry, “${o}” was just taken — please pick another one.`;
+      }
+      mine.push([f.id, o]); if (r && r.meta && r.meta.changes > 0) added.push([f.id, o]);
+    }
+  }
+  for (const f of fields) { // changed their number: the old one is free again
+    const keep = mine.filter((m) => m[0] === f.id).map((m) => m[1]);
+    const rows = (await env.DB.prepare("SELECT opt FROM cal_picks WHERE ev = ? AND fid = ? AND pid = ?").bind(ev.id, f.id, pid).all()).results || [];
+    for (const r of rows) if (!keep.includes(r.opt)) await env.DB.prepare("DELETE FROM cal_picks WHERE ev = ? AND fid = ? AND opt = ? AND pid = ?").bind(ev.id, f.id, r.opt, pid).run();
+  }
+  return "";
+};
+const calMovePicks = async (env, evId, from, to) => { try { await env.DB.prepare("UPDATE cal_picks SET pid = ? WHERE ev = ? AND pid = ?").bind(to, evId, from).run(); } catch {} };
 // The form as sent to people: each limited choice also says how many spots are left.
 const calFormWithLeft = async (env, ev) => {
   const form = ev && ev.form; if (!form) return null;
@@ -1889,7 +1924,7 @@ const calMigrateAnswers = (env, evId, oldForm, newForm) => calWithLock(env, "cal
   if (!oldForm || !newForm) return 0;
   const maps = {};
   for (const nf of newForm.fields || []) {
-    if (nf.type !== "choice" && nf.type !== "multi") continue;
+    if ((nf.type !== "choice" && nf.type !== "multi") || nf.unique) continue;
     const of = (oldForm.fields || []).find((x) => x.id === nf.id && x.type === nf.type); if (!of) continue;
     const O = of.options || [], N = nf.options || [], gone = O.filter((o) => !N.includes(o)), fresh = N.filter((o) => !O.includes(o)); if (!gone.length || !fresh.length) continue;
     const m = {}, used = new Set();
@@ -3032,7 +3067,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             if (!ideaRateOk(ideaIp)) return jsonResponse({ error: "Slow down a little — try again in a minute" }, 429, corsHeaders);
             if ((ev.endDate || ev.date) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
             const gchk = checkCalAnswers(ev.form, rb.answers); if (gchk.error) return jsonResponse({ error: gchk.error }, 400, corsHeaders);
-            { const ce = await calCapsPre(env, ev, gid, gchk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
+            { const ce = (await calCapsPre(env, ev, gid, gchk.answers)) || (await calClaimPicks(env, ev, gid, gchk.answers)); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
             await calFormPut(env, ev.id, gid, { ...ge, answers: gchk.answers, at: ge.at || Date.now(), editedAt: Date.now() });
             { const vv = (v) => Array.isArray(v) ? v.join(", ") : (v && typeof v === "object" ? String(v.address || "") : (/^data:image\//.test(String(v)) ? "(signed)" : String(v)));
               const rows = ((ev.form && ev.form.fields) || []).filter((f) => f.type !== "agree" && gchk.answers[f.id] !== undefined).map((f) => emailRow(escapeHtml(calPlain(f.label)), `${ge.answers && JSON.stringify(ge.answers[f.id]) !== JSON.stringify(gchk.answers[f.id]) ? "✏️ " : ""}${escapeHtml(vv(gchk.answers[f.id]))}`)).join("");
@@ -3052,8 +3087,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
                 if (chk0.error) return jsonResponse({ error: chk0.error }, 400, corsHeaders);
                 { const ce = await calCapsPre(env, ev, "", chk0.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
                 if (!okEmail(fb.email)) return jsonResponse({ error: "Please add your email so we can send your confirmation" }, 400, corsHeaders);
+                const tmpPid = `t:${crypto.randomUUID().slice(0, 10)}`;
+                { const ce = await calClaimPicks(env, ev, tmpPid, chk0.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
                 const made = await createMemberFromForm(env, ctx, ideaIp, fb);
-                if (made.error) return jsonResponse({ error: made.error }, made.status, corsHeaders);
+                if (made.error) { await calClaimPicks(env, ev, tmpPid, {}); return jsonResponse({ error: made.error }, made.status, corsHeaders); }
+                await calMovePicks(env, ev.id, tmpPid, made.user.id);
                 { const sel = calAddonSelection(ev.form, fb.addons); await calFormPut(env, ev.id, made.user.id, { name: made.user.name, email: made.user.email || "", answers: chk0.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
                 const st0 = await calSpotStatus(env, ev, made.user.id);
                 { const c0 = await calAddRsvp(env, ev.id, { id: made.user.id, name: made.user.name, email: made.user.email || "", status: st0, at: Date.now(), viaForm: true, ...(fb.paidClaim === true && ev.form.payment ? { claimedPaid: Date.now() } : {}) }); if (c0) ev.rsvps = c0.rsvps; }
@@ -3071,6 +3109,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
               if (Object.keys(map).length >= 1500) return jsonResponse({ error: "This form is full" }, 400, corsHeaders);
               const gid = `g:${crypto.randomUUID().slice(0, 10)}`;
+              { const ce = await calClaimPicks(env, ev, gid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
               { const sel = calAddonSelection(ev.form, fb && fb.addons); await calFormPut(env, ev.id, gid, { name: nm, contact, email: gEmail, answers: chk.answers, at: Date.now(), guest: true, ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
               const stG = await calSpotStatus(env, ev, gid);
               await calAddRsvp(env, ev.id, { id: gid, name: nm, email: gEmail, status: stG, at: Date.now(), guest: true, viaForm: true, ...(fb.paidClaim === true && ev.form.payment ? { claimedPaid: Date.now() } : {}) }); // shows in the attendee list too
@@ -3118,6 +3157,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           let mEmail = okEmail(fb && fb.email); // the confirmation goes here; saved on the member's profile for next time
           { const meU = await readUser(env, uid); if (meU) { if (mEmail && meU.email !== mEmail) { meU.email = mEmail; await writeUser(env, meU); } else if (!mEmail) mEmail = okEmail(meU.email); } }
           if (!wasIn && !mEmail) return jsonResponse({ error: "Please add your email so we can send your confirmation" }, 400, corsHeaders);
+          { const ce = await calClaimPicks(env, ev, uid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
           { const sel = calAddonSelection(ev.form, fb && fb.addons); map = await calFormPut(env, ev.id, uid, { name: who.name, ...(mEmail ? { email: mEmail } : {}), answers: chk.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
           // Submitting the form IS the RSVP: club members are going at once, people from other clubs wait for approval.
           let status = wasIn ? wasIn.status : null;
