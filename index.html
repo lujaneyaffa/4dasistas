@@ -747,7 +747,11 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
     .efPage .pfGuestBox{ display:grid !important; grid-template-columns:1fr 1fr; gap:0 18px; } .efPage .pfGuestBox[style*="display: none"]{ display:none !important; }
     .efPage .fb-opt{ font-size:16px; padding:6px 0; }
     .efPage .pfSend, .efPage .calFormSend{ min-height:58px !important; font-size:18px !important; border-radius:999px !important; letter-spacing:.01em; }
-    .efPage .sigPadWrap{ max-width:620px; }
+    .efPage .sigPadWrap{ max-width:620px; margin-left:auto; margin-right:auto; }
+    .efPage .sigBar{ max-width:620px; margin-left:auto; margin-right:auto; }
+    .efPage #efBox > .efs:not([data-s=form]), .efPage #efBox .efTop > .efs:not([data-s=form]){ text-align:center; }
+    .efPage #efBox [data-s=desc] ul, .efPage #efBox [data-s^="b:"] ul{ list-style-position:inside; padding-left:0; }
+    .efPage #efBox [data-s=desc] li{ text-align:center; }
   }
   .cal-corner{ position:fixed; top:calc(10px + env(safe-area-inset-top, 0px)); right:calc(10px + env(safe-area-inset-right, 0px)); z-index:6000; display:flex; gap:6px; }
   .cal-corner button{ min-height:40px; padding:8px 14px; border-radius:999px; border:2px solid var(--brand-brown); background:#fff; color:var(--brand-brown); font:inherit; font-weight:800; font-size:14px; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.12); }
@@ -1377,19 +1381,19 @@ small{ font-size:12px; }
 .sgb-empty{margin:18px 0 6px;font-size:15px;color:#f3dfe3}
 </style>
 <style id="bmTlCss">
-.bmTL{margin:14px 0;padding:18px 0 6px;border-radius:24px;color:#fff;text-align:left;background:#34101c;box-shadow:0 0 0 1px rgba(255,190,205,.4),0 8px 28px rgba(206,132,145,.5);overflow:hidden}
-.bmTL-h{text-align:center;margin:0 14px 12px}.bmTL-h span{display:block;font-size:11px;font-weight:800;letter-spacing:.32em;color:#ffd1da;text-shadow:0 0 12px #ff9fb3}.bmTL-h b{display:block;font-size:19px;margin-top:3px;overflow-wrap:anywhere}.bmTL-h small{display:block;font-size:12.5px;color:#f3dfe3;margin-top:2px;overflow-wrap:anywhere}
+.bmTL{margin:14px 0;padding:18px 0 6px;border-radius:24px;color:#5a1a2c;text-align:left;background:#fff3f5;box-shadow:0 0 0 1.5px #ffc9d5,0 8px 26px rgba(255,143,171,.35);overflow:hidden}
+.bmTL-h{text-align:center;margin:0 14px 12px}.bmTL-h span{display:block;font-size:11px;font-weight:800;letter-spacing:.32em;color:#c2486a;text-shadow:0 0 10px rgba(255,143,171,.6)}.bmTL-h b{display:block;font-size:19px;margin-top:3px;color:#76220b;overflow-wrap:anywhere}.bmTL-h small{display:block;font-size:12.5px;color:#8a5560;margin-top:2px;overflow-wrap:anywhere}
 .bmTL ol,.rules-content .bmTL ol{list-style:none;margin:0;padding:12px 8px 12px;display:flex;flex-direction:row;flex-wrap:nowrap;gap:0;align-items:stretch;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#ff8fab transparent}
 .bmTL ol::-webkit-scrollbar{height:5px}.bmTL ol::-webkit-scrollbar-thumb{background:#ff8fab;border-radius:5px}
 .bmTL li,.rules-content .bmTL li{margin:0;flex:1 0 112px;display:flex;flex-direction:column;align-items:center;position:relative;scroll-snap-align:center;padding:0 5px}
-.bmTL li:before,.bmTL li:after{content:'';position:absolute;top:21px;height:3px;width:50%;background:#ff8fab;box-shadow:0 0 10px #ff8fab,0 0 22px rgba(255,143,171,.7)}.bmTL li:before{left:0}.bmTL li:after{right:0}.bmTL li:first-child:before,.bmTL li:last-child:after{display:none}
-.bmTL li.final:before{background:#f4c542;box-shadow:0 0 10px #f4c542,0 0 22px rgba(244,197,66,.7)}
-.bmTL li i{position:relative;z-index:1;width:45px;height:45px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px;background:#4a1625;border:2px solid #ffb3c4;box-shadow:0 0 12px rgba(255,143,171,.75)}
-.bmTL-c{flex:1;width:100%;box-sizing:border-box;margin-top:12px;padding:9px 7px;border-radius:16px;text-align:center;background:#4a1b2a;border:1px solid rgba(255,209,218,.3)}.bmTL-c small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#ffc4d1}.bmTL-c strong{display:block;font-size:14px;line-height:1.25;color:#fff;margin-top:3px;overflow-wrap:anywhere}.bmTL-c span{display:block;font-size:11.5px;color:#f3dfe3;margin-top:3px;overflow-wrap:anywhere}.bmTL-c em{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.08em;background:#ff8fab;color:#34101c}
-.bmTL li.past .bmTL-c{opacity:.55}.bmTL li.past i{font-size:17px;border-color:#a97582;color:#f3dfe3;box-shadow:none}
-.bmTL li.now i{background:#ff8fab;border-color:#fff;animation:bmTlPulse 1.8s ease-in-out infinite}.bmTL li.now .bmTL-c{background:#6d2b40;border-color:#ffb3c4;box-shadow:0 0 18px rgba(255,143,171,.65)}
-.bmTL li.final i{background:#f4c542;border-color:#fff3c4;box-shadow:0 0 18px #f4c542,0 0 34px rgba(244,197,66,.65)}.bmTL li.final .bmTL-c{background:#513718;border-color:#f4c542;box-shadow:0 0 18px rgba(244,197,66,.55)}.bmTL li.final .bmTL-c small{color:#ffe9a3}
-@keyframes bmTlPulse{0%,100%{box-shadow:0 0 10px #ff8fab,0 0 0 0 rgba(255,143,171,.6)}50%{box-shadow:0 0 22px #ffd1da,0 0 0 9px rgba(255,143,171,0)}}
+.bmTL li:before,.bmTL li:after{content:'';position:absolute;top:21px;height:3px;width:50%;background:#ff8fab;box-shadow:0 0 10px #ff8fab,0 0 20px rgba(255,143,171,.6)}.bmTL li:before{left:0}.bmTL li:after{right:0}.bmTL li:first-child:before,.bmTL li:last-child:after{display:none}
+.bmTL li.final:before{background:#f4c542;box-shadow:0 0 10px #f4c542,0 0 20px rgba(244,197,66,.6)}
+.bmTL li i{position:relative;z-index:1;width:45px;height:45px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px;background:#fff;border:2px solid #ff8fab;box-shadow:0 0 14px rgba(255,143,171,.8)}
+.bmTL-c{flex:1;width:100%;box-sizing:border-box;margin-top:12px;padding:9px 7px;border-radius:16px;text-align:center;background:#fff;border:1.5px solid #ffd1dc;box-shadow:0 3px 12px rgba(255,143,171,.22)}.bmTL-c small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#c2486a}.bmTL-c strong{display:block;font-size:14px;line-height:1.25;color:#5a1a2c;margin-top:3px;overflow-wrap:anywhere}.bmTL-c span{display:block;font-size:11.5px;color:#8a5560;margin-top:3px;overflow-wrap:anywhere}.bmTL-c em{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.08em;background:#c2486a;color:#fff}
+.bmTL li.past .bmTL-c{opacity:.6;box-shadow:none}.bmTL li.past i{font-size:17px;border-color:#e3bcc5;color:#8a5560;box-shadow:none}
+.bmTL li.now i{background:#ff8fab;border-color:#fff;animation:bmTlPulse 1.8s ease-in-out infinite}.bmTL li.now .bmTL-c{background:#ffe1e8;border-color:#ff8fab;box-shadow:0 0 18px rgba(255,143,171,.7)}
+.bmTL li.final i{background:#ffd966;border-color:#fff;box-shadow:0 0 18px #f4c542,0 0 30px rgba(244,197,66,.6)}.bmTL li.final .bmTL-c{background:#fff6d8;border-color:#f4c542;box-shadow:0 0 16px rgba(244,197,66,.55)}.bmTL li.final .bmTL-c small{color:#8a6400}
+@keyframes bmTlPulse{0%,100%{box-shadow:0 0 10px #ff8fab,0 0 0 0 rgba(255,143,171,.6)}50%{box-shadow:0 0 22px #ff8fab,0 0 0 9px rgba(255,143,171,0)}}
 @media (prefers-reduced-motion:reduce){.bmTL li.now i{animation:none}}
 </style>
 </head>
@@ -6844,7 +6848,7 @@ async function refreshClubCalItems(){
   try {
     const r = await fetch('/api/club-calendar', { cache:'no-store' });
     if(!r.ok) return;
-    CLUB_CAL_ITEMS = ((await r.json()).events || []).flatMap(e => calDaysOf(e).map(day => ({ id:'clubcal:' + e.id, title:(e.kind === 'idea' && e.emoji ? e.emoji + ' ' : '') + e.title, tag:'Club', section:'clubevents', calDate:day, eventDate:day, date:calDateLabel(day), time:e.time || '', allDay:!e.time, virtual:false,
+    CLUB_CAL_ITEMS = calShown(calNoteGoto((await r.json()).events)).flatMap(e => calDaysOf(e).map(day => ({ id:'clubcal:' + e.id, title:(e.kind === 'idea' && e.emoji ? e.emoji + ' ' : '') + e.title, tag:'Club', section:'clubevents', calDate:day, eventDate:day, date:calDateLabel(day), time:e.time || '', allDay:!e.time, virtual:false,
       location:e.clubTitle ? e.clubTitle + ' club' : 'Club event', desc:'', clubCal:true, clubIds:e.clubIds || [e.clubId], hosts:e.hosts || [] })));
     if(state.tab === 'events' && (state.categoryFilter === 'clubs' || state.categoryFilter === 'all')) render();
     homeFeaturedPaint();
@@ -6932,6 +6936,7 @@ async function clubCalLoad(force){
       const r = await fetch('/api/club-calendar', { cache:'no-store' });
       state.clubCal = r.ok ? ((await r.json()).events || []) : []; state.clubCalIsAdminData = false;
     }
+    calNoteGoto(state.clubCal);
     state.clubCalTbd = (state.clubCal || []).filter(e => e.tbd); state.clubCal = (state.clubCal || []).filter(e => !e.tbd); // "date to be decided" events live in their own list
     try { nativeIndexEvents(state.clubCal); } catch {}
     if(!calIsAdmin() && getCmSession()){
@@ -6974,7 +6979,7 @@ function clubCalGridHtml(list){
 function clubCalSectionHtml(compact){
   const sessC = getCmSession(), canMine = !!sessC && !calIsAdmin();
   const mineOn = canMine && state.clubCalMine;
-  const list = (mineOn && state.clubCal) ? state.clubCal.filter(e => (e.clubIds || [e.clubId]).some(c => ((sessC && sessC.clubs) || []).includes(c))) : state.clubCal;
+  const list = state.clubCal && calShown(mineOn ? state.clubCal.filter(e => (e.clubIds || [e.clubId]).some(c => ((sessC && sessC.clubs) || []).includes(c))) : state.clubCal);
   const today = new Date().toISOString().slice(0, 10);
   const view = state.clubCalView === 'list' ? 'list' : 'cal';
   let body;
@@ -7046,7 +7051,7 @@ function tbdManage(id){
 }
 // Tapping a day shows EVERY event that day with its full details right away (no second tap): members get the RSVP button, admins a manage button, visitors a log-in / sign-up prompt.
 function clubCalDayPopup(key){
-  const evs = (state.clubCal || []).filter(e => e.date === key);
+  const evs = calShown(state.clubCal).filter(e => e.date === key);
   const member = !!getCmSession(), staff = calIsAdmin() && state.clubCalIsAdminData;
   if(staff && !evs.length){ clubCalForm(null, key); return; } // an empty day: straight to 'add event' with that date filled in
   if(!staff && evs.length === 1 && !String(evs[0].id).startsWith('idea:')){ clubCalOpen(evs[0].id); return; }
@@ -7116,6 +7121,9 @@ function clubCalIdeaPopup(e){
   wrap.querySelector('#calIdeaOpen').addEventListener('click', () => { close(); openClubIdeas(e.clubId); });
 }
 // Multi-day events: every day from `date` to `endDate` (an event is one item per day on the calendars)
+const CAL_GOTO = {}; // a tournament night -> its sign-up page
+function calNoteGoto(list){ (list || []).forEach(e => { if(e && e.goto) CAL_GOTO[e.id] = e.goto; else if(e) delete CAL_GOTO[e.id]; }); return list || []; }
+const calShown = list => (list || []).filter(e => !e.calHide); // the separate sign-up entry is reached through the night itself
 function calDaysOf(e){ const out = [e.date]; if(e.endDate && e.endDate > e.date){ const d = new Date(e.date + 'T12:00:00Z'); for(let i = 0; i < 31; i++){ d.setUTCDate(d.getUTCDate() + 1); const k = d.toISOString().slice(0, 10); out.push(k); if(k >= e.endDate) break; } } return out; }
 function calRangeLong(e){ return e.endDate && e.endDate > e.date ? ideaLongDate(e.date) + ' – ' + ideaLongDate(e.endDate) : ideaLongDate(e.date); }
 // Invite-only events: the secret invite code rides along in the link (#/form/<event>/<code>)
@@ -7136,6 +7144,7 @@ async function clubCalOpen(id){
     if(ie) clubCalIdeaPopup(ie); return;
   }
   if(calIsAdmin() && (!state.clubCal || !state.clubCalIsAdminData)) await clubCalLoad(true); // admin tapping from the main calendar: load the full list first
+  if(CAL_GOTO[id]) return openEventFormPage(CAL_GOTO[id]); // a tournament night: straight to the tournament sign-up
   const ev = (state.clubCal || []).find(e => e.id === id);
   if(calIsAdmin() && state.clubCalIsAdminData && ev) return clubCalManage(ev);
   // An event WITH a form opens the form as its own page. The list may not say (or may not be loaded), so ask the server when unsure.
@@ -7328,7 +7337,7 @@ function calCancelFlow(d, id, onDone){
 }
 async function clubCalMemberCard(box, id){
   try {
-    const d = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + calInviteQs(), { headers: ideaHeaders() }); calUpgradeUrl(d); calInviteGate(d);
+    const d = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + calInviteQs(), { headers: ideaHeaders() }); if(d.guest) return clubCalPublicCard(box, id); calUpgradeUrl(d); calInviteGate(d); // an expired login sees the normal public page
     box.innerHTML = '';
     const top = document.createElement('div'), formBox = document.createElement('div');
     const linkEnd = document.createElement('div');
@@ -9120,7 +9129,7 @@ function openCommunityClub(id){
   const c = clubsData.find(x => x.id === id); if(!c) return;
   const col = clubCol(id), today = new Date().toISOString().slice(0, 10);
   if(!state.clubCal) clubCalLoad();
-  const evs = (state.clubCal || []).filter(e => e.date >= today && !String(e.id).startsWith('idea:') && (e.clubIds || [e.clubId]).includes(id)).slice(0, 4);
+  const evs = calShown(state.clubCal).filter(e => e.date >= today && !String(e.id).startsWith('idea:') && (e.clubIds || [e.clubId]).includes(id)).slice(0, 4);
   const link = id === 'club-badminton' ? ['🏸 See standings', '#bmstandings'] : id === 'club-steps' && stepsOn() ? ['👟 Open the Steps challenge', '#/steps'] : null;
   const { wrap, close } = ideaPopup(`<div style="text-align:center;">${c.logo ? `<img src="${escapeCm(c.logo)}" alt="" style="width:86px;height:86px;object-fit:contain;border-radius:50%;background:${col.bg};">` : `<div style="font-size:48px;">${escapeCm(c.emoji || '')}</div>`}<h3 style="margin:8px 0 4px;">${escapeCm(c.title)}</h3></div>
     <p style="margin:0 0 10px;font-size:14px;line-height:1.5;text-align:center;">${escapeCm(c.desc || '')}</p>
@@ -9142,7 +9151,7 @@ async function openClubPublicPreview(id){
   } catch {}
   const sess = getCmSession(), inClub = !!(sess && (sess.clubs || []).includes(id)), asked = !!(sess && (state.myPending || []).includes(id));
   const today = new Date().toISOString().slice(0, 10);
-  const mine = (state.clubCal || []).filter(e => !String(e.id).startsWith('idea:') && e.kind !== 'idea' && !e.tbd && (e.clubIds || [e.clubId]).includes(id));
+  const mine = calShown(state.clubCal).filter(e => !String(e.id).startsWith('idea:') && e.kind !== 'idea' && !e.tbd && (e.clubIds || [e.clubId]).includes(id));
   const past = mine.filter(e => e.date && e.date <= today).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   const next = sess ? mine.filter(e => e.date && e.date > today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4) : [];
   const n = state.clubCounts ? state.clubCounts[id] : null;
@@ -10519,7 +10528,7 @@ function notificationsCardHtml(){
   (td.tbd || []).forEach(e => rows.push(row('🕒', `<b>${escapeCm(e.title)}</b><small>needs a date — tell us you're interested</small>`, 'tbd', 'lilac')));
   (td.next || []).forEach(e => rows.push(row('🎟️', `<b>${escapeCm(e.title)}</b><small>You're going · ${escapeCm(fmt(e.date))}${e.time ? ' · ' + escapeCm(e.time) : ''}</small>`, 'event:' + e.id, 'mint')));
   const today = new Date().toISOString().slice(0, 10), going = new Set((td.next || []).map(e => e.id));
-  const evs = (state.clubCal || []).filter(e => e.date && e.date >= today && !String(e.id).startsWith('idea:') && !going.has(e.id)).sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || ''))).slice(0, 5);
+  const evs = calShown(state.clubCal).filter(e => e.date && e.date >= today && !String(e.id).startsWith('idea:') && !going.has(e.id)).sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || ''))).slice(0, 5);
   const join = !state.clubCal ? '<p class="nt-empty">Loading…</p>' : evs.length ? evs.map(e => `<button type="button" class="nt-row home-ev sky" data-calid="${escapeCm(e.id)}"><span class="nt-ic">📅</span><span class="nt-tx"><b>${escapeCm(e.title)}</b><small>${escapeCm(fmt(e.date))}${e.time ? ' · ' + escapeCm(e.time) : ''} · tap to join</small></span><span class="nt-ch">♡</span></button>`).join('') : '<p class="nt-empty">Nothing new to join right now ✨</p>';
   return `<div class="nt-card"><div class="nt-head">Notifications</div>
     ${rows.length ? rows.join('') : '<p class="nt-empty">You\'re all caught up, gorgeous ✨</p>'}
@@ -15617,6 +15626,7 @@ function admRememberOpen(wrap, key){
 }
 async function calResumeEditor(){
   let raw = ''; try { raw = localStorage.getItem('evEditOpen') || ''; } catch {}
+  if(raw && state.tab !== 'admin' && state.tab !== 'home'){ try { localStorage.removeItem('evEditOpen'); } catch {} return; } // opened a link to another page: stay on it
   if(!raw || !adminUiOn() || document.querySelector('.fb-page') || state._resumedEd) return; state._resumedEd = true;
   const m = raw.match(/^(manage|attendees):(.+)$/), kind = m ? m[1] : 'edit', id = m ? m[2] : raw;
   state.clubCal = state.clubCal || null;

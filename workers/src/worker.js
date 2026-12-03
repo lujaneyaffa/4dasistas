@@ -1133,6 +1133,18 @@ const bmSyncCalendar = async (env, before, after) => {
   if (out.added || out.updated || out.removed) await writeClubCal(env, all.filter((e) => !drop.has(e.id)));
   return out;
 };
+// A tournament has game nights AND a sign-up form (its own event). Calendars show only the nights; tapping a night opens the sign-up.
+const bmCalLinks = async (env, all) => {
+  const out = new Map(), today = bmToronto();
+  for (const l of await bmReadLeagues(env)) {
+    if (!l.signupEvent || l.finished || l.id === "main") continue;
+    const s = all.find((e) => e.id === l.signupEvent), nights = all.filter((e) => e.bmLeague === l.id && !e.bmSignup && e.id !== l.signupEvent);
+    if (!s || !s.form || !nights.length) continue; // no form yet: nothing to send people to
+    out.set(s.id, { calHide: true });
+    for (const n of nights) if (n.date >= today) out.set(n.id, { goto: s.id });
+  }
+  return out;
+};
 const bmReadLeagues = async (env) => { try { const l = JSON.parse((await env.SITE_DATA.get("bm:leagues")) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
 const bmKioskLeague = async (env, key) => {
   const k = bmKioskNorm(key); if (!k) return null;
@@ -2961,8 +2973,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const clubTitle = (id) => (roster.find((c) => c.id === id) || {}).title || "";
       if (!calMatch[1] && M === "GET") {
         const calAll = await readClubCal(env); if (calEnsureSlugs(calAll)) ctx.waitUntil(calBackfillSlugs(env));
+        const links = await bmCalLinks(env, calAll);
         const events = calAll.filter((e) => !e.tbd).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)))
-          .map((e) => ({ id: e.id, slug: e.slug, clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, endDate: e.endDate || "", time: e.time || "", hasForm: !!e.form, publicForm: !!e.form }));
+          .map((e) => ({ ...(links.get(e.id) || {}), id: e.id, slug: e.slug, clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, endDate: e.endDate || "", time: e.time || "", hasForm: !!e.form, publicForm: !!e.form }));
         // Idea bubbles that the admin gave a DATE also show on the calendars (cached ~2 minutes so this stays cheap).
         if (!_calIdeaCache || Date.now() - _calIdeaCache.at > 120000) {
           const items = [];
@@ -6100,7 +6113,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const clubTitle = (id) => (roster.find((c) => c.id === id) || {}).title || "";
       const view = (e) => ({ priceText: e.priceText || "", placePrivate: !!e.placePrivate, inviteOnly: !!e.inviteOnly, endDate: e.endDate || "", signup: e.signup || "", contactUrl: e.contactUrl || "", spotsAlert: e.spotsAlert || null, id: e.id, slug: e.slug || "", clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, time: e.time || "", place: e.place || "", mapUrl: e.mapUrl || "", desc: e.desc || "", blocks: e.blocks || [], theme: e.theme || null, hosts: e.hosts || [], editToken: canForm(e) ? (e.editToken || "") : "", histN: e.histN || 0, rsvpBy: e.rsvpBy || "", form: canForm(e) ? (e.form || null) : null, hasForm: !!e.form, canForm: canForm(e), ...(leadCtx ? {} : { formLeads: e.formLeads || [] }), publicForm: !!e.publicForm, capacity: calCap(e), rsvps: e.rsvps || [], ...(e.tbd ? { tbd: true, interest: e.interest || [] } : {}) });
       const all = await readClubCal(env);
-      if (!adminCalMatch[1] && M === "GET") return jsonResponse({ events: all.filter(canEv).sort((a, b) => a.date.localeCompare(b.date)).map(view) }, 200, corsHeaders);
+      if (!adminCalMatch[1] && M === "GET") { const links = await bmCalLinks(env, all); return jsonResponse({ events: all.filter(canEv).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ ...view(e), ...(links.get(e.id) || {}) })) }, 200, corsHeaders); }
       let body = {};
       if ((M === "POST" || M === "PUT") && !adminCalMatch[2]) { try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); } }
       if (!adminCalMatch[1] && M === "POST") {
