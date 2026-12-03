@@ -1762,6 +1762,29 @@ const calPaidNotify = (env, ctx, ev, r) => ctx.waitUntil((async () => {
     await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [email || CAL_ADMIN_MAIL], ...(email ? { bcc: [CAL_ADMIN_MAIL] } : {}), subject: `Payment received: ${ev.title}${email ? "" : " — " + (r.name || "")}`, html, reply_to: CAL_ADMIN_MAIL });
   } catch (e) { console.error("payment email failed", String(e && e.message || e)); }
 })());
+// Contact questions on a sign-up form ("First and Last Name", "Email Address", "Phone Number"): a signed-in member's profile answers them.
+const calContactKind = (f) => {
+  if (!f || (f.type !== "text" && f.type !== "number")) return "";
+  const t = calPlain(f.label).toLowerCase().replace(/\([^)]*\)/g, "").replace(/[^a-z&+\/ -]/g, " ").replace(/\s+/g, " ").trim().replace(/^your /, "").replace(/^e-/, "e");
+  if (/^(full name|name|first (and|&|\+|\/) ?last name)$/.test(t)) return "name";
+  if (t === "first name") return "first";
+  if (t === "last name") return "last";
+  if (/^e ?mail( address)?$/.test(t)) return "email";
+  if (/^(phone|cell|cell ?phone|mobile|whatsapp|phone ?\/ ?whatsapp)( number| no)?$/.test(t)) return "phone";
+  return "";
+};
+const calContactValue = (f, me) => {
+  const k = calContactKind(f), parts = String((me && me.name) || "").trim().split(/\s+/);
+  let v = k === "name" ? parts.join(" ") : k === "first" ? parts[0] : k === "last" ? parts.slice(1).join(" ") : k === "email" ? (me && me.email) : k === "phone" ? (me && me.phone) : "";
+  v = String(v || "");
+  if (f.type === "number") v = k === "phone" ? v.replace(/\D/g, "") : "";
+  return v;
+};
+const calMeFill = (form, raw, me) => {
+  const out = { ...(raw || {}) };
+  for (const f of (form && form.fields) || []) if (!out[f.id]) { const v = calContactValue(f, me); if (v) out[f.id] = v; }
+  return out;
+};
 const checkCalAnswers = (form, raw) => {
   const answers = {};
   for (const fld of form.fields) {
@@ -3183,7 +3206,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (!ev.form) return jsonResponse({ error: "This event has no form" }, 404, corsHeaders);
           if (!ideaRateOk(ideaIp)) return jsonResponse({ error: "Slow down a little — try again in a minute" }, 429, corsHeaders);
           let fb; try { fb = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-          const chk = checkCalAnswers(ev.form, fb && fb.answers);
+          const meU = await readUser(env, uid);
+          const newPhone = meU && !meU.phone ? sanitizePhone(fb && fb.phone) : ""; // a missing phone number typed on the form is saved to the profile
+          const chk = checkCalAnswers(ev.form, calMeFill(ev.form, fb && fb.answers, { name: who.name, email: okEmail(fb && fb.email) || okEmail(meU && meU.email), phone: newPhone || (meU && meU.phone) }));
           if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
           { const ce = await calCapsPre(env, ev, uid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
           let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
@@ -3192,7 +3217,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (!wasIn && (ev.endDate || ev.date) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
           if (!wasIn && calPayMissing(ev.form, fb, env)) return jsonResponse({ error: PAY_REQ_MSG }, 400, corsHeaders);
           let mEmail = okEmail(fb && fb.email); // the confirmation goes here; saved on the member's profile for next time
-          { const meU = await readUser(env, uid); if (meU) { if (mEmail && meU.email !== mEmail) { meU.email = mEmail; await writeUser(env, meU); } else if (!mEmail) mEmail = okEmail(meU.email); } }
+          if (meU) { const emailNew = mEmail && meU.email !== mEmail; if (emailNew) meU.email = mEmail; else if (!mEmail) mEmail = okEmail(meU.email); if (newPhone) meU.phone = newPhone; if (emailNew || newPhone) await writeUser(env, meU); }
           if (!wasIn && !mEmail) return jsonResponse({ error: "Please add your email so we can send your confirmation" }, 400, corsHeaders);
           { const ce = await calClaimPicks(env, ev, uid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
           { const sel = calAddonSelection(ev.form, fb && fb.addons); map = await calFormPut(env, ev.id, uid, { name: who.name, ...(mEmail ? { email: mEmail } : {}), answers: chk.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
@@ -3737,6 +3762,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       ctx.waitUntil(sendPushToUser(env, refId, { title: "Your invite worked! 💌", body: `${String(me.name || "Someone").split(/\s+/)[0]} just joined 4DS through your link. You've brought ${ref.invitedIds.length} sister${ref.invitedIds.length === 1 ? "" : "s"}!`, url: "/#/profile" }).catch(() => {}));
       return jsonResponse({ ok: true }, 200, corsHeaders);
     }
+    if (path === "/api/me/contact" && request.method === "GET") { // what we already know about the signed-in person, so forms only ask for what's missing
+      const cid = await memberIdFromRequest(); const cu = cid ? await readUser(env, cid) : null;
+      if (!cu) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
+      return jsonResponse({ name: cu.name || "", email: okEmail(cu.email), phone: cu.phone || "" }, 200, corsHeaders);
+    }
     if (path === "/api/me" && request.method === "GET") {
       const meId = await memberIdFromRequest();
       const me = meId ? await readUser(env, meId) : null;
@@ -4087,7 +4117,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (round.form) { // the admin's sign-up form must be filled in (required questions enforced here, not just on screen)
         let jb = {}; try { jb = await request.json(); } catch {}
         if (!jb || !jb.answers) return jsonResponse({ error: "Please fill in the sign-up form to join (refresh the page if you don't see it)" }, 400, corsHeaders);
-        const chk = checkCalAnswers(round.form, jb.answers); if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
+        const su = await readUser(env, meId), sPhone = su && !su.phone ? sanitizePhone(jb.phone) : "", sEmail = su && !okEmail(su.email) ? okEmail(jb.email) : "";
+        if (su && (sPhone || sEmail)) { if (sPhone) su.phone = sPhone; if (sEmail) su.email = sEmail; await writeUser(env, su); }
+        const chk = checkCalAnswers(round.form, calMeFill(round.form, jb.answers, su)); if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
         answers = JSON.stringify(chk.answers);
         if (round.form.payment) {
           const had = await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).first(), prev = had ? stepPayRead(had.pay) : null;

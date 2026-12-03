@@ -3772,16 +3772,18 @@ function stepsPublicPageHtml(){
   return html;
 }
 // The admin's sign-up form for a challenge — same questions and fields as event forms.
-function openStepsSignup(r){
+async function openStepsSignup(r){
+  const me = await calMyContact(); const missing = me ? calMissingHtml(me) : '';
   if(r.cardPay && r.form && r.form.payment && !r.form.payment.note && !r.form.payment.link) r.form.payment._cardOnly = true;
-  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">📝 Sign up: ${escapeCm(r.title)}</h3>${r.form.intro ? `<div style="margin:0 0 10px;">${richHtml(r.form.intro)}</div>` : ''}${calFormFieldsHtml(r.form, {}, false)}${calAddonsHtml(r.form, [])}${calPayInFormHtml(r.form, !!(r.cardPay && r.form.payment && calTotalFor(r.form, []).total != null))}<p class="ideas-hint" style="text-align:left;margin:10px 0 0;">Your first name, last initial and step total appear on the public standings. The Steps leader can also see your name and how you’re paying.</p><div id="ssMsg" style="color:#b3261e;font-size:13px;min-height:18px;margin:4px 0;"></div><button type="button" class="club-guide-btn" id="ssGo" style="width:100%;min-height:50px;text-align:center;background:var(--brand-rose);color:#fff;">Submit</button>`);
+  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">📝 Sign up: ${escapeCm(r.title)}</h3>${r.form.intro ? `<div style="margin:0 0 10px;">${richHtml(r.form.intro)}</div>` : ''}${missing}${calFormFieldsHtml(r.form, {}, false, me)}${calAddonsHtml(r.form, [])}${calPayInFormHtml(r.form, !!(r.cardPay && r.form.payment && calTotalFor(r.form, []).total != null))}<p class="ideas-hint" style="text-align:left;margin:10px 0 0;">Your first name, last initial and step total appear on the public standings. The Steps leader can also see your name and how you’re paying.</p><div id="ssMsg" style="color:#b3261e;font-size:13px;min-height:18px;margin:4px 0;"></div><button type="button" class="club-guide-btn" id="ssGo" style="width:100%;min-height:50px;text-align:center;background:var(--brand-rose);color:#fff;">Submit</button>`);
   const card = wrap.querySelector('.mem-pop-card'); card.style.width = 'min(480px,100%)';
   wireCalAddons(card, r.form); calMountLocations(card);
   wrap.querySelector('#ssGo').addEventListener('click', async e => {
     const b = e.currentTarget, msg = wrap.querySelector('#ssMsg'), payErr = calPayCheck(card, r.form), how = calPayHow(card); msg.textContent = '';
     if(payErr){ msg.textContent = payErr; return; }
+    const got = me ? calMissingRead(card, card, r.form, me, true) : {}; if(got.error){ msg.textContent = got.error; got.el.focus(); return; }
     b.disabled = true;
-    try { await cmApiRaw('/api/me/steps/join', { method:'POST', headers: Object.assign({ 'Content-Type':'application/json' }, ideaHeaders()), body: JSON.stringify({ answers: calFormCollect(card, r.form), addons: calAddonIds(card), paidClaim: calPayClaimed(card), payHow: how }) }); close(); state.stepsData = null; render(); admToastLite("✓ You're signed up!"); if(how === 'card'){ try { await stepsCardPay(); } catch(err){ alert("You're signed up, but the card form didn't open: " + err.message); } } }
+    try { await cmApiRaw('/api/me/steps/join', { method:'POST', headers: Object.assign({ 'Content-Type':'application/json' }, ideaHeaders()), body: JSON.stringify({ answers: calFormCollect(card, r.form), addons: calAddonIds(card), paidClaim: calPayClaimed(card), payHow: how, email: got.email, phone: got.phone }) }); close(); state.stepsData = null; render(); admToastLite("✓ You're signed up!"); if(how === 'card'){ try { await stepsCardPay(); } catch(err){ alert("You're signed up, but the card form didn't open: " + err.message); } } }
     catch(err){ b.disabled = false; msg.textContent = err.message; }
   });
 }
@@ -4805,6 +4807,7 @@ function subLabel(text, req){ return `<label class="sub-l" style="display:block;
 function setupEventSubmitForm(){
   const form = document.getElementById('eventSubForm');
   if(!form) return;
+  subEmailFromProfile('esEmail');
   const dateEl = document.getElementById('esDate');
   dateEl.min = ymdToday();
   wireVirtualToggle('esCity', 'esVirtual');
@@ -4841,9 +4844,13 @@ function setupEventSubmitForm(){
     btn.disabled = false;
   });
 }
+function subEmailFromProfile(id){
+  calMyContact().then(me => { const el = document.getElementById(id); if(!me || !me.email || !el) return; el.defaultValue = me.email; el.value = me.email; const row = el.parentElement; if(row) row.style.display = 'none'; });
+}
 function setupResourceSubmitForm(){
   const form = document.getElementById('resSubForm');
   if(!form) return;
+  subEmailFromProfile('rsEmail');
   wireVirtualToggle('rsCity', 'rsVirtual');
   const tSel = document.getElementById('rsType'), tOther = document.getElementById('rsTypeOther');
   tSel.addEventListener('change', () => { tOther.style.display = tSel.value === 'other' ? 'block' : 'none'; if(tSel.value !== 'other') tOther.value = ''; });
@@ -7387,9 +7394,9 @@ async function clubCalMemberCard(box, id){
     paint();
     if(d.form){
       const meName = (getCmSession() || {}).name || '';
-      formBox.innerHTML = `<div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 6px;">1 · 👤 About you</h3><p style="margin:0 0 10px;">✅ Signed in as <strong>${escapeCm(meName)}</strong> — your details are already on file.</p>
-        <div class="fb-q" style="margin:0;"><label>Email <span class="req">*</span> <small style="font-weight:400;color:#776867;">(we send your confirmation here)</small></label><input class="fb-in" data-base="email" type="email" maxlength="120" autocomplete="email" inputmode="email" autocapitalize="none" placeholder="you@example.com" value="${escapeCm((() => { try { return localStorage.getItem('ev_email') || ''; } catch { return ''; } })())}"></div></div>
-      <div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 4px;">2 · 📝 Sign up</h3>${d.form.intro ? `<div style="margin:0 0 10px;">${richHtml(d.form.intro)}</div>` : ''}${calFormFieldsHtml(d.form, d.myAnswers, false)}
+      const me = (await calMyContact()) || { name: meName, email:'', phone:'-' }; const missing = calMissingHtml(me);
+      formBox.innerHTML = `<div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 6px;">1 · 👤 About you</h3><p style="margin:0;">✅ Signed in as <strong>${escapeCm(meName)}</strong>${missing ? ' — just add what’s missing below. We’ll remember it.' : ' — we already have your details.'}</p>${missing}</div>
+      <div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 4px;">2 · 📝 Sign up</h3>${d.form.intro ? `<div style="margin:0 0 10px;">${richHtml(d.form.intro)}</div>` : ''}${calFormFieldsHtml(d.form, d.myAnswers, false, me)}
         ${calAddonsHtml(d.form, d.myAddons)}
         ${calPayInFormHtml(d.form, calCardOk(d))}
         <button type="button" class="club-guide-btn calFormSend" ${d.closed && !d.mine ? 'disabled' : ''} style="width:100%;text-align:center;background:var(--brand-rose);color:#fff;">${d.closed && !d.mine ? '🔒 Sign-ups closed' : d.myAnswers ? 'Update my answers' : 'Submit & RSVP'}</button><div class="calFormMsg" style="font-size:13px;min-height:18px;margin-top:6px;"></div>
@@ -7409,11 +7416,9 @@ async function clubCalMemberCard(box, id){
       });
       formBox.querySelector('.calFormSend').addEventListener('click', async e => {
         const m = formBox.querySelector('.calFormMsg'); { const pe = calPayCheck(formBox, d.form); if(pe){ m.style.color = '#c00'; m.textContent = pe; return; } }
-        const emIn = formBox.querySelector('[data-base="email"]'), emVal = emIn ? emIn.value.trim() : '';
-        if(emIn && !d.mine && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(emVal)){ m.style.color = '#c00'; m.textContent = 'Please add your email — your confirmation is sent there.'; emIn.focus(); return; }
-        if(emVal){ try { localStorage.setItem('ev_email', emVal); } catch {} }
+        const got = calMissingRead(formBox, formBox, d.form, me, !d.mine); if(got.error){ m.style.color = '#c00'; m.textContent = got.error; got.el.focus(); return; }
         const paidClaim = calPayClaimed(formBox), payHow = calPayHow(formBox); e.target.disabled = true; m.style.color = '#776867'; m.textContent = 'Saving…';
-        try { const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/form' + calInviteQs(), { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ answers: calFormCollect(formBox, d.form), addons: calAddonIds(formBox), paidClaim, email: emVal }) }); d.myAnswers = r.answers; d.myAddons = r.addons || []; d.mine = r.mine; if(r.claimedPaid) d.claimedPaid = true; d.going = r.going; d.waitPos = r.waitPos || 0; if(d.capacity) d.spotsLeft = Math.max(0, d.capacity - r.going); m.style.color = '#2a7a4a'; m.textContent = r.mine === 'pending' ? '✓ Sent — an admin will approve your spot.' : r.mine === 'waitlist' ? "⏳ It's full — you're on the waitlist. We'll move you up if a spot opens." : "✓ You're signed up — thank you!"; e.target.textContent = 'Update my answers'; const pb = formBox.querySelector('.calPayBox'); paint(); if(pb && d.form.payment){ const nb = formBox.querySelector('.calPayBox'); if(nb) nb.innerHTML = calPayBoxHtml(d); if(r.mine === 'going' && !d.paid && (!calCardOk(d) || payHow === 'card')) setTimeout(() => { const sb2 = formBox.querySelector('.calStripeBtn'); if(sb2 && !sb2.disabled) sb2.click(); }, 500); } /* paying is part of signing up: the card form opens right after they submit */ }
+        try { const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/form' + calInviteQs(), { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ answers: calFormCollect(formBox, d.form), addons: calAddonIds(formBox), paidClaim, email: got.email, phone: got.phone }) }); d.myAnswers = r.answers; d.myAddons = r.addons || []; d.mine = r.mine; if(r.claimedPaid) d.claimedPaid = true; d.going = r.going; d.waitPos = r.waitPos || 0; if(d.capacity) d.spotsLeft = Math.max(0, d.capacity - r.going); m.style.color = '#2a7a4a'; m.textContent = r.mine === 'pending' ? '✓ Sent — an admin will approve your spot.' : r.mine === 'waitlist' ? "⏳ It's full — you're on the waitlist. We'll move you up if a spot opens." : "✓ You're signed up — thank you!"; e.target.textContent = 'Update my answers'; const pb = formBox.querySelector('.calPayBox'); paint(); if(pb && d.form.payment){ const nb = formBox.querySelector('.calPayBox'); if(nb) nb.innerHTML = calPayBoxHtml(d); if(r.mine === 'going' && !d.paid && (!calCardOk(d) || payHow === 'card')) setTimeout(() => { const sb2 = formBox.querySelector('.calStripeBtn'); if(sb2 && !sb2.disabled) sb2.click(); }, 500); } /* paying is part of signing up: the card form opens right after they submit */ }
         catch(err){ m.style.color = '#c00'; m.textContent = err.message; }
         e.target.disabled = false;
       });
@@ -7579,10 +7584,44 @@ function fbOptInfoHtml(f, o){
 }
 document.addEventListener('change', e => { const t = e.target; if(!t || !t.matches || !t.matches('input[type=checkbox][data-max]') || !t.checked) return; const max = Number(t.dataset.max), box = t.closest('.fb-q'); if(!box) return; if([...box.querySelectorAll('input[type=checkbox][data-max]')].filter(x => x.checked && !x.disabled).length > max){ t.checked = false; const h = box.querySelector('.fbMaxHint'); if(h){ h.style.color = '#b3261e'; h.textContent = 'You can pick up to ' + max + (box.querySelector('input[data-max]:disabled:checked') ? ' more' : '') + ' — untick one first'; } } });
 document.addEventListener('click', e => { const im = e.target.closest && e.target.closest('.fbOptImg'); if(!im) return; e.preventDefault(); ideaPopup(`<img src="${escapeCm(im.getAttribute('src'))}" alt="" style="width:100%;border-radius:12px;display:block;">`); });
-function calFormFieldsHtml(form, answers, locked){
+// Signed-in members never retype their name, email or phone: those questions are answered from the profile, and only what's missing is asked (once).
+function calContactKind(f){
+  if(!f || (f.type !== 'text' && f.type !== 'number')) return '';
+  const t = String(f.label || '').replace(/\{[a-z ]+\}|\{\/\}|\*\*|__|~~|==/g, '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z&+\/ -]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^your /, '').replace(/^e-/, 'e');
+  if(/^(full name|name|first (and|&|\+|\/) ?last name)$/.test(t)) return 'name';
+  if(t === 'first name') return 'first';
+  if(t === 'last name') return 'last';
+  if(/^e ?mail( address)?$/.test(t)) return 'email';
+  if(/^(phone|cell|cell ?phone|mobile|whatsapp|phone ?\/ ?whatsapp)( number| no)?$/.test(t)) return 'phone';
+  return '';
+}
+function calContactValue(f, me){
+  const k = calContactKind(f), parts = String((me && me.name) || '').trim().split(/\s+/);
+  let v = k === 'name' ? parts.join(' ') : k === 'first' ? parts[0] : k === 'last' ? parts.slice(1).join(' ') : k === 'email' ? me.email : k === 'phone' ? me.phone : '';
+  v = String(v || ''); if(f.type === 'number') v = k === 'phone' ? v.replace(/\D/g, '') : '';
+  return v;
+}
+async function calMyContact(){ if(!getCmSession()) return null; try { return await cmApiRaw('/api/me/contact', { headers: ideaHeaders() }); } catch { return null; } }
+// The boxes for whatever the profile is missing (nothing at all when it has everything).
+function calMissingHtml(me){
+  const q = (k, label, extra) => `<div class="fb-q" style="margin:8px 0 0;"><label>${label}</label><input class="fb-in" data-base="${k}" ${extra}></div>`;
+  return (me.email ? '' : q('email', 'Email <span class="req">*</span> <small style="font-weight:400;color:#776867;">(we send your confirmation here)</small>', 'type="email" maxlength="120" autocomplete="email" inputmode="email" autocapitalize="none" placeholder="you@example.com"'))
+    + (me.phone ? '' : q('phone', 'Phone / WhatsApp number ' + (isNativeApp() ? '<small style="font-weight:400;color:#776867;">(optional)</small>' : '<span class="req">*</span>'), 'type="tel" maxlength="25" autocomplete="tel" inputmode="tel"'));
+}
+// Reads those boxes, checks them, and copies them into any matching question on the form. Returns {email, phone} or {error, el}.
+function calMissingRead(root, box, form, me, isNew){
+  const em = root.querySelector('[data-base="email"]'), ph = root.querySelector('[data-base="phone"]'), email = em ? em.value.trim() : '', phone = ph ? ph.value.trim() : '';
+  if(em && (isNew || email) && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return { error:'Please add your email — your confirmation is sent there.', el:em };
+  if(ph && ((isNew && !isNativeApp()) || phone) && phone.replace(/\D/g, '').length < 7) return { error:'Please add your phone number.', el:ph };
+  const full = { name: me.name, email: email || me.email, phone: phone || me.phone };
+  ((form && form.fields) || []).forEach(f => { if(!['email', 'phone'].includes(calContactKind(f))) return; const h = box.querySelector(`input[type="hidden"][data-fid="${f.id}"]`), v = calContactValue(f, full); if(h && v) h.value = v; });
+  return { email, phone };
+}
+function calFormFieldsHtml(form, answers, locked, me){
   const a = answers || {}, dis = locked ? 'disabled' : '';
   const top = form.footer ? `<div class="fbTopDesc" style="margin:0 0 12px;font-size:15px;">${richHtml(form.footer)}</div>` : '';
   return top + form.fields.map(f => {
+    if(me && !locked && calContactKind(f)){ const k = calContactKind(f), known = a[f.id] || calContactValue(f, me); if(known || k === 'email' || k === 'phone') return `<input type="hidden" data-fid="${f.id}" value="${escapeCm(known || '')}">`; } // (a missing email / phone is asked once, in the boxes above the questions)
     const v = a[f.id], lab = `<label${/\*\*|__|~~|==|\{[a-z ]+\}|^#|\n|(^|[^*\w])\*[^*\s]/.test(String(f.label || '')) ? ' class="fbRich"' : ''}>${richLine(f.label)}${f.required ? ' <span class="req">*</span>' : ''}</label>`;
     let inp;
     if(f.type === 'longtext') inp = `<textarea class="fb-in" data-fid="${f.id}" rows="3" maxlength="1000" ${dis}>${escapeCm(v || '')}</textarea>`;
