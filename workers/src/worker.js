@@ -1539,7 +1539,7 @@ const sanitizeCalForm = (f) => {
     let id = /^[a-z0-9]{3,16}$/.test(String(x.id || "")) ? String(x.id) : crypto.randomUUID().slice(0, 8);
     if (seen.has(id)) id = crypto.randomUUID().slice(0, 8);
     seen.add(id);
-    const fld = { id, type: x.type, label, required: !!x.required };
+    const fld = { id, type: x.type, label, required: !!x.required, ...(CAL_IMG_RE.test(String(x.img || "")) ? { img: String(x.img) } : {}) }; // img = a picture under the question (e.g. the jersey design)
     if (x.type === "choice" || x.type === "multi") {
       fld.options = (Array.isArray(x.options) ? x.options : []).map((o) => cleanCalText(o, 160)).filter(Boolean).slice(0, 120); if (fld.options.length < 2) continue;
       if (x.unique) { fld.unique = true; fld.options = [...new Set(fld.options)]; } // one person per choice (e.g. jersey numbers)
