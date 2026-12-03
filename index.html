@@ -7180,7 +7180,7 @@ async function clubCalPublicCard(box, id){
       box.innerHTML = calCompose(d, [['cover', calCoverHtml(d)], ['hosts', calHostsHtml(d)], ['club', clubP], ['title', `<h3 style="margin:0 0 6px;${calTitleStyle(d)}">${escapeCm(d.title)}</h3>`],
         ['date', `<p class="idea-pop-date">📅 ${escapeCm(calRangeLong(d))}${d.time ? ' · ⏰ ' + escapeCm(d.time) : ''}</p>${calNativeBtn(d)}`], ['price', calPriceHtml(d)],
         ['place', calPlaceHtml(d)], ['map', calMapHtml(d)], ['desc', calDescHtml(d, true)],
-        ['rsvpby', d.rsvpBy ? `<p class="ideas-hint" style="margin:4px 0;">⏳ ${d.closed ? 'RSVPs are closed' : 'RSVP by ' + escapeCm(ideaLongDate(d.rsvpBy))}</p>` : ''], ['spots', past ? '' : calSpotsHtml(d)],
+        ['rsvpby', calRsvpByHtml(d)], ['spots', past ? '' : calSpotsHtml(d)],
         ['action', d.lockedInvite ? CAL_LOCKED_HTML : past ? '<p class="av-msg" style="margin:8px 0 0;">This event has already happened.</p>' : (d.signup === 'msg' && d.contactUrl) ? calMsgBtnHtml(d, past) : `<p class="av-msg" style="margin:10px 0;">Log in or sign up to RSVP.</p><div style="display:flex;gap:10px;"><button type="button" class="club-guide-btn pfL" style="flex:1;text-align:center;">Log In</button><button type="button" class="fall-cta-btn join-club-btn pfS" style="flex:1;">Sign Up</button></div>`],
         ['link', calLinkRowHtml('', calFormUrl(d.slug || d.id), '🔗 Share this page:')]]);
       wireCalCopy(box); calAttendeesInto(box, id, d.date);
@@ -7215,7 +7215,7 @@ async function clubCalPublicCard(box, id){
         <button type="button" class="club-guide-btn pfSend" ${d.closed ? 'disabled' : ''} style="width:100%;min-height:50px;text-align:center;background:var(--brand-rose);color:#fff;">Submit</button><div class="pfMsg" style="font-size:13px;min-height:18px;margin-top:6px;"></div>${calFormFooterHtml(d.form)}</div>`;
     box.innerHTML = calCompose(d, [['cover', calCoverHtml(d)], ['hosts', calHostsHtml(d)], ['club', `<p class="av-msg" style="margin-bottom:4px;">🏷 ${escapeCm(d.clubTitle)}</p>`], ['title', `<h3 style="margin:0 0 4px;${calTitleStyle(d)}">${escapeCm(d.title)}</h3>`],
       ['date', `<p class="idea-pop-date">📅 ${escapeCm(calRangeLong(d))}${d.time ? ' · ⏰ ' + escapeCm(d.time) : ''}</p>${calNativeBtn(d)}`], ['price', calPriceHtml(d)],
-      ['rsvpby', d.rsvpBy ? `<p style="margin:4px 0;font-weight:700;color:${d.closed ? '#b3261e' : '#76220b'};">⏳ ${d.closed ? 'Sign-ups are closed' : 'Sign up by ' + escapeCm(ideaLongDate(d.rsvpBy))}</p>` : ''],
+      ['rsvpby', calRsvpByHtml(d)],
       ['place', calPlaceHtml(d)], ['map', calMapHtml(d)], ['desc', calDescHtml(d, true)],
       ['action', d.closed ? '<p style="font-weight:700;">🔒 Sign-ups are closed.</p>' : ''], ['spots', calSpotsHtml(d)], ['form', formHtml],
       ['link', calLinkRowHtml('', calFormUrl(d.slug || d.id), '🔗 Share this page:')]]);
@@ -7358,7 +7358,7 @@ async function clubCalMemberCard(box, id){
       top.innerHTML = calCompose(d, [['cover', calCoverHtml(d)], ['hosts', calHostsHtml(d)], ['club', `<p class="av-msg" style="margin-bottom:4px;">🏷 ${escapeCm(d.clubTitle)}</p>`], ['title', `<h3 style="margin:0 0 6px;${calTitleStyle(d)}">${escapeCm(d.title)}</h3>`],
         ['date', `<p class="idea-pop-date">📅 ${escapeCm(calRangeLong(d))}${d.time ? ' · ⏰ ' + escapeCm(d.time) : ''}</p>${calNativeBtn(d)}`], ['price', calPriceHtml(d)],
         ['place', calPlaceHtml(d)], ['map', calMapHtml(d)], ['desc', calDescHtml(d, true)],
-        ['rsvpby', d.rsvpBy ? `<p class="ideas-hint" style="margin:4px 0;">⏳ ${d.closed ? 'RSVPs are closed' : 'RSVP by ' + escapeCm(ideaLongDate(d.rsvpBy))}</p>` : ''],
+        ['rsvpby', calRsvpByHtml(d)],
         ['going', `<p class="ideas-hint" style="margin:8px 0;">👥 ${d.going} ${past ? 'attended' : 'going'}</p>`], ['spots', past ? '' : calSpotsHtml(d)], ['action', actionHtml]]);
       wireCalCopy(top);
       { const ac = top.querySelector('.calAddCal'); if(ac) ac.addEventListener('click', () => openEventIcs(d.id)); }
@@ -8220,7 +8220,7 @@ function calHiddenSecs(d){ const t = d.theme || {}; if(Array.isArray(t.hide)) re
 function calSecOrder(d){ const o = calSecOrder0(d), i = o.indexOf('map'); if(i >= 0){ o.splice(i, 1); const li = o.indexOf('link'); o.splice(li >= 0 ? li + 1 : o.length, 0, 'map'); } return o; } // the map always sits under “Share this page”
 function calSecOrder0(d){
   const t = d.theme || {}, keys = CAL_SECS.map(x => x[0]).concat((Array.isArray(d.blocks) ? d.blocks : []).filter(b => b && b.id).map(b => 'b:' + b.id)); let ord;
-  if(Array.isArray(t.order) && t.order.length){ ord = t.order.filter(k => keys.includes(k)); keys.forEach(k => { if(!ord.includes(k)) { const li = ord.indexOf('link'); ord.splice(li >= 0 ? li : ord.length, 0, k); } }); }
+  if(Array.isArray(t.order) && t.order.length){ ord = t.order.filter(k => keys.includes(k)); if(!ord.includes('rsvpby')){ const after = ['price', 'date', 'title'].map(k => ord.indexOf(k)).find(i => i >= 0); if(after !== undefined) ord.splice(after + 1, 0, 'rsvpby'); } keys.forEach(k => { if(!ord.includes(k)) { const li = ord.indexOf('link'); ord.splice(li >= 0 ? li : ord.length, 0, k); } }); }
   else { const bot = t.mapPos === 'bottom'; ord = ['hosts', 'club', 'title', 'date', 'price', 'rsvpby']; if(!bot) ord.push('map'); ord.push('desc', 'spots', 'going', 'action', 'form', 'place'); if(bot) ord.push('map'); ord.push('link'); keys.forEach(k => { if(!ord.includes(k)){ const li = ord.indexOf('link'); ord.splice(li >= 0 ? li : ord.length, 0, k); } }); }
   return ord;
 }
@@ -8228,7 +8228,8 @@ function calSecStyle(d, k){ return 'order:' + (calSecOrder(d).indexOf(k) * 10 + 
 // 🔒 a private location: people who haven't signed up see a note instead of the address.
 function calPlaceHtml(d){ return d.placeHidden ? '<p style="margin:4px 0;">📍 <i>The location is shared with people who sign up.</i></p>' : d.place ? `<p style="margin:4px 0;">📍 ${escapeCm(d.place)}${d.placePrivate ? ' <small style="color:#776867;">(only people who signed up see this)</small>' : ''}</p>` : ''; }
 function calSec(d, k, html){ if(!html || !String(html).trim()) return ''; if(!CAL_SEC_LOCKED.includes(k) && calHiddenSecs(d).includes(k)) return ''; return `<div class="efs" data-s="${k}" style="${calSecStyle(d, k)}">${html}</div>`; }
-function calCompose(d, parts){ parts = parts.filter(x => x[0] !== 'rsvpby'); const ord = calSecOrder(d); parts = parts.concat((Array.isArray(d.blocks) ? d.blocks : []).filter(b => b && b.id).map(b => ['b:' + b.id, calBlocksHtml({ blocks: [b], theme: d.theme })])); return parts.map(([k, h]) => [k, calSec(d, k, h)]).filter(x => x[1]).sort((a, b) => ord.indexOf(a[0]) - ord.indexOf(b[0])).map(x => x[1]).join(''); }
+const calRsvpByHtml = d => d.rsvpBy ? `<p style="margin:4px 0;font-weight:700;color:${d.closed ? '#b3261e' : '#76220b'};">⏳ ${d.closed ? 'Sign-ups are closed' : 'Last day to RSVP: ' + escapeCm(ideaLongDate(d.rsvpBy))}</p>` : '';
+function calCompose(d, parts){ const ord = calSecOrder(d); parts = parts.concat((Array.isArray(d.blocks) ? d.blocks : []).filter(b => b && b.id).map(b => ['b:' + b.id, calBlocksHtml({ blocks: [b], theme: d.theme })])); return parts.map(([k, h]) => [k, calSec(d, k, h)]).filter(x => x[1]).sort((a, b) => ord.indexOf(a[0]) - ord.indexOf(b[0])).map(x => x[1]).join(''); }
 function calMapHtml(d){
   const t = d.theme || {}, map = safeMapUrl(d.mapUrl), q = String(d.place || '').trim();
   if(!map && !q) return '';
@@ -8954,6 +8955,7 @@ function calEventEditor(ev, opts){
     q('#eeSu').innerHTML = `<div class="ee-modes">${MODES.map(([k, ic, t, h]) => `<button type="button" class="ee-mode${mode === k ? ' on' : ''}" data-mode="${k}"><span style="font-size:26px;">${ic}</span><b>${t}</b><small>${h}</small></button>`).join('')}</div>
       ${mode === 'msg' ? `${lab('How do people reach the organizer?')}<input id="eeContact" maxlength="300" placeholder="WhatsApp number (e.g. 647 555 1234), a link, or an email" value="${escapeCm(ev && ev.contactUrl ? String(ev.contactUrl).replace(/^mailto:/, '') : '')}" style="${F}">` : `
         ${lab('Max spots (optional — then a waitlist)')}<input id="cfCap" type="number" inputmode="numeric" min="0" max="5000" placeholder="No limit" value="${ev && ev.capacity ? ev.capacity : ''}" style="${F}max-width:280px;">
+        ${lab('⏳ Last day to RSVP (optional — sign-ups close after this day)')}<input id="cfRsvpBy" type="date" value="${escapeCm(keepRsvp)}" style="${F}max-width:280px;"><label class="ee-chk" style="margin:0 0 12px;"><input type="checkbox" id="eeRsvpShow" ${showRsvp ? 'checked' : ''}> Show this date on the event page</label>
         ${mode === 'pay' ? `<div class="fb-card" style="box-shadow:none;"><p style="margin:0 0 8px;font-size:15px;">🎟️ Ticket: <b>${escapeCm(val('#eePrice') || pay.amount || '—')}</b> <small style="color:#776867;">(change it in Details)</small><br>💳 After filling in the form people tap <b>Continue to payment</b> and pay by card, Apple Pay or Google Pay. They're marked paid automatically.</p>
           <details><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:6px 0;">Other ways to pay &amp; add-ons (optional)</summary>
           ${lab('Payment link (optional — PayPal, Square…)')}<input id="eePLink" type="url" inputmode="url" autocapitalize="none" maxlength="500" placeholder="https://…" value="${escapeCm(pay.link || '')}" style="${F}">
@@ -8974,9 +8976,10 @@ function calEventEditor(ev, opts){
   const syncPay = () => { pay.amount = (val('#eePrice') || '').trim(); if(!q('#eePLink')) return; pay.required = true; pay.link = val('#eePLink').trim(); pay.note = val('#eePNote').trim(); host.querySelectorAll('.eeAoL').forEach(el => { pay.addons[Number(el.dataset.i)].label = el.value; }); host.querySelectorAll('.eeAoP').forEach(el => { pay.addons[Number(el.dataset.i)].price = el.value; }); };
   // keep spots / close date / contact when the mode is switched
   let alertMode = ev ? (ev.spotsAlert ? ev.spotsAlert.mode : '') : 'real', alertN = ev && ev.spotsAlert && ev.spotsAlert.mode === 'custom' ? String(ev.spotsAlert.n) : '';
+  let showRsvp = !(ev && ev.rsvpHide);
   let keepCap = ev && ev.capacity ? String(ev.capacity) : '', keepRsvp = ev ? (ev.rsvpBy || '') : '', keepContact = ev && ev.contactUrl ? String(ev.contactUrl).replace(/^mailto:/, '') : '';
   q('#eePrice').addEventListener('input', () => { const v = val('#eePrice').trim(); syncPay(); if(mode !== 'msg'){ const want = v && !calIsFreeText(v) ? 'pay' : 'one'; if(want !== mode){ mode = want; paintSignup2(); } else if(mode === 'pay'){ paintSignup2(); } } });
-  q('#eeSu').addEventListener('change', e => { if(e.target.id === 'eeInvite'){ inviteOn = e.target.checked; paintSignup2(); return; } if(e.target.id === 'eeAlertMode'){ alertMode = e.target.value; const c = q('#eeAlertCustom'); if(c) c.hidden = alertMode !== 'custom'; if(alertMode === 'custom'){ const n = q('#eeAlertN'); if(n) n.focus(); } } });
+  q('#eeSu').addEventListener('change', e => { if(e.target.id === 'eeRsvpShow'){ showRsvp = e.target.checked; return; } if(e.target.id === 'cfRsvpBy'){ keepRsvp = e.target.value; return; } if(e.target.id === 'eeInvite'){ inviteOn = e.target.checked; paintSignup2(); return; } if(e.target.id === 'eeAlertMode'){ alertMode = e.target.value; const c = q('#eeAlertCustom'); if(c) c.hidden = alertMode !== 'custom'; if(alertMode === 'custom'){ const n = q('#eeAlertN'); if(n) n.focus(); } } });
   q('#eeSu').addEventListener('input', e => { if(e.target.id === 'eeAlertN') alertN = e.target.value; if(e.target.id === 'cfCap') keepCap = e.target.value; if(e.target.id === 'cfRsvpBy') keepRsvp = e.target.value; if(e.target.id === 'eeContact') keepContact = e.target.value; });
   const paintSignup2 = () => { paintSignup(); const c = q('#cfCap'); if(c) c.value = keepCap; const r = q('#cfRsvpBy'); if(r) r.value = keepRsvp; const k = q('#eeContact'); if(k) k.value = keepContact; };
   // ---- 📝 questions ----
@@ -9058,7 +9061,7 @@ function calEventEditor(ev, opts){
     const form = mode === 'msg' ? null : calFormWithTerms({ title: form0 && form0.title, fields: qs.map(f => ({ ...f, label: String(f.label || '').trim() })) }, gTerms, evTerms, payment || null);
     return { title: val('#cfTitle').trim(), tbd, date: tbd ? '' : val('#cfDate'), endDate: tbd ? '' : val('#cfEndDate'), time: val('#cfTime').trim(), place: val('#cfPlace'), mapUrl: cleanMapLink(val('#cfMap') || ''), placePrivate: q('#cfPlacePriv').checked,
       spotsAlert: alertMode === 'real' ? { mode: 'real' } : alertMode === 'custom' && parseInt(alertN, 10) >= 1 ? { mode: 'custom', n: parseInt(alertN, 10) } : null,
-      capacity: mode === 'msg' ? 0 : (parseInt(keepCap, 10) || 0), rsvpBy: '', clubIds: ids, hosts: hostsOut, blocks, theme, desc: val('#eeDesc'),
+      capacity: mode === 'msg' ? 0 : (parseInt(keepCap, 10) || 0), rsvpBy: mode === 'msg' || tbd ? '' : keepRsvp, rsvpHide: !showRsvp, clubIds: ids, hosts: hostsOut, blocks, theme, desc: val('#eeDesc'),
       signup: mode === 'msg' ? 'msg' : form ? 'form' : 'rsvp', inviteOnly: mode !== 'msg' && inviteOn, contactUrl: mode === 'msg' ? keepContact.trim() : '', form, priceText: mode === 'pay' ? '' : (calIsFreeText(val('#eePrice')) ? (val('#eePrice').trim().slice(0, 30)) : ''), slug: val('#eeSlug').trim() };
   };
   const fail = (t, id) => { say(t); const s = q('#' + id); if(s) s.scrollIntoView({ block:'start', behavior:'smooth' }); return false; };
@@ -9068,6 +9071,7 @@ function calEventEditor(ev, opts){
     if(!g.clubIds.length) return fail('Pick a hosting club (or ✕ for no host).', 'eeHosts');
     if(orgs.some(o => !o.name.trim() && (o.link || o.logo))) return fail('Give the outside organization a name.', 'eeHosts');
     if(orgs.some(o => o.link && !/^(https:\/\/|mailto:|tel:)/i.test(o.link))) return fail('An organization link must start with https://', 'eeHosts');
+    if(g.rsvpBy && g.date && g.rsvpBy > (g.endDate || g.date)) return fail('The last day to RSVP is after the event — pick an earlier day.', 'eeSignup');
     if(mode === 'pay' && !pay.amount) return fail('Add the ticket price (in Details) for a paid event.', 'eeDetails');
     if(mode === 'pay' && !/\d/.test(pay.amount)) return fail('Type the ticket price as a number, e.g. $15 — or write Free.', 'eeDetails');
     if(mode === 'pay' && pay.link && !/^https:\/\//i.test(pay.link)) return fail('The payment link must start with https://', 'eeSignup');
@@ -9079,8 +9083,8 @@ function calEventEditor(ev, opts){
   const close = force => { if(!force && dirty && !confirm('Close without saving your changes?')) return; if(!inline){ host.remove(); document.body.style.overflow = prevOv; try { localStorage.removeItem('evEditOpen'); } catch {} } };
   const preview = () => {
     const g = gather(), w = document.createElement('div'); w.className = 'fb-page'; w.style.zIndex = '10090';
-    const d = { ...g, clubTitle: '', clubId: g.clubIds[0] };
-    w.innerHTML = `<div class="fb-wrap"><div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;"><button type="button" class="fb-mini" id="pvClose">← Back to editing</button><strong>Preview</strong></div><div class="fb-card" style="display:flex;flex-direction:column;">${calCompose(d, [['hosts', calHostsHtml(d)], ['title', `<h3 style="margin:0 0 4px;">${escapeCm(g.title || 'Your event')}</h3>`], ['date', `<p class="idea-pop-date">📅 ${escapeCm(g.date ? ideaLongDate(g.date) : 'Date to be decided')}${g.time ? ' · ⏰ ' + escapeCm(g.time) : ''}</p>`], ['price', calPriceHtml(d)], ['place', g.place ? `<p style="margin:4px 0;">📍 ${escapeCm(g.place)}</p>` : ''], ['map', g.mapUrl ? calMapHtml({ mapUrl: g.mapUrl, place: g.place, title: g.title }) : ''], ['desc', calDescHtml(d, true)],
+    const d = { ...g, clubTitle: '', clubId: g.clubIds[0] }; if(g.rsvpHide) d.rsvpBy = '';
+    w.innerHTML = `<div class="fb-wrap"><div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;"><button type="button" class="fb-mini" id="pvClose">← Back to editing</button><strong>Preview</strong></div><div class="fb-card" style="display:flex;flex-direction:column;">${calCompose(d, [['hosts', calHostsHtml(d)], ['title', `<h3 style="margin:0 0 4px;">${escapeCm(g.title || 'Your event')}</h3>`], ['rsvpby', calRsvpByHtml(d)], ['date', `<p class="idea-pop-date">📅 ${escapeCm(g.date ? ideaLongDate(g.date) : 'Date to be decided')}${g.time ? ' · ⏰ ' + escapeCm(g.time) : ''}</p>`], ['price', calPriceHtml(d)], ['place', g.place ? `<p style="margin:4px 0;">📍 ${escapeCm(g.place)}</p>` : ''], ['map', g.mapUrl ? calMapHtml({ mapUrl: g.mapUrl, place: g.place, title: g.title }) : ''], ['desc', calDescHtml(d, true)],
       ['action', g.signup === 'msg' ? calMsgBtnHtml({ ...d, contactUrl: /^\+?[\d\s().-]{7,}$/.test(g.contactUrl) ? 'https://wa.me/' + g.contactUrl.replace(/\D/g, '') : g.contactUrl }, false) : ''],
       ['form', g.form ? `<div class="fb-card" style="box-shadow:none;margin-top:10px;"><h3 style="margin:0 0 4px;">📝 Sign up</h3>${calFormFieldsHtml(g.form, {}, false)}${calAddonsHtml(g.form, [])}<button type="button" class="club-guide-btn" disabled style="width:100%;text-align:center;">Submit (preview)</button></div>` : (g.signup === 'rsvp' ? '<button type="button" class="club-guide-btn" disabled style="width:100%;text-align:center;">Count me in (preview)</button>' : '')]])}</div></div>`;
     document.body.appendChild(w); calWireSignatures(w); w.querySelector('#pvClose').addEventListener('click', () => w.remove());
