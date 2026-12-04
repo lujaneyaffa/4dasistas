@@ -338,6 +338,25 @@
       "lat": 43.5382249
     },
     {
+      "category": "communityorg",
+      "title": "Canadian Council of Muslim Women",
+      "type": "",
+      "location": "",
+      "date": "",
+      "ownedBy": "Women Operated",
+      "desc": "🇨🇦 Equality, Equity & Empowerment",
+      "lat": null,
+      "lng": null,
+      "mapsUrl": "",
+      "instagramPost": "",
+      "phone": "",
+      "instagram": "https://www.instagram.com/ccmwnational/",
+      "website": "",
+      "email": "",
+      "image": null,
+      "id": "canadian-council-of-muslim-women"
+    },
+    {
       "id": "carousel-cafe-bistro-toronto",
       "title": "Carousel Café & Bistro",
       "type": "Café & Food Incubator",
