@@ -1155,6 +1155,38 @@
     },
     {
       "section": "mosqueprograms",
+      "title": "Sisters Suhba",
+      "audienceType": [
+        "Muslim Women"
+      ],
+      "emoji": "",
+      "organizedBy": "Ift.youth and almukhlis inst.",
+      "eventDate": "2026-11-14",
+      "endDate": "2026-11-14",
+      "time": "",
+      "endTime": "",
+      "allDay": false,
+      "days": [],
+      "recurEvery": 1,
+      "recurFrequency": "",
+      "monthlyType": "weekday",
+      "monthlyWeek": "1",
+      "monthlyDay": "sat",
+      "monthlyDate": "",
+      "recurStart": "",
+      "recurEnd": "",
+      "extraDates": [],
+      "virtual": false,
+      "location": "Islamic Foundation of Toronto, 441 Nugget Avenue, Toronto, Ontario",
+      "link": "https://www.instagram.com/p/Dfn6qObPEhf/",
+      "desc": "",
+      "sportKey": "",
+      "alsoSportKeys": [],
+      "alsoShowIn": [],
+      "id": "sisters-suhba"
+    },
+    {
+      "section": "mosqueprograms",
       "title": "Sisters Tafseer Gems",
       "audienceType": [
         "Muslim Women"
