@@ -831,7 +831,7 @@ const stepPayMethod = (p) => (!p ? "" : p.method || (p.paidVia === "stripe" ? "c
 const stepLeaderList = async (env) => { const out = []; for (const id of await readStepLeaders(env)) { const u = await readUser(env, id); if (u) out.push({ id, name: u.name || "", username: u.username || "" }); } return out; };
 const stepsLocked = async (env, request) => !(await stepsPublished(env)) && !(await isAdminRequest(env, request));
 const STEPS_HIDDEN_MSG = "The steps challenge isn't available right now";
-const stepSignupForm = (f) => { const c = sanitizeCalForm(f); if (!c) return null; if (!isValidDateString(String(c.rsvpBy || ""))) delete c.rsvpBy; delete c.desc; if (c.payment) { delete c.payment.link; if (!c.payment.amount && !c.payment.note && !c.payment.addons) delete c.payment; } return c.fields.length || c.payment || c.rsvpBy ? c : null; }; // steps fees are e-Transfer or Stripe only — never an outside payment link
+const stepSignupForm = (f) => { const c = sanitizeCalForm(f); if (!c) return null; if (!isValidDateString(String(c.rsvpBy || ""))) delete c.rsvpBy; delete c.desc; if (c.payment) { delete c.payment.link; if (!c.payment.amount && !c.payment.note && !c.payment.addons && !calPriced(c)) delete c.payment; } return c.fields.length || c.payment || c.rsvpBy ? c : null; }; // steps fees are e-Transfer or Stripe only — never an outside payment link
 // A challenge gets one extra day for phones to send their last steps; after that its days are frozen so announced results can't change.
 const stepNextDay = (d) => new Date(Date.parse(d + "T12:00:00Z") + 86400000).toISOString().slice(0, 10);
 const stepDayFrozen = (rounds, day, today) => { const hit = rounds.filter((r) => r.start <= day && day <= r.end); return hit.length > 0 && hit.every((r) => today > stepNextDay(r.end)); };
@@ -1530,6 +1530,7 @@ const calClubs = (e) => (Array.isArray(e.clubIds) && e.clubIds.length ? e.clubId
 // A sign-up form the admin builds for an event: {title, intro, fields:[{id,type,label,required,options?}]}. Answers live in KV `calform:<eventId>` (userId -> {name, answers, at}).
 const CAL_FIELD_TYPES = ["text", "longtext", "yesno", "choice", "multi", "number", "date", "location", "signature", "agree"];
 const calFormKey = (eventId) => `calform:${eventId}`;
+const calPriced = (form) => !!((form && form.fields) || []).some((f) => f && f.prices && Object.keys(f.prices).length);
 const sanitizeCalForm = (f) => {
   if (!f || typeof f !== "object" || !Array.isArray(f.fields)) return null;
   const fields = [], seen = new Set();
@@ -1554,6 +1555,10 @@ const sanitizeCalForm = (f) => {
       const info = {}; if (x.info && typeof x.info === "object") for (const o of fld.options) { const n = x.info[o]; if (!n || typeof n !== "object") continue; const img = CAL_IMG_RE.test(String(n.img || "")) ? String(n.img) : "", text = String(n.text || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 300); if (img || text) info[o] = { ...(img ? { img } : {}), ...(text ? { text } : {}) }; }
       if (Object.keys(info).length) fld.info = info;
     }
+    if ((x.type === "choice" || x.type === "multi") && x.prices && typeof x.prices === "object") { // priced choices (activities): what they pick adds to their total
+      const prices = {}; for (const o of fld.options) { const n = Math.round(Number(x.prices[o]) * 100) / 100; if (Number.isFinite(n) && n > 0 && n <= 10000) prices[o] = n; }
+      if (Object.keys(prices).length) fld.prices = prices;
+    }
     fields.push(fld);
   }
   const longText = (v, n) => String(v || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, n);
@@ -1576,8 +1581,9 @@ const sanitizeCalForm = (f) => {
     }
     if (addons.length) pay.addons = addons;
     if (f.payment.required) pay.required = true; // payment required: people must tick "I've sent my payment" to sign up
-    if (pay.amount || pay.link || pay.note || pay.addons) out.payment = pay;
+    if (pay.amount || pay.link || pay.note || pay.addons || calPriced({ fields })) out.payment = pay;
   }
+  if (!out.payment && calPriced({ fields })) out.payment = { amount: "", link: "", note: "", required: true };
   if (!fields.length && !out.payment) return null; // a form needs a question OR a payment (a payment-only sign-up is fine)
   return out;
 };
@@ -1691,13 +1697,15 @@ const calImgSave = async (request, env, evId) => {
 };
 const calEditSnap = (ev) => ({ at: Date.now(), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", rsvpBy: ev.rsvpBy || "", rsvpHide: !!ev.rsvpHide, blocks: ev.blocks || null, theme: ev.theme || null, hosts: ev.hosts || null, form: ev.form || null });
 // Check one person's answers against the form; returns {answers} or {error}.
-// Which add-ons were ticked + the total owed (only when the base amount is a number like "$15").
-const calAddonSelection = (form, ids) => {
+// Which add-ons were ticked + the total owed: base ticket + priced choices in the answers + add-ons. Prices always come from the form, never the browser.
+const calAddonSelection = (form, ids, answers) => {
   const pay = (form && form.payment) || {}, list = Array.isArray(pay.addons) ? pay.addons : [];
   const picked = list.filter((a) => (Array.isArray(ids) ? ids : []).map(String).includes(a.id));
   const base = parseFloat(String(pay.amount || "").replace(/[^0-9.]/g, ""));
-  const sum = picked.reduce((t, a) => t + a.price, 0);
-  return { ids: picked.map((a) => a.id), total: Number.isFinite(base) ? Math.round((base + sum) * 100) / 100 : (picked.length ? Math.round(sum * 100) / 100 : null) };
+  let sum = picked.reduce((t, a) => t + a.price, 0);
+  for (const f of (form && form.fields) || []) if (f.prices) { const v = answers && answers[f.id]; for (const o of Array.isArray(v) ? v : [v]) if (typeof o === "string" && f.prices[o] > 0) sum += f.prices[o]; }
+  const total = Number.isFinite(base) ? base + sum : (calPriced(form) || picked.length ? sum : null);
+  return { ids: picked.map((a) => a.id), total: total == null ? null : Math.round(total * 100) / 100 };
 };
 // ---- Card payments through Stripe Checkout (Stripe's own page offers Apple Pay / Google Pay). Needs the secrets STRIPE_SECRET_KEY + STRIPE_WEBHOOK_SECRET; without them the site works as before.
 // Card / Apple Pay / Google Pay ALWAYS add Stripe's fee on top so 4DS receives the full price: charged = (price + 0.30) / (1 - 2.9%). Same formula as calFee() in index.html.
@@ -1741,7 +1749,7 @@ const calConfirmEmail = (env, ctx, ev, p) => ctx.waitUntil((async () => {
     const planRows = (p.mode === "reminder" || p.mode === "updated") ? ((ev.form && ev.form.fields) || []).filter((f) => (f.type === "choice" || f.type === "multi") && p.answers && p.answers[f.id] !== undefined && String(ansVal(p.answers[f.id])).trim() !== "").map((f) => emailRow(escapeHtml(calPlain(f.label)), escapeHtml(ansVal(p.answers[f.id])))).join("") : "";
     const planBit = planRows ? `<div style="margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#fef7f4;border:1px solid #f2d8d7"><div style="font-size:13px;font-weight:700;color:#76220b;letter-spacing:.6px;text-transform:uppercase">Your plan</div>${emailTable(planRows)}</div>` : "";
     const ansBit = qa ? `<div style="margin:18px 0 4px;font-size:13px;font-weight:700;color:#76220b;letter-spacing:.6px;text-transform:uppercase">Your answers</div>${emailTable(qa)}` : "";
-    const payBit = !wl && pay && p.total != null && !p.paid ? `<p style="margin:14px 0 6px"><strong>Payment:</strong> ${stripeOn(env) ? "if you haven't paid yet, you can pay by card, Apple Pay or Google Pay from your event page." : "please pay using the details on your event page."}</p>${pay.link ? `<p style="margin:0 0 6px">Payment link: <a href="${escapeHtml(pay.link)}">${escapeHtml(pay.link)}</a></p>` : ""}${pay.note ? `<p style="margin:0 0 6px;white-space:pre-wrap">${escapeHtml(pay.note)}</p>` : ""}` : "";
+    const payBit = !wl && pay && p.total > 0 && !p.paid ? `<p style="margin:14px 0 6px"><strong>Payment:</strong> ${stripeOn(env) ? "if you haven't paid yet, you can pay by card, Apple Pay or Google Pay from your event page." : "please pay using the details on your event page."}</p>${pay.link ? `<p style="margin:0 0 6px">Payment link: <a href="${escapeHtml(pay.link)}">${escapeHtml(pay.link)}</a></p>` : ""}${pay.note ? `<p style="margin:0 0 6px;white-space:pre-wrap">${escapeHtml(pay.note)}</p>` : ""}` : "";
     const html = emailShell(env, { emoji: p.mode === "updated" ? "✏️" : p.mode === "reminder" ? "⏰" : wl ? "⏳" : "🎉", title: p.mode === "updated" ? "Your registration was updated" : p.mode === "reminder" ? "Reminder: you're coming!" : wl ? "You're on the waitlist" : "You're registered!", preheader: ev.title, body: `${p.customMsg ? `<p style="margin:0 0 12px">${escapeHtml(String(p.customMsg).replace(/\{name\}/gi, String(p.name || "there").split(/\s+/)[0])).replace(/\n/g, "<br>")}</p>` : `<p style="margin:0 0 12px">Hi ${escapeHtml(String(p.name || "there").split(/\s+/)[0])}, ${p.mode === "updated" ? "we updated your registration. Here is what it looks like now:" : p.mode === "reminder" ? "a friendly reminder about the event you signed up for. Here are your details:" : "thank you for signing up. Here's your confirmation:"}</p>`}${p.mode === "updated" && p.changes && p.changes.length ? `<div style="margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#fef7f4;border:1px solid #f2d8d7"><strong>What changed</strong><br>${p.changes.map((c) => escapeHtml(c)).join("<br>")}</div>` : ""}${planBit}${emailTable(rows)}${ansBit}${payBit}<p style="margin:16px 0 4px">${emailBtn(url, "Open the event page →")}</p>${mineUrl ? `<p style="margin:10px 0 4px">Need to change something? <a href="${escapeHtml(mineUrl)}">View your answers &amp; request a change</a> — keep this link private, it is yours.</p>` : ""}`, footer: "Keep this email as your confirmation. Questions? Just reply or write to admin@4dasistas.ca." });
     await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [p.email], subject: p.subject ? String(p.subject).slice(0, 150) : p.mode === "updated" ? `Updated: ${ev.title}` : p.mode === "reminder" ? `Reminder: ${ev.title}` : `${wl ? "Waitlist" : "Registration confirmed"}: ${ev.title}`, html, reply_to: CAL_ADMIN_MAIL });
   } catch (e) { console.error("registration email failed", String(e && e.message || e)); }
@@ -1790,7 +1798,7 @@ const checkCalAnswers = (form, raw) => {
   for (const fld of form.fields) {
     let v = raw && raw[fld.id];
     if (fld.type === "multi") v = (Array.isArray(v) ? v : []).map(String).filter((o) => fld.options.includes(o));
-    if (fld.type === "multi" && fld.locked) v = [...new Set([...fld.locked, ...v])]; // locked choices are included for everyone
+    if (fld.type === "multi") { if (fld.locked) v = [...new Set([...fld.locked, ...v])]; } // locked choices are included for everyone; the picks stay a list
     else if (fld.type === "choice") v = fld.options.includes(String(v)) ? String(v) : "";
     else if (fld.type === "yesno") v = v === "Yes" || v === "No" ? v : "";
     else if (fld.type === "number") v = v === "" || v == null ? "" : (Number.isFinite(Number(v)) ? String(Number(v)).slice(0, 20) : "");
@@ -1816,7 +1824,7 @@ const calCapsUsed = (form, map, exceptPid) => {
   for (const [pid, ent] of Object.entries(map || {})) {
     if (pid === exceptPid || (ent && ent.cancelledAt)) continue; // someone who cancelled frees their picks
     const a = (ent && ent.answers) || {};
-    for (const f of form.fields) { if (!f.caps) continue; const v = a[f.id], arr = Array.isArray(v) ? v : (v ? [v] : []); for (const o of arr) if (o in used[f.id]) used[f.id][o]++; }
+    for (const f of form.fields) { if (!f.caps) continue; const v = a[f.id], arr = Array.isArray(v) ? v : (!v ? [] : f.type === "multi" ? (f.options || []).filter((o) => `,${v},`.includes(`,${o},`)) : [v]); /* older "pick several" answers were saved as one comma-joined string */ for (const o of arr) if (o in used[f.id]) used[f.id][o]++; }
   }
   return used;
 };
@@ -1959,7 +1967,7 @@ const calMutateRaw = async (env, evId, fn, verify) => {
   return null;
 };
 // Required payment: a NEW sign-up must say they've paid (the site can't see the money; the organiser still confirms it).
-const calPayMissing = (form, body, env) => !!(form && form.payment && form.payment.required && !(body && body.paidClaim === true) && !(env && stripeOn(env) && calAddonSelection(form, []).total != null)); // with card payments on, people pay right after signing up
+const calPayMissing = (form, body, env) => !!(form && form.payment && form.payment.required && !(body && body.paidClaim === true) && !(calPriced(form) && !(calAddonSelection(form, body && body.addons, body && body.answers).total > 0)) && !(env && stripeOn(env) && calAddonSelection(form, []).total != null)); // with card payments on, people pay right after signing up
 const PAY_REQ_MSG = "Payment is required — please pay using the details on the form, then tick “I've sent my payment”.";
 const calAddRsvp = (env, evId, entry) => calMutate(env, evId, (ev) => { ev.rsvps = (ev.rsvps || []).filter((r) => r.id !== entry.id).concat([entry]); }, (chk) => (chk.rsvps || []).some((r) => r.id === entry.id));
 const calDropRsvp = (env, evId, pid) => calMutate(env, evId, (ev) => { ev.rsvps = (ev.rsvps || []).filter((r) => r.id !== pid); }, (chk) => !(chk.rsvps || []).some((r) => r.id === pid));
@@ -3022,7 +3030,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (ev0.tbd) { f.date = ""; f.rsvpBy = ""; }
         const design = calDesignFields(body);
         let cf = null; const formGiven = body.form !== undefined;
-        if (formGiven && body.form) { cf = sanitizeCalForm(body.form); if (cf) { delete cf.rsvpBy; delete cf.desc; if (ev0.form && ev0.form.payment) cf.payment = ev0.form.payment; else delete cf.payment; } } // editors never touch the payment details
+        if (formGiven && body.form) { cf = sanitizeCalForm(body.form); if (cf) { for (const fl of cf.fields) { const was = ((ev0.form && ev0.form.fields) || []).find((x) => x.id === fl.id); if (was && was.prices) fl.prices = was.prices; else delete fl.prices; } delete cf.rsvpBy; delete cf.desc; if (ev0.form && ev0.form.payment) cf.payment = ev0.form.payment; else delete cf.payment; } } // editors never touch the payment details
         const newSlug = f.title !== ev0.title ? calMakeSlug(all0, { ...ev0, title: f.title, slug: "" }) : "";
         const hk = `calhist:${ev0.id}`; let hist = []; try { hist = JSON.parse((await env.SITE_DATA.get(hk)) || "[]"); } catch {}
         hist = [calEditSnap(ev0), ...hist].slice(0, 5); // the last 5 versions are kept so an admin can undo
@@ -3128,7 +3136,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             if ((ev.endDate || ev.date) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
             const gchk = checkCalAnswers(ev.form, rb.answers); if (gchk.error) return jsonResponse({ error: gchk.error }, 400, corsHeaders);
             { const ce = (await calCapsPre(env, ev, gid, gchk.answers)) || (await calClaimPicks(env, ev, gid, gchk.answers)); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
-            await calFormPut(env, ev.id, gid, { ...ge, answers: gchk.answers, at: ge.at || Date.now(), editedAt: Date.now() });
+            const gTot = calPriced(ev.form) ? calAddonSelection(ev.form, ge.addons, gchk.answers).total : null;
+            if (gTot != null && gr.paid && gTot !== calAddonSelection(ev.form, ge.addons, ge.answers).total) return jsonResponse({ error: "You've already paid, and this change would alter your total. Please message the organizer to change your activities." }, 400, corsHeaders);
+            await calFormPut(env, ev.id, gid, { ...ge, answers: gchk.answers, ...(gTot != null ? { total: gTot } : {}), at: ge.at || Date.now(), editedAt: Date.now() });
             { const vv = (v) => Array.isArray(v) ? v.join(", ") : (v && typeof v === "object" ? String(v.address || "") : (/^data:image\//.test(String(v)) ? "(signed)" : String(v)));
               const rows = ((ev.form && ev.form.fields) || []).filter((f) => f.type !== "agree" && gchk.answers[f.id] !== undefined).map((f) => emailRow(escapeHtml(calPlain(f.label)), `${ge.answers && JSON.stringify(ge.answers[f.id]) !== JSON.stringify(gchk.answers[f.id]) ? "✏️ " : ""}${escapeHtml(vv(gchk.answers[f.id]))}`)).join("");
               sendAdminEmail(env, ctx, `Answers changed: ${ev.title} — ${ge.name}`, emailShell(env, { emoji: "✏️", title: "A registration was changed", preheader: `${ge.name} · ${ev.title}`, body: `<p style="margin:0 0 10px"><strong>${escapeHtml(ge.name)}</strong> changed their answers for <strong>${escapeHtml(ev.title)}</strong> (${escapeHtml(ev.date)}). ✏️ marks what changed.</p>${emailTable(rows)}`, footer: "Open Admin → Event attendees to see everyone." })); }
@@ -3152,11 +3162,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
                 const made = await createMemberFromForm(env, ctx, ideaIp, fb);
                 if (made.error) { await calClaimPicks(env, ev, tmpPid, {}); return jsonResponse({ error: made.error }, made.status, corsHeaders); }
                 await calMovePicks(env, ev.id, tmpPid, made.user.id);
-                { const sel = calAddonSelection(ev.form, fb.addons); await calFormPut(env, ev.id, made.user.id, { name: made.user.name, email: made.user.email || "", answers: chk0.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
+                { const sel = calAddonSelection(ev.form, fb.addons, chk0.answers); await calFormPut(env, ev.id, made.user.id, { name: made.user.name, email: made.user.email || "", answers: chk0.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
                 const st0 = await calSpotStatus(env, ev, made.user.id);
                 { const c0 = await calAddRsvp(env, ev.id, { id: made.user.id, name: made.user.name, email: made.user.email || "", status: st0, at: Date.now(), viaForm: true, ...(fb.paidClaim === true && ev.form.payment ? { claimedPaid: Date.now() } : {}) }); if (c0) ev.rsvps = c0.rsvps; }
-                notifyAdminOfFormSignup(env, ctx, ev, { name: made.user.name, phone: made.user.phone, contact: made.user.email || "", newAccount: true }, chk0.answers, calAddonSelection(ev.form, fb.addons));
-                { const sel = calAddonSelection(ev.form, fb.addons); calConfirmEmail(env, ctx, ev, { answers: chk0.answers, name: made.user.name, email: made.user.email, status: st0, total: sel.total, addons: ((ev.form.payment || {}).addons || []).filter((a) => sel.ids.includes(a.id)).map((a) => a.label) }); }
+                notifyAdminOfFormSignup(env, ctx, ev, { name: made.user.name, phone: made.user.phone, contact: made.user.email || "", newAccount: true }, chk0.answers, calAddonSelection(ev.form, fb.addons, chk0.answers));
+                { const sel = calAddonSelection(ev.form, fb.addons, chk0.answers); calConfirmEmail(env, ctx, ev, { answers: chk0.answers, name: made.user.name, email: made.user.email, status: st0, total: sel.total, addons: ((ev.form.payment || {}).addons || []).filter((a) => sel.ids.includes(a.id)).map((a) => a.label) }); }
                 return jsonResponse({ ok: true, created: true, eventStatus: st0, ...(ev.placePrivate && st0 === "going" ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}), token: made.token, ...publicUser(made.user), clubs: [], waitlist: [] }, 201, corsHeaders);
               }
               const nm = sanitizePersonName(fb && fb.name);
@@ -3170,11 +3180,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               if (Object.keys(map).length >= 1500) return jsonResponse({ error: "This form is full" }, 400, corsHeaders);
               const gid = `g:${crypto.randomUUID().slice(0, 10)}`;
               { const ce = await calClaimPicks(env, ev, gid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
-              { const sel = calAddonSelection(ev.form, fb && fb.addons); await calFormPut(env, ev.id, gid, { name: nm, contact, email: gEmail, answers: chk.answers, at: Date.now(), guest: true, ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
+              { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); await calFormPut(env, ev.id, gid, { name: nm, contact, email: gEmail, answers: chk.answers, at: Date.now(), guest: true, ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
               const stG = await calSpotStatus(env, ev, gid);
               await calAddRsvp(env, ev.id, { id: gid, name: nm, email: gEmail, status: stG, at: Date.now(), guest: true, viaForm: true, ...(fb.paidClaim === true && ev.form.payment ? { claimedPaid: Date.now() } : {}) }); // shows in the attendee list too
-              notifyAdminOfFormSignup(env, ctx, ev, { name: nm, contact: contact + (gEmail ? " · " + gEmail : "") }, chk.answers, calAddonSelection(ev.form, fb && fb.addons));
-              { const sel = calAddonSelection(ev.form, fb && fb.addons); calConfirmEmail(env, ctx, ev, { gid, answers: chk.answers, name: nm, email: gEmail, status: stG, total: sel.total, addons: ((ev.form.payment || {}).addons || []).filter((a) => sel.ids.includes(a.id)).map((a) => a.label) }); }
+              notifyAdminOfFormSignup(env, ctx, ev, { name: nm, contact: contact + (gEmail ? " · " + gEmail : "") }, chk.answers, calAddonSelection(ev.form, fb && fb.addons, chk.answers));
+              { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { gid, answers: chk.answers, name: nm, email: gEmail, status: stG, total: sel.total, addons: ((ev.form.payment || {}).addons || []).filter((a) => sel.ids.includes(a.id)).map((a) => a.label) }); }
               return jsonResponse({ ok: true, eventStatus: stG, ...(ev.form.payment && stG === "going" ? { payId: gid, payTok: await calGuestPayTok(env, ev.id, gid) } : {}), ...(ev.placePrivate && stG === "going" ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}) }, 200, corsHeaders);
             }
             if (calMatch[2] === "/checkout" && M === "POST") { // a guest (no account) paying right after signing up
@@ -3216,19 +3226,20 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (!wasIn && calClosed(ev)) return jsonResponse({ error: "Sign-ups for this event are closed" }, 400, corsHeaders);
           if (!wasIn && (ev.endDate || ev.date) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
           if (!wasIn && calPayMissing(ev.form, fb, env)) return jsonResponse({ error: PAY_REQ_MSG }, 400, corsHeaders);
+          if (wasIn && wasIn.paid && calPriced(ev.form) && map[uid] && calAddonSelection(ev.form, fb && fb.addons, chk.answers).total !== calAddonSelection(ev.form, map[uid].addons, map[uid].answers).total) return jsonResponse({ error: "You've already paid, and this change would alter your total. Please message the organizer to change your activities." }, 400, corsHeaders);
           let mEmail = okEmail(fb && fb.email); // the confirmation goes here; saved on the member's profile for next time
           if (meU) { const emailNew = mEmail && meU.email !== mEmail; if (emailNew) meU.email = mEmail; else if (!mEmail) mEmail = okEmail(meU.email); if (newPhone) meU.phone = newPhone; if (emailNew || newPhone) await writeUser(env, meU); }
           if (!wasIn && !mEmail) return jsonResponse({ error: "Please add your email so we can send your confirmation" }, 400, corsHeaders);
           { const ce = await calClaimPicks(env, ev, uid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
-          { const sel = calAddonSelection(ev.form, fb && fb.addons); map = await calFormPut(env, ev.id, uid, { name: who.name, ...(mEmail ? { email: mEmail } : {}), answers: chk.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
+          { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); map = await calFormPut(env, ev.id, uid, { name: who.name, ...(mEmail ? { email: mEmail } : {}), answers: chk.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
           // Submitting the form IS the RSVP: club members are going at once, people from other clubs wait for approval.
           let status = wasIn ? wasIn.status : null;
           if (wasIn) { const rowsM = ((ev.form && ev.form.fields) || []).filter((f) => f.type !== "agree" && chk.answers[f.id] !== undefined).map((f) => { const vv = (v) => Array.isArray(v) ? v.join(", ") : (v && typeof v === "object" ? String(v.address || "") : (/^data:image\//.test(String(v)) ? "(signed)" : String(v))); return emailRow(escapeHtml(calPlain(f.label)), escapeHtml(vv(chk.answers[f.id]))); }).join(""); sendAdminEmail(env, ctx, `Answers changed: ${ev.title} — ${who.name}`, emailShell(env, { emoji: "✏️", title: "A registration was changed", preheader: `${who.name} · ${ev.title}`, body: `<p style="margin:0 0 10px"><strong>${escapeHtml(who.name)}</strong> updated their answers for <strong>${escapeHtml(ev.title)}</strong> (${escapeHtml(ev.date)}).</p>${emailTable(rowsM)}`, footer: "Open Admin → Event attendees to see everyone." })); }
           if (!wasIn) {
             status = await calSpotStatus(env, ev, uid); // a form sign-up is open to everyone: filling it in IS the RSVP (past the limit = waitlist)
             { const c1 = await calAddRsvp(env, ev.id, { id: uid, name: who.name, ...(mEmail ? { email: mEmail } : {}), status, at: Date.now(), viaForm: true, ...(fb.paidClaim === true && ev.form.payment ? { claimedPaid: Date.now() } : {}) }); if (c1) ev.rsvps = c1.rsvps; }
-            notifyAdminOfFormSignup(env, ctx, ev, { name: who.name, contact: mEmail || "", newAccount: false }, chk.answers, calAddonSelection(ev.form, fb && fb.addons));
-            { const sel = calAddonSelection(ev.form, fb && fb.addons); calConfirmEmail(env, ctx, ev, { answers: chk.answers, name: who.name, email: mEmail, status, total: sel.total, addons: ((ev.form.payment || {}).addons || []).filter((a) => sel.ids.includes(a.id)).map((a) => a.label) }); }
+            notifyAdminOfFormSignup(env, ctx, ev, { name: who.name, contact: mEmail || "", newAccount: false }, chk.answers, calAddonSelection(ev.form, fb && fb.addons, chk.answers));
+            { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { answers: chk.answers, name: who.name, email: mEmail, status, total: sel.total, addons: ((ev.form.payment || {}).addons || []).filter((a) => sel.ids.includes(a.id)).map((a) => a.label) }); }
           }
           return jsonResponse({ ok: true, answers: chk.answers, addons: (map[uid] || {}).addons || [], total: (map[uid] || {}).total ?? null, mine: status, waitPos: status === "waitlist" ? calWaitPos(ev, uid) : 0, going: (ev.rsvps || []).filter((r) => r.status === "going").length, claimedPaid: !!(fb && fb.paidClaim === true && ev.form.payment) || !!(wasIn && wasIn.claimedPaid) }, 200, corsHeaders);
         }
@@ -4124,7 +4135,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (round.form.payment) {
           const had = await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).first(), prev = had ? stepPayRead(had.pay) : null;
           if (!(prev && prev.paid)) { // the price is always worked out here, never taken from the browser
-            const sel = calAddonSelection(round.form, jb.addons), byCard = jb.payHow === "card" && stripeOn(env) && sel.total >= 0.5;
+            const sel = calAddonSelection(round.form, jb.addons, chk.answers), byCard = jb.payHow === "card" && stripeOn(env) && sel.total >= 0.5;
             if (round.form.payment.required && jb.paidClaim !== true && !byCard) return jsonResponse({ error: "Payment is required — pay using the details on the form, then tick that you've sent it" }, 400, corsHeaders);
             payRec = JSON.stringify({ total: sel.total, addons: sel.ids, claimed: jb.paidClaim === true, paid: false, method: byCard ? "card" : jb.payHow === "etransfer" || jb.paidClaim === true ? "etransfer" : "" });
           }
