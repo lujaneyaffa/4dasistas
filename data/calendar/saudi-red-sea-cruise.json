@@ -1,0 +1,31 @@
+{
+  "section": "trips",
+  "title": "Saudi Red Sea - Cruise",
+  "audienceType": [
+    "Family Event"
+  ],
+  "emoji": "",
+  "organizedBy": "Aroya",
+  "eventDate": "2028-02-15",
+  "endDate": "2028-02-28",
+  "time": "",
+  "endTime": "",
+  "allDay": false,
+  "days": [],
+  "recurEvery": 1,
+  "recurFrequency": "",
+  "monthlyType": "weekday",
+  "monthlyWeek": "1",
+  "monthlyDay": "sat",
+  "monthlyDate": "",
+  "recurStart": "",
+  "recurEnd": "",
+  "extraDates": [],
+  "virtual": false,
+  "location": "Red Sea",
+  "link": "https://aroya.com/en",
+  "desc": "",
+  "sportKey": "",
+  "alsoSportKeys": [],
+  "alsoShowIn": []
+}
