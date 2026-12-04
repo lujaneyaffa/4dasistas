@@ -1107,11 +1107,10 @@ collections:
     name: date
     widget: string
     required: false
-  - label: Ownership note (required)
+  - label: Ownership note
     name: ownedBy
     widget: string
-    required: true
-    hint: Every business needs a real owner name here.
+    required: false
   - label: Description
     name: desc
     widget: text
@@ -1185,11 +1184,10 @@ collections:
     name: date
     widget: string
     required: false
-  - label: Ownership note (required)
+  - label: Ownership note
     name: ownedBy
     widget: string
-    required: true
-    hint: Every business needs a real owner name here.
+    required: false
   - label: Description
     name: desc
     widget: text
@@ -1263,11 +1261,10 @@ collections:
     name: date
     widget: string
     required: false
-  - label: Ownership note (required)
+  - label: Ownership note
     name: ownedBy
     widget: string
-    required: true
-    hint: Every business needs a real owner name here.
+    required: false
   - label: Description
     name: desc
     widget: text
@@ -1341,11 +1338,10 @@ collections:
     name: date
     widget: string
     required: false
-  - label: Ownership note (required)
+  - label: Ownership note
     name: ownedBy
     widget: string
-    required: true
-    hint: Every business needs a real owner name here.
+    required: false
   - label: Description
     name: desc
     widget: text
@@ -1419,11 +1415,10 @@ collections:
     name: date
     widget: string
     required: false
-  - label: Ownership note (required)
+  - label: Ownership note
     name: ownedBy
     widget: string
-    required: true
-    hint: Every business needs a real owner name here.
+    required: false
   - label: Description
     name: desc
     widget: text
@@ -1497,11 +1492,10 @@ collections:
     name: date
     widget: string
     required: false
-  - label: Ownership note (required)
+  - label: Ownership note
     name: ownedBy
     widget: string
-    required: true
-    hint: Every business needs a real owner name here.
+    required: false
   - label: Description
     name: desc
     widget: text
@@ -1575,11 +1569,10 @@ collections:
     name: date
     widget: string
     required: false
-  - label: Ownership note (required)
+  - label: Ownership note
     name: ownedBy
     widget: string
-    required: true
-    hint: Every business needs a real owner name here.
+    required: false
   - label: Description
     name: desc
     widget: text
@@ -1653,11 +1646,10 @@ collections:
     name: date
     widget: string
     required: false
-  - label: Ownership note (required)
+  - label: Ownership note
     name: ownedBy
     widget: string
-    required: true
-    hint: Every business needs a real owner name here.
+    required: false
   - label: Description
     name: desc
     widget: text
@@ -1731,11 +1723,10 @@ collections:
     name: date
     widget: string
     required: false
-  - label: Ownership note (required)
+  - label: Ownership note
     name: ownedBy
     widget: string
-    required: true
-    hint: Every business needs a real owner name here.
+    required: false
   - label: Description
     name: desc
     widget: text
@@ -1809,11 +1800,10 @@ collections:
     name: date
     widget: string
     required: false
-  - label: Ownership note (required)
+  - label: Ownership note
     name: ownedBy
     widget: string
-    required: true
-    hint: Every business needs a real owner name here.
+    required: false
   - label: Description
     name: desc
     widget: text
@@ -1887,11 +1877,10 @@ collections:
     name: date
     widget: string
     required: false
-  - label: Ownership note (required)
+  - label: Ownership note
     name: ownedBy
     widget: string
-    required: true
-    hint: Every business needs a real owner name here.
+    required: false
   - label: Description
     name: desc
     widget: text

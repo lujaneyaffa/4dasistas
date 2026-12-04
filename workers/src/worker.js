@@ -6581,7 +6581,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const title = String(fields.title || "").trim();
       if (!title) return jsonResponse({ error: "Title is required" }, 400, corsHeaders);
       if (!(await resourceGenres(env)).all.includes(fields.category)) return jsonResponse({ error: "A valid category is required" }, 400, corsHeaders);
-      if (!String(fields.ownedBy || "").trim()) return jsonResponse({ error: "Ownership note is required" }, 400, corsHeaders);
 
       const baseSlug = slugify(title);
       if (!CALENDAR_ID_RE.test(baseSlug)) return jsonResponse({ error: "Could not derive a valid id from the title" }, 400, corsHeaders);
