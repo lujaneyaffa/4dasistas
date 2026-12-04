@@ -1,0 +1,31 @@
+{
+  "section": "trips",
+  "title": "Red Sea Treasures & Ancient Wonders - Cruise",
+  "audienceType": [
+    "Family Event"
+  ],
+  "emoji": "",
+  "organizedBy": "Aroya",
+  "eventDate": "2027-11-18",
+  "endDate": "2027-11-25",
+  "time": "",
+  "endTime": "",
+  "allDay": false,
+  "days": [],
+  "recurEvery": 1,
+  "recurFrequency": "",
+  "monthlyType": "weekday",
+  "monthlyWeek": "1",
+  "monthlyDay": "sat",
+  "monthlyDate": "",
+  "recurStart": "",
+  "recurEnd": "",
+  "extraDates": [],
+  "virtual": false,
+  "location": "Red Sea",
+  "link": "https://aroya.com/en",
+  "desc": "",
+  "sportKey": "",
+  "alsoSportKeys": [],
+  "alsoShowIn": []
+}
