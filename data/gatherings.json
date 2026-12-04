@@ -505,6 +505,39 @@
     },
     {
       "section": "functions",
+      "title": "Grand Iftars",
+      "audienceType": [
+        "Family Event"
+      ],
+      "emoji": "",
+      "organizedBy": "Nisa Foundation",
+      "eventDate": "2027-02-13",
+      "endDate": "2027-02-13",
+      "time": "",
+      "endTime": "",
+      "allDay": false,
+      "days": [],
+      "recurEvery": 1,
+      "recurFrequency": "",
+      "monthlyType": "weekday",
+      "monthlyWeek": "1",
+      "monthlyDay": "sat",
+      "monthlyDate": "",
+      "recurStart": "",
+      "recurEnd": "",
+      "extraDates": [],
+      "virtual": false,
+      "location": "Mississauga, Ontario",
+      "link": "https://www.instagram.com/p/DgTL54zFKQA/?utm_source=ig_web_copy_link&knvt=NTc4MTIwNjQ2YQ==",
+      "desc": "",
+      "sportKey": "",
+      "alsoSportKeys": [],
+      "alsoShowIn": [],
+      "id": "grand-iftars",
+      "tag": "Grand Iftars"
+    },
+    {
+      "section": "functions",
       "title": "Harvest Fest",
       "audienceType": [
         "Family Event"
