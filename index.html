@@ -1111,10 +1111,10 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .hf-col h4{ margin:0; height:22px; line-height:22px; font-size:15px; text-align:center; color:var(--brand-brown,#76220b); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .hf-trips h4 a{ color:inherit; text-decoration:underline; text-underline-offset:3px; }
   .hf-globeslot{ height:322px; }
-  .hf-globe{ position:relative; width:100%; height:100%; overflow:hidden; border-radius:16px; border:2px solid var(--brand-brown,#76220b); box-shadow:3px 3px 0 var(--brand-brown,#76220b); background:radial-gradient(circle at 50% 45%,#1d2a52,#0b1026 75%); box-sizing:border-box; }
+  .hf-globe{ position:relative; width:100%; height:100%; overflow:hidden; border-radius:16px; border:2px solid var(--brand-brown,#76220b); box-shadow:3px 3px 0 var(--brand-brown,#76220b); background:radial-gradient(circle at 50% 45%,#fdeef0,#f1c3cb 60%,#e6a7b3); box-sizing:border-box; }
   .hf-gcanvas{ width:100%; height:100%; cursor:grab; }
-  .hf-gmsg{ margin:0; padding:140px 12px 0; text-align:center; color:#fff; font-size:14px; } .hf-gmsg a{ color:#fff; }
-  .hf-ghint{ position:absolute; left:0; right:0; bottom:6px; margin:0; text-align:center; font-size:12px; color:#dfe6ff; pointer-events:none; }
+  .hf-gmsg{ margin:0; padding:140px 12px 0; text-align:center; color:var(--brand-brown,#76220b); font-size:14px; } .hf-gmsg a{ color:inherit; }
+  .hf-ghint{ position:absolute; left:0; right:0; bottom:6px; margin:0; text-align:center; font-size:12px; font-weight:700; color:var(--brand-brown,#76220b); pointer-events:none; }
   .hf-gpop{ position:absolute; left:10px; right:10px; bottom:10px; z-index:3; display:flex; flex-direction:column; gap:3px; padding:12px 14px; border-radius:14px; background:#fff; color:#2b1a14; text-align:left; font-size:13px; }
   .hf-gpop[hidden]{ display:none; } .hf-gpop strong{ font-size:16px; padding-right:28px; }
   .hf-gx{ position:absolute; top:6px; right:6px; width:32px; height:32px; border:none; background:none; font-size:16px; cursor:pointer; }
@@ -1410,6 +1410,16 @@ small{ font-size:12px; }
 </style>
 </head>
 <body>
+<div id="routeCover" aria-hidden="true"><img src="assets/logo-4ds.png" alt=""></div>
+<style>#routeCover{position:fixed;inset:0;z-index:25000;background:#fef7f4;display:flex;align-items:center;justify-content:center;}#routeCover img{width:130px;height:auto;padding:14px 18px;border-radius:28px;background:#b88a92;animation:rcPulse 1s ease-in-out infinite alternate;}@keyframes rcPulse{from{opacity:.45}to{opacity:1}}</style>
+<script>
+/* A refresh or a link to any page other than Home: keep Home hidden until that page is drawn (see routeReveal). */
+(function(){
+  var c = document.getElementById('routeCover'), h = location.hash;
+  try { if(!h && (matchMedia('(display-mode: standalone)').matches || navigator.standalone || window.Capacitor)){ var t = (localStorage.getItem('lastAppState') || '').match(/tab=([a-z]+)/); if(t && t[1] !== 'home') h = '#/' + t[1]; } } catch(e){}
+  if(!h || h === '#' || /^#\/(home)?$/.test(h) || /^#tab=home/.test(h)) c.remove(); else setTimeout(function(){ c.remove(); }, 8000);
+})();
+</script>
 <script>
 /* Safety net: if the page's code didn't start (a half-finished update, a cached old file, a script error), never leave a white screen —
    refresh once on its own (clearing the saved copies), and if that doesn't help show a friendly card with a Reload button. */
@@ -10436,7 +10446,7 @@ async function hfGlobeMount(){
     const points = spreadTripPoints(raw);
     if(!hfGlobe.globe){
       canvas.innerHTML = '';
-      const g = Globe()(canvas).backgroundColor('rgba(0,0,0,0)').globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg').showAtmosphere(true).atmosphereColor('#bfe0ff').atmosphereAltitude(0.15)
+      const g = Globe()(canvas).backgroundColor('rgba(0,0,0,0)').globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg').showAtmosphere(true).atmosphereColor('#ffffff').atmosphereAltitude(0.18)
         .pointLat('lat').pointLng('lng').pointColor('color').pointAltitude(0.14).pointRadius(2).ringLat('lat').ringLng('lng').ringColor(p => () => p.color).ringMaxRadius(5).ringPropagationSpeed(2).ringRepeatPeriod(900)
         .pointLabel(p => `<strong>${escapeCm(p.title)}</strong><br>${escapeCm(p.location)}`).onPointClick(hfGlobePick);
       const m = g.globeMaterial(); m.color.set('#ffffff'); m.emissive.set('#000000'); m.emissiveIntensity = 0;
@@ -12730,6 +12740,22 @@ function wireAdmResources(){
 
 /* ---- Admin → The Calendar: add / find / edit public events, review submissions, edit the submission form ---- */
 function admEvEditable(){ return ALL_ITEMS.filter(e => isEditableCalendarItem(e)); }
+// Admin → Public Calendar → Trips: every trip, tap to edit.
+function admTripEnd(t){ return String(t.endDate || t.eventDate || t.calDate || ''); }
+function admTripsHtml(){
+  const day = admFeatDay(0), all = (tripsData || []).filter(t => t.id);
+  const upcoming = all.filter(t => !admTripEnd(t) || admTripEnd(t) >= day).sort((a, b) => String(a.eventDate || a.calDate || '').localeCompare(String(b.eventDate || b.calDate || '')));
+  const past = all.filter(t => admTripEnd(t) && admTripEnd(t) < day).sort((a, b) => admTripEnd(b).localeCompare(admTripEnd(a)));
+  const row = t => `<button type="button" class="adm-trip-edit" data-evid="${escapeCm(t.id)}" style="display:flex;width:100%;align-items:center;gap:8px;padding:11px 0;border:none;border-top:1px solid rgba(0,0,0,.1);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:52px;"><span style="flex:1;min-width:0;"><strong>${escapeCm(t.title)}</strong><br><small style="color:#776867;">${escapeCm(t.date || t.eventDate || 'No date')}${t.location ? ' · ' + escapeCm(String(t.location).slice(0, 40)) : ''}</small></span><span aria-hidden="true">✏️</span></button>`;
+  return `<div style="margin:6px 0 12px;"><button type="button" class="club-guide-btn" id="admTripAdd" style="width:100%;min-height:50px;text-align:center;background:var(--brand-rose);color:#fff;">➕ Add a trip</button></div>
+    ${admSec('tripsup', `✈️ Upcoming trips — tap one to edit (${upcoming.length})`, `<div class="cp-box">${upcoming.map(row).join('') || '<p class="av-msg" style="margin:0;">No upcoming trips.</p>'}</div>`, true)}
+    ${admSec('tripspast', `🗂 Past trips (${past.length})`, `<div class="cp-box">${past.map(row).join('') || '<p class="av-msg" style="margin:0;">None yet.</p>'}</div>`, false)}`;
+}
+function openTripCreate(){
+  openEventCreate();
+  state.eventEditData = { ...state.eventEditData, section:'trips' };
+  renderEventEditView();
+}
 function admEvResultsHtml(){
   const q = (state.admEvQ || '').trim().toLowerCase();
   if(q.length < 2) return '<p class="av-msg" style="margin:6px 0 0;">Type at least 2 letters to search every event.</p>';
@@ -13322,6 +13348,9 @@ async function wireAdmForms(){
 function wireAdmCalendar(){
   { const cb = document.getElementById('admEvCompact'); if(cb) cb.addEventListener('click', () => { let v = false; try { v = localStorage.getItem('admEvCompact') === '1'; localStorage.setItem('admEvCompact', v ? '0' : '1'); } catch {} render(); }); }
   wireAdmEvents();
+  document.querySelectorAll('[data-admcal]').forEach(b => b.addEventListener('click', () => { state.admCalSub = b.dataset.admcal; render(); }));
+  document.querySelectorAll('.adm-trip-edit').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openEventEdit(b.dataset.evid); }));
+  { const t = document.getElementById('admTripAdd'); if(t) t.addEventListener('click', openTripCreate); }
   const add = document.getElementById('admEvAdd'); if(add) add.addEventListener('click', () => openEventCreate()); // this button lives on the Public tab, so it goes straight to a public event
   const q = document.getElementById('admEvQ');
   const wireEdits = root => root.querySelectorAll('.adm-ev-edit').forEach(b => b.addEventListener('click', () => openEventEdit(b.dataset.evid)));
@@ -14614,7 +14643,9 @@ function renderClubAdminPanel(){
     <div style="display:flex;justify-content:flex-end;margin:0 0 8px;"><button type="button" class="fb-mini" id="admEvCompact">${evCompact ? '🗓️ Show the calendar' : '☰ List only (hide calendar)'}</button></div>
     ${evCompact ? '' : admSec('evmini4', '🗓️ 4DS calendar — tap a day to edit', admEvMiniHtml('4ds'), true)}
     ${admCeHtml()}`;
-  const calendarTabGrid = `<p class="ideas-hint" style="margin:6px 0 8px;">The public calendar: events listed for everyone. (Events hosted by 4DS, with sign-ups, forms and payments, are in the <b>4DS Calendar</b> tab.)</p>${calendarGrid}`;
+  const calendarTabGrid = `<p class="ideas-hint" style="margin:6px 0 8px;">The public calendar: events listed for everyone. (Events hosted by 4DS, with sign-ups, forms and payments, are in the <b>4DS Calendar</b> tab.)</p>
+    <div style="display:flex;gap:8px;margin:0 0 10px;">${[['events', '🗓️ Events'], ['trips', '✈️ Trips']].map(([k, l]) => `<button type="button" class="filter-chip${(state.admCalSub || 'events') === k ? ' active' : ''}" data-admcal="${k}" style="flex:1;min-height:46px;font-size:15px;">${l}</button>`).join('')}</div>
+    ${state.admCalSub === 'trips' ? admTripsHtml() : calendarGrid}`;
   const settingsGrid = lead ? '' : `
     ${featuredGrid}
     ${admSec('clublinks', '🔗 Club links (WhatsApp groups)', clubLinksHtml(), true)}
@@ -14790,6 +14821,7 @@ const ADM_FIND = [
   ['RSVPs, spots, waitlist, who paid, answers, CSV', 'rsvp spots capacity waitlist paid payment answers csv attendees message', 'events', '', 'clubcal'],
   ['Sign-up form builder', 'form questions builder sign-up', 'events', '', 'clubcal'],
   ['Public Calendar: add or edit a public event', 'public calendar event add edit', 'calendar', '', 'evsearch', true],
+  ['Trips: add or edit', 'trip trips travel retreat umrah add edit', 'calendar', '', 'tripsup', true],
   ['Events people submitted', 'submitted events accept reject', 'todo', '', 'evsubs', true],
   ['Past submissions (accepted / rejected, contact)', 'past history submissions accepted rejected contact', 'todo', '', 'subhist', true],
   ['Event submission form', 'submission form questions submit event', 'todo', '', 'evform', true],
@@ -14823,6 +14855,7 @@ function admFinderWire(){
     out.querySelectorAll('[data-fi]').forEach(b => b.addEventListener('click', () => {
       const f = ADM_FIND[Number(b.dataset.fi)];
       state.admGroup = lead && f[2] === 'todo' ? 'clubs' : f[2]; if(f[3]) state.admEvSub = f[3];
+      if(f[2] === 'calendar') state.admCalSub = f[4] === 'tripsup' ? 'trips' : 'events';
       if(f[4]) (state.admOpen = state.admOpen || {})[f[4]] = true;
       render();
       setTimeout(() => { const el = f[4] && document.querySelector('[data-sec="' + f[4] + '"]'); if(el) el.scrollIntoView({ behavior:'smooth', block:'start' }); else window.scrollTo(0, 0); }, 60);
@@ -17013,6 +17046,13 @@ document.getElementById('subscribeBtn').addEventListener('click', e => {
 });
 document.getElementById('subscribeFallback').href = `https://${location.host}/calendar.ics`;
 
+// Lifts the cover once the page asked for is really there (admin waits for the login check, an event link for its form).
+function routeReveal(tries){
+  const c = document.getElementById('routeCover'); if(!c) return;
+  const waiting = (state.tab === 'admin' && state.cmAdminLoggedIn == null) || (state.tab === 'eventform' && !state.clubCal);
+  if(waiting && (tries || 0) < 50){ setTimeout(() => routeReveal((tries || 0) + 1), 100); return; }
+  requestAnimationFrame(() => c.remove()); setTimeout(() => c.remove(), 300);
+}
 restoreStateFromHash();
 loadData().then(() => Promise.all([loadLabels(), loadAvailPeriod()])).then(() => {
   syncToggleButtonClasses();
@@ -17024,7 +17064,9 @@ loadData().then(() => Promise.all([loadLabels(), loadAvailPeriod()])).then(() =>
   showWelcomeOnce();
   const initId = eventIdFromHash();
   if(initId) renderDetail(initId);
+  routeReveal();
 }).catch(err => {
+  document.getElementById('routeCover')?.remove();
   document.getElementById('list-view').innerHTML = '<div class="empty">Could not load content — check your connection and refresh.</div>';
   console.error(err);
 });
