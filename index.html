@@ -6864,13 +6864,15 @@ function ideaHeaders(){
    ============================================================ */
 // Club events also show on the MAIN calendar (name + date; tapping one asks visitors to log in, members get the details + RSVP).
 // Club events live on the BIG calendar under the 'Clubs' category (not in 'All Events'): people click Clubs (then a club) to see them.
-let CLUB_CAL_ITEMS = [];
+let CLUB_CAL_ITEMS = [], CLUB_CAL_HIDDEN = []; // hidden = left off the calendar (a tournament sign-up), but can still be featured
+const calFeatItems = () => CLUB_CAL_ITEMS.concat(CLUB_CAL_HIDDEN).filter((e, i, a) => a.findIndex(x => x.id === e.id) === i);
 async function refreshClubCalItems(){
   try {
     const r = await fetch('/api/club-calendar', { cache:'no-store' });
     if(!r.ok) return;
-    CLUB_CAL_ITEMS = calShown(calNoteGoto((await r.json()).events)).flatMap(e => calDaysOf(e).map(day => ({ id:'clubcal:' + e.id, title:(e.kind === 'idea' && e.emoji ? e.emoji + ' ' : '') + e.title, tag:'Club', section:'clubevents', calDate:day, eventDate:day, date:calDateLabel(day), time:e.time || '', allDay:!e.time, virtual:false,
+    const every = calNoteGoto((await r.json()).events), toItems = list => list.flatMap(e => calDaysOf(e).map(day => ({ id:'clubcal:' + e.id, title:(e.kind === 'idea' && e.emoji ? e.emoji + ' ' : '') + e.title, tag:'Club', section:'clubevents', calDate:day, eventDate:day, date:calDateLabel(day), time:e.time || '', allDay:!e.time, virtual:false,
       location:e.clubTitle ? e.clubTitle + ' club' : 'Club event', desc:'', clubCal:true, clubIds:e.clubIds || [e.clubId], hosts:e.hosts || [] })));
+    CLUB_CAL_ITEMS = toItems(calShown(every)); CLUB_CAL_HIDDEN = toItems((every || []).filter(e => e.calHide));
     if(state.tab === 'events' && (state.categoryFilter === 'clubs' || state.categoryFilter === 'all')) render();
     homeFeaturedPaint();
   } catch {}
@@ -10257,7 +10259,7 @@ function homeFeaturedInner(){
     for(const e of homeFeaturedEvents()){ if(out.length >= 2) break; if(!out.some(o => String(o.item.id) === String(e.item.id))) out.push(e); }
     return out.slice(0, 2);
   })();
-  const hostedSrc = F ? F.hosted.map(x => (CLUB_CAL_ITEMS || []).find(e => e.id === 'clubcal:' + x.id)).filter(Boolean) : homeFeaturedHosted();
+  const hostedSrc = F ? F.hosted.map(x => calFeatItems().find(e => e.id === 'clubcal:' + x.id)).filter(Boolean) : homeFeaturedHosted();
   const bizSrc = F ? F.biz.map(x => (resourcesData || []).find(r => String(r.id) === String(x.id))).filter(Boolean) : homeBusinessesOfDay();
   const pub = pubSrc.map(({ item, when }) => evCard(item.id, emojiTitle(item), when + (eventTimeLabel(item) && eventTimeLabel(item) !== 'All day' ? ' · ' + eventTimeLabel(item) : ''), cityLabel(item) || '', item.desc));
   const hostIcons = e => { const rows = calHostRows({ clubIds: e.clubIds, hosts: e.hosts }).filter(r => !r.hide).slice(0, 5); if(!rows.length) return ''; return `<span class="hf-hosts">${rows.map(r => { const lg = calHostLogo(r), nm = calHostName(r); return `<span class="hf-host" title="${escapeCm(nm)}">${lg.src ? `<img src="${escapeCm(lg.src)}" alt="${escapeCm(nm)}" loading="lazy" decoding="async">` : escapeCm(lg.emoji || (nm || '?').charAt(0))}</span>`; }).join('')}<span class="hf-hostn">${escapeCm(rows.map(calHostName).filter(Boolean).join(' × '))}</span></span>`; };
@@ -12577,14 +12579,34 @@ async function clubCalLeaderAccess(ev){
     catch(err){ e.target.disabled = false; m.style.color = '#c00'; m.textContent = err.message; }
   });
 }
-function admCePins(){ try { return JSON.parse(localStorage.getItem('adm_pinned_ce') || '[]') || []; } catch { return []; } }
-function admCeTogglePin(id){ const a = admCePins(), i = a.indexOf(id); if(i >= 0) a.splice(i, 1); else a.unshift(id); try { localStorage.setItem('adm_pinned_ce', JSON.stringify(a.slice(0, 30))); } catch {} }
+// ⭐ Feature on Home: saved on the server, so everyone sees it (the same two "Hosted by 4DS" spots as Settings → Featured).
+const admCeDay = () => new Date().toLocaleDateString('en-CA', { timeZone:'America/Toronto' });
+function admCePins(){ const d = state.admFeat, t = admCeDay(); return ((d && d.pins && d.pins.hosted) || []).filter(p => p.until >= t).map(p => p.id); }
+async function admFeatApi(method, body){ const r = await fetch('/api/admin/featured', { method, credentials:'include', cache:'no-store', headers: body ? { 'Content-Type':'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); if(!r.ok) throw new Error(j.error || 'Something went wrong'); return j; }
+function admCeRepaint(){ const l = document.getElementById('ceList'); if(l){ l.innerHTML = admCeListHtml(); if(state.admCeWire) state.admCeWire(); } }
+async function admCeLoadFeat(){ if(state.admCeFeatLoading) return; state.admCeFeatLoading = true; try { state.admFeat = await admFeatApi('GET'); admCeRepaint(); } catch {} setTimeout(() => { state.admCeFeatLoading = false; }, 5000); }
+async function admCeTogglePin(id){
+  try {
+    const d = await admFeatApi('GET'), t = admCeDay(); let list = (d.pins.hosted || []).filter(p => p.until >= t);
+    const on = list.some(p => p.id === id), ev = (state.clubCal || []).find(e => e.id === id);
+    if(on) list = list.filter(p => p.id !== id);
+    else {
+      if(!ev) return;
+      if(list.length >= 2){ const old = (state.clubCal || []).find(e => e.id === list[0].id); if(!confirm(`Only 2 events can be featured. Replace “${old ? old.title : 'the older one'}” with “${ev.title}”?`)) return; list = list.slice(1); }
+      list = list.concat([{ id, until: ev.endDate || ev.date }]);
+    }
+    state.admFeat = await admFeatApi('PUT', { pins: { ...d.pins, hosted: list } }); state.featuredAt = 0; state.featured = null;
+    if(!on && !state.admFeat.pins.hosted.some(p => p.id === id)) throw new Error("That event can't be featured (it needs a date that hasn't passed).");
+    admCeRepaint(); admToastLite(on ? 'Removed from Featured' : '⭐ Featured on the Home page, for everyone');
+  } catch(err){ alert(err.message); }
+}
 function admCeListHtml(){
   const all = (state.clubCal || []).filter(e => !String(e.id).startsWith('idea:'));
   const today = new Date().toISOString().slice(0, 10), f = state.admCeFilter || 'upcoming', q = (state.admCeQ || '').trim().toLowerCase();
   const list = all.filter(e => (f === 'all' || (f === 'past' ? e.date < today : e.date >= today)) && (!q || `${e.title} ${e.clubTitle || ''} ${e.place || ''}`.toLowerCase().includes(q)))
     .sort((a, b) => f === 'past' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date));
   if(!state.clubCal) return '<p class="av-msg">Loading events…</p>';
+  if(state.cmAdminLoggedIn === true && !state.admFeat) admCeLoadFeat();
   const pins = admCePins(), pinned = pins.map(id => all.find(e => e.id === id)).filter(Boolean), rest = list.filter(e => !pins.includes(e.id));
   if(!rest.length && !pinned.length) return `<p class="av-msg" style="text-align:center;">No ${f === 'all' ? '' : f + ' '}club events${q ? ' match' : ' yet'}.</p>`;
   const card = e => {
@@ -12593,9 +12615,9 @@ function admCeListHtml(){
       <div style="display:flex;gap:10px;align-items:flex-start;"><span class="cal-date" style="background:${col.bg};color:${col.fg};flex:0 0 74px;">${escapeCm(calDateLabel(e.date))}${e.date < today ? '<br><small>past</small>' : ''}</span>
         <span style="flex:1;min-width:0;"><strong style="font-size:16px;overflow-wrap:break-word;">${escapeCm(e.title)}</strong><br><small style="color:#776867;">🏷 ${escapeCm(e.clubTitle || avClubTitle(e.clubId))}${e.time ? ' · ⏰ ' + escapeCm(e.time) : ''}${e.place ? ' · 📍 ' + escapeCm(e.place) : ''}</small><br>
         <small>👥 <b>${going}</b> ${calIsPast(e.endDate || e.date) ? 'attended' : 'going'}${pend ? ` · <b style="color:#b3261e;">${pend} waiting</b>` : ''} · ${e.form ? `📝 form (${e.form.fields.length} question${e.form.fields.length === 1 ? '' : 's'})` : (e.hasForm ? '🔒 has a form (no access)' : '<span style="color:#776867;">no form</span>')}${(e.formLeads || []).length ? ` · 🔑 ${e.formLeads.length} leader${e.formLeads.length === 1 ? '' : 's'}` : ''}${e.rsvpBy ? ` · RSVP by ${escapeCm(calDateLabel(e.rsvpBy))}` : ''}</small></span></div>
-      <div class="fb-row"><button type="button" class="fb-mini ce-edit" data-ceid="${escapeCm(e.id)}">✏️ Edit event &amp; form</button>${state.cmAdminLoggedIn === true && e.form ? `<button type="button" class="fb-mini ce-lead" data-ceid="${escapeCm(e.id)}">🔑 Leader access</button>` : ''}<button type="button" class="fb-mini ce-att" data-ceid="${escapeCm(e.id)}">👥 Attendees</button><button type="button" class="fb-mini ce-pin" data-ceid="${escapeCm(e.id)}" style="${pins.includes(e.id) ? 'background:#fde9a8;' : ''}">${pins.includes(e.id) ? '📌 Unpin' : '📌 Pin'}</button></div></div>`;
+      <div class="fb-row"><button type="button" class="fb-mini ce-edit" data-ceid="${escapeCm(e.id)}">✏️ Edit event &amp; form</button>${state.cmAdminLoggedIn === true && e.form ? `<button type="button" class="fb-mini ce-lead" data-ceid="${escapeCm(e.id)}">🔑 Leader access</button>` : ''}<button type="button" class="fb-mini ce-att" data-ceid="${escapeCm(e.id)}">👥 Attendees</button>${state.cmAdminLoggedIn === true && !e.tbd && (pins.includes(e.id) || (e.endDate || e.date) >= admCeDay()) ? `<button type="button" class="fb-mini ce-pin" data-ceid="${escapeCm(e.id)}" style="${pins.includes(e.id) ? 'background:#fde9a8;font-weight:800;' : ''}">${pins.includes(e.id) ? '⭐ Featured · tap to remove' : '⭐ Feature on Home'}</button>` : ''}</div></div>`;
   };
-  return (pinned.length ? `<p style="margin:4px 0 6px;font-weight:800;">📌 Pinned <small style="font-weight:400;color:#776867;">(only on this device)</small></p>${pinned.map(card).join('')}${rest.length ? '<p style="margin:14px 0 6px;font-weight:800;">Everything else</p>' : ''}` : '') + rest.map(card).join('');
+  return (pinned.length ? `<p style="margin:4px 0 6px;font-weight:800;">⭐ Featured on Home <small style="font-weight:400;color:#776867;">(everyone sees these)</small></p>${pinned.map(card).join('')}${rest.length ? '<p style="margin:14px 0 6px;font-weight:800;">Everything else</p>' : ''}` : '') + rest.map(card).join('');
 }
 // A pop-up with the table of everyone signed up to one event (answers, status, payment) — same table the old "Event attendees" tab had.
 function openAttendeesPopup(ev){
@@ -12626,7 +12648,7 @@ function wireAdmEvents(){
     document.querySelectorAll('.ce-edit').forEach(b => b.addEventListener('click', () => { const e = find(b.dataset.ceid); if(e) clubCalForm(e); }));
     document.querySelectorAll('.ce-lead').forEach(b => b.addEventListener('click', () => { const e = find(b.dataset.ceid); if(e) clubCalLeaderAccess(e); }));
     document.querySelectorAll('.ce-att').forEach(b => b.addEventListener('click', () => { const e = find(b.dataset.ceid); if(e) openAttendeesPopup(e); }));
-    document.querySelectorAll('.ce-pin').forEach(b => b.addEventListener('click', () => { admCeTogglePin(b.dataset.ceid); const l = document.getElementById('ceList'); if(l){ l.innerHTML = admCeListHtml(); wireList(); } }));
+    document.querySelectorAll('.ce-pin').forEach(b => b.addEventListener('click', async () => { b.disabled = true; await admCeTogglePin(b.dataset.ceid); b.disabled = false; }));
     document.querySelectorAll('.ce-form').forEach(b => b.addEventListener('click', () => {
       const e = find(b.dataset.ceid); if(!e) return;
       openFormBuilder(e.form || null, async f => { try { const j = await clubCalAdminCall('/' + encodeURIComponent(e.id), 'PUT', { form: f }); const i = state.clubCal.findIndex(x => x.id === e.id); if(i >= 0) state.clubCal[i] = j.event; render(); } catch(err){ alert(err.message); } }, { rsvpBy: e.rsvpBy || '', desc: e.desc || '', showRsvpBy: true });
@@ -12637,7 +12659,7 @@ function wireAdmEvents(){
       clubCalShowResponses(e, wrap.querySelector('#ceAnsBox'));
     }));
   };
-  wireList();
+  wireList(); state.admCeWire = wireList;
   const add = document.getElementById('ceAdd'); if(add) add.addEventListener('click', () => clubCalForm(null));
   const q = document.getElementById('ceQ'); if(q) q.addEventListener('input', () => { state.admCeQ = q.value; document.getElementById('ceList').innerHTML = admCeListHtml(); wireList(); });
   document.querySelectorAll('[data-cefilter]').forEach(b => b.addEventListener('click', () => { state.admCeFilter = b.dataset.cefilter; render(); }));
@@ -14398,7 +14420,7 @@ function admFeatDay(n){ const d = new Date(today); d.setDate(d.getDate() + n); r
 function admFeatCandidates(col){
   const t = admFeatDay(0);
   if(col === 'public') return [...sportsData, ...gatheringsData, ...dayActivitiesData, ...mosqueGatheringsData, ...tripsData].filter(i => i.id && (((i.days || []).length && (!i.recurEnd || i.recurEnd >= t)) || String(i.endDate || i.eventDate || i.calDate || '') >= t)).map(i => ({ id: String(i.id), label: emojiTitle(i), sub: (i.days || []).length ? 'weekly' : calDateLabel(i.eventDate || i.calDate), date: (i.days || []).length ? '' : (i.endDate || i.eventDate || i.calDate || '') }));
-  if(col === 'hosted') return (CLUB_CAL_ITEMS || []).filter(e => e.calDate >= t).map(e => ({ id: e.id.replace(/^clubcal:/, ''), label: e.title, sub: calDateLabel(e.calDate), date: e.calDate }));
+  if(col === 'hosted') return calFeatItems().filter(e => e.calDate >= t).map(e => ({ id: e.id.replace(/^clubcal:/, ''), label: e.title, sub: calDateLabel(e.calDate), date: e.calDate }));
   return (resourcesData || []).filter(r => r.id && r.title).map(r => ({ id: String(r.id), label: r.title, sub: r.type || r.category || '', date: '' }));
 }
 function admFeatName(col, id){ const c = admFeatCandidates(col).find(x => x.id === String(id)); return c ? c.label : String(id); }

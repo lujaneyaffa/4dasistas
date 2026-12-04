@@ -1492,7 +1492,7 @@ const featPools = async (env, today) => {
     pub.ok.add(String(it.id)); if (f !== "trips") pub.pick.push(String(it.id));
   }
   const hosted = { pick: [], ok: new Set() };
-  for (const e of await readClubCal(env)) if (e && !e.tbd && e.date >= today && e.id) { hosted.pick.push(e.id); hosted.ok.add(e.id); }
+  for (const e of await readClubCal(env)) if (e && !e.tbd && (e.endDate || e.date) >= today && e.id) { hosted.pick.push(e.id); hosted.ok.add(e.id); }
   const biz = { pick: [], ok: new Set() };
   for (const r of await readItems("resources")) {
     if (!r || !r.id) continue; biz.ok.add(String(r.id));
