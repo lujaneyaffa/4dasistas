@@ -1109,6 +1109,17 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   @media (min-width:800px){ .hf-grid{ grid-template-columns:repeat(3,minmax(0,1fr)); } }
   .hf-col{ min-width:0; display:flex; flex-direction:column; gap:10px; }
   .hf-col h4{ margin:0; height:22px; line-height:22px; font-size:15px; text-align:center; color:var(--brand-brown,#76220b); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hf-trips h4 a{ color:inherit; text-decoration:underline; text-underline-offset:3px; }
+  .hf-globeslot{ height:322px; }
+  .hf-globe{ position:relative; width:100%; height:100%; overflow:hidden; border-radius:16px; border:2px solid var(--brand-brown,#76220b); box-shadow:3px 3px 0 var(--brand-brown,#76220b); background:radial-gradient(circle at 50% 45%,#1d2a52,#0b1026 75%); box-sizing:border-box; }
+  .hf-gcanvas{ width:100%; height:100%; cursor:grab; }
+  .hf-gmsg{ margin:0; padding:140px 12px 0; text-align:center; color:#fff; font-size:14px; } .hf-gmsg a{ color:#fff; }
+  .hf-ghint{ position:absolute; left:0; right:0; bottom:6px; margin:0; text-align:center; font-size:12px; color:#dfe6ff; pointer-events:none; }
+  .hf-gpop{ position:absolute; left:10px; right:10px; bottom:10px; z-index:3; display:flex; flex-direction:column; gap:3px; padding:12px 14px; border-radius:14px; background:#fff; color:#2b1a14; text-align:left; font-size:13px; }
+  .hf-gpop[hidden]{ display:none; } .hf-gpop strong{ font-size:16px; padding-right:28px; }
+  .hf-gx{ position:absolute; top:6px; right:6px; width:32px; height:32px; border:none; background:none; font-size:16px; cursor:pointer; }
+  .hf-gview{ margin-top:6px; min-height:42px; border-radius:999px; border:2px solid var(--brand-brown,#76220b); background:var(--brand-rose,#ce8491); color:#fff; font:inherit; font-weight:800; cursor:pointer; }
+  @media (max-width:799px){ .hf-globeslot{ height:300px; } }
   .hf-card{ display:flex; flex-direction:column; gap:3px; width:100%; height:156px; flex:0 0 156px; overflow:hidden; text-align:left; margin:0; padding:12px 14px; border-radius:16px; background:#fff; border:2px solid var(--brand-brown,#76220b); box-shadow:3px 3px 0 var(--brand-brown,#76220b); font:inherit; color:inherit; cursor:pointer; box-sizing:border-box; }
   .hf-card strong{ font-size:16px; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   @media (max-width:799px){ .home-feat{ margin-bottom:14px; } .home-feat > h3{ margin-bottom:6px; font-size:20px; } .hf-grid{ gap:10px; } .hf-col{ gap:6px; } .hf-col h4{ height:auto; line-height:1.2; font-size:14px; text-align:left; padding:0 2px; } .hf-card{ height:auto; flex:0 0 auto; min-height:0; padding:9px 12px; box-shadow:2px 2px 0 var(--brand-brown,#76220b); } .hf-card strong{ font-size:15px; } .hf-card.hf-tall{ height:auto; flex-basis:auto; } .hf-ph{ padding:6px 12px; font-size:13px; } .hf-links{ margin-top:2px; } .hf-add{ margin-top:2px; } }
@@ -2033,7 +2044,7 @@ function eventTypeLabel(item){
       mentalhealth:'Mental Health', catering:'Catering', eventservices:'Events', clothing:'Clothing', legal:'Legal Service', mosques:'Mosque',
       communityorg:'Community Organization', wellness:'Wellness'
     };
-    return LABELS.resource[item.category] || resourceLabels[item.category] || item.type || 'Resource';
+    return LABELS.resource[item.category] || resourceLabels[item.category] || (LABEL_DEFAULTS.resource && resGenreName(item.category)) || item.type || 'Resource';
   }
   const labels = {
     'cat-sports':'Sports', 'cat-trip':'Trip', 'cat-club':'Club',
@@ -3143,7 +3154,7 @@ function renderResourceList(){
       ${r.ownedBy && ['cafes','restaurants','shops'].includes(r.category) ? `<div class="resource-owner"><strong>Owner:</strong> ${r.ownedBy}</div>` : r.ownedBy ? `<div class="owned-badge">${r.ownedBy}</div>` : ''}
       ${isMentalHealth ? `<div class="panel-desc mental-health-desc" id="mental-desc-${r.id}">${r.desc}</div><button type="button" class="link-btn secondary mental-health-more" data-reveal-resource="mental-desc-${r.id}">Learn More</button>` : `<div class="panel-desc">${r.desc}</div>`}
       ${resourceAddrHtml(r)}
-      ${isSmallBiz || ['cafes','restaurants','shops'].includes(r.category) ? bizRevRowHtml(r) : ''}
+      ${isBizCat(r.category) ? bizRevRowHtml(r) : ''}
       <div class="panel-links">
         ${r.link ? `<a class="link-btn secondary" href="${escapeCm(r.link)}" target="_blank" rel="noopener">More Info</a>` : ''}
         ${r.mapsUrl ? `<a class="link-btn secondary" href="${r.mapsUrl}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}
@@ -3216,7 +3227,7 @@ function renderResourceMap(){
     const color = categoryColors[r.category] || '#211E1C';
     const marker = L.marker([r.lat, r.lng], {icon: L.divIcon({className:'resource-number-icon', html:`<span style="background:${color}">${index + 1}</span>`, iconSize:[26,26], iconAnchor:[13,13]})}).addTo(map);
     const linkHtml = r.mapsUrl ? `<a href="${r.mapsUrl}" target="_blank" rel="noopener">View on Google Maps</a>` : '';
-    const isBiz = ['cafes','restaurants','shops'].includes(r.category) || SMALL_BIZ_KEYS.includes(r.category), rv = (state.bizRev || {})[String(r.id)];
+    const isBiz = isBizCat(r.category), rv = (state.bizRev || {})[String(r.id)];
     marker.bindPopup(`<strong>${r.title}</strong><br>${r.type||''}<br>${linkHtml}${isBiz ? `<br><button type="button" data-bizid="${escapeCm(String(r.id))}" data-biztitle="${escapeCm(r.title)}" onclick="openBizReviews(this.dataset.bizid,this.dataset.biztitle)" style="margin-top:6px;border:none;background:rgba(206,132,145,.18);border-radius:999px;padding:5px 10px;font-weight:700;color:#76220b;cursor:pointer;">${rv ? `💗 ${rv.avg} · ${rv.n} review${rv.n === 1 ? '' : 's'}` : '💗 Reviews'}</button>` : ''}`);
     markers.push(marker);
   });
@@ -4795,13 +4806,55 @@ function subFail(st, input, msg){
     input.addEventListener('input', clear); input.addEventListener('change', clear); }
   return false;
 }
-function subThanks(form, msg, again){
+// After a public submission: add another, go back and edit (replaces what was sent), or cancel & delete.
+function subThanks(form, msg, again, o){
   const card = document.createElement('div');
   card.style.cssText = 'text-align:center;padding:22px 16px;border-radius:16px;background:#f1faf4;border:2px solid #2a7a4a;';
-  card.innerHTML = `<div style="font-size:42px;">🎉</div><div style="font-size:20px;font-weight:800;margin:6px 0;">Thank you!</div><p style="margin:0 0 14px;">${msg}</p><button type="button" class="club-guide-btn" style="min-height:46px;">${again}</button>`;
+  const b = 'display:block;width:100%;min-height:48px;margin-top:10px;text-align:center;';
+  card.innerHTML = `<div style="font-size:42px;">🎉</div><div style="font-size:20px;font-weight:800;margin:6px 0;">Thank you!</div><p style="margin:0 0 6px;">${msg}</p>
+    <button type="button" class="club-guide-btn subAgain" style="${b}min-height:56px;font-size:17px;background:#ce8491;color:#fff;">➕ ${again}</button>
+    ${o ? `<button type="button" class="club-guide-btn subEdit" style="${b}">✏️ Go back and edit</button><button type="button" class="club-guide-btn subDel" style="${b}color:#b3261e;">🗑 Cancel & delete</button>` : ''}
+    <div class="subMsg" style="min-height:18px;font-size:13px;color:#c00;margin-top:6px;"></div>`;
   form.style.display = 'none'; form.insertAdjacentElement('afterend', card);
-  card.querySelector('button').addEventListener('click', () => { card.remove(); form.style.display = 'flex'; try { form.scrollIntoView({ behavior:'smooth', block:'start' }); } catch {} });
+  const back = () => { card.remove(); form.style.display = 'flex'; try { form.scrollIntoView({ behavior:'smooth', block:'start' }); } catch {} };
+  card.querySelector('.subAgain').addEventListener('click', () => { if(o) o.reset(); back(); });
+  if(o){
+    card.querySelector('.subEdit').addEventListener('click', () => { o.edit(); back(); });
+    card.querySelector('.subDel').addEventListener('click', async ev => {
+      if(!confirm('Cancel and delete what you just sent?')) return;
+      ev.target.disabled = true;
+      try { await o.del(); o.reset(); card.innerHTML = '<div style="font-size:36px;">🗑</div><p style="font-weight:800;">Deleted. Nothing was sent.</p><button type="button" class="club-guide-btn subAgain" style="min-height:48px;">➕ ' + again + '</button>'; card.querySelector('.subAgain').addEventListener('click', back); }
+      catch(err){ ev.target.disabled = false; card.querySelector('.subMsg').textContent = err.message; }
+    });
+  }
   try { card.scrollIntoView({ behavior:'smooth', block:'center' }); } catch {}
+}
+// Keeps track of the submission just sent so it can be edited (replaced) or deleted by the same person.
+function subSent(kind, form, btn, label, clear){
+  const note = document.createElement('p');
+  note.style.cssText = 'display:none;margin:0;padding:10px 12px;border-radius:12px;background:#fff8e6;border:2px dashed #e0b64a;font-size:13px;';
+  note.innerHTML = 'You are editing what you sent. Change anything, then save: it replaces the old one. <button type="button" style="border:none;background:none;color:#b3261e;font-weight:800;text-decoration:underline;cursor:pointer;font:inherit;">🗑 Cancel & delete</button>';
+  form.prepend(note);
+  const S = {
+    ref: null,
+    reset(){ S.ref = null; note.style.display = 'none'; btn.textContent = label; form.reset(); clear(); },
+    edit(){ note.style.display = 'block'; btn.textContent = 'Save my changes'; },
+    async del(){ if(S.ref) await cmApiRaw(`/api/${kind}-suggestions/${encodeURIComponent(S.ref.id)}`, { method:'DELETE', body: JSON.stringify({ key: S.ref.key }) }); },
+    async send(body){
+      const post = () => cmApiRaw(`/api/${kind}-suggestions`, { method:'POST', headers: getCmSession() ? cmAuthHeaders() : { 'Content-Type':'application/json' }, body: JSON.stringify(S.ref ? { ...body, replaces: S.ref } : body) });
+      let r;
+      try { r = await post(); }
+      catch(err){
+        if(!(err.status === 409 && err.data && err.data.similar)) throw err;
+        if(!confirmNotDuplicate(err.data.similar)) return false;
+        body.confirmDup = true; r = await post();
+      }
+      S.ref = r && r.id ? { id: r.id, key: r.key } : null; note.style.display = 'none';
+      return true;
+    }
+  };
+  note.querySelector('button').addEventListener('click', async () => { if(!confirm('Cancel and delete what you sent?')) return; try { await S.del(); S.reset(); alert('Deleted.'); } catch(err){ alert(err.message); } });
+  return S;
 }
 function subLabel(text, req){ return `<label class="sub-l" style="display:block;font-size:13px;font-weight:700;color:#776867;margin:0 0 4px;">${text}${req ? ' <span style="color:#c00;">*</span>' : ' <span style="font-weight:400;">(optional)</span>'}</label>`; }
 function setupEventSubmitForm(){
@@ -4821,6 +4874,7 @@ function setupEventSubmitForm(){
   }).catch(() => {});
   const gSel = document.getElementById('esGenre'), gOther = document.getElementById('esGenreOther');
   gSel.addEventListener('change', () => { gOther.style.display = gSel.value === 'other' ? 'block' : 'none'; if(gSel.value !== 'other') gOther.value = ''; });
+  const sent = subSent('event', form, document.getElementById('esSubmit'), 'Submit event', () => { paintExtra(); gOther.style.display = 'none'; const c = document.getElementById('esCity'); c.disabled = false; c.style.opacity = '1'; subEmailFromProfile('esEmail'); });
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const st = document.getElementById('esStatus'), btn = document.getElementById('esSubmit');
@@ -4835,11 +4889,12 @@ function setupEventSubmitForm(){
     if(!virtual && body.city.length < 2) return subFail(st, $e('esCity'), 'Please add the city, or tick "virtual event".');
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(body.email)) return subFail(st, $e('esEmail'), "Please add your email so we can tell you if it's accepted.");
     st.style.color = '#c00';
+    const similar = findSimilarEvents(body.name, body.date);
+    if(!confirmNotDuplicate(similar)) return;
+    if(similar.length) body.confirmDup = true;
     btn.disabled = true; st.textContent = '';
     try {
-      await cmApiRaw('/api/event-suggestions', { method:'POST', headers: getCmSession() ? cmAuthHeaders() : { 'Content-Type':'application/json' }, body: JSON.stringify(body) });
-      form.reset(); paintExtra(); gOther.style.display = 'none'; document.getElementById('esCity').disabled = false; document.getElementById('esCity').style.opacity = '1';
-      st.textContent = ''; subThanks(form, 'Your event was sent. We\'ll email you once an admin has reviewed it.', 'Send another event');
+      if(await sent.send(body)){ st.textContent = ''; subThanks(form, 'Your event was sent. We\'ll email you once an admin has reviewed it.', 'Add another event', sent); }
     } catch(err){ st.textContent = err.message; }
     btn.disabled = false;
   });
@@ -4868,6 +4923,7 @@ function setupResourceSubmitForm(){
   };
   document.getElementById('rsIgFind').addEventListener('click', igFind);
   igIn.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); igFind(); } });
+  const sent = subSent('resource', form, document.getElementById('rsSubmit'), 'Recommend it', () => { igPrev.innerHTML = ''; tOther.style.display = 'none'; const c = document.getElementById('rsCity'); c.disabled = false; c.style.opacity = '1'; subEmailFromProfile('rsEmail'); });
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const st = document.getElementById('rsStatus'), btn = document.getElementById('rsSubmit');
@@ -4883,9 +4939,7 @@ function setupResourceSubmitForm(){
     st.style.color = '#c00';
     btn.disabled = true; st.textContent = '';
     try {
-      await cmApiRaw('/api/resource-suggestions', { method:'POST', headers: getCmSession() ? cmAuthHeaders() : { 'Content-Type':'application/json' }, body: JSON.stringify(body) });
-      form.reset(); igPrev.innerHTML = ''; tOther.style.display = 'none'; document.getElementById('rsCity').disabled = false; document.getElementById('rsCity').style.opacity = '1';
-      st.textContent = ''; subThanks(form, 'It was sent. We\'ll email you once an admin has reviewed it.', 'Recommend another');
+      if(await sent.send(body)){ st.textContent = ''; subThanks(form, 'It was sent. We\'ll email you once an admin has reviewed it.', 'Add another', sent); }
     } catch(err){ st.textContent = err.message; }
     btn.disabled = false;
   });
@@ -5194,6 +5248,32 @@ function minNewEventDateLabel(){
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 4);
   return `${monthNames[d.getMonth()]} ${d.getDate()}`;
 }
+function renderEventCreatedView(card, d){
+  const btn = (id, label, cls, extra) => `<button type="button" class="link-btn ${cls}" id="${id}" style="width:100%;text-align:center;min-height:48px;${extra || ''}">${label}</button>`;
+  card.innerHTML = `<button class="back-btn" id="eventEditCancelBtn" type="button">← Done</button>
+    <div class="ev-created-box" style="text-align:center;margin-top:8px;">
+      <div style="font-size:40px;">✅</div>
+      <p style="margin:4px 0;font-weight:800;font-size:18px;color:#2a7a4a;">${escapeCm(d.title || 'Event')} was added</p>
+      <p style="margin:0 0 14px;font-size:12px;color:var(--muted);">It can take a minute or two to appear.</p>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        ${btn('eventAddAnotherBtn', '➕ Add another event', 'primary', 'min-height:58px;font-size:17px;')}
+        ${btn('eventKeepEditBtn', '✏️ Go back and edit', 'secondary')}
+        ${btn('eventDupBtn', '📄 Duplicate & edit the copy', 'secondary')}
+        ${btn('eventEditDeleteBtn', state.eventEditDeleting ? 'Deleting…' : '🗑 Cancel & delete it', 'secondary', 'color:#b3261e;border-color:#b3261e;')}
+        ${btn('eventDoneBtn', 'Done', 'secondary')}
+      </div>
+      ${state.eventEditError ? `<p style="color:#c00;font-size:13px;font-weight:700;">${escapeCm(state.eventEditError)}</p>` : ''}
+    </div>`;
+  const on = (id, fn) => document.getElementById(id).addEventListener('click', fn);
+  on('eventEditCancelBtn', () => closeEventEdit(false));
+  on('eventDoneBtn', () => closeEventEdit(false));
+  on('eventAddAnotherBtn', () => openEventCreate());
+  on('eventKeepEditBtn', () => { state.eventJustCreated = false; state.eventEditSaved = false; state.eventUndoPrev = null; renderEventEditView(); card.scrollTop = 0; });
+  on('eventDupBtn', () => { state.eventJustCreated = false; state.eventEditSaved = false; renderEventEditView(); duplicateEventEdit(); });
+  on('eventEditDeleteBtn', deleteEventEdit);
+  const dv = document.getElementById('detail-view'); if(dv) dv.scrollTop = 0; card.scrollTop = 0;
+}
+
 function renderEventEditView(){
   const card = document.getElementById('detailCard');
   if(!card) return;
@@ -5209,6 +5289,8 @@ function renderEventEditView(){
     document.getElementById('eventEditCancelBtn').addEventListener('click', () => reviewMode ? exitReviewMode() : closeEventEdit());
     return;
   }
+
+  if(state.eventEditSaved && state.eventJustCreated){ renderEventCreatedView(card, d); return; }
 
   const audience = Array.isArray(d.audienceType) ? d.audienceType : (d.audienceType ? [d.audienceType] : []);
   const days = Array.isArray(d.days) ? d.days : [];
@@ -5381,25 +5463,14 @@ function renderEventEditView(){
         </div>
       </div>
       ${state.eventEditError ? `<p id="eventEditErrorMsg" style="color:#c00;font-size:13px;font-weight:700;">${escapeCm(state.eventEditError)}</p>` : ''}
-      ${state.eventEditSaved && state.eventJustCreated ? `
-        <div class="ev-created-box">
-          <p style="margin:0 0 4px;font-weight:700;color:#2a7a4a;">✓ Event created!</p>
-          <p style="margin:0 0 10px;font-size:12px;color:var(--muted);">The site rebuilds automatically — it can take a minute or two to appear.</p>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            <button type="button" class="link-btn secondary" id="eventKeepEditBtn" style="width:100%;text-align:center;">✏️ Edit it</button>
-            <button type="button" class="link-btn secondary" id="eventUndoBtn" style="width:100%;text-align:center;">↩ Undo (take it back off the site)</button>
-            <button type="button" class="link-btn secondary" id="eventDupBtn" style="width:100%;text-align:center;">📄 Duplicate & edit the copy</button>
-            <button type="button" class="link-btn primary" id="eventAddAnotherBtn" style="width:100%;text-align:center;">➕ Add another event</button>
-            <button type="button" class="link-btn secondary" id="eventDoneBtn" style="width:100%;text-align:center;">Done</button>
-          </div>
-        </div>` : (state.eventEditSaved ? `<p style="color:#2a7a4a;font-size:13px;">${createMode ? 'Created!' : 'Saved!'}${reviewMode ? ' Moving to the next one…' : ' The site rebuilds automatically — this can take a minute or two to appear.'}${(!reviewMode && state.eventUndoPrev) ? ' <button type="button" id="eventUndoBtn" style="margin-left:6px;padding:4px 10px;border-radius:999px;border:1.5px solid #2a7a4a;background:#fff;color:#2a7a4a;font-weight:700;cursor:pointer;">↩ Undo this change</button>' : ''}</p>` : '')}
+      ${(state.eventEditSaved ? `<p style="color:#2a7a4a;font-size:13px;">${createMode ? 'Created!' : 'Saved!'}${reviewMode ? ' Moving to the next one…' : ' The site rebuilds automatically — this can take a minute or two to appear.'}${(!reviewMode && state.eventUndoPrev && state.eventFreshId !== state.eventEditId) ? ' <button type="button" id="eventUndoBtn" style="margin-left:6px;padding:4px 10px;border-radius:999px;border:1.5px solid #2a7a4a;background:#fff;color:#2a7a4a;font-weight:700;cursor:pointer;">↩ Undo this change</button>' : ''}</p>` : '')}
       <div class="ev-actions">
         <button type="button" class="link-btn primary" id="eventEditSaveBtn" style="flex:1;text-align:center;" ${state.eventEditSaving?'disabled':''}>${state.eventEditSaving?'Saving…':(createMode ? 'Create event' : (reviewMode ? 'Save & next' : 'Save changes'))}</button>
         ${createMode ? '' : `<button type="button" class="link-btn secondary" id="eventEditCancelBtn2" style="flex:1;text-align:center;">${reviewMode ? 'Skip this one' : 'Cancel'}</button>`}
       </div>
       ${(!createMode && !reviewMode && !state.eventJustCreated) ? `<button type="button" class="link-btn secondary" id="eventDupBtn" style="width:100%;text-align:center;margin-top:10px;">📄 Duplicate this event & edit the copy</button>
       <button type="button" class="link-btn secondary" id="eventNewLinkBtn" style="width:100%;text-align:center;margin-top:10px;">➕ Add a new event</button>` : ''}
-      ${createMode ? '' : `<button type="button" id="eventEditDeleteBtn" ${state.eventEditDeleting?'disabled':''} style="margin-top:10px;width:100%;padding:10px;border:2px solid #b3261e;border-radius:10px;background:#fff;color:#b3261e;font-family:'Outfit','Inter',sans-serif;font-weight:700;font-size:13.5px;cursor:pointer;">${state.eventEditDeleting?'Deleting…':'🗑 Delete this event entirely'}</button>
+      ${createMode ? '' : `<button type="button" id="eventEditDeleteBtn" ${state.eventEditDeleting?'disabled':''} style="margin-top:10px;width:100%;padding:10px;border:2px solid #b3261e;border-radius:10px;background:#fff;color:#b3261e;font-family:'Outfit','Inter',sans-serif;font-weight:700;font-size:13.5px;cursor:pointer;">${state.eventEditDeleting?'Deleting…':(state.eventFreshId === state.eventEditId ? '🗑 Cancel & delete this event' : '🗑 Delete this event entirely')}</button>
       <p style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px;">Removes it from the site for good (the monthly calendar too). ${reviewMode ? "You'll move straight to the next one." : 'This cannot be undone.'}</p>`}
     </div>
   `;
@@ -5407,12 +5478,6 @@ function renderEventEditView(){
   const cancelBtn2 = document.getElementById('eventEditCancelBtn2');
   if(cancelBtn2) cancelBtn2.addEventListener('click', () => reviewMode ? advanceReviewQueue() : closeEventEdit());
   document.getElementById('eventEditSaveBtn').addEventListener('click', saveEventEdit);
-  const addAnotherBtn = document.getElementById('eventAddAnotherBtn');
-  if(addAnotherBtn) addAnotherBtn.addEventListener('click', openEventCreate);
-  const eventDoneBtn = document.getElementById('eventDoneBtn');
-  if(eventDoneBtn) eventDoneBtn.addEventListener('click', () => closeEventEdit(false));
-  const keepEditBtn = document.getElementById('eventKeepEditBtn');
-  if(keepEditBtn) keepEditBtn.addEventListener('click', () => { state.eventJustCreated = false; state.eventEditSaved = false; state.eventEditUndoPrev = null; state.eventUndoPrev = null; renderEventEditView(); });
   const eventUndoBtn = document.getElementById('eventUndoBtn');
   if(eventUndoBtn) eventUndoBtn.addEventListener('click', undoEventSave);
   const eventDupBtn = document.getElementById('eventDupBtn');
@@ -5703,26 +5768,38 @@ async function mountEventLocationSearch(){
 }
 function wireEventLocation(){ mountEventLocationSearch(); }
 
-// Catches an accidental re-add of an event that's already on the site:
-// same date, a title that overlaps, and (if given) a location that overlaps.
-function normalizeForDupeCheck(s){
-  return normalizeSearchText(String(s || '')).replace(/\s+/g, ' ').trim();
+// "This may be a duplicate": warns before adding an event whose title and date look like one already on a calendar.
+const SIM_STOP = new Set('the a an and or of for in at on to with by our us is event events day night sisters sister womens women woman ladies lady muslim 4ds 4dasistas toronto gta mississauga copy'.split(' '));
+function simWords(t){ return [...new Set(normalizeSearchText(String(t || '').replace(/['’]/g, '')).split(' ').filter(w => w.length > 1 && !SIM_STOP.has(w)).map(w => w.length > 4 ? w.replace(/(ings?|s)$/, '') : w))]; }
+function simTitle(a, b){
+  const x = simWords(a), y = new Set(simWords(b));
+  if(!x.length || !y.size) return normalizeSearchText(a) && normalizeSearchText(a) === normalizeSearchText(b) ? 1 : 0;
+  return x.filter(w => y.has(w)).length / Math.min(x.length, y.size);
 }
-function findLikelyDuplicate(fields, excludeId){
-  if(!fields.title || !fields.eventDate) return null;
-  const t = normalizeForDupeCheck(fields.title);
-  const loc = normalizeForDupeCheck(fields.location);
-  return ALL_ITEMS.find(item => {
-    if(!isEditableCalendarItem(item) || item.id === excludeId) return false;
-    if((item.eventDate || item.calDate || '') !== fields.eventDate) return false;
-    const it = normalizeForDupeCheck(item.title);
-    if(!it || (it !== t && !it.includes(t) && !t.includes(it))) return false;
-    if(loc){
-      const il = normalizeForDupeCheck(item.location);
-      if(il && il !== loc && !il.includes(loc) && !loc.includes(il)) return false;
-    }
-    return true;
-  }) || null;
+function findSimilarEvents(title, date, excludeId){
+  if(!title || !date) return [];
+  const at = d => Date.parse(String(d).slice(0, 10) + 'T12:00:00');
+  const dow = ['sun','mon','tue','wed','thu','fri','sat'][new Date(date + 'T12:00:00').getDay()];
+  const own = (typeof calFeatItems === 'function' ? calFeatItems() : []).concat(state.clubCal || []);
+  const pool = ALL_ITEMS.filter(i => i && isEditableCalendarItem(i)).concat(own);
+  const seen = new Set(), out = [];
+  for(const it of pool){
+    if(!it || !it.title || (excludeId && it.id === excludeId)) continue;
+    const d = it.eventDate || it.calDate || it.date || '', score = simTitle(title, it.title);
+    let hit = false;
+    if(d){
+      const gap = Math.abs(at(d) - at(date)) / 864e5;
+      hit = (gap === 0 && score >= 0.34) || (gap <= 3 && score >= 0.6) || (gap <= 45 && normalizeSearchText(title) === normalizeSearchText(it.title));
+    } else if(Array.isArray(it.days) && it.days.includes(dow)) hit = score >= 0.6;
+    const key = normalizeSearchText(it.title) + '|' + d;
+    if(hit && !seen.has(key)){ seen.add(key); out.push({ title: it.title, date: d }); }
+  }
+  return out.slice(0, 3);
+}
+function confirmNotDuplicate(list){
+  if(!list || !list.length) return true;
+  const day = d => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' }) : 'repeats weekly';
+  return confirm('⚠️ This may be a duplicate:\n\n' + list.map(x => `• ${x.title} (${day(x.date)})`).join('\n') + '\n\nAre you sure you want to submit this?');
 }
 
 async function saveEventEdit(){
@@ -5758,11 +5835,7 @@ async function saveEventEdit(){
       return;
     }
     if(fields.virtual) fields.location = '';
-    const dupe = findLikelyDuplicate(fields, id);
-    if(dupe){
-      const proceed = confirm(`This looks like it might already be on the site:\n\n"${dupe.title}" on ${fields.eventDate}${dupe.location ? ' at ' + dupe.location : ''}\n\nCreate this one anyway?`);
-      if(!proceed) return;
-    }
+    if(!confirmNotDuplicate(findSimilarEvents(fields.title, fields.eventDate, id))) return;
   }
   state.eventEditSaving = true;
   state.eventEditError = '';
@@ -5784,6 +5857,7 @@ async function saveEventEdit(){
       state.eventEditId = data.id;
       state.eventCreateMode = false;
       state.eventJustCreated = true;
+      state.eventFreshId = data.id;
     } else {
       // Keep the in-memory copy (already loaded from the aggregate files) in sync so a
       // review-queue count taken later this session doesn't still flag this item.
@@ -6028,7 +6102,7 @@ function renderResourceEditView(){
       </div>
       <label style="${labelStyle}">Category
         <select id="resCategory" style="${fieldStyle}">
-          ${RESOURCE_CATEGORIES.map(([v,l]) => `<option value="${v}" ${d.category===v?'selected':''}>${l}</option>`).join('')}
+          ${(RESOURCE_CATEGORIES.some(c => c[0] === d.category) || !d.category ? RESOURCE_CATEGORIES : RESOURCE_CATEGORIES.concat([[d.category, resGenreName(d.category) || d.category]])).map(([v,l]) => `<option value="${v}" ${d.category===v?'selected':''}>${escapeCm(l)}</option>`).join('')}
         </select>
       </label>
       <label style="${labelStyle}">Title
@@ -6360,7 +6434,7 @@ async function cmApiRaw(path, opts){
   const res = await fetch(path, Object.assign({ headers:{ 'Content-Type':'application/json' } }, opts));
   let data = null;
   try { data = await res.json(); } catch {}
-  if(!res.ok) throw Object.assign(new Error((data && data.error) || ('Request failed (' + res.status + ')')), { status: res.status });
+  if(!res.ok) throw Object.assign(new Error((data && data.error) || ('Request failed (' + res.status + ')')), { status: res.status, data });
   return data;
 }
 
@@ -9216,6 +9290,7 @@ function calEventEditor(ev, opts){
   };
   const save = async () => {
     if(saving) return; const g = gather(); say(''); if(!validate(g)) return;
+    if(isNew && !g.tbd && !confirmNotDuplicate(findSimilarEvents(g.title, g.date))) return;
     saving = true; const btn = q('#pgSave'); btn.disabled = true; say('Saving…', true);
     try {
       const body = { ...g }; if(!body.slug || (ev && body.slug === ev.slug)) delete body.slug;
@@ -10303,7 +10378,7 @@ function homeFeaturedHosted(){
   return (CLUB_CAL_ITEMS || []).filter(e => e.calDate >= t).sort((a, b) => a.calDate.localeCompare(b.calDate) || String(a.time).localeCompare(String(b.time))).slice(0, 2);
 }
 function homeBusinessesOfDay(){
-  const pool = (resourcesData || []).filter(r => ['shops', 'restaurants', 'cafes', 'beautycare', 'catering', 'eventservices', 'clothing', 'wellness'].includes(r.category) && r.title && r.desc && !/permanently closed|\bclosed down\b|\bnow closed\b|\bclosed permanently\b/i.test(r.desc));
+  const pool = (resourcesData || []).filter(r => (['shops', 'restaurants', 'cafes', 'beautycare', 'catering', 'eventservices', 'clothing', 'wellness'].includes(r.category) || String(r.category).startsWith('c-')) && r.title && r.desc && !/permanently closed|\bclosed down\b|\bnow closed\b|\bclosed permanently\b/i.test(r.desc));
   if(!pool.length) return [];
   const day = Math.floor(new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() / 86400000);
   return [pool[day % pool.length]];
@@ -10312,22 +10387,77 @@ function homeFeaturedInner(){
   const snip = t => String(t || '').replace(/\s+/g, ' ').trim();
   const evCard = (id, title, when, sub, desc) => `<button type="button" class="hf-card" data-id="${escapeCm(id)}"><span class="hf-when">${escapeCm(when)}</span><strong>${escapeCm(title)}</strong>${sub ? `<span class="hf-sub">📍 ${escapeCm(sub)}</span>` : ''}${snip(desc) ? `<span class="hf-sub hf-clamp">${escapeCm(snip(desc))}</span>` : ''}<span class="hf-more">View details →</span></button>`;
   const F = state.featured;
-  const pubSrc = (() => { // pinned by the admin first; then what's on TODAY; if there is nothing today, the next upcoming ones
-    const out = F ? F.public.filter(x => x.pinned).map(x => homeFeatPubEntry(x.id)).filter(Boolean) : [];
-    for(const e of homeFeaturedEvents()){ if(out.length >= 2) break; if(!out.some(o => String(o.item.id) === String(e.item.id))) out.push(e); }
-    return out.slice(0, 2);
-  })();
   const hostedSrc = F ? F.hosted.map(x => calFeatItems().find(e => e.id === 'clubcal:' + x.id)).filter(Boolean) : homeFeaturedHosted();
   const bizSrc = F ? F.biz.map(x => (resourcesData || []).find(r => String(r.id) === String(x.id))).filter(Boolean) : homeBusinessesOfDay();
-  const pub = pubSrc.map(({ item, when }) => evCard(item.id, emojiTitle(item), when + (eventTimeLabel(item) && eventTimeLabel(item) !== 'All day' ? ' · ' + eventTimeLabel(item) : ''), cityLabel(item) || '', item.desc));
   const hostIcons = e => { const rows = calHostRows({ clubIds: e.clubIds, hosts: e.hosts }).filter(r => !r.hide).slice(0, 5); if(!rows.length) return ''; return `<span class="hf-hosts">${rows.map(r => { const lg = calHostLogo(r), nm = calHostName(r); return `<span class="hf-host" title="${escapeCm(nm)}">${lg.src ? `<img src="${escapeCm(lg.src)}" alt="${escapeCm(nm)}" loading="lazy" decoding="async">` : escapeCm(lg.emoji || (nm || '?').charAt(0))}</span>`; }).join('')}<span class="hf-hostn">${escapeCm(rows.map(calHostName).filter(Boolean).join(' × '))}</span></span>`; };
   const hosted = hostedSrc.map(e => evCard(e.id, e.title, calDateLabel(e.calDate) + (e.time ? ' · ' + formatTime12h(e.time) : ''), '', e.desc).replace('</strong>', '</strong>' + hostIcons(e)));
   const igUser = b => { const m = String(b.instagram || b.instagramPost || '').match(/instagram\.com\/([A-Za-z0-9._]{1,30})(?:[/?#]|$)/); return m && !['p', 'reel', 'reels', 'tv', 'stories', 'explore'].includes(m[1].toLowerCase()) ? m[1] : ''; };
   const bizCards = bizSrc.slice(0, 1).map(b => `<div class="hf-card hf-biz hf-tall"><span class="hf-when">${escapeCm(b.type || 'Business')}${b.location ? ' · ' + escapeCm(b.location) : ''}</span><strong>${escapeCm(b.title)}</strong>${igUser(b) ? `<span class="hf-igslot" data-ig="${escapeCm(igUser(b))}" data-t="${escapeCm(b.title)}"><span class="hf-sub hf-clamp">${escapeCm(b.desc)}</span></span>` : `<span class="hf-sub hf-clamp">${escapeCm(b.desc)}</span>`}<span class="hf-links">${b.website ? `<a href="${escapeCm(b.website)}" target="_blank" rel="noopener">Website</a>` : ''}${b.instagram ? `<a href="${escapeCm(b.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ''}<a href="#/resources/${escapeCm(b.category)}">See in Directory</a></span></div>`);
   const col = (title, cards, empty) => { const c = cards.slice(0, 2); while(c.length < (title.includes('Businesses') ? 1 : 2)) c.push(`<div class="hf-card hf-ph"><span>${c.length ? '✨ More soon' : empty}</span></div>`); return `<div class="hf-col"><h4>${title}</h4>${c.join('')}</div>`; };
   setTimeout(hfIgMount, 0);
-  return col('📅 Public events', pub, 'Nothing coming up yet.') + col('🌸 Hosted by 4DS', hosted, 'New 4DS events are on the way.') + col('🏪 Businesses of the day', bizCards, 'Check the Directory!');
+  setTimeout(hfGlobeMount, 0);
+  return `<div class="hf-col hf-trips"><h4><a href="#/travel">✈️ Trips ›</a></h4><div class="hf-globeslot" id="hfGlobeSlot"></div></div>` + col('🌸 Hosted by 4DS', hosted, 'New 4DS events are on the way.') + col('🏪 Businesses of the day', bizCards, 'Check the Directory!');
 }
+// Home globe: every upcoming trip, turning slowly. One element is built once and moved back in after each repaint.
+const hfGlobe = { box:null, globe:null, key:'', busy:false, found:{} };
+function hfTrips(){
+  const t = admFeatDay(0);
+  return (tripsData || []).filter(x => x.id && String(x.endDate || x.eventDate || x.calDate || '') >= t).sort((a, b) => String(a.eventDate || a.calDate).localeCompare(String(b.eventDate || b.calDate)));
+}
+// Trips saved with only a place name are looked up once so they still get a pin.
+async function hfTripPoint(x){
+  if(typeof x.lat === 'number' && typeof x.lng === 'number') return { lat:x.lat, lng:x.lng };
+  const place = String(x.location || '').trim(); if(!place) return null;
+  if(!(place in hfGlobe.found)){
+    try { const j = await (await fetch('https://photon.komoot.io/api/?limit=1&lang=en&q=' + encodeURIComponent(place))).json(); const c = j.features && j.features[0] && j.features[0].geometry.coordinates; hfGlobe.found[place] = c ? { lat:c[1], lng:c[0] } : null; }
+    catch { return null; }
+  }
+  return hfGlobe.found[place];
+}
+function hfGlobePick(p){
+  const pop = hfGlobe.box && hfGlobe.box.querySelector('.hf-gpop'); if(!pop) return;
+  pop.innerHTML = `<button type="button" class="hf-gx" aria-label="Close">✕</button><strong>${escapeCm(p.title)}</strong><span>📍 ${escapeCm(p.location)}</span><span>📅 ${escapeCm(p.date)}</span><button type="button" class="hf-gview" data-id="${escapeCm(p.id)}">View trip ›</button>`;
+  pop.hidden = false;
+  pop.querySelector('.hf-gx').addEventListener('click', e => { e.stopPropagation(); pop.hidden = true; });
+}
+async function hfGlobeMount(){
+  const slot = document.getElementById('hfGlobeSlot'); if(!slot) return;
+  if(!hfGlobe.box){ hfGlobe.box = document.createElement('div'); hfGlobe.box.className = 'hf-globe'; hfGlobe.box.innerHTML = '<div class="hf-gcanvas"><p class="hf-gmsg">🌍 Loading the globe…</p></div><div class="hf-gpop" hidden></div><p class="hf-ghint">Tap a dot to see the trip</p>'; }
+  if(hfGlobe.box.parentNode !== slot) slot.appendChild(hfGlobe.box);
+  const trips = hfTrips(), key = trips.map(x => x.id + (x.lat || '')).join('|'), canvas = hfGlobe.box.querySelector('.hf-gcanvas');
+  if(!trips.length){ canvas.innerHTML = '<p class="hf-gmsg">New trips are on the way ✈️</p>'; hfGlobe.globe = null; hfGlobe.key = ''; return; }
+  if(hfGlobe.busy) return;
+  if(hfGlobe.globe && hfGlobe.key === key){ hfGlobeSize(); return; }
+  hfGlobe.busy = true;
+  try {
+    if(typeof Globe === 'undefined') await loadLib(LIB_GLOBE);
+    const raw = [];
+    for(const x of trips){ const at = await hfTripPoint(x); if(at) raw.push({ id:x.id, lat:at.lat, lng:at.lng, color:tripColor(x), title:x.title, location:x.location || '', date:x.date || calDateLabel(x.eventDate || x.calDate) }); }
+    const points = spreadTripPoints(raw);
+    if(!hfGlobe.globe){
+      canvas.innerHTML = '';
+      const g = Globe()(canvas).backgroundColor('rgba(0,0,0,0)').globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg').showAtmosphere(true).atmosphereColor('#bfe0ff').atmosphereAltitude(0.15)
+        .pointLat('lat').pointLng('lng').pointColor('color').pointAltitude(0.14).pointRadius(2).ringLat('lat').ringLng('lng').ringColor(p => () => p.color).ringMaxRadius(5).ringPropagationSpeed(2).ringRepeatPeriod(900)
+        .pointLabel(p => `<strong>${escapeCm(p.title)}</strong><br>${escapeCm(p.location)}`).onPointClick(hfGlobePick);
+      const m = g.globeMaterial(); m.color.set('#ffffff'); m.emissive.set('#000000'); m.emissiveIntensity = 0;
+      const c = g.controls(); c.autoRotate = true; c.autoRotateSpeed = 0.6; c.enableZoom = false;
+      hfGlobe.globe = g;
+      g.pointOfView({ lat:28, lng:-40, altitude:1.9 });
+      // Only spin while it is actually on screen.
+      if(window.IntersectionObserver) new IntersectionObserver(es => { const on = es[es.length - 1].isIntersecting; if(on){ g.resumeAnimation(); hfGlobeSize(); } else g.pauseAnimation(); }).observe(hfGlobe.box);
+      window.addEventListener('resize', hfGlobeSize);
+    }
+    hfGlobe.globe.pointsData(points).ringsData(points); hfGlobe.key = key; hfGlobeSize();
+  } catch(err){ console.error(err); hfGlobe.globe = null; canvas.innerHTML = '<p class="hf-gmsg">The globe could not load. <a href="#/travel">See the trips ›</a></p>'; }
+  hfGlobe.busy = false;
+}
+function hfGlobeSize(){
+  if(!hfGlobe.globe || !hfGlobe.box || !hfGlobe.box.isConnected) return;
+  const c = hfGlobe.box.querySelector('.hf-gcanvas'); if(!c.clientWidth) return;
+  hfGlobe.globe.width(c.clientWidth).height(c.clientHeight);
+  const cv = c.querySelector('canvas'); if(cv) cv.style.touchAction = 'pan-y'; // swiping up/down still scrolls the page
+}
+
 // The server decides what's featured (admin pins first, then a daily random pick); this turns those ids into the items the page already has.
 // Business of the day: show its Instagram profile (photos!) once we know the profile embed works; otherwise keep the text.
 const IG_OK = {}, IG_POSTS = {};
@@ -10687,7 +10817,7 @@ function showTourOnce(){
   try { if(localStorage.getItem('tourSeen') === '2' || document.getElementById('tourCard') || document.getElementById('welcomeScreen')) return; } catch {}
   if(document.querySelector('.mem-pop')){ setTimeout(showTourOnce, 4000); return; } // wait until other popups (what's new) are closed
   const phone = window.matchMedia('(max-width:700px)').matches, where = phone ? 'bar at the bottom' : 'bar on the left';
-  const steps = [['🏠', 'Home', `Your starting point — your clubs, what needs you, and events you can join.`], ['📅', 'Calendar', phone ? 'Opens on what\'s on today. Every event, trip and 4DS club gathering lives here.' : 'Every event, trip and 4DS club gathering — switch between day, week and month.'], ['🏆', 'Leaderboards', 'The live badminton podium and the steps challenge podium — who\'s winning right now.'], ['🔎', 'Search', 'Find anything fast. The directory of women-owned spots is right here too.'], ['👤', 'Profile', 'Your settings, activities you attended (leave a 💗 review!), and your clubs.']];
+  const steps = [['🏠', 'Home', `Your starting point — your clubs, what needs you, and events you can join.`], ['📅', 'Calendar', phone ? 'Opens on the month. Every event, trip and 4DS club gathering lives here.' : 'Every event, trip and 4DS club gathering — switch between day, week and month.'], ['🏆', 'Leaderboards', 'The live badminton podium and the steps challenge podium — who\'s winning right now.'], ['🔎', 'Search', 'Find anything fast. The directory of women-owned spots is right here too.'], ['👤', 'Profile', 'Your settings, activities you attended (leave a 💗 review!), and your clubs.']];
   let n = 0; const w = document.createElement('div'); w.id = 'tourCard';
   w.style.cssText = 'position:fixed;inset:0;z-index:29500;background:rgba(60,20,30,.45);display:flex;align-items:' + (phone ? 'flex-end' : 'center') + ';justify-content:center;padding:16px calc(16px + env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));box-sizing:border-box;';
   const paint = () => { const [ic, ti, tx] = steps[n], last = n === steps.length - 1;
@@ -12493,15 +12623,21 @@ function wirePeriodAdmin(){
 }
 
 // ---- Editable names for resource categories and event genres ----
-const LABELS = { resource:{}, event:{} };
+const LABELS = { resource:{}, event:{}, resourceCustom:[], resourceHidden:[] };
+const GENRE_COLORS = ['#f3c9b5','#bfd9e8','#d9d2f0','#f4e2a8','#c9e6d1','#efc3d3'];
+const isBizCat = c => ['cafes','restaurants','shops'].includes(c) || SMALL_BIZ_KEYS.includes(c) || String(c).startsWith('c-');
+const resGenreKeys = () => Object.keys(LABEL_DEFAULTS.resource).concat((LABELS.resourceCustom || []).map(c => c[0]));
+function resGenreName(k){ const c = (LABELS.resourceCustom || []).find(x => x[0] === k); return LABELS.resource[k] || (c && c[1]) || (LABEL_DEFAULTS.resource || {})[k] || ''; }
 const LABEL_DEFAULTS = { resource:null, event:null };
 function applyLabels(){
   if(!LABEL_DEFAULTS.resource){
     LABEL_DEFAULTS.resource = {}; resourceFilterList.forEach(c => { if(c.key !== 'all') LABEL_DEFAULTS.resource[c.key] = c.label; });
     LABEL_DEFAULTS.event = {}; categoryList.forEach(c => { if(c.key !== 'all' && c.key !== 'clubs') LABEL_DEFAULTS.event[c.key] = c.label; });
   }
-  resourceFilterList.forEach(c => { if(c.key !== 'all') c.label = LABELS.resource[c.key] || LABEL_DEFAULTS.resource[c.key]; });
-  RESOURCE_CATEGORIES.forEach(c => { c[1] = LABELS.resource[c[0]] || LABEL_DEFAULTS.resource[c[0]] || c[1]; });
+  const hidden = new Set(LABELS.resourceHidden || []), live = resGenreKeys().filter(k => !hidden.has(k));
+  resourceFilterList.splice(1, resourceFilterList.length, ...live.map(k => ({ key: k, label: resGenreName(k) })));
+  RESOURCE_CATEGORIES.splice(0, RESOURCE_CATEGORIES.length, ...live.map(k => [k, resGenreName(k)]));
+  (LABELS.resourceCustom || []).forEach((c, i) => { categoryColors[c[0]] = GENRE_COLORS[i % GENRE_COLORS.length]; });
   categoryList.forEach(c => { if(c.key !== 'all' && c.key !== 'clubs') c.label = LABELS.event[c.key] || LABEL_DEFAULTS.event[c.key]; });
   EVENT_EDIT_SECTIONS.forEach(c => { c[1] = LABELS.event[c[0]] || LABEL_DEFAULTS.event[c[0]] || c[1]; });
   Object.keys(TYPE_MULTI_NAMES).forEach(k => { if(!LABEL_DEFAULTS['tm_' + k]) LABEL_DEFAULTS['tm_' + k] = TYPE_MULTI_NAMES[k]; TYPE_MULTI_NAMES[k] = LABELS.event[k] || LABEL_DEFAULTS['tm_' + k]; });
@@ -12509,7 +12645,7 @@ function applyLabels(){
 async function loadLabels(){
   try {
     const r = await fetch('/api/labels', { cache:'no-store' });
-    if(r.ok){ const d = await r.json(); LABELS.resource = d.resource || {}; LABELS.event = d.event || {}; }
+    if(r.ok){ const d = await r.json(); LABELS.resource = d.resource || {}; LABELS.event = d.event || {}; LABELS.resourceCustom = d.resourceCustom || []; LABELS.resourceHidden = d.resourceHidden || []; }
   } catch {}
   applyLabels();
 }
@@ -12536,6 +12672,62 @@ function wireLabelsAdmin(){
     catch(err){ st.style.color = '#c00'; st.textContent = err.message; }
   });
 }
+/* ---- Admin → Resources: add / find / edit businesses, and manage the genres ---- */
+function admBizResultsHtml(){
+  const q = (state.admBizQ || '').trim().toLowerCase(), g = state.admBizG || '';
+  const all = (resourcesData || []).filter(r => (!g || r.category === g) && (!q || `${r.title} ${r.type || ''} ${r.location || ''} ${r.ownedBy || ''}`.toLowerCase().includes(q))).sort((a, b) => String(a.title).localeCompare(String(b.title)));
+  return `<p class="av-msg" style="margin:8px 0 4px;">${all.length} listing${all.length === 1 ? '' : 's'}${all.length > 30 ? ' · showing 30, search to narrow' : ''}</p>` + all.slice(0, 30).map(r => `<button type="button" class="admBizEdit" data-biz="${escapeCm(r.id)}" style="display:flex;width:100%;align-items:center;gap:8px;padding:10px 0;border:none;border-top:1px solid rgba(0,0,0,.1);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:48px;"><span style="flex:1;min-width:0;"><strong>${escapeCm(r.title)}</strong><br><small style="color:#776867;">${escapeCm(resGenreName(r.category) || r.category || '')}${r.location ? ' · ' + escapeCm(String(r.location).slice(0, 40)) : ''}</small></span><span aria-hidden="true">✏️</span></button>`).join('');
+}
+function admGenresHtml(){
+  const hidden = new Set(LABELS.resourceHidden || []), inp = 'flex:1;min-width:0;padding:9px;border-radius:10px;border:2px solid var(--brand-brown);font-size:15px;';
+  return `<div class="cp-box"><p class="ideas-hint" style="text-align:left;margin:0 0 8px;">Type over a name to rename it. Hidden genres disappear from filters and forms.</p>
+    ${resGenreKeys().map(k => { const custom = k.startsWith('c-'), n = (resourcesData || []).filter(r => r.category === k).length;
+      return `<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;${hidden.has(k) ? 'opacity:.55;' : ''}"><input class="genre-in" data-key="${escapeCm(k)}" value="${escapeCm(resGenreName(k))}" maxlength="40" aria-label="Genre name" style="${inp}"><small style="color:#776867;width:26px;text-align:right;">${n}</small><button type="button" class="fb-mini ${custom ? 'genre-del' : 'genre-hide'}" data-key="${escapeCm(k)}" style="min-width:64px;min-height:40px;">${custom ? '🗑' : hidden.has(k) ? 'Show' : 'Hide'}</button></div>`; }).join('')}
+    <button type="button" class="club-guide-btn" id="genreSave" style="width:100%;text-align:center;margin:4px 0 14px;">Save names</button>
+    <div style="display:flex;gap:6px;"><input id="genreNew" placeholder="New genre, e.g. Photography" maxlength="40" style="${inp}"><button type="button" class="club-guide-btn" id="genreAdd" style="background:var(--blush);">➕ Add</button></div>
+    <p id="genreStatus" style="font-size:12px;min-height:16px;margin:6px 0 0;"></p></div>`;
+}
+function admResourcesHtml(){
+  applyLabels();
+  const sugs = state.cmAdminResSugs || [], field = 'width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;';
+  return `<div class="cp-box">${calLinkRowHtml('', location.origin + '/#/submit', '🔗 Public submit link:')}</div>
+    <div style="margin:10px 0;"><button type="button" class="club-guide-btn" id="admBizAdd" style="width:100%;min-height:52px;text-align:center;background:var(--brand-rose);color:#fff;">➕ Add a business</button></div>
+    ${sugs.length ? admSec('ressubs', `📥 Submitted — waiting <span class="adm-badge">${sugs.length}</span>`, resourceSuggestionsAdminHtml(), true) : ''}
+    ${admSec('bizlist', '🏪 Businesses — tap one to edit', `<div class="cp-box"><input id="admBizQ" type="search" placeholder="Search businesses…" value="${escapeCm(state.admBizQ || '')}" autocomplete="off" style="${field}"><select id="admBizG" style="${field}margin-top:8px;background:#fff;"><option value="">All genres</option>${resGenreKeys().map(k => `<option value="${escapeCm(k)}" ${state.admBizG === k ? 'selected' : ''}>${escapeCm(resGenreName(k))}</option>`).join('')}</select><div id="admBizResults">${admBizResultsHtml()}</div></div>`, true)}
+    ${admSec('genres', '🏷️ Genres — add, rename or hide', admGenresHtml(), false)}`;
+}
+function wireAdmResources(){
+  const add = document.getElementById('admBizAdd'); if(!add) return;
+  add.addEventListener('click', openResourceCreate);
+  const out = document.getElementById('admBizResults');
+  const paint = () => { if(out) out.innerHTML = admBizResultsHtml(); };
+  { const q = document.getElementById('admBizQ'); if(q) q.addEventListener('input', () => { state.admBizQ = q.value; paint(); }); }
+  { const g = document.getElementById('admBizG'); if(g) g.addEventListener('change', () => { state.admBizG = g.value; paint(); }); }
+  if(out) out.addEventListener('click', e => { const b = e.target.closest('.admBizEdit'); if(b){ e.stopPropagation(); openResourceEdit(b.dataset.biz); } });
+  const names = () => { const m = Object.assign({}, LABELS.resource), custom = (LABELS.resourceCustom || []).map(c => c.slice());
+    document.querySelectorAll('.genre-in').forEach(i => { const k = i.dataset.key, v = i.value.trim(), c = custom.find(x => x[0] === k);
+      if(c){ if(v) c[1] = v; delete m[k]; } else if(v && v !== LABEL_DEFAULTS.resource[k]) m[k] = v; else delete m[k]; });
+    return { resource: m, event: Object.assign({}, LABELS.event), resourceCustom: custom, resourceHidden: (LABELS.resourceHidden || []).slice() }; };
+  const save = async body => {
+    const st = document.getElementById('genreStatus'); st.style.color = '#776867'; st.textContent = 'Saving…';
+    try { await leadApi('PUT', '/api/admin/labels', body); await loadLabels(); (state.admOpen = state.admOpen || {}).genres = true; render(); const s2 = document.getElementById('genreStatus'); if(s2){ s2.style.color = '#2a7a4a'; s2.textContent = 'Saved ✓ (shows for everyone)'; } }
+    catch(err){ st.style.color = '#c00'; st.textContent = err.message; }
+  };
+  { const b = document.getElementById('genreSave'); if(b) b.addEventListener('click', () => save(names())); }
+  { const b = document.getElementById('genreAdd'); if(b) b.addEventListener('click', () => {
+    const v = document.getElementById('genreNew').value.trim(), st = document.getElementById('genreStatus');
+    if(v.length < 2){ st.style.color = '#c00'; st.textContent = 'Type the genre name first.'; return; }
+    if(resGenreKeys().some(k => resGenreName(k).toLowerCase() === v.toLowerCase())){ st.style.color = '#c00'; st.textContent = 'That genre already exists.'; return; }
+    const body = names(); const slug = v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || Date.now().toString(36);
+    let key = 'c-' + slug; while(body.resourceCustom.some(c => c[0] === key)) key += 'x';
+    body.resourceCustom.push([key, v]); save(body);
+  }); }
+  document.querySelectorAll('.genre-hide').forEach(b => b.addEventListener('click', () => { const body = names(), k = b.dataset.key; body.resourceHidden = body.resourceHidden.includes(k) ? body.resourceHidden.filter(x => x !== k) : body.resourceHidden.concat(k); save(body); }));
+  document.querySelectorAll('.genre-del').forEach(b => b.addEventListener('click', () => { const k = b.dataset.key, n = (resourcesData || []).filter(r => r.category === k).length;
+    if(!confirm(`Remove the genre "${resGenreName(k)}"?` + (n ? `\n\n${n} listing${n === 1 ? ' uses' : 's use'} it. ${n === 1 ? 'It stays' : 'They stay'} on the site under All until you give ${n === 1 ? 'it' : 'them'} a new genre.` : ''))) return;
+    const body = names(); body.resourceCustom = body.resourceCustom.filter(c => c[0] !== k); body.resourceHidden = body.resourceHidden.filter(x => x !== k); save(body); }));
+}
+
 /* ---- Admin → The Calendar: add / find / edit public events, review submissions, edit the submission form ---- */
 function admEvEditable(){ return ALL_ITEMS.filter(e => isEditableCalendarItem(e)); }
 function admEvResultsHtml(){
@@ -14355,9 +14547,9 @@ function renderClubAdminPanel(){
   }
   const clubId = state.cmAdminClub;
   // Old tab names still land somewhere sensible (the admin page used to have 8 tabs; it now has 6)
-  const OLD_GROUPS = { team:'settings', directory:'settings', programs:'badminton', profiles:'people', featured:'settings' };
+  const OLD_GROUPS = { team:'settings', directory:'resources', programs:'badminton', profiles:'people', featured:'settings' };
   const grp = OLD_GROUPS[state.admGroup] || state.admGroup;
-  const allowedGroups = lead ? ['clubs', 'events', 'people'] : ['todo', 'events', 'calendar', 'clubs', 'signups', 'people', 'badminton', 'steps', 'settings'];
+  const allowedGroups = lead ? ['clubs', 'events', 'people'] : ['todo', 'events', 'calendar', 'resources', 'clubs', 'signups', 'people', 'badminton', 'steps', 'settings'];
   const gsel = allowedGroups.includes(grp) ? grp : (lead ? 'clubs' : 'todo');
   // Club events + quick member (per club) — lives in the Clubs grid
   const clubToolsHtml = `
@@ -14412,7 +14604,6 @@ function renderClubAdminPanel(){
     ${admSec('avail', '📅 Availability calendar', admAvailSectionHtml(), true)}
     ${lead ? '' : admSec('leads', '🧑‍💼 Club admins — who runs which club' + ((state.cmLeads || []).length ? ` <span class="adm-badge" style="background:var(--brand-rose);">${state.cmLeads.length}</span>` : ''), clubLeadsAdminHtml(), false)}
   `;
-  const directoryGrid = lead ? '' : admSec('reslink', '🔗 Public “Submit an event or resource” link', `<div class="cp-box">${calLinkRowHtml('', location.origin + '/#/submit', '🔗 Submit link:')}<p class="ideas-hint" style="text-align:left;margin:0;">One link for everything: people choose Event or Business / resource from a drop-down, then fill in the matching form. They don't need an account.</p></div>`, true, 'flat') + admSec('labels-res', '🏷️ Names of resource categories', labelsAdminHtml('resource'), true, 'flat');
   const calendarGrid = `
     <div style="text-align:center;margin:6px 0 12px;"><button type="button" class="club-guide-btn" id="admEvAdd" style="min-height:46px;padding:10px 26px;text-align:center;background:var(--brand-rose);color:#fff;">➕ Add a public event</button></div>
     ${admSec('evmini', '🗓️ Public calendar — tap a day to edit', admEvMiniHtml('public'), true)}`;
@@ -14427,7 +14618,6 @@ function renderClubAdminPanel(){
   const settingsGrid = lead ? '' : `
     ${featuredGrid}
     ${admSec('clublinks', '🔗 Club links (WhatsApp groups)', clubLinksHtml(), true)}
-    ${directoryGrid}
   `;
   const messagingSecs = `
     ${admSec('wasend', '💬 Send a WhatsApp message (pick who)', waSendHtml(), false)}
@@ -14469,11 +14659,11 @@ function renderClubAdminPanel(){
     ${lead ? `<p style="font-size:12px;color:#776867;margin:6px 0 0;">You manage: <strong>${adminClubs().map(c => escapeCm(c.title)).join(', ') || 'no clubs yet'}</strong>. Reminders only go to your clubs' members. Use "➕ New event" at the bottom of the page to add an official event.</p>` : ''}
     ${lead ? '' : admNeedsHtml()}
     ${admFinderHtml(lead)}
-    ${gsel === 'todo' ? todoGrid : gsel === 'clubs' ? clubsGrid : gsel === 'signups' ? signupsGrid : gsel === 'events' ? eventsGrid : gsel === 'calendar' ? calendarTabGrid : gsel === 'featured' ? featuredGrid : gsel === 'forms' ? admFormsHtml() : gsel === 'settings' ? settingsGrid : gsel === 'badminton' ? badmintonGrid : gsel === 'steps' ? stepsGrid : profilesGrid}
+    ${gsel === 'todo' ? todoGrid : gsel === 'clubs' ? clubsGrid : gsel === 'signups' ? signupsGrid : gsel === 'events' ? eventsGrid : gsel === 'calendar' ? calendarTabGrid : gsel === 'resources' ? admResourcesHtml() : gsel === 'featured' ? featuredGrid : gsel === 'forms' ? admFormsHtml() : gsel === 'settings' ? settingsGrid : gsel === 'badminton' ? badmintonGrid : gsel === 'steps' ? stepsGrid : profilesGrid}
   </div>`;
 }
 // ⭐ Featured on Home: pin specific events / businesses for as long as you like; anything left empty is picked automatically each day (no repeats until everything has had a turn).
-const FEAT_COLS_UI = [['public', '📅 Public events', 'Events from the main calendar'], ['hosted', '🌸 Hosted by 4DS', 'Upcoming 4DS club events'], ['biz', '🏪 Businesses', 'From the Directory']];
+const FEAT_COLS_UI = [['hosted', '🌸 Hosted by 4DS', 'Upcoming 4DS club events'], ['biz', '🏪 Businesses', 'From the Directory']];
 function admFeatDay(n){ const d = new Date(today); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
 function admFeatCandidates(col){
   const t = admFeatDay(0);
@@ -14582,12 +14772,13 @@ function admGroupTilesHtml(lead, cur){
     ${lead ? '' : tile('todo', '📥', 'Submissions', 'Events &amp; resources sent in to approve', admSubCount())}
     ${tile('events', '🗓️', '4DS Calendar', lead ? 'Sign-ups · forms · answers' : 'Hosted events · calendar · sign-ups · payments', (n.pendingRsvps || 0))}
     ${lead ? '' : tile('calendar', '📅', 'Public Calendar', 'Add &amp; edit public events', '')}
+    ${lead ? '' : tile('resources', '📖', 'Resources', 'Businesses · genres', (state.cmAdminResSugs || []).length || '')}
     ${tile('clubs', '🏛️', 'Clubs', lead ? 'Requests · availability' : 'Clubs · availability · club admins', lead ? admJoinCount() : '')}
     ${lead ? '' : tile('signups', '📝', 'Sign ups', 'Club requests · sign-up &amp; log-in form', admJoinCount())}
     ${tile('people', '👥', 'People', lead ? 'Profiles' : 'Profiles · messages', '')}
     ${lead ? '' : tile('badminton', '🏸', 'Badminton', 'Leaderboards · players · kiosk', '')}
     ${lead ? '' : tile('steps', '👟', 'Steps', 'Rounds · pledges · leaderboard', n.stepsStuck || '')}
-    ${lead ? '' : tile('settings', '⚙️', 'Site settings', 'Featured · club links · public links · labels', '')}
+    ${lead ? '' : tile('settings', '⚙️', 'Site settings', 'Featured · club links', '')}
   </nav>`;
 }
 // "Where is…?": type what you want to do, tap the answer, and it opens the right tab and section.
@@ -14614,8 +14805,9 @@ const ADM_FIND = [
   ['Send a push notification to everyone', 'push notification announce', 'people', '', 'push', true],
   ['Badminton photos, coach password, iPad kiosk', 'badminton photos coach kiosk ipad', 'badminton', '', 'bmimport', true],
   ['Steps challenge rounds and pledges', 'steps challenge round pledge charity', 'steps', '', 'stepsadm', true],
-  ['Public "add a resource / event" links', 'public link share resource submit event', 'settings', '', 'reslink', true],
-  ['Resource category names', 'resource category labels names directory', 'settings', '', 'labels-res', true]
+  ['Public "add a resource / event" link', 'public link share resource submit event', 'resources', '', '', true],
+  ['Add or edit a business', 'business resource directory add edit listing shop', 'resources', '', 'bizlist', true],
+  ['Resource genres (add, rename, hide)', 'resource category genre genres labels names directory', 'resources', '', 'genres', true]
 ];
 function admFinderHtml(lead){
   return `<div style="margin:6px 0 10px;"><input id="admFind" type="search" placeholder="🔎 Where is…? (e.g. paid, waitlist, backup, merge)" autocomplete="off" style="width:100%;box-sizing:border-box;padding:11px 14px;border-radius:999px;border:2px solid var(--brand-brown);font:inherit;font-size:15px;"><div id="admFindOut" style="display:flex;flex-direction:column;gap:6px;margin-top:6px;"></div></div>`;
@@ -15710,6 +15902,7 @@ function wireClubAdminPanel(){
   document.querySelectorAll('.adm-tile').forEach(b => b.addEventListener('click', () => { state.admGroup = b.dataset.group; render(); window.scrollTo(0, 0); }));
   document.querySelectorAll('[data-evsub]').forEach(b => b.addEventListener('click', () => { state.admEvSub = b.dataset.evsub; render(); }));
   admFinderWire();
+  wireAdmResources();
   const reloadProfiles = document.getElementById('admReloadProfiles');
   if(reloadProfiles) reloadProfiles.addEventListener('click', async () => { reloadProfiles.disabled = true; reloadProfiles.textContent = 'Loading…'; await cmAdminLoadAllMembers(); render(); });
   const inboxRefresh = document.getElementById('inboxRefresh');
@@ -16194,7 +16387,7 @@ document.getElementById('tabs').addEventListener('click', e => {
   // Real links now: right-click / middle-click / Ctrl- or ⌘-click open the page in a new tab; a plain click still switches in place.
   if(e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  if(btn.dataset.tab === 'events' && window.matchMedia('(max-width:700px)').matches){ state.view = 'calendar'; state.calViewMode = 'day'; } // the app opens on what's on today, with the whole calendar behind it
+  if(btn.dataset.tab === 'events' && window.matchMedia('(max-width:700px)').matches){ state.view = 'calendar'; state.calViewMode = 'month'; } // phones open on the month grid
   goToTab(btn.dataset.tab);
 });
 // Signed in: the Calendar tab first asks which calendar you mean — what's on today, or the 4DS clubs' own calendar.

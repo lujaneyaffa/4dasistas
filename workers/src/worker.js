@@ -1508,7 +1508,7 @@ const featPools = async (env, today) => {
   const biz = { pick: [], ok: new Set() };
   for (const r of await readItems("resources")) {
     if (!r || !r.id) continue; biz.ok.add(String(r.id));
-    if (FEAT_BIZ_CATS.includes(r.category) && r.title && r.desc && !/permanently closed|\bclosed down\b|\bnow closed\b|\bclosed permanently\b/i.test(r.desc)) { biz.pick.push(String(r.id)); const m = String(r.instagram || "").match(/instagram\.com\/([A-Za-z0-9._]{1,30})/); if (m && (await env.SITE_DATA.get(`igok:${m[1].toLowerCase()}`)) === "1") (biz.ig = biz.ig || []).push(String(r.id)); }
+    if ((FEAT_BIZ_CATS.includes(r.category) || String(r.category).startsWith("c-")) && r.title && r.desc && !/permanently closed|\bclosed down\b|\bnow closed\b|\bclosed permanently\b/i.test(r.desc)) { biz.pick.push(String(r.id)); const m = String(r.instagram || "").match(/instagram\.com\/([A-Za-z0-9._]{1,30})/); if (m && (await env.SITE_DATA.get(`igok:${m[1].toLowerCase()}`)) === "1") (biz.ig = biz.ig || []).push(String(r.id)); }
   }
   if ((biz.ig || []).length >= 5) biz.pick = biz.ig; // business of the day: ones whose Instagram profile shows (photos!) — once enough have been checked
   const v = { public: pub, hosted, biz }; _featPools = { day: today, at: Date.now(), v }; return v;
@@ -2251,6 +2251,15 @@ const resolveCalendarFile = async (env, id) => {
 const resourceFilePath = (id) => `data/resources/${id}.json`;
 const RESOURCE_CATEGORIES = ["cafes", "shops", "restaurants", "beautycare", "wellness", "mentalhealth", "catering", "eventservices", "clothing", "legal", "communityorg"];
 
+// Genres the admin added (keys start with "c-") or hid, kept with the editable names in the "labels" record.
+const readLabels = async (env) => { try { return JSON.parse((await env.SITE_DATA.get("labels")) || "{}") || {}; } catch { return {}; } };
+const resourceGenres = async (env) => {
+  const o = await readLabels(env);
+  const all = RESOURCE_CATEGORIES.concat((o.resourceCustom || []).map((c) => c[0]));
+  const name = (k) => (o.resource || {})[k] || ((o.resourceCustom || []).find((c) => c[0] === k) || [])[1] || k;
+  return { all, open: all.filter((k) => !(o.resourceHidden || []).includes(k)), name };
+};
+
 const resolveResourceFile = async (env, id) => {
   const direct = resourceFilePath(id);
   let file = await githubGetFile(env, direct);
@@ -2367,9 +2376,10 @@ export default {
       let sug; try { sug = JSON.parse(raw); } catch { return page("<h1>Could not read that submission</h1>", 500); }
       const a = url.searchParams.get("a") || "";
       const e = escapeHtml;
+      const genres = await resourceGenres(env);
       const fields = kind === "event"
         ? `<label>Event name</label><input id="f_title" value="${e(sug.name)}"><label>Date</label><input id="f_date" type="date" value="${e(sug.date)}"><label>City</label><input id="f_city" value="${e(sug.virtual ? "" : sug.city)}"><label><input id="f_virtual" type="checkbox" ${sug.virtual ? "checked" : ""}>Virtual event</label><label>Link</label><input id="f_link" value="${e(sug.link)}"><label>Show it under which Calendar tab?</label><select id="f_section">${[["functions", "Functions (markets, festivals, gatherings)"], ["activities", "Activities"], ["sports", "Sports"], ["trips", "Trips"], ["mosqueprograms", "Knowledge (mosque programs)"], ["supportprograms", "Support programs"]].map(([k, l]) => `<option value="${k}" ${k === (GENRE_TO_SECTION[sug.genre] || "functions") ? "selected" : ""}>${e(l)}</option>`).join("")}</select>`
-        : `<label>Name</label><input id="f_title" value="${e(sug.title)}"><label>Type</label>${sug.type === "other" ? `<div class="note" style="margin:4px 0">They chose “Other”: <strong>${e(sug.typeOther || "")}</strong> — pick the closest type below.</div>` : ""}<select id="f_type">${sug.type === "other" ? '<option value="">Pick a type…</option>' : ""}${RESOURCE_CATEGORIES.map((k) => `<option value="${k}" ${k === sug.type ? "selected" : ""}>${e(k)}</option>`).join("")}</select><label>Link (Instagram / WhatsApp)</label><input id="f_link" value="${e(sug.link)}"><label>City</label><input id="f_city" value="${e(sug.virtual ? "" : sug.city)}"><label><input id="f_virtual" type="checkbox" ${sug.virtual ? "checked" : ""}>Virtual / online only</label>`;
+        : `<label>Name</label><input id="f_title" value="${e(sug.title)}"><label>Type</label>${sug.type === "other" ? `<div class="note" style="margin:4px 0">They chose “Other”: <strong>${e(sug.typeOther || "")}</strong> — pick the closest type below.</div>` : ""}<select id="f_type">${sug.type === "other" ? '<option value="">Pick a type…</option>' : ""}${genres.all.map((k) => `<option value="${k}" ${k === sug.type ? "selected" : ""}>${e(genres.name(k))}</option>`).join("")}</select><label>Link (Instagram / WhatsApp)</label><input id="f_link" value="${e(sug.link)}"><label>City</label><input id="f_city" value="${e(sug.virtual ? "" : sug.city)}"><label><input id="f_virtual" type="checkbox" ${sug.virtual ? "checked" : ""}>Virtual / online only</label>`;
       const genreNote = kind === "event" && sug.genre ? `<div class="note" style="margin:4px 0"><strong>Genre:</strong> ${e(sug.genre === "other" ? `Other — ${sug.genreOther || ""}` : sug.genre)}</div>` : "";
       const comments = genreNote + (sug.comments ? `<div class="note"><strong>Comments from the submitter</strong>\n${e(sug.comments)}</div>` : "") + (sug.email ? `<div class="note"><strong>Submitter's email</strong> (they'll be told the outcome): ${e(sug.email)}</div>` : "");
       return page(`<h1>${kind === "event" ? "Event" : "Resource"} submitted</h1><p style="margin:0;color:#776867">Change anything below, then accept or deny.</p>${comments}${fields}<label>If you deny: reason (emailed to the submitter — optional)</label><textarea id="f_reason" rows="3" maxlength="500" placeholder="e.g. We only list events in the GTA" style="width:100%;padding:10px;border-radius:10px;border:2px solid #76220b;font:inherit"></textarea><div class="row"><button class="ok" id="btnAccept">✅ Accept &amp; publish</button><button class="no" id="btnDeny">❌ Deny</button></div><div class="msg" id="msg"></div>
@@ -2422,7 +2432,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         baseSlug = slugify(title);
         filePath = calendarFilePath;
       } else {
-        if (!RESOURCE_CATEGORIES.includes(f.type)) return jsonResponse({ error: "Please pick a type" }, 400, corsHeaders);
+        if (!(await resourceGenres(env)).all.includes(f.type)) return jsonResponse({ error: "Please pick a type" }, 400, corsHeaders);
         const isIg = /(^|\.)instagram\.com$/i.test(new URL(link).hostname.replace(/^www\./, ""));
         content = { title, type: f.type, category: f.type, location: city, desc: sug.comments || "", ownedBy: "Community submission", ...(isIg ? { instagram: link } : { website: link }) };
         baseSlug = slugify(title);
@@ -3631,6 +3641,22 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse(out, 200, { ...corsHeaders, "Cache-Control": "public, max-age=1800" });
     }
     if (path === "/api/cal-terms" && request.method === "GET") { let terms = []; try { terms = JSON.parse((await env.SITE_DATA.get("cal:terms")) || "[]"); } catch {} return jsonResponse({ terms: Array.isArray(terms) ? terms : [] }, 200, { ...corsHeaders, "Cache-Control": "no-store" }); }
+    // Whoever just sent a submission can delete it with the key returned to them (also how "go back and edit" replaces it).
+    const ownSug = async (kind, ref) => {
+      const id = String((ref && ref.id) || ""), key = String((ref && ref.key) || "");
+      if (!/^[\w-]{1,60}$/.test(id) || key.length < 20) return null;
+      const k = `${kind === "event" ? "eventsug" : "ressug"}:${id}`, raw = await env.SITE_DATA.get(k);
+      if (!raw) return null;
+      try { const s = JSON.parse(raw); return s.key === key ? k : null; } catch { return null; }
+    };
+    const ownDel = path.match(/^\/api\/(event|resource)-suggestions\/([\w-]+)\/?$/);
+    if (ownDel && request.method === "DELETE") {
+      let body = {}; try { body = await request.json(); } catch {}
+      const k = await ownSug(ownDel[1], { id: ownDel[2], key: body.key });
+      if (!k) return jsonResponse({ error: "This one was already reviewed, so it can't be changed here" }, 404, corsHeaders);
+      await env.SITE_DATA.delete(k);
+      return jsonResponse({ ok: true }, 200, corsHeaders);
+    }
     if (path === "/api/event-suggestions" && request.method === "POST") {
       let body;
       try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
@@ -3651,22 +3677,39 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!EVENT_GENRES.includes(genre)) return jsonResponse({ error: "Please pick the genre of the event" }, 400, corsHeaders);
       const genreOther = genre === "other" ? clean(body.genreOther, 40) : "";
       if (genre === "other" && genreOther.length < 2) return jsonResponse({ error: "Please type what kind of event it is" }, 400, corsHeaders);
+      if (body.confirmDup !== true) {
+        // Someone else may already have sent the same event and it is still waiting for review.
+        const norm = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        const words = (v) => new Set(norm(v).split(" ").filter((x) => x.length > 2 && !["the", "and", "for", "sisters", "women", "womens", "ladies", "event", "day", "night"].includes(x)).map((x) => (x.length > 4 ? x.replace(/(ings?|s)$/, "") : x)));
+        const mine = words(name), skip = body.replaces ? `eventsug:${body.replaces.id}` : "";
+        const pend = await env.SITE_DATA.list({ prefix: "eventsug:", limit: 100 });
+        for (const k of pend.keys) {
+          if (k.name === skip) continue;
+          let p; try { p = JSON.parse(await env.SITE_DATA.get(k.name)); } catch { continue; }
+          if (!p || Math.abs(Date.parse(p.date) - Date.parse(date)) > 3 * 864e5) continue;
+          const theirs = words(p.name), shared = [...mine].filter((x) => theirs.has(x)).length;
+          if (norm(p.name) === norm(name) || (shared && shared / Math.min(mine.size, theirs.size) >= 0.6)) return jsonResponse({ error: "This may be a duplicate", similar: [{ title: `${p.name} (waiting for review)`, date: p.date }] }, 409, corsHeaders);
+        }
+      }
+      const old = body.replaces ? await ownSug("event", body.replaces) : null;
+      if (body.replaces && !old) return jsonResponse({ error: "The one you sent was already reviewed. Refresh the page to send a new one" }, 409, corsHeaders);
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const rateKey = `sugrate:${ip}:${Math.floor(Date.now() / 3600000)}`;
       const used = Number(await env.SITE_DATA.get(rateKey) || 0);
-      if (!(await isSignedInAnyone()) && used >= EVENT_SUGGESTION_MAX_PER_IP_PER_HOUR) return jsonResponse({ error: "Too many submissions — please try again later" }, 429, corsHeaders);
+      if (!old && !(await isSignedInAnyone()) && used >= EVENT_SUGGESTION_MAX_PER_IP_PER_HOUR) return jsonResponse({ error: "Too many submissions — please try again later" }, 429, corsHeaders);
       const dayKey = `sugday:event:${new Date().toISOString().slice(0, 10)}`;
       const dayCount = Number((await env.SITE_DATA.get(dayKey)) || 0);
-      if (dayCount >= EVENT_SUGGESTION_MAX_PENDING) return jsonResponse({ error: "The submission box is full right now — please try again later" }, 503, corsHeaders);
+      if (!old && dayCount >= EVENT_SUGGESTION_MAX_PENDING) return jsonResponse({ error: "The submission box is full right now — please try again later" }, 503, corsHeaders);
       await env.SITE_DATA.put(rateKey, String(used + 1), { expirationTtl: 3700 });
       await env.SITE_DATA.put(dayKey, String(dayCount + 1), { expirationTtl: 172800 });
       const comments = String(body.comments || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, " ").trim().slice(0, 600);
-      const sug = { id: `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, link, name, date, city, virtual, genre, genreOther, comments, email, at: Date.now() };
+      const sug = { id: `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, link, name, date, city, virtual, genre, genreOther, comments, email, at: Date.now(), key: crypto.randomUUID() };
       { try { const mid = await memberIdFromRequest(); if (mid) { const u = await readUser(env, mid); if (u) sug.by = { id: u.id, name: u.name || "", username: u.username || "", phone: u.phone || "" }; } } catch {} }
       { const cfg = await readEventFormCfg(); if (cfg.form) { const chk = checkCalAnswers(cfg.form, body.extra); if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders); sug.extra = cfg.form.fields.filter((f) => chk.answers[f.id] !== undefined).map((f) => ({ label: f.label, value: Array.isArray(chk.answers[f.id]) ? chk.answers[f.id].join(", ") : (chk.answers[f.id] && typeof chk.answers[f.id] === "object" ? String(chk.answers[f.id].address || "") : String(chk.answers[f.id])) })); } }
       await env.SITE_DATA.put(`eventsug:${sug.id}`, JSON.stringify(sug));
       notifyAdminOfEventSuggestion(env, ctx, sug);
-      return jsonResponse({ ok: true }, 201, corsHeaders);
+      if (old) await env.SITE_DATA.delete(old);
+      return jsonResponse({ ok: true, id: sug.id, key: sug.key }, 201, corsHeaders);
     }
     // ---- Business reviews in the Directory: signed-in members rate a business 1–5 hearts (+ optional comment). Public summary + list. ----
     if (path.startsWith("/api/biz-reviews") || path.startsWith("/api/admin/biz-reviews")) {
@@ -3721,27 +3764,30 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if ((u.protocol === "https:" || u.protocol === "http:") && ok) link = u.href.slice(0, 500);
       } catch {}
       if (title.length < 2) return jsonResponse({ error: "Please add the business or resource name" }, 400, corsHeaders);
-      if (!RESOURCE_CATEGORIES.includes(type) && type !== "other") return jsonResponse({ error: "Please pick a type" }, 400, corsHeaders);
+      if (type !== "other" && !(await resourceGenres(env)).open.includes(type)) return jsonResponse({ error: "Please pick a type" }, 400, corsHeaders);
       const typeOther = type === "other" ? clean(body.typeOther, 40) : "";
       if (type === "other" && typeOther.length < 2) return jsonResponse({ error: "Please type what kind of resource it is" }, 400, corsHeaders);
       if (!link) return jsonResponse({ error: "Please add an Instagram or WhatsApp link" }, 400, corsHeaders);
       const email = okEmail(body.email);
       if (!email) return jsonResponse({ error: "Please add your email so we can tell you if it's accepted" }, 400, corsHeaders);
       if (city.length < 2) return jsonResponse({ error: "Please add the city (or tick Virtual)" }, 400, corsHeaders);
+      const old = body.replaces ? await ownSug("resource", body.replaces) : null;
+      if (body.replaces && !old) return jsonResponse({ error: "The one you sent was already reviewed. Refresh the page to send a new one" }, 409, corsHeaders);
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const rateKey = `sugrate:${ip}:${Math.floor(Date.now() / 3600000)}`;
       const used = Number(await env.SITE_DATA.get(rateKey) || 0);
-      if (!(await isSignedInAnyone()) && used >= EVENT_SUGGESTION_MAX_PER_IP_PER_HOUR) return jsonResponse({ error: "Too many submissions — please try again later" }, 429, corsHeaders);
+      if (!old && !(await isSignedInAnyone()) && used >= EVENT_SUGGESTION_MAX_PER_IP_PER_HOUR) return jsonResponse({ error: "Too many submissions — please try again later" }, 429, corsHeaders);
       const dayKey = `sugday:resource:${new Date().toISOString().slice(0, 10)}`;
       const dayCount = Number((await env.SITE_DATA.get(dayKey)) || 0);
-      if (dayCount >= EVENT_SUGGESTION_MAX_PENDING) return jsonResponse({ error: "The submission box is full right now — please try again later" }, 503, corsHeaders);
+      if (!old && dayCount >= EVENT_SUGGESTION_MAX_PENDING) return jsonResponse({ error: "The submission box is full right now — please try again later" }, 503, corsHeaders);
       await env.SITE_DATA.put(rateKey, String(used + 1), { expirationTtl: 3700 });
       await env.SITE_DATA.put(dayKey, String(dayCount + 1), { expirationTtl: 172800 });
       const comments = String(body.comments || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, " ").trim().slice(0, 600);
-      const sug = { id: `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, title, type, typeOther, link, city, virtual, comments, email, at: Date.now() };
+      const sug = { id: `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, title, type, typeOther, link, city, virtual, comments, email, at: Date.now(), key: crypto.randomUUID() };
       await env.SITE_DATA.put(`ressug:${sug.id}`, JSON.stringify(sug));
       notifyAdminOfResourceSuggestion(env, ctx, sug);
-      return jsonResponse({ ok: true }, 201, corsHeaders);
+      if (old) await env.SITE_DATA.delete(old);
+      return jsonResponse({ ok: true, id: sug.id, key: sug.key }, 201, corsHeaders);
     }
     // ---- Web Push: a member registers this device ----
     if (path === "/api/push/subscribe" && request.method === "POST") {
@@ -5322,15 +5368,22 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (path === "/api/labels" && request.method === "GET") {
       let o = {};
       try { o = JSON.parse((await env.SITE_DATA.get("labels")) || "{}") || {}; } catch {}
-      return jsonResponse({ resource: o.resource || {}, event: o.event || {} }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      return jsonResponse({ resource: o.resource || {}, event: o.event || {}, resourceCustom: o.resourceCustom || [], resourceHidden: o.resourceHidden || [] }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
     if (path === "/api/admin/labels" && request.method === "PUT") {
       let body;
       try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+      const prev = await readLabels(env);
+      const word = (v) => String(v || "").replace(/[\x00-\x1f<>]/g, " ").trim().slice(0, 40);
       const out = { resource: {}, event: {} };
+      // Custom / hidden genres are kept as they were unless this save sends them.
+      out.resourceCustom = (Array.isArray(body.resourceCustom) ? body.resourceCustom : prev.resourceCustom || [])
+        .map((c) => [String((c || [])[0] || ""), word((c || [])[1])]).filter((c) => /^c-[a-z0-9-]{1,40}$/.test(c[0]) && c[1]).slice(0, 40);
+      const known = RESOURCE_CATEGORIES.concat(out.resourceCustom.map((c) => c[0]));
+      out.resourceHidden = (Array.isArray(body.resourceHidden) ? body.resourceHidden : prev.resourceHidden || []).filter((k) => known.includes(k));
       for (const group of ["resource", "event"]) {
         for (const key of LABEL_KEYS[group]) {
-          const v = String((body[group] || {})[key] || "").replace(/[\x00-\x1f<>]/g, " ").trim().slice(0, 40);
+          const v = word((body[group] || {})[key]);
           if (v) out[group][key] = v;
         }
       }
@@ -6527,7 +6580,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!fields || typeof fields !== "object") return jsonResponse({ error: "fields object is required" }, 400, corsHeaders);
       const title = String(fields.title || "").trim();
       if (!title) return jsonResponse({ error: "Title is required" }, 400, corsHeaders);
-      if (!RESOURCE_CATEGORIES.includes(fields.category)) return jsonResponse({ error: "A valid category is required" }, 400, corsHeaders);
+      if (!(await resourceGenres(env)).all.includes(fields.category)) return jsonResponse({ error: "A valid category is required" }, 400, corsHeaders);
       if (!String(fields.ownedBy || "").trim()) return jsonResponse({ error: "Ownership note is required" }, 400, corsHeaders);
 
       const baseSlug = slugify(title);
