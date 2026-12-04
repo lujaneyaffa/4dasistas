@@ -340,7 +340,11 @@ const readClubMemberIds = async (env, clubId) => {
 };
 
 const writeClubMemberIds = async (env, clubId, ids) => {
+  const before = clubId === "club-badminton" && env.DB ? new Set(await readClubMemberIds(env, clubId)) : null;
   await env.SITE_DATA.put(clubMembersKey(clubId), JSON.stringify(ids));
+  if (before) { // someone new in Mint club shows up on the badminton player list / kiosk right away
+    for (const id of ids.filter((x) => !before.has(x)).slice(0, 10)) { try { const u = await readUser(env, id); if (u && (await bmEnsure(env))) await bmPlayerFor(env, u); } catch (e) { console.log("mint player", e && e.message); } }
+  }
 };
 
 const resolveClubMembers = async (env, clubId) => {
@@ -1075,8 +1079,16 @@ const bmPlayerFor = async (env, user) => {
   const row = await env.DB.prepare("SELECT id, data FROM bm_players WHERE uid = ?").bind(user.id).first();
   if (row) return { id: row.id, data: JSON.parse(row.data) };
   const digits = bmDigits(user.phone);
+  if (digits.length >= 7) { // an older player row with the same phone and first name is the same person: link it instead of making a double
+    const first = (n) => String(n || "").trim().toLowerCase().split(/[\s.]+/)[0];
+    for (const r of (await env.DB.prepare("SELECT id, data FROM bm_players WHERE uid IS NULL").all()).results || []) {
+      let d; try { d = JSON.parse(r.data); } catch { continue; }
+      if (bmDigits(d.phone || d.username) === digits && first(d.full_name || d.name) === first(user.name)) { await env.DB.prepare("UPDATE bm_players SET uid = ? WHERE id = ? AND uid IS NULL").bind(user.id, r.id).run(); bmCacheClear(); return { id: r.id, data: d }; }
+    }
+  }
   const data = { id: `u:${user.id}`, name: firstNameOnly(user.name), full_name: user.name, username: digits, phone: digits, level: null, active: true, date_joined: bmToronto() };
   await env.DB.prepare("INSERT OR IGNORE INTO bm_players (id, uid, data) VALUES (?, ?, ?)").bind(data.id, user.id, JSON.stringify(data)).run();
+  bmCacheClear();
   return { id: data.id, data };
 };
 // The iPad kiosk: the main group uses one fixed password (4ds1234, any capitalisation). Each extra leaderboard group
@@ -4913,7 +4925,26 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (fn === "signup_player") {
             const full = cleanCalText(a.p_full_name, 60), pin = String(a.p_pin || "").trim(), digits = bmDigits(a.p_phone), level = Math.round(Number(a.p_level));
             if (!full || !/^\d{4}$/.test(pin) || digits.length < 7 || !(level >= 1 && level <= 5)) return bmErr("Please fill in your name, phone, level and a 4-digit PIN");
-            const taken = await usernameForPhone(env, digits, ctx); if (taken) return bmErr("That phone number is already signed up");
+            const taken = await usernameForPhone(env, digits, ctx);
+            if (taken) { // she already has a 4DS account: add THAT account to badminton instead of refusing
+              let ids = []; try { ids = JSON.parse((await env.SITE_DATA.get(phoneIdxKey(digits))) || "[]"); } catch {}
+              const first = (n) => String(n || "").trim().toLowerCase().split(/[\s.]+/)[0];
+              const owners = []; for (const id of ids) { const u = await readUser(env, id); if (u && bmDigits(u.phone) === digits) owners.push(u); }
+              let found = null;
+              if (role === "kiosk" || staff) found = owners.find((u) => first(u.name) === first(full)) || null; // organizer's iPad: matching first name + phone is enough
+              else {
+                const slot = Math.floor(Date.now() / 3600000), n = await rateTouch(env, `loginrate:bmjoin:${digits}:${slot}`, 3700);
+                if (n === null || n > LOGIN_MAX_ATTEMPTS_PER_USERNAME_PER_HOUR) return bmErr("Too many tries — please wait an hour, or ask the organizer", 429);
+                const h = await sha256Hex(pin); found = owners.find((u) => u.pinHash === h) || null;
+              }
+              if (!found) return bmErr(role === "kiosk" || staff ? "That phone number belongs to a 4DS account under a different first name — type the name on that account" : "That phone number already has a 4DS account — use that account's 4-digit PIN, or tap Log In");
+              const club = (await readClubRoster(env)).find((c) => c.id === BM_BADMINTON_CLUB);
+              if (club) { const mids = await readClubMemberIds(env, club.id); if (!mids.includes(found.id)) await writeClubMemberIds(env, club.id, [...mids, found.id]); }
+              const pl = await bmPlayerFor(env, found); if (!pl.data.level || pl.data.active === false) await setPlayer(pl, { level: pl.data.level || level, active: true });
+              bmCacheClear();
+              if (role === "kiosk" || staff || a.p_kiosk) return jsonResponse({ data: { kiosk: true, player_id: pl.id }, error: null }, 200, corsHeaders);
+              return jsonResponse({ data: { token: await createMemberSession(env, found.id), player_id: pl.id }, error: null }, 200, corsHeaders);
+            }
             const made = await createMemberFromForm(env, ctx, request.headers.get("CF-Connecting-IP") || "unknown", { name: full, pin, phone: a.p_phone });
             if (made.error) return bmErr(made.error, made.status || 400);
             _phoneMap = { at: 0, map: null };
