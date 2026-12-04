@@ -2,6 +2,38 @@
   "items": [
     {
       "section": "trips",
+      "title": "A Caribbean Retreat for Muslim Women",
+      "audienceType": [
+        "Muslim Women"
+      ],
+      "emoji": "",
+      "organizedBy": "thetravelbuilder",
+      "eventDate": "2027-05-25",
+      "endDate": "2027-06-01",
+      "time": "",
+      "endTime": "",
+      "allDay": false,
+      "days": [],
+      "recurEvery": 1,
+      "recurFrequency": "",
+      "monthlyType": "weekday",
+      "monthlyWeek": "1",
+      "monthlyDay": "sat",
+      "monthlyDate": "",
+      "recurStart": "",
+      "recurEnd": "",
+      "extraDates": [],
+      "virtual": false,
+      "location": "Saint Lucia",
+      "link": "https://thetravelbuilder.com/saintlucia/",
+      "desc": "",
+      "sportKey": "",
+      "alsoSportKeys": [],
+      "alsoShowIn": [],
+      "id": "a-caribbean-retreat-for-muslim-women"
+    },
+    {
+      "section": "trips",
       "title": "AL-ANDALUS RETREAT",
       "audienceType": [],
       "emoji": "",
