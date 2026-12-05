@@ -7427,7 +7427,7 @@ function calCancelFlow(d, id, onDone){
     try {
       const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/rsvp', { method:'DELETE', headers: ideaHeaders() });
       const msg = calCancelMessage(d); // (written before the paid flags are cleared)
-      d.mine = r.mine || null; d.going = r.going; d.waitPos = 0; if(d.capacity) d.spotsLeft = Math.max(0, d.capacity - r.going); state.myTodo = null;
+      d.mine = r.mine || null; d.going = r.going; d.waitPos = 0; if(d.capacity && !d.countHidden) d.spotsLeft = Math.max(0, d.capacity - r.going); state.myTodo = null;
       close(); onDone();
       const link = `https://wa.me/u/${ORGANISER_WA_USERNAME}?text=${waEnc(msg)}`;
       const pop = ideaPopup(`<h3 style="margin:0 0 6px;">✅ Registration cancelled</h3>
@@ -7466,7 +7466,7 @@ async function clubCalMemberCard(box, id){
         ['date', `<p class="idea-pop-date">📅 ${escapeCm(calRangeLong(d))}${d.time ? ' · ⏰ ' + escapeCm(d.time) : ''}</p>${calNativeBtn(d)}`], ['price', calPriceHtml(d)],
         ['place', calPlaceHtml(d)], ['map', calMapHtml(d)], ['desc', calDescHtml(d, true)],
         ['rsvpby', calRsvpByHtml(d)],
-        ['going', `<p class="ideas-hint" style="margin:8px 0;">👥 ${d.going} ${past ? 'attended' : 'going'}</p>`], ['spots', past ? '' : calSpotsHtml(d)], ['action', actionHtml]]);
+        ['going', d.countHidden || d.going == null ? '' : `<p class="ideas-hint" style="margin:8px 0;">👥 ${d.going} ${past ? 'attended' : 'going'}</p>`], ['spots', past ? '' : calSpotsHtml(d)], ['action', actionHtml]]);
       wireCalCopy(top);
       { const ac = top.querySelector('.calAddCal'); if(ac) ac.addEventListener('click', () => openEventIcs(d.id)); }
       const rsvpBtn = top.querySelector('.calRsvpBtn'); // (an event with a form has no RSVP button until you've signed up — only a 'Cancel my RSVP' link)
@@ -7474,7 +7474,7 @@ async function clubCalMemberCard(box, id){
         e.target.disabled = true;
         try {
           const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/rsvp' + (d.mine ? '' : calInviteQs()), { method: d.mine ? 'DELETE' : 'POST', headers: ideaHeaders() });
-          d.mine = r.mine; d.going = r.going; d.waitPos = r.waitPos || 0; if(d.capacity) d.spotsLeft = Math.max(0, d.capacity - r.going); state.myTodo = null; paint(); admToastLite(r.mine ? (r.mine === 'going' ? "✓ You're going!" : r.mine === 'waitlist' ? "⏳ It's full — you're on the waitlist" : '⏳ Request sent — an admin will approve it') : 'RSVP cancelled');
+          d.mine = r.mine; d.going = r.going; d.waitPos = r.waitPos || 0; if(d.capacity && !d.countHidden) d.spotsLeft = Math.max(0, d.capacity - r.going); state.myTodo = null; paint(); admToastLite(r.mine ? (r.mine === 'going' ? "✓ You're going!" : r.mine === 'waitlist' ? "⏳ It's full — you're on the waitlist" : '⏳ Request sent — an admin will approve it') : 'RSVP cancelled');
         } catch(err){ e.target.disabled = false; top.querySelector('.calRsvpMsg').textContent = err.message; }
       });
     };
@@ -7505,7 +7505,7 @@ async function clubCalMemberCard(box, id){
         const m = formBox.querySelector('.calFormMsg'); { const pe = calPayCheck(formBox, d.form); if(pe){ m.style.color = '#c00'; m.textContent = pe; return; } }
         const got = calMissingRead(formBox, formBox, d.form, me, !d.mine); if(got.error){ m.style.color = '#c00'; m.textContent = got.error; got.el.focus(); return; }
         const paidClaim = calPayClaimed(formBox), payHow = calPayHow(formBox); e.target.disabled = true; m.style.color = '#776867'; m.textContent = 'Saving…';
-        try { const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/form' + calInviteQs(), { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ answers: calFormCollect(formBox, d.form), addons: calAddonIds(formBox), paidClaim, email: got.email, phone: got.phone }) }); d.myAnswers = r.answers; d.myAddons = r.addons || []; d.mine = r.mine; if(r.claimedPaid) d.claimedPaid = true; d.going = r.going; d.waitPos = r.waitPos || 0; if(d.capacity) d.spotsLeft = Math.max(0, d.capacity - r.going); m.style.color = '#2a7a4a'; m.textContent = r.mine === 'pending' ? '✓ Sent — an admin will approve your spot.' : r.mine === 'waitlist' ? "⏳ It's full — you're on the waitlist. We'll move you up if a spot opens." : "✓ You're signed up — thank you!"; e.target.textContent = 'Update my answers'; const pb = formBox.querySelector('.calPayBox'); paint(); if(pb && d.form.payment){ const nb = formBox.querySelector('.calPayBox'); if(nb) nb.innerHTML = calPayBoxHtml(d); if(r.mine === 'going' && !d.paid && (!calCardOk(d) || payHow === 'card')) setTimeout(() => { const sb2 = formBox.querySelector('.calStripeBtn'); if(sb2 && !sb2.disabled) sb2.click(); }, 500); } /* paying is part of signing up: the card form opens right after they submit */ }
+        try { const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/form' + calInviteQs(), { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ answers: calFormCollect(formBox, d.form), addons: calAddonIds(formBox), paidClaim, email: got.email, phone: got.phone }) }); d.myAnswers = r.answers; d.myAddons = r.addons || []; d.mine = r.mine; if(r.claimedPaid) d.claimedPaid = true; d.going = r.going; d.waitPos = r.waitPos || 0; if(d.capacity && !d.countHidden) d.spotsLeft = Math.max(0, d.capacity - r.going); m.style.color = '#2a7a4a'; m.textContent = r.mine === 'pending' ? '✓ Sent — an admin will approve your spot.' : r.mine === 'waitlist' ? "⏳ It's full — you're on the waitlist. We'll move you up if a spot opens." : "✓ You're signed up — thank you!"; e.target.textContent = 'Update my answers'; const pb = formBox.querySelector('.calPayBox'); paint(); if(pb && d.form.payment){ const nb = formBox.querySelector('.calPayBox'); if(nb) nb.innerHTML = calPayBoxHtml(d); if(r.mine === 'going' && !d.paid && (!calCardOk(d) || payHow === 'card')) setTimeout(() => { const sb2 = formBox.querySelector('.calStripeBtn'); if(sb2 && !sb2.disabled) sb2.click(); }, 500); } /* paying is part of signing up: the card form opens right after they submit */ }
         catch(err){ m.style.color = '#c00'; m.textContent = err.message; }
         e.target.disabled = false;
       });
@@ -7822,6 +7822,7 @@ function calSpotsAlertSync(d){
 function calSpotsHtml(d){
   if(calSpotsAlertSync(d)) return ''; // an alert replaces the plain spots line (so the real number can stay hidden)
   if(!d || !d.capacity) return '';
+  if(d.countHidden) return '<p style="margin:6px 0;font-weight:700;color:#b3261e;">🎟️ Full — you can join the waitlist</p>'; // numbers are switched off: only say when it is full
   const left = d.spotsLeft || 0;
   return `<p style="margin:6px 0;font-weight:700;color:${left > 0 ? '#2a7a4a' : '#b3261e'};">🎟️ ${left > 0 ? left + ' of ' + d.capacity + ' spots left' : 'Full — all ' + d.capacity + ' spots are taken, but you can join the waitlist'}${d.waitCount ? ` <small style="font-weight:400;color:#776867;">(${d.waitCount} waiting)</small>` : ''}</p>`;
 }
@@ -9179,7 +9180,7 @@ function calEventEditor(ev, opts){
     if(mode !== 'msg') q('#eeSu').insertAdjacentHTML('beforeend', `<div class="fb-card" style="box-shadow:none;margin-top:12px;"><label class="ee-chk" style="margin:0;font-weight:800;"><input type="checkbox" id="eeInvite" ${inviteOn ? 'checked' : ''}> 🔒 Invite only</label><p class="ideas-hint" style="text-align:left;margin:4px 0 0;">Only people with your secret invite link can sign up. Without it they see “Invite only”. You can always add people yourself under 👥 Attendees.</p><div id="eeInviteLink" style="margin-top:8px;">${inviteOn ? (ev ? '<small style="color:#776867;">Getting the link…</small>' : '<small style="color:#776867;">Save the event first — then your invite link shows up here.</small>') : ''}</div></div>`);
     if(mode !== 'msg' && inviteOn && ev){ clubCalAdminCall('/' + encodeURIComponent(ev.id) + '/invite-link', 'GET').then(j => { const b = q('#eeInviteLink'); if(b) b.innerHTML = `<div class="fb-row" style="flex-wrap:wrap;gap:6px;"><input readonly value="${escapeCm(j.link)}" style="${F}flex:1;min-width:200px;margin:0;" onclick="this.select()"><button type="button" class="fb-mini" id="eeInviteCopy">📋 Copy invite link</button></div>`; const c = q('#eeInviteCopy'); if(c) c.addEventListener('click', async () => { try { await navigator.clipboard.writeText(j.link); c.textContent = '✅ Copied'; } catch { prompt('Copy your invite link:', j.link); } }); }).catch(() => { const b = q('#eeInviteLink'); if(b) b.innerHTML = '<small style="color:#c00;">Couldn’t get the link.</small>'; }); }
     q('#eeSu').insertAdjacentHTML('beforeend', `<div class="fb-card ee-alert" style="box-shadow:none;margin-top:12px;"><b style="display:block;margin-bottom:4px;">🔴 “Spots left” alert <small style="font-weight:400;color:#776867;">(red badge, top right of the event page)</small></b>
-      <select id="eeAlertMode" style="${F}max-width:360px;"><option value="">Off — don’t show one</option><option value="real"${alertMode === 'real' ? ' selected' : ''}>Show the real number of spots left (needs “Max spots”)</option><option value="custom"${alertMode === 'custom' ? ' selected' : ''}>Show my own number…</option></select>
+      <select id="eeAlertMode" style="${F}max-width:360px;"><option value="">Off — don’t show any number</option><option value="real"${alertMode === 'real' ? ' selected' : ''}>Show the real number of spots left (needs “Max spots”)</option><option value="custom"${alertMode === 'custom' ? ' selected' : ''}>Show my own number…</option></select>
       <div id="eeAlertCustom" ${alertMode === 'custom' ? '' : 'hidden'}>${lab('Number to show')}<input id="eeAlertN" type="number" inputmode="numeric" min="1" max="999" placeholder="e.g. 6" value="${escapeCm(alertN)}" style="${F}max-width:160px;margin-bottom:4px;"><small style="color:#776867;display:block;">The page says “${escapeCm(alertN || 'N')} spots left” no matter how many are really left. Sign-ups still close for real when the “Max spots” is reached (people then join a waitlist).</small></div></div>`);
     q('#eeQs').hidden = q('#eeTerms').hidden = mode === 'msg';
   };

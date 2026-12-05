@@ -1904,6 +1904,12 @@ const calCap = (ev) => Math.max(0, Number(ev && ev.capacity) || 0);
 const calGoingN = (ev) => (ev.rsvps || []).filter((r) => r.status === "going").length;
 const calWaitPos = (ev, pid) => { const w = (ev.rsvps || []).filter((r) => r.status === "waitlist").sort((a, b) => (a.at || 0) - (b.at || 0)); const i = w.findIndex((r) => r.id === pid); return i < 0 ? 0 : i + 1; };
 const calCapInfo = (ev) => { const cap = calCap(ev); return cap ? { capacity: cap, spotsLeft: Math.max(0, cap - calGoingN(ev)), waitCount: (ev.rsvps || []).filter((r) => r.status === "waitlist").length } : { capacity: 0 }; };
+// What visitors may see: real numbers only when the "spots left" setting says so. Otherwise nothing is sent but "it's full".
+const calPublicCap = (ev) => {
+  const info = calCapInfo(ev), mode = ev.spotsAlert && ev.spotsAlert.mode;
+  if (mode === "real" || (!mode && !info.capacity)) return info;
+  return info.capacity && !info.spotsLeft ? { capacity: 1, spotsLeft: 0, countHidden: true } : { capacity: 0, countHidden: true };
+};
 // Take a spot (atomic). force = an admin adding/accepting someone: always allowed, even over the limit.
 const calClaimSpot = async (env, ev, pid, force) => {
   const cap = calCap(ev); if (!cap || !(await spotsEnsure(env))) return true;
@@ -3145,7 +3151,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (!invOk && M === "POST" && (calMatch[2] === "/form" || calMatch[2] === "/rsvp")) return jsonResponse({ error: "This event is invite only — ask the organizers for your invite link." }, 403, corsHeaders);
         if (!who || !(who.id.startsWith("m:") || (who.id === "admin" && M === "GET" && !calMatch[2]))) { // (the main admin without a member login fills forms like anyone else)
           // A PUBLICIZED event (publicForm): anyone can open its form straight away and submit it with just a name — no account needed.
-          if (!calMatch[2] && M === "GET") return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, cardPay: stripeOn(env), inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], clubIds: calClubs(ev), publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", signup: ev.signup || "", guest: true, ...calCapInfo(ev), ...calRsvpOut(ev) }, false), 200, corsHeaders);
+          if (!calMatch[2] && M === "GET") return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, cardPay: stripeOn(env), inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], clubIds: calClubs(ev), publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", signup: ev.signup || "", guest: true, ...calPublicCap(ev), ...calRsvpOut(ev) }, false), 200, corsHeaders);
           if (ev.form && calMatch[2] === "/mine" && (M === "GET" || M === "POST")) { // a guest (no account) looks at their own answers and changes them, via the private link in their confirmation email
             let rb = {}; if (M === "POST") { try { rb = await request.json(); } catch { rb = {}; } }
             const gid = String((M === "GET" ? url.searchParams.get("g") : rb.g) || ""), tok = String((M === "GET" ? url.searchParams.get("t") : rb.t) || "");
@@ -3230,8 +3236,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         const mine = (ev.rsvps || []).find((r) => r.id === uid);
         if (!calMatch[2] && M === "GET") {
           return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubId: ev.clubId, clubIds: calClubs(ev), clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], signup: ev.signup || "", ...calRsvpOut(ev),
-            going: (ev.rsvps || []).filter((r) => r.status === "going").length, mine: mine ? mine.status : null, inClub,
-            publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", ...calCapInfo(ev), waitPos: mine && mine.status === "waitlist" ? calWaitPos(ev, uid) : 0, claimedPaid: !!(mine && mine.claimedPaid), paid: !!(mine && mine.paid), cardPay: stripeOn(env), myAddons: ev.form && uid ? ((JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[uid] || {}).addons || []) : [], myAnswers: ev.form && uid ? ((JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[uid] || {}).answers || null) : null }, who.id === "admin" || !!(mine && mine.status === "going")), 200, corsHeaders);
+            going: calPublicCap(ev).countHidden ? null : calGoingN(ev), mine: mine ? mine.status : null, inClub,
+            publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", ...calPublicCap(ev), waitPos: mine && mine.status === "waitlist" ? calWaitPos(ev, uid) : 0, claimedPaid: !!(mine && mine.claimedPaid), paid: !!(mine && mine.paid), cardPay: stripeOn(env), myAddons: ev.form && uid ? ((JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[uid] || {}).addons || []) : [], myAnswers: ev.form && uid ? ((JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[uid] || {}).answers || null) : null }, who.id === "admin" || !!(mine && mine.status === "going")), 200, corsHeaders);
         }
         if (calMatch[2] === "/form" && M === "POST") {
           if (!uid) return jsonResponse({ error: "Sign in as a member to fill the form" }, 403, corsHeaders);
@@ -3324,7 +3330,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               footer: "Accept or decline from the event's attendee list on the Club calendar." });
             sendAdminEmail(env, ctx, `RSVP request: ${who.name} → ${ev.title}`, html);
           }
-          return jsonResponse({ ok: true, mine: status, waitPos: status === "waitlist" ? calWaitPos(ev, uid) : 0, going: ev.rsvps.filter((r) => r.status === "going").length }, 200, corsHeaders);
+          return jsonResponse({ ok: true, mine: status, waitPos: status === "waitlist" ? calWaitPos(ev, uid) : 0, going: calPublicCap(ev).countHidden ? null : calGoingN(ev) }, 200, corsHeaders);
         }
       }
     }
