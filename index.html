@@ -1410,8 +1410,8 @@ small{ font-size:12px; }
 </style>
 </head>
 <body>
-<div id="routeCover" aria-hidden="true"><img src="assets/logo-4ds.png" alt=""></div>
-<style>#routeCover{position:fixed;inset:0;z-index:25000;background:#fef7f4;display:flex;align-items:center;justify-content:center;}#routeCover img{width:130px;height:auto;padding:14px 18px;border-radius:28px;background:#b88a92;animation:rcPulse 1s ease-in-out infinite alternate;}@keyframes rcPulse{from{opacity:.45}to{opacity:1}}</style>
+<div id="routeCover" role="status"><svg viewBox="0 0 700 220" role="img" aria-label="loading"><defs><linearGradient id="rcg" gradientUnits="userSpaceOnUse" x1="140" x2="560" y1="0" y2="0"><stop offset="0" stop-color="#e3a3ad"/><stop offset=".38" stop-color="#ce8491"/><stop offset=".75" stop-color="#a8505f"/><stop offset="1" stop-color="#76220b"/></linearGradient></defs><text x="350" y="145" xml:space="preserve">&#160;&#160;loading&#160;&#160;</text></svg></div>
+<style>#routeCover{position:fixed;inset:0;z-index:25000;background:#fef7f4;display:flex;align-items:center;justify-content:center;}#routeCover svg{width:min(88vw,620px);height:auto;overflow:visible;}#routeCover text{font-family:Outfit,system-ui,sans-serif;font-weight:700;letter-spacing:-3px;font-size:124px;text-anchor:middle;stroke:url(#rcg);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:url(#rcg);fill-opacity:0;stroke-dasharray:1700;stroke-dashoffset:1700;animation:rcDraw .7s cubic-bezier(.45,.05,.3,1) forwards,rcFill .25s ease .55s forwards,rcPulse .9s ease-in-out 1.1s infinite alternate;}@keyframes rcDraw{to{stroke-dashoffset:0}}@keyframes rcFill{to{fill-opacity:1}}@keyframes rcPulse{from{opacity:1}to{opacity:.55}}</style>
 <script>
 /* A refresh or a link to any page other than Home: keep Home hidden until that page is drawn (see routeReveal). */
 (function(){
@@ -17052,7 +17052,8 @@ function routeReveal(tries){
   const c = document.getElementById('routeCover'); if(!c) return;
   const waiting = (state.tab === 'admin' && state.cmAdminLoggedIn == null) || (state.tab === 'eventform' && !state.clubCal);
   if(waiting && (tries || 0) < 50){ setTimeout(() => routeReveal((tries || 0) + 1), 100); return; }
-  requestAnimationFrame(() => c.remove()); setTimeout(() => c.remove(), 300);
+  const left = Math.max(0, 900 - performance.now()); // let the word finish writing itself
+  setTimeout(() => c.remove(), left);
 }
 restoreStateFromHash();
 loadData().then(() => Promise.all([loadLabels(), loadAvailPeriod()])).then(() => {
