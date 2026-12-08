@@ -1,6 +1,27 @@
 {
   "updates": [
     {
+      "no": 44,
+      "date": "2026-12-08",
+      "title": "Steps made easier",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ The Steps challenge is easier to find, and members can see who's signed up."
+        },
+        {
+          "text": "✨ Pay by e-Transfer to admin@4dasistas.ca or by card."
+        },
+        {
+          "text": "✨ Everyone shows 0 until the first StepUp update."
+        },
+        {
+          "text": "✨ Steps leaders get a how-to-sync card, and payment choices are switches in the challenge settings.",
+          "for": "admin"
+        }
+      ]
+    },
+    {
       "no": 43,
       "date": "2026-12-08",
       "title": "Search up top, new club titles and more",

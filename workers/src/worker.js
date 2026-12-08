@@ -882,7 +882,7 @@ const cleanStepRound = (r) => {
   let url = ""; try { const u = new URL(String(r.charityUrl || "").trim()); if (u.protocol === "https:") url = u.href.slice(0, 500); } catch {}
   return { id: /^[a-z0-9-]{3,40}$/.test(String(r.id || "")) ? String(r.id) : crypto.randomUUID().slice(0, 8), title: cleanCalText(r.title, 80) || "Steps round", start: r.start, end: r.end,
     charity: cleanCalText(r.charity, 100), charityUrl: url, goal: Math.max(0, Math.min(100000000, Math.round(Number(r.goal) || 0))),
-    description: String(r.description || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 800), mode: r.mode === "invite" ? "invite" : "open", tracker: r.tracker === "stepup" ? "stepup" : "", trackerLink: (() => { try { const u = new URL(String(r.trackerLink || "").trim()); return u.protocol === "https:" ? u.href.slice(0, 500) : ""; } catch { return ""; } })(), winnerPct: Math.max(0, Math.min(100, parseInt(r.winnerPct, 10) || 0)), capacity: Math.max(0, Math.min(5000, parseInt(r.capacity, 10) || 0)), form: stepSignupForm(r.form) };
+    description: String(r.description || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 800), mode: r.mode === "invite" ? "invite" : "open", tracker: r.tracker === "stepup" ? "stepup" : "", trackerLink: (() => { try { const u = new URL(String(r.trackerLink || "").trim()); return u.protocol === "https:" ? u.href.slice(0, 500) : ""; } catch { return ""; } })(), winnerPct: Math.max(0, Math.min(100, parseInt(r.winnerPct, 10) || 0)), capacity: Math.max(0, Math.min(5000, parseInt(r.capacity, 10) || 0)), form: stepSignupForm(r.form), payCard: r.payCard !== false, payEt: r.payEt !== false || r.payCard === false };
 };
 // The round happening now; else the next one coming up; else the most recent finished one.
 const currentStepRound = (rounds, today) => rounds.find((r) => r.start <= today && today <= r.end) || rounds.filter((r) => r.start > today).sort((a, b) => a.start.localeCompare(b.start))[0] || rounds.slice().sort((a, b) => b.end.localeCompare(a.end))[0] || null;
@@ -918,13 +918,19 @@ const stepRoundBoard = async (env, round) => { // public standings: first name +
   for (const r of rows) { const u = await readUser(env, r.user_id); if (u) out.push({ name: pubName(u.name, u.username), steps: r.s }); }
   return out;
 };
+// Everyone signed up for a round (first name + last initial), A to Z. Sent to logged-in members and the admin only.
+const stepSignedUp = async (env, roundId) => {
+  const rows = (await env.DB.prepare("SELECT user_id FROM step_participants WHERE round_id = ?").bind(roundId).all()).results || [], out = [];
+  for (const r of rows) { const u = await readUser(env, r.user_id); if (u) out.push({ name: pubName(u.name, u.username), id: r.user_id }); }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+};
 let _stepsPublicMemo = { at: 0, data: null };
 const stepsPublicData = async (env) => {
   if (_stepsPublicMemo.data && Date.now() - _stepsPublicMemo.at < 60000) return _stepsPublicMemo.data;
   const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)), today = bmToronto(); // challenge days are Toronto days (UTC would close a challenge the evening before)
  
   const cur = currentStepRound(rounds, today);
-  const data = { round: cur ? { id: cur.id, title: cur.title, description: cur.description || "", mode: cur.mode || "open", start: cur.start, end: cur.end, charity: cur.charity, charityUrl: cur.charityUrl, goal: cur.goal, pot: cur.winnerPct ? await stepPot(env, cur) : null, capacity: cur.capacity || 0, form: cur.form || null, cardPay: stripeOn(env), board: await stepRoundBoard(env, cur), status: cur.end < today ? "finished" : cur.start > today ? "upcoming" : "live", finalizing: cur.end < today && today <= stepNextDay(cur.end), ...(await stepRoundTotals(env, cur)) } : null, previous: [] };
+  const data = { round: cur ? { id: cur.id, title: cur.title, description: cur.description || "", mode: cur.mode || "open", start: cur.start, end: cur.end, charity: cur.charity, charityUrl: cur.charityUrl, goal: cur.goal, pot: cur.winnerPct ? await stepPot(env, cur) : null, capacity: cur.capacity || 0, form: cur.form || null, cardPay: stripeOn(env) && cur.payCard !== false, payEt: cur.payEt !== false, board: await stepRoundBoard(env, cur), status: cur.end < today ? "finished" : cur.start > today ? "upcoming" : "live", finalizing: cur.end < today && today <= stepNextDay(cur.end), ...(await stepRoundTotals(env, cur)) } : null, previous: [] };
   if (data.round && cur.tracker === "stepup") {
     const imp = await readStepImport(env, cur.id);
     Object.assign(data.round, { tracker: "stepup", trackerLink: cur.trackerLink || "", boardAt: imp.at, board: imp.rows.slice(0, 100).map((x) => ({ name: pubName(x.name, "Member"), steps: x.steps })), steps: imp.rows.reduce((t, x) => t + x.steps, 0), people: imp.rows.length });
@@ -4116,6 +4122,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           const rows = (await env.DB.prepare("SELECT q.user_id AS user_id, COALESCE(SUM(d.steps),0) AS s FROM step_participants q LEFT JOIN steps_daily d ON d.user_id = q.user_id AND d.day BETWEEN ? AND ? WHERE q.round_id = ? GROUP BY q.user_id ORDER BY s DESC LIMIT 8").bind(pubData.round.start, pubData.round.end, pubData.round.id).all()).results || [];
           for (const r of rows) { const u = await readUser(env, r.user_id); out.leaderboard.push({ name: u ? pubName(u.name, u.username) : "member", steps: r.s }); } // visitors see masked names
         } catch {}
+        if (pubData.round.tracker === "stepup") out.leaderboard = (pubData.round.board || []).slice(0, 8); // StepUp challenges only ever show the uploaded StepUp numbers
+        if (admin) out.signedUp = (await stepSignedUp(env, pubData.round.id)).map((x) => ({ name: x.name }));
       }
       return jsonResponse(out, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
@@ -4163,6 +4171,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         for (const r of rows.slice(0, 30)) { const u = await readUser(env, r.user_id); out.leaderboard.push({ name: u ? pubName(u.name, u.username) : "member", u: u ? u.username || "" : "", steps: r.s, me: r.user_id === me.id }); }
         const pl = (await env.DB.prepare("SELECT id, name, user_id, per1000, cap FROM step_pledges WHERE round_id = ? ORDER BY at").bind(round.id).all()).results || [];
         out.pledges = pl.map((x) => ({ id: x.id, name: x.name, per1000: x.per1000, cap: x.cap, mine: x.user_id === me.id }));
+        out.signedUp = (await stepSignedUp(env, round.id)).map((x) => ({ name: x.name, me: x.id === me.id }));
+        if (round.tracker === "stepup") { Object.assign(out.mine, { round: 0, today: 0, rank: null, lastSync: 0 }); out.leaderboard = (round.board || []).slice(0, 30); } // StepUp challenges: nothing from the phone sync counts
       }
       return jsonResponse(out, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
@@ -4247,7 +4257,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (round.form.payment) {
           const had = await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, meId).first(), prev = had ? stepPayRead(had.pay) : null;
           if (!(prev && prev.paid)) { // the price is always worked out here, never taken from the browser
-            const sel = calAddonSelection(round.form, jb.addons, chk.answers), byCard = jb.payHow === "card" && stripeOn(env) && sel.total >= 0.5;
+            const sel = calAddonSelection(round.form, jb.addons, chk.answers), byCard = jb.payHow === "card" && round.cardPay && sel.total >= 0.5;
+            if (round.payEt === false && !byCard && sel.total >= 0.5 && round.cardPay) return jsonResponse({ error: "This challenge is paid by card / Apple Pay / Google Pay" }, 400, corsHeaders);
             if (round.form.payment.required && jb.paidClaim !== true && !byCard) return jsonResponse({ error: "Payment is required — pay using the details on the form, then tick that you've sent it" }, 400, corsHeaders);
             payRec = JSON.stringify({ total: sel.total, addons: sel.ids, claimed: jb.paidClaim === true, paid: false, method: byCard ? "card" : jb.payHow === "etransfer" || jb.paidClaim === true ? "etransfer" : "" });
           }
@@ -4266,6 +4277,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!(await stepsEnsure(env))) return jsonResponse({ error: "Steps aren't available yet" }, 503, corsHeaders);
       const round = (await stepsPublicData(env)).round, row = round ? await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(round.id, me.id).first() : null, rec = row ? stepPayRead(row.pay) : null;
       if (!rec) return jsonResponse({ error: "Sign up for the challenge first" }, 403, corsHeaders);
+      if (!round.cardPay) return jsonResponse({ error: "This challenge is paid by e-Transfer" }, 400, corsHeaders);
       if (rec.paid) return jsonResponse({ error: "You're already marked as paid" }, 400, corsHeaders);
       const total = Number(rec.total);
       if (!Number.isFinite(total) || total < 0.5 || total > 5000) return jsonResponse({ error: "There's no card amount — use the payment details instead" }, 400, corsHeaders);
@@ -4426,7 +4438,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (path === "/api/admin/step-rounds" && request.method === "PUT") {
       let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
       const before = await readStepRounds(env);
-      const rounds = (Array.isArray(b.rounds) ? b.rounds : []).slice(0, 60).map((r) => cleanStepRound(r && { ...r, ...(r.form === undefined ? { form: (before.find((x) => x.id === r.id) || {}).form } : {}), ...(r.capacity === undefined ? { capacity: (before.find((x) => x.id === r.id) || {}).capacity } : {}), ...(r.winnerPct === undefined ? { winnerPct: (before.find((x) => x.id === r.id) || {}).winnerPct } : {}), ...(r.tracker === undefined ? { tracker: (before.find((x) => x.id === r.id) || {}).tracker } : {}), ...(r.trackerLink === undefined ? { trackerLink: (before.find((x) => x.id === r.id) || {}).trackerLink } : {}) }));
+      const rounds = (Array.isArray(b.rounds) ? b.rounds : []).slice(0, 60).map((r) => cleanStepRound(r && { ...r, ...(r.form === undefined ? { form: (before.find((x) => x.id === r.id) || {}).form } : {}), ...(r.payCard === undefined ? { payCard: (before.find((x) => x.id === r.id) || {}).payCard } : {}), ...(r.payEt === undefined ? { payEt: (before.find((x) => x.id === r.id) || {}).payEt } : {}), ...(r.capacity === undefined ? { capacity: (before.find((x) => x.id === r.id) || {}).capacity } : {}), ...(r.winnerPct === undefined ? { winnerPct: (before.find((x) => x.id === r.id) || {}).winnerPct } : {}), ...(r.tracker === undefined ? { tracker: (before.find((x) => x.id === r.id) || {}).tracker } : {}), ...(r.trackerLink === undefined ? { trackerLink: (before.find((x) => x.id === r.id) || {}).trackerLink } : {}) }));
       if (rounds.some((r) => !r)) return jsonResponse({ error: "Every round needs a start date and an end date after it" }, 400, corsHeaders);
       await env.SITE_DATA.put(STEP_ROUNDS_KEY, JSON.stringify(rounds)); _stepsPublicMemo = { at: 0, data: null };
       return jsonResponse({ ok: true, rounds }, 200, corsHeaders);
