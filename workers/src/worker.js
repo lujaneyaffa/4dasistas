@@ -2748,6 +2748,14 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         const r = await fetch(`https://graph.facebook.com/v21.0/${env.WHATSAPP_PHONE_ID}/messages`, { method: "POST", headers: { "Authorization": `Bearer ${env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
           body: JSON.stringify({ messaging_product: "whatsapp", to: digits, type: "template", template: { name: env.WHATSAPP_TEMPLATE || "pin_reset", language: { code: env.WHATSAPP_LANG || "en" }, components: [{ type: "body", parameters: [{ type: "text", text: String(user.name || "there").split(" ")[0] }, { type: "text", text: link }] }] } }) }).catch((e) => ({ ok: false, text: async () => String(e) }));
         if (!r.ok) { console.error("WhatsApp send failed", r.status, (await r.text()).slice(0, 300)); sendAdminEmail(env, ctx, `PIN reset requested: ${user.name}`, emailShell(env, { emoji: "🔑", title: "Someone forgot their PIN", body: `<p style="margin:0">${escapeHtml(user.name)} asked for a PIN reset but the WhatsApp message failed to send. Reset it from the admin page.</p>` })); }
+      } else if (user && bmDigits(user.phone).length >= 10) {
+        // No email on file: the admin gets a button that opens WhatsApp to that member with a ready-to-send reset link (works for 24 hours).
+        const tok = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+        await env.SITE_DATA.put(`pinreset:${await sha256Hex(tok)}`, JSON.stringify({ userId: user.id, at: Date.now() }), { expirationTtl: 86400 });
+        let digits = bmDigits(user.phone); if (digits.length === 10) digits = "1" + digits;
+        const msg = `Salam ${String(user.name || "").split(" ")[0]}! Here's your link to choose a new 4DS PIN (works for 24 hours): ${origin}/#/reset-pin/${tok}\nYour login name is ${user.username}`;
+        sendAdminEmail(env, ctx, `PIN reset requested: ${user.name}`, emailShell(env, { emoji: "🔑", title: "Someone forgot their PIN",
+          body: `<p style="margin:0 0 6px"><strong>${escapeHtml(user.name)}</strong> <span style="color:#776867">@${escapeHtml(user.username)}</span> asked for a PIN reset and has no email on file.</p><p style="margin:0 0 6px">Tap the button and press send in WhatsApp.</p><p style="margin:16px 0 4px">${emailBtn(`https://wa.me/${digits}?text=${encodeURIComponent(msg)}`, "Send the link on WhatsApp →", "#25a244")}</p>` }));
       } else if (user || ambiguous) {
         // No email on file (or two accounts share the number): nothing is sent to the requester — an admin is told so she can help.
         sendAdminEmail(env, ctx, `PIN reset requested: ${user ? user.name : raw}`, emailShell(env, { emoji: "🔑", title: "Someone forgot their PIN",
@@ -2770,6 +2778,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       user.pinHash = await sha256Hex(pin);
       await writeUser(env, user);
       await env.SITE_DATA.delete(key);
+      // Someone who forgot their PIN has often used up their log-in tries: a fresh PIN gets fresh tries.
+      try { const k = `loginrate:user:${user.username}:${Math.floor(Date.now() / 3600000)}`; await env.SITE_DATA.delete(k); if (env.DB) await env.DB.prepare("DELETE FROM rate_limits WHERE k = ?").bind(k).run(); } catch {}
       return jsonResponse({ ok: true, username: user.username }, 200, corsHeaders);
     }
 
