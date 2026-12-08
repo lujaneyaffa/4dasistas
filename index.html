@@ -108,6 +108,17 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .pwr-btn svg{ width:18px; height:18px; flex-shrink:0; display:block; }
   .pwr-menu{ position:fixed; top:calc(58px + env(safe-area-inset-top, 0px)); right:calc(12px + env(safe-area-inset-right, 0px)); z-index:61; display:none; flex-direction:column; gap:6px; min-width:170px; padding:10px; background:var(--brand-cream); border:2px solid var(--charcoal); border-radius:16px; box-shadow:3px 3px 0 var(--charcoal); }
   .pwr-menu.open{ display:flex; }
+  .pwr-side{ position:fixed; top:calc(12px + env(safe-area-inset-top, 0px)); right:calc(66px + env(safe-area-inset-right, 0px)); z-index:5000; display:flex; align-items:center; gap:8px; pointer-events:none; }
+  .pwr-side > *{ pointer-events:auto; }
+  .pwr-who{ position:fixed; top:calc(62px + env(safe-area-inset-top, 0px)); right:calc(10px + env(safe-area-inset-right, 0px)); z-index:4999; pointer-events:none; display:flex; flex-direction:column; align-items:center; line-height:1.2; font-family:'Outfit','Inter',sans-serif; color:#76220b; background:rgba(255,255,255,.88); border-radius:14px; padding:4px 10px; max-width:124px; box-shadow:0 2px 8px rgba(0,0,0,.1); transition:opacity .2s; }
+  .pwr-who small{ font-size:9px; font-weight:600; }
+  .pwr-who b{ font-size:11px; max-width:104px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  body.scrolled .pwr-who{ opacity:0; }
+  body.form-standalone .pwr-who{ top:calc(8px + env(safe-area-inset-top, 0px)); }
+  .pwr-who[hidden]{ display:none; }
+  .pwr-search{ width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#76220b; background:rgba(255,255,255,.82); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); box-shadow:0 4px 16px rgba(0,0,0,.16); }
+  .pwr-search svg{ width:21px; height:21px; }
+  body:has(.mem-pop) .pwr-side, body:has(#tourCard) .pwr-side, body:has(#detail-view.open) .pwr-side, body.form-standalone .pwr-side, body:has(.mem-pop) .pwr-who, body:has(#tourCard) .pwr-who, body:has(#detail-view.open) .pwr-who{ display:none !important; }
   .pwr-menu button{ font-family:'Outfit','Inter',sans-serif; font-weight:700; font-size:14px; min-height:42px; padding:0 14px; border-radius:999px; border:2px solid var(--brand-brown); background:var(--brand-blush); color:var(--brand-brown); cursor:pointer; white-space:nowrap; }
   .pwr-menu button.primary{ background:var(--brand-rose); color:#fff; }
   .pwr-menu .pwr-hi{ font-size:12px; font-weight:700; text-align:center; color:var(--brand-brown); padding:2px 4px; }
@@ -1494,6 +1505,8 @@ small{ font-size:12px; }
 
 <button type="button" class="pwr-btn" id="pwrBtn" aria-label="More: add, find us, what's new" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 <div class="pwr-menu" id="pwrMenu" role="menu"></div>
+<div class="pwr-side" id="pwrSide"><a class="pwr-search" href="#/search" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></a></div>
+<div class="pwr-who" id="pwrWho" hidden></div>
 
 <header>
   <a href="#" class="wordmark-link" aria-label="Go to homepage">
@@ -1514,7 +1527,6 @@ small{ font-size:12px; }
     </div>
     <div class="search-suggestions" id="searchSuggestions" style="display:none;"></div>
   </div>
-  <a class="tab-btn ph-only" data-tab="search" href="#/search" aria-label="Search"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.6"/><path d="m20.5 20.5-4.7-4.7"/></svg><span class="tl">Search</span></a>
   
   <a class="tab-btn dt-only" data-tab="admin" href="#/admin" aria-label="Admin" id="tabAdmin" style="display:none !important;"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.5 3.1 8 7.5 9.5 4.4-1.5 7.5-5 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg><span class="tl">Admin</span></a>
   <a class="tab-btn" data-tab="profile" href="#/profile" aria-label="Profile" id="tabProfile"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M4 21c0-4.3 3.6-7.3 8-7.3s8 3 8 7.3z"/></svg><span class="tl">Profile</span></a>
@@ -1920,7 +1932,15 @@ function mixEvents(sports, gatherings, dayActs, trips, mosqueGatherings){
 /* ============================================================
    STATE
    ============================================================ */
-const today = new Date(); // always the real current date
+const today = new Date(); // always the real current date (refreshToday keeps it so while the page stays open)
+function refreshToday(){
+  const now = new Date(); if(now.toDateString() === today.toDateString()) return false;
+  const wasThisMonth = typeof state === 'object' && state.calYear === today.getFullYear() && state.calMonth === today.getMonth();
+  today.setTime(now.getTime());
+  state.calDayOffset = 0; if(wasThisMonth){ state.calYear = today.getFullYear(); state.calMonth = today.getMonth(); }
+  return true;
+}
+['visibilitychange', 'focus', 'pageshow'].forEach(ev => (ev === 'visibilitychange' ? document : window).addEventListener(ev, () => { if(!document.hidden && refreshToday() && ['home', 'calendar'].includes(state.tab)) render(); }));
 let state = {
   tab:'home', categoryFilter:'all', view:'list',
   sportFilter:'all', dayCity:'all', clubFilter:'all',
@@ -7443,9 +7463,14 @@ function calCancelFlow(d, id, onDone){
     } catch(err){ e.target.disabled = false; wrap.querySelector('.calCxMsg').style.color = '#c00'; wrap.querySelector('.calCxMsg').textContent = err.message; }
   });
 }
+async function cmCheckExpired(){ // the phone still says "signed in" but the server no longer knows the login
+  if(!getCmSession()) return;
+  try { await cmApiRaw('/api/me', { headers: ideaHeaders() }); }
+  catch(err){ if(err.status !== 401) return; clearCmSession(); resetUserScopedState(); renderNavAuth(); admToastLite('Your login expired. Tap Log in (top right) so your details fill in by themselves.'); }
+}
 async function clubCalMemberCard(box, id){
   try {
-    const d = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + calInviteQs(), { headers: ideaHeaders() }); if(d.guest) return clubCalPublicCard(box, id); calUpgradeUrl(d); calInviteGate(d); // an expired login sees the normal public page
+    const d = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + calInviteQs(), { headers: ideaHeaders() }); if(d.guest){ await cmCheckExpired(); return clubCalPublicCard(box, id); } calUpgradeUrl(d); calInviteGate(d); // an expired login is told to log in again, then sees the public page
     box.innerHTML = '';
     const top = document.createElement('div'), formBox = document.createElement('div');
     const linkEnd = document.createElement('div');
@@ -7675,11 +7700,11 @@ document.addEventListener('click', e => { const im = e.target.closest && e.targe
 function calContactKind(f){
   if(!f || (f.type !== 'text' && f.type !== 'number')) return '';
   const t = String(f.label || '').replace(/\{[a-z ]+\}|\{\/\}|\*\*|__|~~|==/g, '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z&+\/ -]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^your /, '').replace(/^e-/, 'e');
-  if(/^(full name|name|first (and|&|\+|\/) ?last name)$/.test(t)) return 'name';
+  if(/^(full name|name|name (and|&) last name|first (and|&|\+|\/)? ?last name)$/.test(t)) return 'name';
   if(t === 'first name') return 'first';
   if(t === 'last name') return 'last';
   if(/^e ?mail( address)?$/.test(t)) return 'email';
-  if(/^(phone|cell|cell ?phone|mobile|whatsapp|phone ?\/ ?whatsapp)( number| no)?$/.test(t)) return 'phone';
+  if(/^(contact |best )?(phone|cell|cell ?phone|mobile|whatsapp|contact(?= number))( ?(\/|or|and|&) ?(phone|whatsapp|cell|mobile|text))?( phone)?( number| no)?$/.test(t)) return 'phone';
   return '';
 }
 function calContactValue(f, me){
@@ -10574,7 +10599,7 @@ function profileBadgesHtml(sess){
 function profileStatsHtml(sess){
   if(!state.lbSteps && !state.profStepsLoading){ state.profStepsLoading = true; cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }).then(d => { state.lbSteps = d; }).catch(() => {}).then(() => { state.profStepsLoading = false; if(state.tab === 'profile') render(); }); }
   const m = state.lbSteps && state.lbSteps.mine, cell = (n, l) => `<div style="flex:1;text-align:center;"><div style="font-size:22px;font-weight:800;color:#76220b;">${n}</div><small style="color:#5b4d4b;">${l}</small></div>`;
-  return `<div class="pf-card" style="display:flex;gap:6px;padding:14px 6px;">${cell((sess.clubs || []).length, 'clubs')}${cell(m && m.joined ? stepsFmt(m.today) : '—', 'steps today')}${cell(m && m.rank ? '#' + m.rank : '—', 'steps rank')}</div>`;
+  return `<div class="pf-card" style="display:flex;gap:6px;padding:14px 6px;">${cell((sess.clubs || []).length, 'clubs')}${m && m.lastSync ? cell(stepsFmt(m.today), 'steps today') + cell(m.rank ? '#' + m.rank : '—', 'steps rank') : ''}</div>`;
 }
 function profilePageHtml(){
   const sess = getCmSession(), staff = state.cmAdminLoggedIn === true ? 'an admin' : (state.cmLead ? 'a club admin' : '');
@@ -14650,7 +14675,7 @@ function renderClubAdminPanel(){
     ${state.admCalSub === 'trips' ? admTripsHtml() : calendarGrid}`;
   const settingsGrid = lead ? '' : `
     ${featuredGrid}
-    ${admSec('clublinks', '🔗 Club links (WhatsApp groups)', clubLinksHtml(), true)}
+    ${admSec('clublinks', '🔗 Club links (WhatsApp groups)', clubLinksHtml())}
   `;
   const messagingSecs = `
     ${admSec('wasend', '💬 Send a WhatsApp message (pick who)', waSendHtml(), false)}
@@ -16743,6 +16768,7 @@ async function whatsNewMaybe(){
   };
   setTimeout(attempt, 1200);
 }
+window.addEventListener('scroll', () => document.body.classList.toggle('scrolled', window.scrollY > 40), { passive:true });
 function renderNavAuth(){
   renderDualBanner();
   try { whatsNewMaybe(); } catch {}
@@ -16757,6 +16783,8 @@ function renderNavAuth(){
   if(sess) menu.innerHTML = `${warn}${contrib}${staffPage}<button type="button" data-pwr="out">Log out</button>${staffOut}`;
   else menu.innerHTML = `${warn}${contrib}${staffPage}<button type="button" class="primary" data-pwr="login">Log in</button><button type="button" data-pwr="signup">Sign up</button>${staffOut}`;
   const pb = document.getElementById('pwrBtn'); if(pb) pb.classList.toggle('staff', !!staff);
+  { const w = document.getElementById('pwrWho'), n = String((sess && (sess.name || sess.username)) || '').trim().split(/\s+/).filter(Boolean);
+    if(w){ w.hidden = !n.length; w.innerHTML = n.length ? '<small>Logged in as</small><b>' + escapeCm(n.length > 1 ? n[0][0].toUpperCase() + '. ' + n[n.length - 1] : n[0]) + '</b>' : ''; } }
   leadMaybeOnboard();
   paintProfileTab();
   { const ta = document.getElementById('tabAdmin'); if(ta) ta.style.setProperty('display', staff ? '' : 'none', 'important'); }
@@ -17105,7 +17133,7 @@ loadData().then(() => Promise.all([loadLabels(), loadAvailPeriod()])).then(() =>
   });
 })();
 
-(function(){ var o = render; render = function(){ if(state.tab !== 'fallsignup') state.signupPreview = false; var r = o.apply(this, arguments); window.__rendered = true; try { if(state.tab === 'fallsignup') wizardizeSignup(); if(state.signupPreview){ const f = document.querySelector('#directory-view .fall-signup'); if(f && !document.getElementById('suPrevBar')) f.insertAdjacentHTML('afterbegin', '<div id="suPrevBar" style="padding:10px 12px;margin-bottom:10px;border-radius:14px;background:#fff7e0;border:2px solid #f4c542;text-align:center;font-size:13px;"><b>👁 Preview</b> — this is what new people see. Nothing gets sent. <button type="button" class="av-link" onclick="goToTab(\'admin\')">Back to admin</button></div>'); } } catch(e){} return r; }; })();
+(function(){ var o = render; render = function(){ refreshToday(); if(state.tab !== 'fallsignup') state.signupPreview = false; var r = o.apply(this, arguments); window.__rendered = true; try { if(state.tab === 'fallsignup') wizardizeSignup(); if(state.signupPreview){ const f = document.querySelector('#directory-view .fall-signup'); if(f && !document.getElementById('suPrevBar')) f.insertAdjacentHTML('afterbegin', '<div id="suPrevBar" style="padding:10px 12px;margin-bottom:10px;border-radius:14px;background:#fff7e0;border:2px solid #f4c542;text-align:center;font-size:13px;"><b>👁 Preview</b> — this is what new people see. Nothing gets sent. <button type="button" class="av-link" onclick="goToTab(\'admin\')">Back to admin</button></div>'); } } catch(e){} return r; }; })();
 
 /* ---- UX polish: offline pill, preview-as-member, screen-reader labels, sign-up steps, home steps card, recent searches ---- */
 (function(){
