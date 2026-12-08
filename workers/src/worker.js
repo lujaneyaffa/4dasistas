@@ -5781,7 +5781,21 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         return jsonResponse({ error: "They're only in this club — removing them would delete their profile, so ask the main admin." }, 409, corsHeaders);
       }
       await writeClubMemberIds(env, clubId, memberIds.filter(id => id !== userId));
-      if (new URL(request.url).searchParams.get("keep") === "1") return jsonResponse({ ok: true, kept: true }, 200, corsHeaders); // only leaves THIS club; the profile stays
+      if (new URL(request.url).searchParams.get("keep") === "1") { // only leaves THIS club; the profile stays
+        let emailed = false;
+        if (new URL(request.url).searchParams.get("notify") === "1" && memberIds.includes(userId) && env.RESEND_API_KEY) {
+          const u = await readUser(env, userId), to = u ? okEmail(u.email) : "", club = (await readClubRoster(env)).find((c) => c.id === clubId);
+          if (to && club) {
+            const wa = "https://wa.me/u/4dasistas";
+            const html = emailShell(env, { emoji: "💛", title: "We're sorry to see you go", preheader: `Your ${club.title} membership`,
+              body: `<p style="margin:0 0 10px">Hi ${escapeHtml(String(u.name || "").split(" ")[0])}, you've been removed from the <strong>${escapeHtml(club.title)}</strong> club. We're sorry to see you go.</p><p style="margin:0 0 10px">If you have any questions, please reply to this email or message 4DASISTAS on WhatsApp.</p><p style="margin:16px 0 4px">${emailBtn(wa, "Message us on WhatsApp", "#25a244")}</p>`,
+              footer: "Your 4DASISTAS profile and any other clubs stay as they are." });
+            const r = await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [to], reply_to: "admin@4dasistas.ca", subject: `We're sorry to see you go (${club.title})`, html }).catch(() => null);
+            emailed = !!(r && r.ok);
+          }
+        }
+        return jsonResponse({ ok: true, kept: true, emailed }, 200, corsHeaders);
+      }
       // Only delete the global identity once they're not in any club anymore.
       const remainingClubs = await allClubIdsContaining(env, userId);
       if (!remainingClubs.length) {
@@ -6004,7 +6018,13 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const userId = decodeURIComponent(adminUserProfileMatch[1]);
       const user = await readUser(env, userId);
       if (!user) return jsonResponse({ error: "Not found" }, 404, corsHeaders);
+      // The last 5 events of their clubs that have happened: were they on the list or not?
+      const inClubs = await allClubIdsContaining(env, user.id), todayIso = bmToronto(), roster = await readClubRoster(env);
+      const recent = (await readClubCal(env)).filter((e) => !e.tbd && e.kind !== "idea" && e.date && e.date < todayIso && calClubs(e).some((c) => inClubs.includes(c)))
+        .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
+        .map((e) => ({ id: e.id, title: e.title, date: e.date, club: calClubs(e).map((cid) => (roster.find((c) => c.id === cid) || {}).title).filter(Boolean).join(" × "), attended: (e.rsvps || []).some((x) => x.id === user.id && x.status === "going") }));
       return jsonResponse({
+        recent,
         id: user.id, name: user.name, username: user.username, photo: user.photo || null,
         phone: user.phone || "", createdAt: user.createdAt || 0, ...seenOf(SEEN, user), archived: user.archived || null, form: user.form || null, verified: !!user.verified, verifiedBy: user.verifiedBy || "",
         stayClubs: await legacySquadClubsOf(env, user.id), stayAt: user.stayConfirmedAt || 0,
