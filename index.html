@@ -14231,15 +14231,35 @@ function waWelcomeAll(name, clubs){ // one welcome for every club accepted toget
   const t = list ? tpl : tpl.split('\n').filter(l => !l.includes('{link}')).join('\n');
   return t.replace(/\{first\}/g, first).replace(/\{name\}/g, String(name || '')).replace(/\{club\}/g, joined).replace(/\{link\}/g, list);
 }
+// Clubs they picked but aren't getting yet (their sign-up picks, saved-for-later and other waiting requests).
+function waExtraClubs(req, userId, accepted, others){
+  const title = x => (clubsData.find(c => c.id === x || c.title === x) || {}).title || x;
+  const have = new Set(accepted.map(c => c.title));
+  clubsData.forEach(c => { if(((state.cmAdminAllMembers || {})[c.id] || []).some(m => m.id === userId)) have.add(c.title); });
+  const picked = [].concat(req.ranked || [], req.standby || [], others.map(o => o.clubTitle)).map(title);
+  return [...new Set(picked)].filter(t => t && !have.has(t));
+}
+function waStartLimitText(text, extra, limit){
+  if(!extra.length) return text;
+  const list = extra.length === 1 ? extra[0] : extra.slice(0, -1).join(', ') + ' and ' + extra[extra.length - 1];
+  const note = `🌱 You also picked ${list}. Everyone starts with ${limit} clubs, and you’ll be able to join more once you can commit and show you’re active 💛`;
+  const at = text.indexOf('\n\nA few good-to-knows');
+  return at < 0 ? text + '\n\n' + note : text.slice(0, at) + '\n\n' + note + text.slice(at);
+}
 async function admAnswerJoin(clubId, userId, action, batch){
   const id = `j:${clubId}:${userId}`;
   const req = (admNotif.items.find(i => i.id === id) || {}).r || (state.cmAdminJoinRequests || []).find(r => r.clubId === clubId && r.userId === userId);
   if(action === 'accept' && !batch && req && req.startClubs && req.inClubs >= req.startClubs && !confirm((req.name || 'This member') + ' is already in ' + req.inClubs + ' clubs (members start with ' + req.startClubs + ').\n\nAccept this extra club?')) return;
-  let others = [];
+  let others = [], waiting = [];
   if(action === 'accept' && !batch && req){
     const seen = new Set([clubId]);
     others = (state.cmAdminJoinRequests || []).concat(admNotif.items.map(i => i.r).filter(Boolean)).filter(r => r.userId === userId && r.clubId && !seen.has(r.clubId) && seen.add(r.clubId));
-    if(others.length && !confirm(`${req.name} also asked to join ${others.map(o => o.clubTitle).join(' and ')}.\n\nOK = accept them all and send ONE welcome message with every group link.\nCancel = accept ${req.clubTitle} only.`)) others = [];
+    // Only up to the starting number (2) is accepted together, favourites first; the rest stay waiting.
+    const rank = o => { const i = (req.ranked || []).indexOf(o.clubTitle); return i < 0 ? 99 : i; };
+    others.sort((a, b) => rank(a) - rank(b));
+    waiting = others.slice();
+    others = others.slice(0, Math.max(0, (req.startClubs || startClubs()) - (req.inClubs || 0) - 1));
+    if(others.length && !confirm(`${req.name} also asked to join ${waiting.map(o => o.clubTitle).join(' and ')}.\n\nOK = accept ${[req.clubTitle].concat(others.map(o => o.clubTitle)).join(' and ')} and send ONE welcome message.\nCancel = accept ${req.clubTitle} only.`)) others = [];
   }
   // INSTANT: the row disappears the moment you tap; the server call runs in the background and the row returns only if it fails.
   admHideRequestRows({ 'club-id': clubId, 'user-id': userId });
@@ -14257,7 +14277,16 @@ async function admAnswerJoin(clubId, userId, action, batch){
     if(batch) return true;
     const clubs = req ? [{ id: clubId, title: req.clubTitle }] : [];
     for(const o of others) if(await admAnswerJoin(o.clubId, userId, 'accept', true)) clubs.push({ id: o.clubId, title: o.clubTitle });
-    const waText = !req ? '' : action === 'accept' ? waWelcomeAll(req.name, clubs) : waMsg('joinDecline', req.name, req.clubTitle, '', { link: ((clubsData.find(c => c.id === clubId) || {}).signup || '') });
+    let welcome = '';
+    if(req && action === 'accept'){
+      const limit = req.startClubs || startClubs(), total = (req.inClubs || 0) + clubs.length;
+      welcome = waWelcomeAll(req.name, clubs);
+      if(!AVAIL_ON) welcome = welcome.replace(/add your availability and vote/i, 'vote');
+      if(total >= limit) welcome = waStartLimitText(welcome, waExtraClubs(req, userId, clubs, waiting), limit);
+      // their other waiting requests now count these clubs too
+      (state.cmAdminJoinRequests || []).concat(admNotif.items.map(i => i.r).filter(Boolean)).forEach(r => { if(r.userId === userId && r !== req) r.inClubs = total; });
+    }
+    const waText = !req ? '' : action === 'accept' ? welcome : waMsg('joinDecline', req.name, req.clubTitle, '', { link: ((clubsData.find(c => c.id === clubId) || {}).signup || '') });
     admToast(`${action === 'accept' ? '✅ Accepted' : '❌ Declined'}${req ? ' · ' + escapeCm(req.name) : ''} — they'll see a notice next time they open the app.`);
     if(req && waText) admWaPrompt(action === 'accept' ? `✅ ${req.name} is in!` : `❌ ${req.name} declined`, req.name, req.phone, waText);
   } catch(err){
