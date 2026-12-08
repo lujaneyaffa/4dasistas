@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Amiri:wght@700&family=Aref+Ruqaa:wght@700&family=Great+Vibes&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Amiri:wght@700&family=Aref+Ruqaa:wght@700&family=Great+Vibes&family=Lacquer&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap">
 
 
 
@@ -645,6 +645,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .av-signout{ flex-shrink:0; border:1.5px solid var(--charcoal); border-radius:999px; background:transparent; color:var(--charcoal); padding:7px 14px; font-family:'Outfit','Inter',sans-serif; font-size:13px; font-weight:600; cursor:pointer; }
   .ideas-wrap{ max-width:640px; margin:0 auto; }
   .ideas-title{ font-family:'Amiri',Georgia,serif; font-size:27px; font-weight:700; text-align:center; margin:8px 0 4px; }
+  h2.club-name, h3.club-name{ font-family:'Lacquer','Outfit',system-ui,sans-serif !important; font-weight:400 !important; text-transform:uppercase; letter-spacing:.03em; font-size:34px; line-height:1.1; text-align:center; }
   .ideas-link{ display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-bottom:8px; word-break:break-all; }
   .ideas-sub{ font-size:13.5px; color:var(--muted); text-align:center; margin:0 0 14px; line-height:1.45; }
   .ideas-who{ text-align:center; font-size:14px; margin-bottom:10px; }
@@ -1933,6 +1934,7 @@ function mixEvents(sports, gatherings, dayActs, trips, mosqueGatherings){
    STATE
    ============================================================ */
 const today = new Date(); // always the real current date (refreshToday keeps it so while the page stays open)
+const AVAIL_ON = false; // availability is archived for now (all code kept): set to true to bring it back
 function refreshToday(){
   const now = new Date(); if(now.toDateString() === today.toDateString()) return false;
   const wasThisMonth = typeof state === 'object' && state.calYear === today.getFullYear() && state.calMonth === today.getMonth();
@@ -2869,7 +2871,7 @@ function renderCalendar(){
     detail.innerHTML = `<button class="calendar-day-detail-close" type="button" aria-label="Close day schedule">×</button><h3>${heading}</h3><div class="calendar-day-events">${dayItems.map(item => `<div class="calendar-day-event" style="--event-color:${eventColor(item)}" data-id="${item.id}"><div class="calendar-day-event-time">${eventTimeLabel(item)}</div><div><div class="calendar-day-event-title">${emojiTitle(item)}</div>${cityLabel(item) ? `<div class="calendar-day-event-type">${cityLabel(item)}</div>` : ''}</div></div>`).join('') || '<p class="calendar-scope-note">Nothing scheduled for this day.</p>'}</div>`;
     if(state.cmAdminLoggedIn === true){
       detail.insertAdjacentHTML('beforeend', `<button type="button" class="club-guide-btn" id="calDayAdd" style="width:100%;margin-top:12px;text-align:center;background:var(--brand-rose);color:#fff;">➕ Add an event on this date</button>`);
-      detail.querySelector('#calDayAdd').addEventListener('click', () => { detail.classList.remove('open'); if(state.cal4dsOnly) clubCalForm(null, dateStr); else openEventCreate(dateStr); });
+      detail.querySelector('#calDayAdd').addEventListener('click', () => { detail.classList.remove('open'); if(cal4dsView()) clubCalForm(null, dateStr); else openEventCreate(dateStr); });
     }
     detail.classList.add('open');
     detail.querySelector('.calendar-day-detail-close').addEventListener('click', () => detail.classList.remove('open'));
@@ -3315,6 +3317,11 @@ function clubColRaw(id){
   const P = [['#f8d7da','#76220b'],['#d9ead3','#274e13'],['#d9e8f5','#1c4587'],['#fdebc8','#7a4a0b'],['#e8dcf5','#4b2a7a'],['#d5f0ee','#0f5a55'],['#fbe0ec','#8a1c4f'],['#eef0c8','#53580f']];
   let h = 0; String(id || '').split('').forEach(ch => { h = (h * 31 + ch.charCodeAt(0)) >>> 0; });
   const q = P[h % P.length]; return { bg:q[0], fg:q[1] };
+}
+function clubTopIconHtml(id){
+  const c = clubsData.find(x => x.id === id); if(!c) return '';
+  const col = clubCol(id);
+  return `<div style="text-align:center;">${c.logo ? `<img src="${escapeCm(c.logo)}" alt="" style="width:96px;height:96px;object-fit:contain;border-radius:50%;background:${col.bg};">` : `<div style="font-size:56px;">${escapeCm(c.emoji || '')}</div>`}</div>`;
 }
 function clubBubbleHtml(c, i){
   const col = clubCol(c.id);
@@ -3996,7 +4003,7 @@ async function stayLoad(){
 function stayPageHtml(){
   const wrapStyle = 'max-width:520px;margin:0 auto;';
   const head = `<h3 class="clubs-popular-title">🪁 SQUADS ARE NOW CLUBS</h3>
-    <p style="${wrapStyle}text-align:center;margin:0 0 12px;line-height:1.5;">We've turned the squads into full clubs, so everything — events, calendar, availability — now lives in one place. Log in and tell us which of them you'd like to stay in or join 💛</p>`;
+    <p style="${wrapStyle}text-align:center;margin:0 0 12px;line-height:1.5;">We've turned the squads into full clubs, so everything — events, calendar, sign-ups — now lives in one place. Log in and tell us which of them you'd like to stay in or join 💛</p>`;
   if(!getCmSession()){
     return `${head}<div class="panel-card" style="${wrapStyle}padding:16px;">
       <p style="font-size:14px;margin:0 0 10px;">Log in with your username and PIN first.</p>
@@ -4353,7 +4360,7 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
           </div>
           <div class="fall-section fall-login-box">
             <h3>Choose a PIN</h3>
-            <p class="fall-hint" style="margin:0 0 10px;">You'll use your name + this PIN to log in and fill in your availability. As soon as you submit, you're signed in, and an admin approves your #1 club.</p>
+            <p class="fall-hint" style="margin:0 0 10px;">You'll use your name + this PIN to log in. As soon as you submit, you're signed in, and an admin approves your #1 club.</p>
             <input type="password" id="fallPin" placeholder="Choose a 4-digit PIN (remember it!)" class="fall-text-input" inputmode="numeric" maxlength="4" autocomplete="new-password">
             <input type="password" id="fallPin2" placeholder="Type your PIN again to confirm" class="fall-text-input" inputmode="numeric" maxlength="4" autocomplete="new-password" style="margin-top:8px;">
             <p class="fall-hint" style="margin:8px 0 0;">Forgot your PIN? No stress — an admin can reset it for you.</p>
@@ -6558,6 +6565,7 @@ async function cmChoosePin(){
 }
 
 function renderAvailabilityPanel(session){
+  if(!AVAIL_ON) return '';
   const clubs = session.clubs || [];
   if(!clubs.length) return `<p style="font-size:13px;">You're not part of any club yet — ask an organizer to add you.</p>`;
   if(!state.availClubId || !clubs.includes(state.availClubId)) state.availClubId = clubs[0];
@@ -7046,6 +7054,7 @@ async function calAttendeesInto(container, id, date){
 // A date in the past → the people who came are 'attended', not 'going'.
 function calIsPast(dateStr){ return !!dateStr && dateStr < new Date().toISOString().slice(0, 10); }
 function calIsAdmin(){ return state.cmAdminLoggedIn === true || !!state.cmLead; }
+function cal4dsView(){ return state.tab === 'events' && (!!state.cal4dsOnly || state.categoryFilter === 'clubs'); } // looking at 4DS events: 'add' means a 4DS event
 function calDateLabel(d){ return d ? new Date(d + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' }) : ''; }
 async function clubCalLoad(force){
   if(state.clubCal && state.clubCalIsAdminData !== calIsAdmin()) force = true; // signed in / out as admin since last load
@@ -7145,7 +7154,7 @@ async function tbdShowInterest(id, on){
     if(!r.ok){ const e = new Error(d.error || 'Something went wrong'); e.needAvail = !!d.needAvail; throw e; }
     ev.mine = on; ev.interested = d.interested; state.myTodo = null; render(); admToastLite(on ? '✓ Interest noted — we\'ll pick a date that works' : 'Interest removed');
   };
-  if(!on){ try { await send(); } catch(err){ alert(err.message); } return; }
+  if(!on || !AVAIL_ON){ try { await send(); } catch(err){ alert(err.message); } return; }
   if(!state.ideaAvailLoadedFor || state.ideaAvailOwner !== ideaOwnerKey()) await ideaAvailLoad();
   const filled = iavNext15Dates().some(d => (state.ideaAvail && state.ideaAvail[d]) || (state.ideaAvailNo && state.ideaAvailNo[d]));
   const { wrap, close } = ideaPopup(filled ? `<h3 style="margin:0 0 6px;">🙋 ${escapeCm(ev.title)}</h3>
@@ -7171,7 +7180,7 @@ function tbdManage(id){
   const ppl = ev.interest || [];
   const { wrap, close } = ideaPopup(`<p class="av-msg" style="margin-bottom:4px;">🏷 ${escapeCm(ev.clubTitle || '')}</p><h3 style="margin:0 0 6px;">${escapeCm(ev.title)}</h3>
     <p class="idea-pop-h">🙋 Interested (${ppl.length})</p>${ppl.length ? ppl.map(i => `<div style="padding:5px 0;border-top:1px solid rgba(0,0,0,.1);font-weight:600;">${escapeCm(i.name)}</div>`).join('') : '<p class="av-msg">Nobody yet.</p>'}
-    <p class="ideas-hint" style="text-align:left;margin:10px 0 6px;">Everyone listed has confirmed their availability. To schedule it, edit the event and untick “Date to be decided”.</p>
+    <p class="ideas-hint" style="text-align:left;margin:10px 0 6px;">To schedule it, edit the event and untick “Date to be decided”.</p>
     <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn" id="tbdEdit" style="flex:1;text-align:center;">✏️ Edit / schedule</button><button type="button" class="club-guide-btn" id="tbdDel" style="flex:1;text-align:center;background:#fdecea;">🗑 Remove</button></div>`);
   wrap.querySelector('#tbdEdit').addEventListener('click', () => { close(); clubCalForm(ev); });
   wrap.querySelector('#tbdDel').addEventListener('click', async () => { if(!confirm('Remove this event?')) return; try { await clubCalAdminCall('/' + encodeURIComponent(ev.id), 'DELETE'); close(); clubCalReload(); } catch(err){ alert(err.message); } });
@@ -9389,7 +9398,7 @@ function openCommunityClub(id){
   if(!state.clubCal) clubCalLoad();
   const evs = calShown(state.clubCal).filter(e => e.date >= today && !String(e.id).startsWith('idea:') && (e.clubIds || [e.clubId]).includes(id)).slice(0, 4);
   const link = id === 'club-badminton' ? ['🏸 See standings', '#bmstandings'] : id === 'club-steps' && stepsOn() ? ['👟 Open the Steps challenge', '#/steps'] : null;
-  const { wrap, close } = ideaPopup(`<div style="text-align:center;">${c.logo ? `<img src="${escapeCm(c.logo)}" alt="" style="width:86px;height:86px;object-fit:contain;border-radius:50%;background:${col.bg};">` : `<div style="font-size:48px;">${escapeCm(c.emoji || '')}</div>`}<h3 style="margin:8px 0 4px;">${escapeCm(c.title)}</h3></div>
+  const { wrap, close } = ideaPopup(`<div style="text-align:center;">${c.logo ? `<img src="${escapeCm(c.logo)}" alt="" style="width:86px;height:86px;object-fit:contain;border-radius:50%;background:${col.bg};">` : `<div style="font-size:48px;">${escapeCm(c.emoji || '')}</div>`}<h3 class="club-name" style="margin:8px 0 4px;color:${col.fg};">${escapeCm(c.title)}</h3></div>
     <p style="margin:0 0 10px;font-size:14px;line-height:1.5;text-align:center;">${escapeCm(c.desc || '')}</p>
     ${link ? `<a class="club-guide-btn" href="${link[1]}" style="display:block;text-align:center;text-decoration:none;min-height:48px;line-height:30px;margin-bottom:8px;">${link[0]}</a>` : ''}
     ${c.signup ? `<a class="club-guide-btn" href="${escapeCm(c.signup)}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;min-height:48px;line-height:30px;margin-bottom:8px;background:#25a244;color:#fff;">💬 Open the group chat</a>` : '<p class="ideas-hint" style="text-align:center;">The group chat link will be added soon.</p>'}
@@ -9425,7 +9434,7 @@ async function openClubPublicPreview(id){
         : `<button type="button" class="club-guide-btn cpJoin" style="${pill}background:var(--brand-rose);color:#fff;">Request to join</button><div class="cpMsg" style="min-height:18px;font-size:13px;text-align:center;margin-top:6px;"></div><p class="ideas-hint" style="margin:0;text-align:center;">An admin approves every request.</p>`;
   card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button>
     <div style="text-align:center;">${c.logo ? `<img src="${escapeCm(c.logo)}" alt="" style="width:86px;height:86px;object-fit:contain;border-radius:50%;background:${col.bg};">` : `<div style="font-size:48px;">${escapeCm(c.emoji || (c.title || '?').charAt(0))}</div>`}
-    <h3 style="margin:8px 0 2px;color:${col.fg};">${escapeCm(c.title)}</h3>
+    <h3 class="club-name" style="margin:8px 0 2px;color:${col.fg};">${escapeCm(c.title)}</h3>
     <p style="margin:0 0 ${c.leader ? '2px' : '10px'};font-weight:800;">👥 ${n == null ? '—' : n} member${n === 1 ? '' : 's'}</p>${c.leader ? `<p style="margin:0 0 10px;font-weight:700;color:#776867;">👑 Led by ${escapeCm(c.leader)}</p>` : ''}</div>
     <p style="margin:0 0 10px;font-size:14px;line-height:1.5;text-align:center;">${escapeCm(c.desc || '')}</p>
     ${next.length ? `<p class="idea-pop-h">📅 Coming up</p>${next.map(evRow).join('')}` : ''}
@@ -9770,7 +9779,7 @@ function renderPushGate(mode, note, onInstallDone){
       <div style="text-align:center;margin-top:6px;"><button type="button" id="pushInstallSkip" class="av-link" style="font-size:15px;">Skip for now</button></div>` : `
       <div style="font-size:44px;text-align:center;">🔔</div>
       <h2 style="text-align:center;margin:8px 0 6px;color:#76220b;">Turn on notifications</h2>
-      <p style="text-align:center;margin:0;line-height:1.5;">We'll only use them for things that matter: club approvals, availability reminders and event updates. Tap the button, then choose <strong>Allow</strong>.</p>
+      <p style="text-align:center;margin:0;line-height:1.5;">We'll only use them for things that matter: club approvals, reminders and event updates. Tap the button, then choose <strong>Allow</strong>.</p>
       ${denied ? `<div style="background:#fbe9e7;border-radius:14px;padding:14px;margin-top:14px;line-height:1.6;color:#b3261e;">Notifications are blocked for 4DASISTAS on this device. Open your phone's <strong>Settings → Notifications → 4DASISTAS</strong> (or your browser's site settings), switch them on, then come back and tap the button.</div>` : ''}
       <button type="button" id="pushAllowBtn" style="${btn}">Allow notifications</button>`;
   gate.innerHTML = `<div style="max-width:480px;margin:0 auto;">${body}
@@ -9801,6 +9810,7 @@ function admToastLite(text){
 
 // "You're in!" / "not approved" messages from the admin, shown once and then cleared on the server.
 function showMemberNotices(notices, token){
+  if(!AVAIL_ON){ notices = notices.filter(n => n.type !== 'remind'); if(!notices.length){ fetch('/api/me/notices/ack', { method:'POST', headers:{ 'Authorization':'Bearer ' + token } }).catch(() => {}); return; } }
   const lines = notices.map(n => n.type === 'remind'
     ? `<p style="margin:0 0 10px;font-size:16px;">📅 <strong>Please add your availability.</strong> It only takes a minute and helps us pick times that work for everyone. Anything you leave blank shows as "didn't fill in availability yet".</p><button type="button" class="club-guide-btn" id="noticeAddAvail" style="width:100%;min-height:46px;background:#d9f0d8;text-align:center;margin-bottom:8px;">Add my availability</button>`
     : n.type === 'accepted'
@@ -9982,7 +9992,7 @@ function openSettingsPopup(){
     const denied = Notification.permission === 'denied', on = state.pushRegistered && Notification.permission === 'granted';
     box.innerHTML = `<p style="margin:0 0 8px;">${on ? '✅ Notifications are <strong>on</strong> for this account.' : denied ? '🚫 Notifications are blocked in your browser settings — allow them there, then come back.' : '🔕 Notifications are <strong>off</strong>.'}</p>
       ${denied ? '' : `<button type="button" id="stNotifBtn" style="${pill}">${on ? '🔕 Turn notifications off' : '🔔 Turn notifications on'}</button>`}<div id="stNotifMsg" style="font-size:13px;min-height:18px;margin-top:4px;color:#c00;"></div>`;
-    const CATS = [['reminders', '⏰ Availability reminders'], ['eventreminders', '🔔 Reminders for events you signed up for'], ['announcements', '📣 Announcements (new availability period, news)'], ['clubs', '🏛️ Club updates (requests approved or declined)'], ['events', '📅 New club events'], ...(stepsOn() ? [['steps', '👟 Steps challenge updates']] : []), ['badminton', '🏸 Badminton news']];
+    const CATS = [...(AVAIL_ON ? [['reminders', '⏰ Availability reminders']] : []), ['eventreminders', '🔔 Reminders for events you signed up for'], ['announcements', AVAIL_ON ? '📣 Announcements (new availability period, news)' : '📣 Announcements and news'], ['clubs', '🏛️ Club updates (requests approved or declined)'], ['events', '📅 New club events'], ...(stepsOn() ? [['steps', '👟 Steps challenge updates']] : []), ['badminton', '🏸 Badminton news']];
     const offSet = new Set(state.notifOff || []);
     box.insertAdjacentHTML('beforeend', `<p class="ideas-hint" style="text-align:left;margin:12px 0 4px;">Choose what you hear about:</p>${CATS.map(([k, l]) => `<label style="display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px;"><input type="checkbox" class="stCat" data-cat="${k}" ${offSet.has(k) ? '' : 'checked'} style="width:20px;height:20px;"> ${l}</label>`).join('')}<div id="stCatMsg" style="font-size:12px;min-height:16px;color:#2a7a4a;"></div>`);
     box.querySelectorAll('.stCat').forEach(c => c.addEventListener('change', async () => {
@@ -10108,13 +10118,13 @@ function renderMyClubsSectionHtml(){
   }
   if(state.clubsPage === 'cal') return `<button type="button" class="back-btn" data-clubspage="">← Back</button>
     ${clubCalSectionHtml()}`;
-  if(state.clubsPage === 'avail') return `<button type="button" class="back-btn" data-clubspage="">← Back</button>
+  if(AVAIL_ON && state.clubsPage === 'avail') return `<button type="button" class="back-btn" data-clubspage="">← Back</button>
     <h3 class="clubs-popular-title">📅 AVAILABILITY</h3>
     <div class="my-avail-section" style="max-width:640px;margin:8px auto 0;">${ideaAvailSectionHtml(ideaMe())}${everyoneAvailSectionHtml(ideaMe())}</div>`;
   const bigBtn = (page, emoji, label, sub) => `<button type="button" class="club-guide-btn clubs-big-btn" data-clubspage="${page}"><span class="cbb-emoji">${emoji}</span><span class="cbb-label">${label}</span><span class="cbb-sub">${sub}</span></button>`;
   let annBanner = '';
   { const an = state.availAnnounce; let seen = ''; try { seen = localStorage.getItem('availAnn') || ''; } catch {}
-    if(an && an.id !== seen) annBanner = `<div class="av-waitlist" style="max-width:520px;margin:0 auto 14px;text-align:center;">📣 ${escapeCm(an.text)}${state.availDeadline ? ` <strong>Deadline: ${escapeCm(new Date(state.availDeadline + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' }))}</strong>` : ''} <button type="button" class="club-guide-btn" data-clubspage="avail" data-annid="${escapeCm(an.id)}" style="padding:6px 14px;font-size:13px;margin:6px 4px 0;">Add my availability</button><button type="button" class="av-link" id="availAnnDismiss" data-annid="${escapeCm(an.id)}" style="margin-top:6px;">Dismiss</button></div>`; }
+    if(AVAIL_ON && an && an.id !== seen) annBanner = `<div class="av-waitlist" style="max-width:520px;margin:0 auto 14px;text-align:center;">📣 ${escapeCm(an.text)}${state.availDeadline ? ` <strong>Deadline: ${escapeCm(new Date(state.availDeadline + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' }))}</strong>` : ''} <button type="button" class="club-guide-btn" data-clubspage="avail" data-annid="${escapeCm(an.id)}" style="padding:6px 14px;font-size:13px;margin:6px 4px 0;">Add my availability</button><button type="button" class="av-link" id="availAnnDismiss" data-annid="${escapeCm(an.id)}" style="margin-top:6px;">Dismiss</button></div>`; }
   const stayBanner = state.stayDue ? `<div class="av-waitlist" style="max-width:520px;margin:0 auto 14px;text-align:center;">🪁 Squads are now clubs! <button type="button" class="club-guide-btn" onclick="location.hash='#/stay'" style="margin-top:6px;">Choose which to stay in →</button></div>` : '';
   return `${topRow}${pendingBanner}${stayBanner}${myTodoHtml()}
     <h3 class="clubs-popular-title" style="margin:16px 0 2px;">CLUBS YOU'RE IN</h3>
@@ -10272,7 +10282,7 @@ function renderClubIdeas(el){
   el.innerHTML = `
     <button class="back-btn" ${getCmSession() && state.ideasFrom === 'home' ? 'data-hometab="home"' : getCmSession() ? `data-clubspage="${state.clubsPage === 'vote' && ((getCmSession().clubs || []).length > 1) ? 'vote' : ''}"` : 'data-hometab="clubs"'}>← Back</button>
     <div class="ideas-wrap">
-      <h2 class="ideas-title">THE ${escapeCm(title).toUpperCase()}</h2>
+      ${clubTopIconHtml(clubId)}<h2 class="ideas-title club-name" style="color:${clubCol(clubId).fg};">${escapeCm(title)}</h2>
       <div class="ideas-link"><span>🔗 ${escapeCm(clubLink(clubId).replace(/^https?:\/\//, ''))}</span><button type="button" class="av-link" id="ideaCopyBtn">Copy link</button></div>
       <p class="ideas-sub">${publicView ? 'What this club is thinking of doing. Tap the <strong>i</strong> on a bubble to see the place.' : 'Add an event you\'d love to do. <strong>Tap a bubble to vote</strong> — the more votes, the bigger it grows! Tap the <strong>i</strong> on a bubble to see the place and who voted.'}</p>
       ${whoBlock}
@@ -10835,7 +10845,7 @@ function notificationsCardHtml(){
   const td = state.myTodo || { next:[], unpaid:[], tbd:[] }, fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' });
   const rows = [], row = (ic, html, go, tone) => `<button type="button" class="nt-row ${tone || ''}" data-todogo="${escapeCm(go)}"><span class="nt-ic">${ic}</span><span class="nt-tx">${html}</span><span class="nt-ch">♡</span></button>`;
   const dates = iavNext15Dates();
-  if(hasVotingClub() && state.ideaAvailLoadedFor && dates.length && !dates.some(d => (state.ideaAvail && state.ideaAvail[d]) || (state.ideaAvailNo && state.ideaAvailNo[d])))
+  if(AVAIL_ON && hasVotingClub() && state.ideaAvailLoadedFor && dates.length && !dates.some(d => (state.ideaAvail && state.ideaAvail[d]) || (state.ideaAvailNo && state.ideaAvailNo[d])))
     rows.push(row('📅', `<b>Add your availability</b><small>${escapeCm(fmt(AVAIL_PERIOD.start))} → ${escapeCm(fmt(AVAIL_PERIOD.end))}</small>`, 'avail', 'pink'));
   (td.unpaid || []).forEach(e => rows.push(row('💳', `<b>Payment due</b><small>${escapeCm(e.title)}${e.amount ? ' · ' + escapeCm(e.amount) : ''}</small>`, 'event:' + e.id, 'peach')));
   (td.tbd || []).forEach(e => rows.push(row('🕒', `<b>${escapeCm(e.title)}</b><small>needs a date — tell us you're interested</small>`, 'tbd', 'lilac')));
@@ -11031,7 +11041,7 @@ function myTodoHtml(){
   if(!state.myTodo){ myTodoLoad(); return ''; }
   const t = state.myTodo, items = [], fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' });
   const dates = iavNext15Dates();
-  if(hasVotingClub() && state.ideaAvailLoadedFor && dates.length && !dates.some(d => (state.ideaAvail && state.ideaAvail[d]) || (state.ideaAvailNo && state.ideaAvailNo[d])))
+  if(AVAIL_ON && hasVotingClub() && state.ideaAvailLoadedFor && dates.length && !dates.some(d => (state.ideaAvail && state.ideaAvail[d]) || (state.ideaAvailNo && state.ideaAvailNo[d])))
     items.push(['📅', `<strong>Add your availability</strong> for ${escapeCm(fmt(AVAIL_PERIOD.start))} → ${escapeCm(fmt(AVAIL_PERIOD.end))}`, 'avail']);
   (t.unpaid || []).forEach(e => items.push(['💳', `<strong>Payment due</strong> · ${escapeCm(e.title)}${e.amount ? ' (' + escapeCm(e.amount) + ')' : ''}`, 'event:' + e.id]));
   (t.tbd || []).forEach(e => items.push(['🕒', `<strong>${escapeCm(e.title)}</strong> needs a date — show interest`, 'tbd']));
@@ -11069,6 +11079,7 @@ function iavUnsetReminderHtml(){
   return `<div style="margin:0 0 10px;padding:12px 14px;border-radius:12px;background:#fff3cf;border:2px solid #e6cf86;color:#6b5210;font-size:14px;line-height:1.5;">⚠️ <strong>You didn't fill ${un.length} slot${un.length === 1 ? '' : 's'}</strong> across ${days} day${days === 1 ? '' : 's'} (e.g. ${escapeCm(dayLabelsShort[dt.getDay()])} ${escapeCm(monthNames[dt.getMonth()].slice(0,3))} ${dt.getDate()} ${escapeCm(ex.k)}). Empty slots count as <strong>available, but not your preferred time</strong>. Fill them in, or tap <strong>Done anyway</strong> to submit as is.</div>`;
 }
 function ideaAvailSectionHtml(me){
+  if(!AVAIL_ON) return '';
   if(!me) return `<div class="iav-wrap"><h3 class="iav-title">🗓️ Add your availability</h3><p class="av-msg">Enter your name above to add your availability.</p></div>`;
   let body;
   if(state.ideaAvailError) body = `<p class="av-msg" style="color:#c00;">${escapeCm(state.ideaAvailError)}</p>`;
@@ -11154,6 +11165,7 @@ function ideaAvailScheduleSave(){
 }
 // When a member signs in (or opens the app) and hasn't filled in the CURRENT availability period, ask once to do it now.
 async function availNagCheck(){
+  if(!AVAIL_ON) return;
   try {
     if(state.availNagShown || !getCmSession() || !hasVotingClub() || state.cmAdminLoggedIn === true || document.querySelector('.avNagPop')) return;
     if(document.querySelector('.mem-pop')){ if((state.availNagTries = (state.availNagTries || 0) + 1) < 6) setTimeout(availNagCheck, 5000); return; } // one pop-up at a time: wait until the current one is closed
@@ -11296,6 +11308,7 @@ function eavBestWorstHtml(){
     <div style="margin-top:6px;">⚠️ <strong>Worst timing${worst.length > 1 ? 's (tied)' : ''} for everyone:</strong> ${fw(worst, worstAll)}</div></div>`;
 }
 function everyoneAvailSectionHtml(me, onlyClubId){
+  if(!AVAIL_ON) return '';
   if(!me) return '';
   let body;
   if(state.ideaAvailAllError) body = `<p class="av-msg" style="color:#c00;">${escapeCm(state.ideaAvailAllError)}</p>`;
@@ -12540,6 +12553,7 @@ function wireD1Admin(){
   if(rf) rf.addEventListener('click', () => { state.d1 = null; state.d1Loading = false; render(); });
 }
 function periodAdminHtml(){
+  if(!AVAIL_ON) return '';
   const fmt = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' });
   const inp = 'padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:16px;flex:1;min-width:140px;';
   return `<div class="cp-box" id="periodBox">
@@ -13764,7 +13778,7 @@ async function openAdminProfile(userId){
       const wl = (k) => admWhatsAppLink(u.phone, waMsg(k, u.name, k === 'newPeriod' ? `${new Date(AVAIL_PERIOD.start + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' })} → ${new Date(AVAIL_PERIOD.end + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' })}` : '', k === 'newPeriod' ? state.availDeadline : ''));
       const wb = 'display:inline-block;margin:4px 4px 0 0;padding:8px 14px;border-radius:999px;border:2px solid #25a244;background:#e6f4ea;color:#14532d;font-weight:700;font-size:13px;text-decoration:none;';
       card.querySelector('#admProfEditBtn').parentElement.insertAdjacentHTML('beforebegin', `<div style="margin-top:14px;text-align:center;"><div style="font-size:12px;color:#776867;font-weight:700;margin-bottom:2px;">💬 Ready-made WhatsApp messages</div>
-        <a target="_blank" rel="noopener" href="${escapeCm(wl('welcome'))}" style="${wb}">👋 Welcome</a><a target="_blank" rel="noopener" href="${escapeCm(wl('remind'))}" style="${wb}">⏰ Add availability</a><a target="_blank" rel="noopener" href="${escapeCm(wl('newPeriod'))}" style="${wb}">🗓️ New period</a><a target="_blank" rel="noopener" href="${escapeCm(wl('notif'))}" style="${wb}">🔔 Turn on notifications</a></div>`);
+        <a target="_blank" rel="noopener" href="${escapeCm(wl('welcome'))}" style="${wb}">👋 Welcome</a>${AVAIL_ON ? `<a target="_blank" rel="noopener" href="${escapeCm(wl('remind'))}" style="${wb}">⏰ Add availability</a><a target="_blank" rel="noopener" href="${escapeCm(wl('newPeriod'))}" style="${wb}">🗓️ New period</a>` : ''}<a target="_blank" rel="noopener" href="${escapeCm(wl('notif'))}" style="${wb}">🔔 Turn on notifications</a></div>`);
     }
     card.querySelector('#admProfEditBtn').addEventListener('click', () => admProfileEdit(wrap, u));
     card.querySelector('#admProfEditBtn').insertAdjacentHTML('afterend', ` <button type="button" id="admProfArchiveBtn" style="min-height:46px;padding:11px 22px;border-radius:999px;border:2px solid var(--brand-brown);background:#fff3cf;color:var(--brand-brown);font-weight:700;font-size:15px;cursor:pointer;margin-left:6px;">${admIsArchived(u) ? '♻️ Restore' : '📦 Archive'}</button>`);
@@ -13840,10 +13854,10 @@ function pushAdminHtml(){
     <div id="pushOffList" style="display:none;font-size:13px;line-height:1.9;margin-bottom:8px;"></div>
     <select id="pushAudience" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:15px;background:#fff;margin-bottom:8px;">
       <option value="on">Everyone with notifications on (${on.length})</option>
-      <option value="noavail">Haven't added availability yet</option>${clubOpts}
+      ${AVAIL_ON ? `<option value="noavail">Haven't added availability yet</option>` : ''}${clubOpts}
     </select>
     <select id="pushCat" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:15px;background:#fff;margin-bottom:8px;" title="People can turn each kind off in Settings"><option value="reminders">Kind: ⏰ Reminder</option><option value="announcements" selected>Kind: 📣 Announcement</option><option value="events">Kind: 📅 Event</option><option value="clubs">Kind: 🏛️ Club update</option></select>
-    <input id="pushTitle" maxlength="80" placeholder="Title" value="📅 Add your availability" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:16px;margin-bottom:8px;box-sizing:border-box;">
+    <input id="pushTitle" maxlength="80" placeholder="Title" value="${AVAIL_ON ? '📅 Add your availability' : ''}" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:16px;margin-bottom:8px;box-sizing:border-box;">
     <textarea id="pushBody" maxlength="240" rows="2" placeholder="Message" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:16px;font-family:inherit;margin-bottom:8px;box-sizing:border-box;">Please add your availability so we can pick times that work for everyone.</textarea>
     <div id="pushLastLine" style="margin-bottom:8px;">${admLastRemindLine('push')}</div>
     <button type="button" id="pushSendBtn" class="club-guide-btn" style="width:100%;min-height:46px;background:#ce8491;color:#fff;text-align:center;">📲 Send notification</button>
@@ -13962,10 +13976,10 @@ async function loadWaTemplates(){
 function waTemplatesAdminHtml(){
   const f = (key, label, hint) => `<label style="display:block;margin-top:10px;font-weight:700;font-size:13px;">${label}<span style="display:block;font-weight:400;font-size:11px;color:#776867;">${hint}</span><textarea class="wa-tpl" data-key="${key}" rows="3" maxlength="1800" style="width:100%;margin-top:4px;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:14px;font-family:inherit;box-sizing:border-box;">${escapeCm((state.waTemplates && state.waTemplates[key]) || WA_DEFAULTS[key])}</textarea><a class="wa-open" data-key="${key}" href="#" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;padding:8px 16px;border-radius:999px;background:#25a244;color:#fff;font-weight:800;font-size:13px;text-decoration:none;">💬 Open in WhatsApp</a></label>`;
   return `<div class="cp-box"><p style="font-size:12px;color:#776867;margin:0;line-height:1.5;">The text that's pre-filled when you tap a WhatsApp button. Use <code>{first}</code> (first name), <code>{name}</code> (full name) and <code>{club}</code> (club). You can still edit it in WhatsApp before sending.</p>
-    ${f('remind', '⏰ Availability reminder', 'The green "WhatsApp reminder" button in the availability calendar.')}
+    ${AVAIL_ON ? f('remind', '⏰ Availability reminder', 'The green "WhatsApp reminder" button in the availability calendar.') : ''}
     ${f('notif', '🔔 Turn on notifications', 'Nudge for people who haven\'t turned notifications on.')}
     ${f('welcome', '👋 Welcome a new member', 'The "💬 WhatsApp" buttons on a profile. Use {first} / {name}.')}
-    ${f('newPeriod', '🗓️ New availability period', 'Offered when you open a new period. {club} = the dates, {deadline} = " by <day>" (blank if no deadline).')}
+    ${AVAIL_ON ? f('newPeriod', '🗓️ New availability period', 'Offered when you open a new period. {club} = the dates, {deadline} = " by <day>" (blank if no deadline).') : ''}
     ${f('joinAccept', '✅ Club request accepted — welcome + rules', 'Offered after you accept a club request. {club} = club, {link} = the club\'s WhatsApp group link.')}
     ${f('stayRemind', '🪁 Squads → clubs reminder', 'Sent from “Squads moving to clubs”. {link} = the confirm link.')}
     ${f('eventRemind', '📅 Event reminder (per person)', 'The 💬 button next to each attendee in an event. {event}, {date}, {time}, {place}.')}
@@ -13975,8 +13989,8 @@ function waTemplatesAdminHtml(){
     <span id="waTplStatus" style="font-size:12px;display:block;margin-top:6px;"></span></div>`;
 }
 /* ---- 💬 Send a WhatsApp message: pick the wording, then WHO gets it (one member, a club, a squad, everyone, people in no club) — each person with a number gets their own one-tap button. ---- */
-const WA_SEND = { tpl:'remind', text:null, aud:'club', club:'', q:'', sent:{} };
-const WA_SEND_TPLS = [['remind', '⏰ Add your availability'], ['newPeriod', '🗓️ New availability period'], ['welcome', '👋 Welcome a new member'], ['notif', '🔔 Turn on notifications'], ['joinAccept', '✅ Club welcome + rules'], ['custom', '✍️ Write my own']];
+const WA_SEND = { tpl: AVAIL_ON ? 'remind' : 'welcome', text:null, aud:'club', club:'', q:'', sent:{} };
+const WA_SEND_TPLS = [['remind', '⏰ Add your availability'], ['newPeriod', '🗓️ New availability period'], ['welcome', '👋 Welcome a new member'], ['notif', '🔔 Turn on notifications'], ['joinAccept', '✅ Club welcome + rules'], ['custom', '✍️ Write my own']].filter(t => AVAIL_ON || (t[0] !== 'remind' && t[0] !== 'newPeriod'));
 function waSendTemplateText(){
   if(WA_SEND.tpl === 'custom') return '';
   return (state.waTemplates && state.waTemplates[WA_SEND.tpl]) || WA_DEFAULTS[WA_SEND.tpl] || '';
@@ -14656,8 +14670,8 @@ function renderClubAdminPanel(){
   const clubsGrid = `
     ${admSec('clubcards', '🏛️ Clubs — tap one to see its members', (lead ? '' : `<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:0 0 8px;"><span style="font-size:13px;color:#776867;">Add a new club</span><button type="button" id="cdAddBtn" aria-label="Add a new club" title="Add a new club" style="width:44px;height:44px;border-radius:50%;border:2px solid var(--brand-brown);background:var(--brand-rose);color:#fff;font-size:28px;line-height:1;cursor:pointer;padding:0;">+</button></div>${clubDirEditFormHtml()}`) + admClubCardsHtml(), true)}
     ${lead ? inboxAdminHtml(lead, 'joins') : ''}
-    ${lead ? admSec('periodsview', '🗂️ Availability periods — tap one to view it', `<div class="cp-box">${periodHistoryHtml(k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' })) || '<p class="av-msg">Loading…</p>'}</div>`, true) : admSec('period', '🗓️ Availability period', periodAdminHtml(), true)}
-    ${admSec('avail', '📅 Availability calendar', admAvailSectionHtml(), true)}
+    ${lead && AVAIL_ON ? admSec('periodsview', '🗂️ Availability periods — tap one to view it', `<div class="cp-box">${periodHistoryHtml(k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' })) || '<p class="av-msg">Loading…</p>'}</div>`, true) : admSec('period', '🗓️ Availability period', periodAdminHtml(), true)}
+    ${AVAIL_ON ? admSec('avail', '📅 Availability calendar', admAvailSectionHtml(), true) : ''}
     ${lead ? '' : admSec('leads', '🧑‍💼 Club admins — who runs which club' + ((state.cmLeads || []).length ? ` <span class="adm-badge" style="background:var(--brand-rose);">${state.cmLeads.length}</span>` : ''), clubLeadsAdminHtml(), false)}
   `;
   const calendarGrid = `
@@ -14852,7 +14866,6 @@ const ADM_FIND = [
   ['Events people submitted', 'submitted events accept reject', 'todo', '', 'evsubs', true],
   ['Past submissions (accepted / rejected, contact)', 'past history submissions accepted rejected contact', 'todo', '', 'subhist', true],
   ['Event submission form', 'submission form questions submit event', 'todo', '', 'evform', true],
-  ['Availability calendar', 'availability periods schedule', 'clubs', '', 'avail'],
   ['Club WhatsApp links', 'whatsapp group link club', 'settings', '', 'clublinks', true],
   ['Add or edit clubs (name, logo, colour)', 'club directory add edit logo colour', 'clubs', '', 'clubcards', true],
   ['Club admins (who runs which club)', 'club admin lead leader', 'clubs', '', 'leads', true],
@@ -15395,6 +15408,7 @@ async function admCreateProfile(allowDuplicate){
 }
 
 function admAvailSectionHtml(){
+  if(!AVAIL_ON) return '';
   const mine = adminClubs();
   if(state.cmAdminLoggedIn !== true && state.cmLead && mine.length === 1){ if(admAvail.club !== mine[0].id) admAvail.club = mine[0].id; admAvail.picked = true; }
   const vp = admAvail.viewPeriod, fm = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' });
@@ -16839,7 +16853,7 @@ document.getElementById('footerAdminBtn').addEventListener('click', async () => 
 });
 document.getElementById('footerMissingDetailsBtn').addEventListener('click', startMissingDetailsReview);
 document.getElementById('footerAdminPageBtn').addEventListener('click', () => goToTab('admin'));
-document.getElementById('footerNewEventBtn').addEventListener('click', openEventCreate);
+document.getElementById('footerNewEventBtn').addEventListener('click', () => { if(cal4dsView()) clubCalForm(null); else openEventCreate(); });
 function setAdminRole(role, focus){
   const club = role === 'club';
   document.querySelectorAll('.fa-role').forEach(b => {

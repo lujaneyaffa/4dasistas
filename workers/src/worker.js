@@ -93,6 +93,7 @@
  */
 
 const SESSION_TTL = 7 * 24 * 60 * 60; // 7 days in seconds
+const AVAIL_ARCHIVED = true; // availability is switched off on the site for now (see AVAIL_ON in index.html)
 const MEMBER_SESSION_TTL = 180 * 24 * 60 * 60; // 180 days — club members stay signed in on their own device
 const SUBSCRIBER_INDEX_KEY = "daily-list-subscribers";
 const EVENT_FILES = ["sports", "gatherings", "dayactivities", "mosquegatherings", "trips"];
@@ -3306,7 +3307,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             // They must have filled in their availability for the current period first — it's what we use to pick the date.
             const per = await readAvailPeriodKV(env), doc = parseIdeaAvailDoc(await readIaDoc(env, `m:${uid}`));
             const inPer = (d) => d >= per.start && d <= per.end;
-            if (!Object.keys(doc.days).some(inPer) && !Object.keys(doc.no).some(inPer)) return jsonResponse({ error: "Please add your availability first, then show interest", needAvail: true }, 400, corsHeaders);
+            if (!AVAIL_ARCHIVED && !Object.keys(doc.days).some(inPer) && !Object.keys(doc.no).some(inPer)) return jsonResponse({ error: "Please add your availability first, then show interest", needAvail: true }, 400, corsHeaders);
             ev.interest.push({ id: uid, name: who.name, at: Date.now() });
           }
           await writeClubCal(env, all);
