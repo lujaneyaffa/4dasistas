@@ -1,6 +1,253 @@
 {
   "updates": [
     {
+      "no": 43,
+      "date": "2026-12-08",
+      "title": "Search up top, new club titles and more",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ Search now sits at the top, with a small 'logged in as' label."
+        },
+        {
+          "text": "✨ New lettering and icon on every club page."
+        },
+        {
+          "text": "✨ Forgot your PIN? No email on your account is fine: message us on WhatsApp."
+        },
+        {
+          "text": "✨ The cart and timeline now match our colours."
+        },
+        {
+          "text": "✨ One email per person, one welcome for several clubs, tournament mini view, member profiles from the club, and kick-out emails.",
+          "for": "admin"
+        },
+        {
+          "text": "✨ Availability is switched off for now.",
+          "for": "admin"
+        }
+      ]
+    },
+    {
+      "no": 42,
+      "date": "2026-12-04",
+      "title": "Trips globe and a live cart",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ Home has a globe of upcoming trips."
+        },
+        {
+          "text": "✨ Priced choices add up in a live cart."
+        },
+        {
+          "text": "✨ Add another, edit or cancel what you've submitted, with a duplicate warning."
+        },
+        {
+          "text": "✨ The phone calendar shows a month grid, and pages open without flashing Home first."
+        },
+        {
+          "text": "✨ Resources and Trips tabs in admin, and reorder form choices.",
+          "for": "admin"
+        }
+      ]
+    },
+    {
+      "no": 41,
+      "date": "2026-12-03",
+      "title": "Friendlier forms",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ Signed-in members are only asked for details we don't have yet."
+        },
+        {
+          "text": "✨ Shared event links show the event's photo, name and date."
+        },
+        {
+          "text": "✨ Forms can have pictures and one-person-per-choice questions like jersey numbers."
+        }
+      ]
+    },
+    {
+      "no": 40,
+      "date": "2026-12-02",
+      "title": "Tournament timeline and StepUp",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ A glowing tournament timeline on the sign-up page, and a final reveal for results."
+        },
+        {
+          "text": "✨ Pick as many clubs as you like. Everyone starts with 2."
+        },
+        {
+          "text": "✨ Steps are counted in StepUp and shown on our leaderboard."
+        },
+        {
+          "text": "✨ After logging in from a shared link you land back on it."
+        }
+      ]
+    },
+    {
+      "no": 39,
+      "date": "2026-12-01",
+      "title": "Steps challenge and finished tournaments",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ A steps challenge with sign-ups, podium and countdown."
+        },
+        {
+          "text": "✨ Finished badminton tournaments move to an archive with results."
+        }
+      ]
+    },
+    {
+      "no": 38,
+      "date": "2026-11-24",
+      "title": "Easier event submissions",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ Submit forms have clear labels, required stars and a thank-you card."
+        },
+        {
+          "text": "✨ Events can repeat every two weeks, and location search works worldwide."
+        },
+        {
+          "text": "✨ Undo, edit, delete or duplicate right after saving.",
+          "for": "admin"
+        }
+      ]
+    },
+    {
+      "no": 37,
+      "date": "2026-11-07",
+      "title": "Clubs, your way",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ Tap any club to see members and recent activities, then request to join or quit."
+        },
+        {
+          "text": "✨ Share the clubs page with a preview card."
+        },
+        {
+          "text": "✨ Events can have time slots with a spot limit per choice."
+        },
+        {
+          "text": "✨ Hide a club for a while, name a club leader, and copy each club's vote message.",
+          "for": "admin"
+        }
+      ]
+    },
+    {
+      "no": 36,
+      "date": "2026-11-05",
+      "title": "Game nights and payments",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ Badminton shows the last game night's standings and every game."
+        },
+        {
+          "text": "✨ Choose e-Transfer or card when you pay."
+        },
+        {
+          "text": "✨ Search bar above the Directory list and map."
+        }
+      ]
+    },
+    {
+      "no": 35,
+      "date": "2026-11-04",
+      "title": "For you, badges and photo albums",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ A For-you card on Home, badges, invites, event photo albums, and report or block."
+        },
+        {
+          "text": "✨ A Log in heart in the corner of event pages, and registration and payment emails."
+        },
+        {
+          "text": "✨ Manage club members and limits from each club card.",
+          "for": "admin"
+        }
+      ]
+    },
+    {
+      "no": 34,
+      "date": "2026-11-03",
+      "title": "Fixed-rotation badminton",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ Tournaments can run a fair rotation: who's here, who plays next, and simple score entry."
+        },
+        {
+          "text": "✨ Kiosk games can be edited or deleted."
+        }
+      ]
+    },
+    {
+      "no": 33,
+      "date": "2026-11-01",
+      "title": "A tidier clubs page and event pages",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ All club cards fit on phones in two columns."
+        },
+        {
+          "text": "✨ Card payment opens right inside the app."
+        },
+        {
+          "text": "✨ Admin page has a Submissions tab with a count, and club requests sit under Clubs.",
+          "for": "admin"
+        }
+      ]
+    },
+    {
+      "no": 32,
+      "date": "2026-10-30",
+      "title": "Card payments, repeats and reviews",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ Pay by card, Apple Pay or Google Pay."
+        },
+        {
+          "text": "✨ Reviews for businesses, invite-a-sister, and reminders when something is starting soon."
+        },
+        {
+          "text": "✨ Events can repeat, and badminton groups have their own leaderboards."
+        }
+      ]
+    },
+    {
+      "no": 31,
+      "date": "2026-10-29",
+      "title": "Featured Today and easier sign-ups",
+      "quiet": true,
+      "items": [
+        {
+          "text": "✨ Home now has Featured Today, including a business of the day."
+        },
+        {
+          "text": "✨ You can pay inside a sign-up form, sign with your finger, and cancel your registration."
+        },
+        {
+          "text": "✨ Report a concern from inside the app."
+        },
+        {
+          "text": "✨ Choose what is featured on Home, and edit an event in one place.",
+          "for": "admin"
+        }
+      ]
+    },
+    {
       "no": 30,
       "date": "2026-10-28",
       "title": "Beautiful event pages",

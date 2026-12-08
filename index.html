@@ -16820,7 +16820,7 @@ async function showWhatsNew(all){
   const list = await wnLoad(); if(!list || !list.length) return;
   const key = wnKey(), seen = key ? wnSeen(key) : 0;
   // first visit ever: just the newest update (not the whole history); otherwise everything new since last time (max 4)
-  const fresh = list.filter(e => e.no > seen && wnItems(e).length);
+  const fresh = list.filter(e => !e.quiet && e.no > seen && wnItems(e).length); // 'quiet' entries only show in the full list, never as a pop-up
   const shown = all ? list.filter(e => wnItems(e).length) : (seen ? fresh.slice(0, 4) : fresh.slice(0, 1));
   if(!shown.length && !(all && WN.earlier && WN.earlier.length)) return;
   const latest = list[0].no;
@@ -16841,7 +16841,7 @@ async function whatsNewMaybe(){
   const list = await wnLoad(); if(!list) return;
   WN.shownFor = key;
   const seen = wnSeen(key);
-  if(!list.some(e => e.no > seen && wnItems(e).length)) return;
+  if(!list.some(e => !e.quiet && e.no > seen && wnItems(e).length)) return;
   const attempt = () => {
     try { if(localStorage.getItem('tourSeen') !== '2') return; } catch {} // first visit: the welcome + tour come first — "What's new" never piles on top
     if(document.getElementById('pushGate') || document.getElementById('leadPwGate') || document.getElementById('phoneGate') || document.querySelector('.mem-pop')){
