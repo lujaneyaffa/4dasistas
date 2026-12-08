@@ -13423,7 +13423,7 @@ function admInboxCount(){
 function inboxAdminHtml(lead, mode){ // mode 'subs' = submitted events/resources only, 'joins' = club requests only, else both
   const n = mode === 'subs' ? admSubCount() : mode === 'joins' ? admJoinCount() : admInboxCount();
   const body = [mode !== 'subs' && (state.cmAdminJoinRequests || []).length ? joinRequestsAdminHtml() : '', (!lead && mode !== 'joins' && (state.cmAdminEventSugs || []).length) ? eventSuggestionsAdminHtml() : '', (!lead && mode !== 'joins' && (state.cmAdminResSugs || []).length) ? resourceSuggestionsAdminHtml() : ''].join('');
-  const refresh = `<button type="button" class="club-guide-btn" id="inboxRefresh" style="padding:6px 14px;font-size:12px;margin:0 0 8px;">↻ Check for new</button><span style="display:block;font-size:11px;color:#776867;line-height:1.4;margin:0 0 8px;">Refreshes when you open this page — you also get an email for each new request.</span>`;
+  const refresh = `<button type="button" class="club-guide-btn" id="inboxRefresh" style="padding:6px 14px;font-size:12px;margin:0 0 8px;">↻ Check for new</button><span style="display:block;font-size:11px;color:#776867;line-height:1.4;margin:0 0 8px;">Refreshes when you open this page — you also get one email per person, a few minutes after they send it.</span>`;
   return admSec('inbox', `${mode === 'subs' ? '📥 Submissions' : mode === 'joins' ? '🙋 Club requests' : '🔔 Notifications'}${n ? `<span class="adm-badge">${n}</span>` : ''}`, refresh + (n ? body : '<p class="av-msg" style="margin:0;">Nothing waiting — you\'re all caught up. 🎉</p>'), n > 0, 'flat');
 }
 function clubLeadsAdminHtml(){
@@ -14198,10 +14198,26 @@ function admOpenPanel(){
 // Accept / decline a join request. The row disappears IMMEDIATELY (the server's list can lag ~a minute, so we keep
 // our own "already handled" list instead of re-reading it), and if the person left a phone number you get a
 // one-tap WhatsApp message to tell them.
-async function admAnswerJoin(clubId, userId, action){
+function waWelcomeAll(name, clubs){ // one welcome for every club accepted together, with each group link
+  const links = clubs.map(c => ({ title: c.title, link: (clubsData.find(x => x.id === c.id) || {}).signup || '' }));
+  if(links.length === 1) return waMsg('joinAccept', name, links[0].title, '', { link: links[0].link });
+  const names = links.map(l => l.title), joined = names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  const list = links.filter(l => l.link).map(l => l.title + ': ' + l.link).join('\n');
+  const tpl = ((state.waTemplates && state.waTemplates.joinAccept) || WA_DEFAULTS.joinAccept).replace(/\{club\} Club\b/g, '{club} Clubs').replace(/group chat here: \{link\}/i, 'group chats here:\n{link}');
+  const first = String(name || '').trim().split(/\s+/)[0] || 'there';
+  const t = list ? tpl : tpl.split('\n').filter(l => !l.includes('{link}')).join('\n');
+  return t.replace(/\{first\}/g, first).replace(/\{name\}/g, String(name || '')).replace(/\{club\}/g, joined).replace(/\{link\}/g, list);
+}
+async function admAnswerJoin(clubId, userId, action, batch){
   const id = `j:${clubId}:${userId}`;
   const req = (admNotif.items.find(i => i.id === id) || {}).r || (state.cmAdminJoinRequests || []).find(r => r.clubId === clubId && r.userId === userId);
-  if(action === 'accept' && req && req.startClubs && req.inClubs >= req.startClubs && !confirm((req.name || 'This member') + ' is already in ' + req.inClubs + ' clubs (members start with ' + req.startClubs + ').\n\nAccept this extra club?')) return;
+  if(action === 'accept' && !batch && req && req.startClubs && req.inClubs >= req.startClubs && !confirm((req.name || 'This member') + ' is already in ' + req.inClubs + ' clubs (members start with ' + req.startClubs + ').\n\nAccept this extra club?')) return;
+  let others = [];
+  if(action === 'accept' && !batch && req){
+    const seen = new Set([clubId]);
+    others = (state.cmAdminJoinRequests || []).concat(admNotif.items.map(i => i.r).filter(Boolean)).filter(r => r.userId === userId && r.clubId && !seen.has(r.clubId) && seen.add(r.clubId));
+    if(others.length && !confirm(`${req.name} also asked to join ${others.map(o => o.clubTitle).join(' and ')}.\n\nOK = accept them all and send ONE welcome message with every group link.\nCancel = accept ${req.clubTitle} only.`)) others = [];
+  }
   // INSTANT: the row disappears the moment you tap; the server call runs in the background and the row returns only if it fails.
   admHideRequestRows({ 'club-id': clubId, 'user-id': userId });
   const keepItems = admNotif.items, keepReqs = state.cmAdminJoinRequests;
@@ -14215,8 +14231,10 @@ async function admAnswerJoin(clubId, userId, action){
     const data = await res.json().catch(() => ({}));
     if(!res.ok && res.status !== 404) throw new Error(data.error || 'Could not update that request');
     if(action === 'accept'){ admAvail.people = null; cmAdminLoadAllMembers().then(() => { const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName); if((state.tab === 'clubs' || state.tab === 'admin') && !typing) render(); }); }
-    const first = req ? String(req.name || '').split(' ')[0] : 'her';
-    const waText = req ? waMsg(action === 'accept' ? 'joinAccept' : 'joinDecline', req.name, req.clubTitle, '', { link: ((clubsData.find(c => c.id === clubId) || {}).signup || '') }) : '';
+    if(batch) return true;
+    const clubs = req ? [{ id: clubId, title: req.clubTitle }] : [];
+    for(const o of others) if(await admAnswerJoin(o.clubId, userId, 'accept', true)) clubs.push({ id: o.clubId, title: o.clubTitle });
+    const waText = !req ? '' : action === 'accept' ? waWelcomeAll(req.name, clubs) : waMsg('joinDecline', req.name, req.clubTitle, '', { link: ((clubsData.find(c => c.id === clubId) || {}).signup || '') });
     admToast(`${action === 'accept' ? '✅ Accepted' : '❌ Declined'}${req ? ' · ' + escapeCm(req.name) : ''} — they'll see a notice next time they open the app.`);
     if(req && waText) admWaPrompt(action === 'accept' ? `✅ ${req.name} is in!` : `❌ ${req.name} declined`, req.name, req.phone, waText);
   } catch(err){

@@ -547,6 +547,42 @@ const sendAdminEmail = (env, ctx, subject, html) => {
   ctx.waitUntil(postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [env.ADMIN_NOTIFY_EMAIL], subject, html })
     .then(async (r) => { if (!r.ok) console.error("Resend rejected admin notification", r.status, (await r.text()).slice(0, 300)); }).catch((e) => console.error("Resend request failed", String(e))));
 };
+// ONE email per person: sign-ups, join requests and new accounts wait a few minutes in a queue, then everything that person did goes out together.
+const adminQEnsure = async (env) => { try { await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_mail_q (id INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT, name TEXT, label TEXT, part TEXT, at INTEGER)").run(); return true; } catch { return false; } };
+const adminNoteMail = (env, name, parts) => {
+  const first = parts[0].part;
+  if (parts.length === 1) return { subject: parts[0].subject, html: emailShell(env, first) };
+  return { subject: `${name}: ${parts.map((x) => x.label).join(" + ")}`.slice(0, 180), html: emailShell(env, { emoji: "💌", title: escapeHtml(name), preheader: parts.map((x) => x.label).join(" + "),
+    body: parts.map((x) => `<div style="margin:0 0 18px;padding:0 0 14px;border-bottom:2px dashed #f2d8d7"><div style="margin:0 0 8px;font-weight:800;color:#76220b">${x.part.emoji} ${x.part.title}</div>${x.part.body}</div>`).join(""),
+    footer: "Everything this person just did, in one email. Review it on your admin page." }) };
+};
+const queueAdminNote = (env, ctx, name, label, subject, part) => {
+  const now = () => { const m = adminNoteMail(env, name, [{ label, subject, part }]); sendAdminEmail(env, ctx, m.subject, m.html); };
+  if (!env.RESEND_API_KEY || !env.ADMIN_NOTIFY_EMAIL) return;
+  if (env.__capture || !env.DB) return now();
+  ctx.waitUntil((async () => {
+    try {
+      if (!(await adminQEnsure(env))) return now();
+      await env.DB.prepare("INSERT INTO admin_mail_q (person, name, label, part, at) VALUES (?, ?, ?, ?, ?)").bind(String(name).toLowerCase().trim(), name, label, JSON.stringify({ subject, part }), Date.now()).run();
+    } catch (e) { console.error("admin queue failed", String(e)); now(); }
+  })());
+};
+// Sends a person's queued items once they've been quiet for 3 minutes (or 15 minutes at the latest).
+const adminQFlush = async (env, nowMs = Date.now()) => {
+  if (!env.DB || !env.RESEND_API_KEY || !env.ADMIN_NOTIFY_EMAIL || !(await adminQEnsure(env))) return 0;
+  const ready = (await env.DB.prepare("SELECT person FROM admin_mail_q GROUP BY person HAVING MAX(at) <= ? OR MIN(at) <= ?").bind(nowMs - 3 * 60000, nowMs - 15 * 60000).all()).results || [];
+  let sent = 0;
+  for (const { person } of ready.slice(0, 20)) {
+    const rows = ((await env.DB.prepare("DELETE FROM admin_mail_q WHERE person = ? RETURNING id, name, label, part, at").bind(person).all()).results || []).sort((a, b) => a.id - b.id);
+    if (!rows.length) continue;
+    const parts = rows.map((r) => ({ label: r.label, ...JSON.parse(r.part) }));
+    const m = adminNoteMail(env, rows[0].name, parts);
+    const res = await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [env.ADMIN_NOTIFY_EMAIL], subject: m.subject, html: m.html }).catch(() => null);
+    if (res && res.ok) sent++;
+    else for (const r of rows) await env.DB.prepare("INSERT INTO admin_mail_q (person, name, label, part, at) VALUES (?, ?, ?, ?, ?)").bind(person, r.name, r.label, r.part, r.at).run(); // try again next run
+  }
+  return sent;
+};
 const notifyAdminOfSuggestion = async (env, ctx, kind, sug) => {
   if (!env.RESEND_API_KEY || !env.ADMIN_NOTIFY_EMAIL) return;
   const isEvent = kind === "event";
@@ -573,10 +609,10 @@ const notifyAdminOfFormSignup = (env, ctx, ev, person, answers, sel) => {
     + (sel && sel.ids && sel.ids.length ? emailRow("Add-ons", escapeHtml((pay.addons || []).filter((a) => sel.ids.includes(a.id)).map((a) => a.label).join(", "))) : "")
     + (sel && sel.total != null ? emailRow("Total due", escapeHtml(String(sel.total))) : "");
   const qa = (form.fields || []).filter((f) => answers && answers[f.id] !== undefined).map((f) => emailAnswer(escapeHtml(calPlain(f.label)), escapeHtml(val(answers[f.id])))).join("");
-  const html = emailShell(env, { emoji: "📝", title: "New event sign-up", preheader: `${person.name} → ${ev.title}`,
+  const part = ({ emoji: "📝", title: "New event sign-up", preheader: `${person.name} → ${ev.title}`,
     body: `${emailTable(details)}${qa ? `<div style="margin:18px 0 4px;font-size:13px;font-weight:700;color:#76220b;letter-spacing:.6px;text-transform:uppercase">Their answers</div>${emailTable(qa)}` : ""}<p style="margin:18px 0 4px">${emailBtn(`${origin}/#/admin`, "Open Club Events →")}</p>`,
     footer: "See everyone's answers, mark people paid and download a CSV under Admin → Club Events → 📋 Answers." });
-  sendAdminEmail(env, ctx, `Sign-up: ${person.name} → ${ev.title}`, html);
+  queueAdminNote(env, ctx, person.name, `signed up for ${ev.title}`, `Sign-up: ${person.name} → ${ev.title}`, part);
 };
 const notifyAdminOfEventSuggestion = (env, ctx, sug) => notifyAdminOfSuggestion(env, ctx, "event", sug);
 const notifyAdminOfResourceSuggestion = (env, ctx, sug) => notifyAdminOfSuggestion(env, ctx, "resource", sug);
@@ -1188,11 +1224,12 @@ const notifyAdminOfJoinRequest = (env, ctx, user, club, req) => {
   const origin = env.SITE_ORIGIN || "https://4dasistas.ca";
   const f = user.form || {};
   const picks = Array.isArray(f.ranked) && f.ranked.length ? `<p style="margin:0 0 6px"><strong>Their picks:</strong> ${f.ranked.slice(0, 30).map((c, i) => `${i + 1}. ${escapeHtml(c)}`).join(" &nbsp; ")}</p>` : "";
-  const html = emailShell(env, { emoji: "🙋‍♀️", title: "New club join request", preheader: `${user.name} → ${club.title}`,
+  const part = ({ emoji: "🙋‍♀️", title: "New club join request", preheader: `${user.name} → ${club.title}`,
     body: `<p style="margin:0 0 6px"><strong>${escapeHtml(user.name)}</strong> <span style="color:#776867">@${escapeHtml(user.username)}</span> asked to join</p><p style="margin:0 0 14px">${emailChip(escapeHtml(club.title))}</p>${user.phone ? `<p style="margin:0 0 6px">📞 ${escapeHtml(user.phone)}</p>` : ""}${picks}${(req && req.why) ? emailNote(`<div style="font-size:12px;opacity:.8;margin-bottom:2px">💬 Why they like this club</div>${escapeHtml(String(req.why).slice(0, 500)).replace(/\n/g, "<br>")}<div style="margin-top:8px">✅ Says they can commit for the next month</div>`) : ""}${f.why ? emailNote(`<div style="font-size:12px;opacity:.8;margin-bottom:2px">💬 What they wrote</div>${escapeHtml(String(f.why).slice(0, 400)).replace(/\n/g, "<br>")}`) : ""}<p style="margin:16px 0 4px">${emailBtn(origin + "/#/admin", "Review the request →")}</p>`,
     footer: "Accept or decline under 🏛️ Clubs → Notifications on your admin page." });
   const subject = `Join request: ${user.name} → ${club.title}`, from = env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>";
-  sendAdminEmail(env, ctx, subject, html);
+  const html = emailShell(env, part);
+  queueAdminNote(env, ctx, user.name, `wants to join ${club.title}`, subject, part);
   ctx.waitUntil((async () => {
     const mine = ((await readLeaderEmails(env))[club.id] || []).filter((e) => String(e).toLowerCase() !== String(env.ADMIN_NOTIFY_EMAIL || "").toLowerCase());
     for (const to of mine.slice(0, 5)) await postResend(env, { from, to: [to], subject, html }).then(async (r) => { if (!r.ok) console.error("Resend rejected leader notification", r.status, (await r.text()).slice(0, 200)); }).catch((e) => console.error("Resend leader email failed", String(e)));
@@ -2795,7 +2832,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         }
       } else {
         // signed up without asking for a club: still tell the admin there's a new member (the join-request email covers the other case)
-        sendAdminEmail(env, ctx, `New member: ${user.name}`, emailShell(env, { emoji: "🎉", title: "New member signed up", preheader: `${user.name} just created an account`,
+        queueAdminNote(env, ctx, user.name, "new member", `New member: ${user.name}`, ({ emoji: "🎉", title: "New member signed up", preheader: `${user.name} just created an account`,
           body: `<p style="margin:0 0 6px"><strong>${escapeHtml(user.name)}</strong> <span style="color:#776867">@${escapeHtml(user.username)}</span> just created an account.</p>${user.phone ? `<p style="margin:0 0 6px">📞 ${escapeHtml(user.phone)}</p>` : ""}<p style="margin:0 0 6px;color:#776867">They haven't asked for a club yet.</p><p style="margin:16px 0 4px">${emailBtn((env.SITE_ORIGIN || "https://4dasistas.ca") + "/#/admin", "Open the admin page →")}</p>` }));
       }
       await Promise.all([
@@ -6964,7 +7001,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
   },
 
   async scheduled(controller, env, ctx) {
-    if (controller.cron === "23 * * * *") { // hourly: event reminders (a few people per run), then refresh everyone who gets steps from Google Health, so the leaderboard is current even if they don't open the app
+    if (controller.cron === "*/5 * * * *") {
+      ctx.waitUntil(adminQFlush(env).catch((e) => console.log("admin emails failed", String(e && e.message))));
+      if (new Date(controller.scheduledTime || Date.now()).getUTCMinutes() !== 25) return;
+      // hourly: event reminders (a few people per run), then refresh everyone who gets steps from Google Health, so the leaderboard is current even if they don't open the app
       ctx.waitUntil(calSendReminders(env, ctx).catch((e) => console.log("event reminders failed", String(e && e.message))));
       ctx.waitUntil(emailQRun(env, ctx).catch((e) => console.log("scheduled emails failed", String(e && e.message))));
       ctx.waitUntil((async () => { try { let n = 0; let items = []; try { const rr = await fetchSiteFile(env, "/data/resources.json"); const j = rr && rr.ok ? await rr.json() : {}; items = Array.isArray(j.items) ? j.items : []; } catch {} for (const r of items) { const m = String((r && r.instagram) || "").match(/instagram\.com\/([A-Za-z0-9._]{1,30})/); if (!m) continue; const u = m[1].toLowerCase(); if (await env.SITE_DATA.get(`igok:${u}`)) continue; await igCheck(env, u); if (++n >= 8) break; } } catch {} })()); // keep the "Instagram works" list fresh for the business of the day

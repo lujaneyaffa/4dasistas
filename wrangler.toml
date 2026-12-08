@@ -20,7 +20,7 @@ routes = [
 ]
 
 [triggers]
-crons = ["0 13 * * *", "23 * * * *"]
+crons = ["0 13 * * *", "*/5 * * * *"]
 
 [[kv_namespaces]]
 binding = "SITE_DATA"
