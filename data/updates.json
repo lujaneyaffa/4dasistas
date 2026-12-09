@@ -7,10 +7,6 @@
       "items": [
         {
           "text": "✨ When you submit an event, tick who it's for: All Welcome, Women Only, Muslim Women, Muslim Youth or Muslim Family."
-        },
-        {
-          "text": "✨ You see their choice in the review email and can change it before accepting; it shows on the event as a pill.",
-          "for": "admin"
         }
       ]
     },
@@ -36,10 +32,6 @@
         },
         {
           "text": "✨ Add 4DS to your home screen — key pages now work offline too."
-        },
-        {
-          "text": "✨ New: Site settings → Member spotlight, to feature a sister on Home. Wall photos appear in the usual photo approvals.",
-          "for": "admin"
         }
       ]
     },
@@ -57,10 +49,6 @@
         },
         {
           "text": "✨ Everyone shows 0 until the first StepUp update."
-        },
-        {
-          "text": "✨ Steps leaders get a how-to-sync card, and payment choices are switches in the challenge settings.",
-          "for": "admin"
         }
       ]
     },

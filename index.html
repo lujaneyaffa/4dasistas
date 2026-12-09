@@ -10787,18 +10787,24 @@ function hapticTick(kind){
 function lbCacheGet(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
 function lbCacheSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 // One hidden frame per leaderboard group (main + any extra groups set in Admin → Badminton → Leaderboards).
+function bmMkFrame(id, src){ if(document.getElementById(id)) return; const f = document.createElement('iframe'); f.id = id; f.title = 'Badminton data'; f.src = src; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.cssText = 'position:fixed;width:1px;height:1px;left:-9999px;top:0;border:0;opacity:0;pointer-events:none;'; document.body.appendChild(f); }
+const bmLgFrame = l => bmMkFrame('bmDataFrame-' + l.id, '/badminton?lb=1&league=' + encodeURIComponent(l.id));
 function ensureBmDataFrame(){
   if(document.getElementById('bmDataFrame')) return;
-  const mk = (id, src) => { const f = document.createElement('iframe'); f.id = id; f.title = 'Badminton data'; f.src = src; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.cssText = 'position:fixed;width:1px;height:1px;left:-9999px;top:0;border:0;opacity:0;pointer-events:none;'; document.body.appendChild(f); };
-  mk('bmDataFrame', '/badminton?lb=1');
-  fetch('/api/bm/leagues', { cache:'no-store' }).then(r => r.json()).then(j => { state.bmLeagues = j.leagues || []; lbCacheSet('lbBmLeagues', state.bmLeagues); state.bmLeagues.filter(l => l.id !== 'main').forEach(l => mk('bmDataFrame-' + l.id, '/badminton?lb=1&league=' + encodeURIComponent(l.id))); paintBmLb(); }).catch(() => {});
+  bmMkFrame('bmDataFrame', '/badminton?lb=1');
+  fetch('/api/bm/leagues', { cache:'no-store' }).then(r => r.json()).then(j => { state.bmLeagues = j.leagues || []; lbCacheSet('lbBmLeagues', state.bmLeagues); state.bmLeagues.filter(l => l.id !== 'main' && !l.finished).forEach(bmLgFrame); paintBmLb(); }).catch(() => {});
 }
 function bmLbFor(id){ const all = state.bmLbAll || lbCacheGet('lbBmCacheAll') || {}; return all[id] || (id === 'main' ? (state.bmLb || lbCacheGet('lbBmCache')) : null); }
 function paintBmLb(){
   const el = document.getElementById('lbBmBox'); if(!el) return;
-  const lgs = (state.bmLeagues || lbCacheGet('lbBmLeagues') || [{ id:'main' }]);
-  el.innerHTML = lgs.map(l => `<div class="bmLbOne" data-lg="${escapeCm(l.id)}"></div>`).join('<hr style="border:none;border-top:2px dashed rgba(118,34,11,.15);margin:14px 0;">');
-  lgs.forEach(l => paintBmLbOne(el.querySelector(`.bmLbOne[data-lg="${CSS.escape(l.id)}"]`), l, lgs.length > 1));
+  const lgs = (state.bmLeagues || lbCacheGet('lbBmLeagues') || [{ id:'main' }]), live = lgs.filter(l => !l.finished || l.id === 'main'), past = lgs.filter(l => l.finished && l.id !== 'main'), showPast = !!state.bmPast && past.length, hr = '<hr style="border:none;border-top:2px dashed rgba(118,34,11,.15);margin:14px 0;">';
+  const one = (l, grey) => `<div class="bmLbOne${grey ? ' bmLbPast' : ''}" data-lg="${escapeCm(l.id)}"${grey ? ' style="opacity:.55;filter:grayscale(1);"' : ''}></div>`;
+  el.innerHTML = live.map(l => one(l)).join(hr)
+    + (past.length ? `<div style="text-align:center;margin:14px 0 4px;"><button type="button" id="bmPastBtn" class="club-guide-btn" style="min-height:44px;text-align:center;justify-content:center;width:100%;">${showPast ? '▲ Hide past tournaments' : `📁 View all tournaments (${past.length} past)`}</button></div>` : '')
+    + (showPast ? past.map(l => `<p style="margin:12px 0 0;font-size:12px;font-weight:800;color:#776867;">🏁 Finished${l.finished ? ' · ' + escapeCm(l.finished) : ''}</p>` + one(l, true)).join('') : '');
+  if(showPast) past.forEach(bmLgFrame);
+  [...live, ...(showPast ? past : [])].forEach(l => paintBmLbOne(el.querySelector(`.bmLbOne[data-lg="${CSS.escape(l.id)}"]`), l, lgs.length > 1));
+  const pb = document.getElementById('bmPastBtn'); if(pb) pb.addEventListener('click', () => { state.bmPast = !state.bmPast; paintBmLb(); });
 }
 function paintBmLbOne(el, lg, many){
   if(!el) return; let d = bmLbFor(lg.id); if(d && d.waiting && Date.now() - (d.at || 0) > 120000) d = null; /* a saved "who will it be?" from before the game is stale — show Loading until fresh numbers arrive */ const page = '/badminton' + (lg.id === 'main' ? '' : '?league=' + encodeURIComponent(lg.id));
