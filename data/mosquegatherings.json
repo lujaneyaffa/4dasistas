@@ -1213,6 +1213,38 @@
     },
     {
       "section": "mosqueprograms",
+      "title": "Tarteel Workshop with Shaykh Ashiq",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "emoji": "",
+      "organizedBy": "Islamic Foundation of Toronto & Barakah Charity Canada",
+      "eventDate": "2026-12-12",
+      "endDate": "2026-12-12",
+      "time": "18:30",
+      "endTime": "",
+      "allDay": false,
+      "days": [],
+      "recurEvery": 1,
+      "recurFrequency": "",
+      "monthlyType": "weekday",
+      "monthlyWeek": "1",
+      "monthlyDay": "sat",
+      "monthlyDate": "",
+      "recurStart": "",
+      "recurEnd": "",
+      "extraDates": [],
+      "virtual": false,
+      "location": "441 Nugget Avenue, Toronto, Ontario",
+      "link": "https://barakah.ca/ashiq",
+      "desc": "",
+      "sportKey": "",
+      "alsoSportKeys": [],
+      "alsoShowIn": [],
+      "id": "tarteel-workshop-with-shaykh-ashiq"
+    },
+    {
+      "section": "mosqueprograms",
       "title": "The 99 names of Allah",
       "audienceType": [
         "Family Event"
