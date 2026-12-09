@@ -3169,13 +3169,13 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (s.payment_status === "paid" && md.ev && md.uid && String(md.ev).startsWith("steps:")) {
           if (await stepsEnsure(env)) {
             const rid = String(md.ev).slice(6), row = await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(rid, md.uid).first();
-            if (row) { const rec = stepPayRead(row.pay) || {}; rec.paid = true; rec.paidVia = "stripe"; rec.paidAt = Date.now(); if (Number(s.amount_total) > 0) rec.paidAmount = Number(s.amount_total) / 100; delete rec.claimed;
+            if (row) { const rec = stepPayRead(row.pay) || {}; rec.paid = true; rec.paidVia = "stripe"; rec.paidAt = Date.now(); rec.log = [...(Array.isArray(rec.log) ? rec.log : []), { at: Date.now(), what: "Paid by card (Stripe)" }].slice(-30); if (Number(s.amount_total) > 0) rec.paidAmount = Number(s.amount_total) / 100; delete rec.claimed;
               await env.DB.prepare("UPDATE step_participants SET pay = ? WHERE round_id = ? AND user_id = ?").bind(JSON.stringify(rec), rid, md.uid).run(); _stepsPublicMemo = { at: 0, data: null }; }
             else console.error("steps payment with no sign-up", rid, md.uid);
           }
         } else if (s.payment_status === "paid" && md.ev && md.uid) {
           let newly = false, rr = null;
-          const upd = await calMutate(env, md.ev, (e) => { const r = (e.rsvps || []).find((x) => x.id === md.uid); if (r && !r.paid) { r.paid = true; r.paidVia = "stripe"; if (Number(s.amount_total) > 0) r.paidAmount = Number(s.amount_total) / 100; delete r.claimedPaid; newly = true; rr = r; } });
+          const upd = await calMutate(env, md.ev, (e) => { const r = (e.rsvps || []).find((x) => x.id === md.uid); if (r && !r.paid) { r.paid = true; r.paidVia = "stripe"; r.paidAt = Date.now(); r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what: "Paid by card (Stripe)" }].slice(-30); if (Number(s.amount_total) > 0) r.paidAmount = Number(s.amount_total) / 100; delete r.claimedPaid; newly = true; rr = r; } });
           if (newly && upd && rr) calPaidNotify(env, ctx, upd, rr);
         }
       }
@@ -4329,7 +4329,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             const sel = calAddonSelection(round.form, jb.addons, chk.answers), byCard = jb.payHow === "card" && round.cardPay && sel.total >= 0.5;
             if (round.payEt === false && !byCard && sel.total >= 0.5 && round.cardPay) return jsonResponse({ error: "This challenge is paid by card / Apple Pay / Google Pay" }, 400, corsHeaders);
             if (round.form.payment.required && jb.paidClaim !== true && !byCard) return jsonResponse({ error: "Payment is required — pay using the details on the form, then tick that you've sent it" }, 400, corsHeaders);
-            payRec = JSON.stringify({ total: sel.total, addons: sel.ids, claimed: jb.paidClaim === true, paid: false, method: byCard ? "card" : jb.payHow === "etransfer" || jb.paidClaim === true ? "etransfer" : "" });
+            payRec = JSON.stringify({ total: sel.total, addons: sel.ids, claimed: jb.paidClaim === true, ...(jb.paidClaim === true ? { claimedAt: Date.now() } : {}), paid: false, method: byCard ? "card" : jb.payHow === "etransfer" || jb.paidClaim === true ? "etransfer" : "" });
           }
         }
       }
@@ -4362,7 +4362,19 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!row) return jsonResponse({ error: "Not in this challenge" }, 404, corsHeaders);
       const rec = stepPayRead(row.pay) || { total: null, addons: [], claimed: false };
       rec.paid = b.paid === true; if (rec.paid) { rec.paidVia = "admin"; rec.paidAt = Date.now(); } else { delete rec.paidVia; delete rec.paidAmount; delete rec.paidAt; }
+      rec.log = [...(Array.isArray(rec.log) ? rec.log : []), { at: Date.now(), what: rec.paid ? "You marked it paid" : "You marked it not paid" }].slice(-30);
       _stepsPublicMemo = { at: 0, data: null };
+      await env.DB.prepare("UPDATE step_participants SET pay = ? WHERE round_id = ? AND user_id = ?").bind(JSON.stringify(rec), String(b.roundId), String(b.userId)).run();
+      return jsonResponse({ ok: true }, 200, corsHeaders);
+    }
+    if (path === "/api/admin/step-participants/wa" && request.method === "POST") {
+      if (!(await stepsEnsure(env))) return jsonResponse({ error: "No database attached" }, 503, corsHeaders);
+      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+      const row = await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(String(b.roundId), String(b.userId)).first();
+      if (!row) return jsonResponse({ error: "Not in this challenge" }, 404, corsHeaders);
+      const rec = stepPayRead(row.pay) || {};
+      if (b.on === true) rec.wa = Date.now(); else delete rec.wa;
+      rec.log = [...(Array.isArray(rec.log) ? rec.log : []), { at: Date.now(), what: b.on === true ? "You added her to the WhatsApp group" : "You unticked the WhatsApp group" }].slice(-30);
       await env.DB.prepare("UPDATE step_participants SET pay = ? WHERE round_id = ? AND user_id = ?").bind(JSON.stringify(rec), String(b.roundId), String(b.userId)).run();
       return jsonResponse({ ok: true }, 200, corsHeaders);
     }
@@ -6477,7 +6489,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       calConfirmEmail(env, ctx, ev, { mode: ["updated", "reminder"].includes(b.mode) ? b.mode : "", customMsg: String(b.message || "").slice(0, 3000), subject: String(b.subject || "").replace(/[\r\n]+/g, " ").trim(), changes: Array.isArray(b.changes) ? b.changes.slice(0, 10).map((x) => String(x).slice(0, 300)) : [], answers: ent.answers, name: ent.name, email, status: r.status, paid: !!r.paid, total: ent.total, addons: (pay.addons || []).filter((a) => (ent.addons || []).includes(a.id)).map((a) => a.label) });
       return jsonResponse({ ok: true, to: email }, 200, corsHeaders);
     }
-    const adminCalMatch = path.match(/^\/api\/admin\/club-cal(?:\/([^/]+)(?:\/rsvp\/([^/]+)\/(accept|decline|remove|add|paid|unpaid)|\/(message|edit-link|restore))?)?\/?$/);
+    const adminCalMatch = path.match(/^\/api\/admin\/club-cal(?:\/([^/]+)(?:\/rsvp\/([^/]+)\/(accept|decline|remove|add|paid|unpaid|wa|nowa)|\/(message|edit-link|restore))?)?\/?$/);
     if (adminCalMatch) {
       const M = request.method;
       const canClub = (cid) => !leadCtx || leadCtx.clubs.includes(cid);
@@ -6611,9 +6623,12 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (!r) return jsonResponse({ error: "Not on the list" }, 404, corsHeaders);
         if ((adminCalMatch[3] === "paid" || adminCalMatch[3] === "unpaid") && !canForm(ev)) return jsonResponse({ error: "Ask the main admin to give you access to this event's form" }, 403, corsHeaders);
         let freed = false;
-        if (adminCalMatch[3] === "accept") { r.status = "going"; await calClaimSpot(env, ev, r.id, true); } // the organiser can always let someone in, even over the limit
-        else if (adminCalMatch[3] === "paid") { const wasPaid = r.paid; r.paid = true; delete r.claimedPaid; if (!wasPaid) calPaidNotify(env, ctx, ev, r); }
-        else if (adminCalMatch[3] === "unpaid") delete r.paid;
+        const rlog = (what) => { r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what }].slice(-30); };
+        if (adminCalMatch[3] === "accept") { r.status = "going"; rlog("You let her in"); await calClaimSpot(env, ev, r.id, true); } // the organiser can always let someone in, even over the limit
+        else if (adminCalMatch[3] === "paid") { const wasPaid = r.paid; r.paid = true; if (!wasPaid) { r.paidAt = Date.now(); if (!r.paidVia) r.paidVia = "admin"; rlog("You marked it paid"); } delete r.claimedPaid; if (!wasPaid) calPaidNotify(env, ctx, ev, r); }
+        else if (adminCalMatch[3] === "unpaid") { delete r.paid; delete r.paidAt; if (r.paidVia === "admin") delete r.paidVia; rlog("You marked it not paid"); }
+        else if (adminCalMatch[3] === "wa") { r.wa = Date.now(); rlog("You added her to the WhatsApp group"); }
+        else if (adminCalMatch[3] === "nowa") { delete r.wa; rlog("You unticked the WhatsApp group"); }
         else { ev.rsvps = ev.rsvps.filter((x) => x.id !== r.id); freed = true; }
         await writeClubCal(env, all);
         if (freed) ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, r.id));
