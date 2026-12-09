@@ -4250,17 +4250,17 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!meId) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
       if (!(await readStepLeaders(env)).includes(meId)) return jsonResponse({ error: "Only a Steps leader can see this" }, 403, corsHeaders);
       if (!(await stepsEnsure(env))) return jsonResponse({ error: "Steps aren't available yet" }, 503, corsHeaders);
-      const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)).slice(0, 12), out = [], names = new Map();
+      const rounds = (await readStepRounds(env)).sort((a, b) => b.start.localeCompare(a.start)).slice(0, 12), out = [], names = new Map(), contacts = new Map();
       for (const r of rounds) {
-        const rows = (await env.DB.prepare("SELECT user_id, at, added, pay FROM step_participants WHERE round_id = ? ORDER BY at DESC").bind(r.id).all()).results || [], people = [];
+        const rows = (await env.DB.prepare("SELECT user_id, at, added, pay, answers FROM step_participants WHERE round_id = ? ORDER BY at DESC").bind(r.id).all()).results || [], people = [];
         for (const x of rows) {
-          if (!names.has(x.user_id)) { const u = await readUser(env, x.user_id); names.set(x.user_id, u ? u.name || u.username || "Member" : null); }
+          if (!names.has(x.user_id)) { const u = await readUser(env, x.user_id); names.set(x.user_id, u ? u.name || u.username || "Member" : null); contacts.set(x.user_id, u ? { username: u.username || "", phone: u.phone || "" } : {}); }
           if (!names.get(x.user_id)) continue;
-          const p = stepPayRead(x.pay);
-          people.push({ name: names.get(x.user_id), at: x.at || 0, added: !!x.added, method: stepPayMethod(p), paid: !!(p && p.paid), claimed: !!(p && p.claimed), amount: p ? (p.paidAmount || p.total || null) : null });
+          const p = stepPayRead(x.pay); let ans = null; try { ans = x.answers ? JSON.parse(x.answers) : null; } catch {}
+          people.push({ ...(contacts.get(x.user_id) || {}), answers: ans, wa: !!(p && p.wa), name: names.get(x.user_id), at: x.at || 0, added: !!x.added, method: stepPayMethod(p), paid: !!(p && p.paid), claimed: !!(p && p.claimed), amount: p ? (p.paidAmount || p.total || null) : null });
         }
         const imp = r.tracker === "stepup" ? await readStepImport(env, r.id) : null;
-        out.push({ id: r.id, title: r.title, start: r.start, end: r.end, tracker: r.tracker || "", board: imp ? { count: imp.rows.length, at: imp.at, by: imp.by || "" } : null, hasFee: !!(r.form && r.form.payment), pot: await stepPot(env, r), people });
+        out.push({ id: r.id, title: r.title, start: r.start, end: r.end, fields: ((r.form && r.form.fields) || []).map((q) => ({ id: q.id, label: String(q.label || "").replace(/<[^>]*>/g, "") })), tracker: r.tracker || "", board: imp ? { count: imp.rows.length, at: imp.at, by: imp.by || "" } : null, hasFee: !!(r.form && r.form.payment), pot: await stepPot(env, r), people });
       }
       return jsonResponse({ rounds: out }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
