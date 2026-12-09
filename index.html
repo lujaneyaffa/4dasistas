@@ -7679,7 +7679,7 @@ function clubCalManage(ev){
       ${!past && going.length ? '<p style="margin:10px 0 0;"><button type="button" class="club-guide-btn" id="calMsgAll" style="width:100%;text-align:center;background:#fff3cd;">📣 Message everyone going</button></p>' : ''}
       <p class="idea-pop-h">${past ? '✅ Who went' : '👥 Going'} (${going.length})</p>${going.length ? going.map(r => row(r, false)).join('') : '<p class="av-msg">Nobody yet.</p>'}
       <p class="idea-pop-h" style="margin-top:12px;">➕ ${past ? 'Add someone who went' : 'Add an attendee'}</p>
-      <input id="calAttSearch" type="search" placeholder="Search a member by name…" autocomplete="off" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);box-sizing:border-box;font-size:16px;">
+      <input id="calAttSearch" type="search" placeholder="Search by name or last 4 digits of phone…" autocomplete="off" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);box-sizing:border-box;font-size:16px;">
       <div id="calAttResults" style="max-height:26vh;overflow:auto;"></div>
       <p class="idea-pop-h" style="margin-top:10px;">✍️ Add by name (no profile needed)</p>
       <div style="display:flex;gap:6px;"><input id="calGuestName" type="text" maxlength="30" placeholder="Their name" autocomplete="off" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:16px;"><button type="button" id="calGuestAdd" class="club-guide-btn" style="padding:6px 14px;text-align:center;">+ Add</button></div>
@@ -7701,7 +7701,7 @@ function clubCalManage(ev){
     inp.addEventListener('input', async () => {
       const q = inp.value.trim().toLowerCase(), have = new Set((ev.rsvps || []).filter(r => r.status === 'going').map(r => r.id));
       if(q.length >= 2 && !usersCache){ res.innerHTML = '<p class="av-msg">Loading members…</p>'; usersCache = await calLoadUsers(); if(inp.value.trim().toLowerCase() !== q) return; }
-      const users = (usersCache || []).filter(u => q.length >= 2 && !have.has(u.id) && (String(u.name).toLowerCase().includes(q) || String(u.username || '').toLowerCase().includes(q))).slice(0, 8);
+      const users = (usersCache || []).filter(u => q.length >= 2 && !have.has(u.id) && (String(u.name).toLowerCase().includes(q) || String(u.username || '').toLowerCase().includes(q) || phoneHit(u, q))).slice(0, 8);
       res.innerHTML = q.length < 2 ? '' : users.length ? users.map(u => `<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid rgba(0,0,0,.1);"><span style="flex:1;">${escapeCm(u.name)} <small style="color:#776867;">@${escapeCm(u.username || '')}</small></span><button type="button" class="calatt" data-u="${escapeCm(u.id)}" style="border:2px solid #2a7a4a;background:#e6f4ea;border-radius:999px;padding:4px 10px;cursor:pointer;">+ Add</button></div>`).join('') : '<p class="av-msg">No profile with that name — use “Add by name” below for someone without one.</p>';
       res.querySelectorAll('.calatt').forEach(b => b.addEventListener('click', async () => {
         try {
@@ -8887,7 +8887,7 @@ function calPageEditorOld(ev, opts){
       <div id="cfRepPick" hidden>${lab('Add more dates')}<div style="display:flex;gap:6px;"><input id="cfRepDate" type="date" style="${f}flex:1;min-width:0;"><button type="button" class="fb-mini" id="cfRepAdd" style="flex:0 0 auto;margin-bottom:8px;">➕ Add</button></div><div id="cfRepChips" style="display:flex;flex-wrap:wrap;gap:6px;"></div></div>
       <div id="cfRepNote" class="ideas-hint" style="text-align:left;margin:6px 0 0;"></div></div></details>` : ''}`;
   const goingHtml = `<div id="cfChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;"></div>
-      <input id="cfAttSearch" type="search" placeholder="Search a member by name…" autocomplete="off" style="${f}margin-bottom:4px;">
+      <input id="cfAttSearch" type="search" placeholder="Search by name or last 4 digits of phone…" autocomplete="off" style="${f}margin-bottom:4px;">
       <div id="cfAttResults" style="max-height:22vh;overflow:auto;margin-bottom:6px;"></div>
       <div style="display:flex;gap:6px;margin-bottom:8px;"><input id="cfGuestName" type="text" maxlength="30" placeholder="Or add a name (no profile needed)" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:16px;"><button type="button" id="cfGuestAdd" class="club-guide-btn" style="padding:6px 14px;text-align:center;">+ Add</button></div>`;
   host.innerHTML = `<div class="${inline ? '' : 'fb-wrap'} pgEd">
@@ -8949,7 +8949,7 @@ function calPageEditorOld(ev, opts){
       if(qv.length < 2){ results.innerHTML = ''; return; }
       if(!users){ results.innerHTML = '<p class="av-msg">Loading members…</p>'; users = await calLoadUsers(); if(search.value.trim().toLowerCase() !== qv) return; }
       const have = new Set(picked.map(a => a.userId));
-      const hits = users.filter(u => !have.has(u.id) && (String(u.name).toLowerCase().includes(qv) || String(u.username || '').toLowerCase().includes(qv))).slice(0, 8);
+      const hits = users.filter(u => !have.has(u.id) && (String(u.name).toLowerCase().includes(qv) || String(u.username || '').toLowerCase().includes(qv) || phoneHit(u, qv))).slice(0, 8);
       results.innerHTML = hits.length ? hits.map(u => `<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid rgba(0,0,0,.1);"><span style="flex:1;">${escapeCm(u.name)} <small style="color:#776867;">@${escapeCm(u.username || '')}</small></span><button type="button" class="cfPick" data-u="${escapeCm(u.id)}" style="border:2px solid #2a7a4a;background:#e6f4ea;border-radius:999px;padding:4px 10px;cursor:pointer;">+ Add</button></div>`).join('') : '<p class="av-msg">No profile with that name — add it by name below.</p>';
       results.querySelectorAll('.cfPick').forEach(b => b.addEventListener('click', () => { const u = users.find(x => x.id === b.dataset.u); if(u){ picked.push({ userId:u.id, name:u.name }); search.value = ''; results.innerHTML = ''; paintChips(); } }));
     });
@@ -13513,7 +13513,7 @@ async function wireAdmForms(){
     const inClub = u => (u.clubs || []).includes(ev.clubId);
     const paint = () => {
       const t = q.value.trim().toLowerCase(); fClub = selC.value; sort = selS.value;
-      let rows = all.filter(u => (!t || String(u.name || '').toLowerCase().includes(t)) && (fClub === 'all' || (fClub === 'none' ? !(u.clubs || []).length : (u.clubs || []).includes(fClub))));
+      let rows = all.filter(u => (!t || String(u.name || '').toLowerCase().includes(t) || String(u.username || '').toLowerCase().includes(t) || phoneHit(u, t)) && (fClub === 'all' || (fClub === 'none' ? !(u.clubs || []).length : (u.clubs || []).includes(fClub))));
       rows.sort((a, b) => sort === 'name' ? String(a.name || '').localeCompare(String(b.name || '')) : sort === 'club' ? (inClub(b) - inClub(a)) || (admLastActive(b) - admLastActive(a)) : (admLastActive(b) - admLastActive(a)));
       wrap.querySelector('#invCount').textContent = rows.length + ' member' + (rows.length === 1 ? '' : 's') + ' not signed up yet';
       list.innerHTML = rows.slice(0, 100).map(u => { const tags = (u.clubs || []).map(c => { const k = clubCol(c); return `<span style="display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${k.bg};color:${k.fg};margin:2px 4px 0 0;">${escapeCm(avClubTitle(c))}</span>`; }).join('') || '<span style="font-size:11px;color:#776867;">no club yet</span>';
@@ -14271,7 +14271,7 @@ function waSendFill(text, u){
 }
 function waSendAudience(users){
   const live = users.filter(u => !admIsArchived(u));
-  if(WA_SEND.aud === 'one'){ const q = WA_SEND.q.trim().toLowerCase(); return q.length < 2 ? [] : live.filter(u => String(u.name).toLowerCase().includes(q) || String(u.username || '').toLowerCase().includes(q)).slice(0, 12); }
+  if(WA_SEND.aud === 'one'){ const q = WA_SEND.q.trim().toLowerCase(); return q.length < 2 ? [] : live.filter(u => String(u.name).toLowerCase().includes(q) || String(u.username || '').toLowerCase().includes(q) || phoneHit(u, q)).slice(0, 12); }
   if(WA_SEND.aud === 'club') return WA_SEND.club ? live.filter(u => (u.clubs || []).includes(WA_SEND.club)) : [];
   if(WA_SEND.aud === 'noclub') return live.filter(u => !(u.clubs || []).length);
   return live;
@@ -14297,7 +14297,7 @@ function waSendHtml(){
     <label style="display:block;font-size:12px;font-weight:700;color:#776867;margin-bottom:3px;">2 · Send it to</label>
     <select id="waAud" style="${sel}">${audOpts.map(([k, l]) => `<option value="${k}" ${WA_SEND.aud === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
     ${WA_SEND.aud === 'club' ? `<select id="waClub" style="${sel}"><option value="">Pick a club…</option>${clubsData.map(c => `<option value="${escapeCm(c.id)}" ${WA_SEND.club === c.id ? 'selected' : ''}>${escapeCm(c.title)}</option>`).join('')}</select>` : ''}
-    ${WA_SEND.aud === 'one' ? `<input id="waQ" type="search" placeholder="Search a member by name…" value="${escapeCm(WA_SEND.q)}" autocomplete="off" style="${sel}">` : ''}
+    ${WA_SEND.aud === 'one' ? `<input id="waQ" type="search" placeholder="Search by name or last 4 digits of phone…" value="${escapeCm(WA_SEND.q)}" autocomplete="off" style="${sel}">` : ''}
     ${list}</div>`;
 }
 function waSendRepaint(){
@@ -14850,7 +14850,7 @@ async function openClubAdminPopup(clubId){
   const call = async (path, method, body) => { const r = await fetch(path, { method, credentials:'include', headers:{ 'Content-Type':'application/json' }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); if(!r.ok) throw new Error(j.error || 'Something went wrong'); return j; };
   const paint = () => {
     const ms = members(), lim = Number(club.memberLimit) || 0, ql = q.trim().toLowerCase();
-    const shown = ms.filter(m => !ql || `${m.name} ${m.username || ''} ${m.phone || ''}`.toLowerCase().includes(ql)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const shown = ms.filter(m => !ql || `${m.name} ${m.username || ''} ${m.phone || ''} ${String(m.phone || '').replace(/\D/g, '')}`.toLowerCase().includes(ql)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
     const have = new Set(ms.map(m => m.id)), al = addQ.trim().toLowerCase();
     const cands = al.length >= 2 && users ? users.filter(u => !have.has(u.id) && `${u.name} ${u.username || ''}`.toLowerCase().includes(al)).slice(0, 8) : [];
     card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button>
@@ -16221,6 +16221,7 @@ function stepsRoundHtml(r, i, inp, lab){
 }
 
 // ---- 👥 Who signed up: one clear list — when they joined, how they pay, paid or not, with search, filters and a spreadsheet ----
+const phoneHit = (u, q) => { const d = String(q || '').replace(/\D/g, ''); return d.length >= 3 && String((u && u.phone) || '').replace(/\D/g, '').includes(d); };
 function pplTimeline(list){ // [{at, what}] -> a small oldest-first list with the exact times
   const items = list.filter(x => x && x.at).sort((a, b) => a.at - b.at);
   return items.length ? `<div style="font-size:13px;line-height:1.55;padding:6px 0 2px;">${items.map(x => `<div><span style="color:#776867;">${escapeCm(new Date(x.at).toLocaleString('en-CA', { weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }))}</span> — ${escapeCm(x.what)}</div>`).join('')}</div>` : '<div class="ideas-hint" style="text-align:left;">No times recorded.</div>';
@@ -16240,7 +16241,7 @@ function stepsPeopleHtml(r){
   const n = k => st.filter(s => s.k === k).length, f = state.stepsPF || 'all';
   const chip = (k, l) => `<button type="button" class="filter-chip sp-f${f === k ? ' active' : ''}" data-f="${k}" style="min-height:40px;">${l}</button>`;
   const row = (x, i) => { const s = st[i], p0 = x.pay || {}, wa = p0.wa || 0, tl = (p0.log || []).slice(); tl.push({ at: x.joined, what: x.added ? 'You added her to the challenge' : 'Signed up and sent the form' }); if(p0.claimedAt) tl.push({ at: p0.claimedAt, what: 'She said she sent an e-Transfer' }); if(p0.paidAt && !pplNear(p0.log || [], p0.paidAt)) tl.push({ at: p0.paidAt, what: p0.paidVia === 'stripe' ? 'Paid by card (Stripe)' : 'Marked paid' }); const meth = !pays ? '' : (p0.method === 'card' || p0.paidVia === 'stripe') ? '💳 Paid by card' : (p0.method === 'etransfer' || p0.claimed || p0.paidVia === 'admin') ? '🏦 e-Transfer' : 'No payment method yet', ans = x.answers && r.form ? r.form.fields.map(q => `<div><span style="color:#776867;">${escapeCm(richPlain(q.label))}:</span> ${escapeCm(stepsAnswerText(x.answers[q.id]))}</div>`).join('') : '';
-    return `<div class="sp-row" data-st="${s.k}" data-wa="${wa ? 1 : 0}" data-q="${escapeCm((x.name + ' ' + x.username).toLowerCase())}" style="border:2px solid rgba(118,34,11,.15);border-radius:14px;padding:10px 12px;margin-bottom:8px;background:#fff;">
+    return `<div class="sp-row" data-st="${s.k}" data-wa="${wa ? 1 : 0}" data-q="${escapeCm((x.name + ' ' + x.username + ' ' + String(x.phone || '').replace(/\D/g, '')).toLowerCase())}" style="border:2px solid rgba(118,34,11,.15);border-radius:14px;padding:10px 12px;margin-bottom:8px;background:#fff;">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap;"><button type="button" class="adm-profile-link" data-user-id="${escapeCm(x.id)}" style="border:none;background:none;padding:0;font:inherit;font-weight:800;font-size:16px;text-align:left;cursor:pointer;color:inherit;text-decoration:underline;">${escapeCm(x.name)}</button>${pays ? `<span style="font-weight:800;font-size:13px;padding:4px 10px;border-radius:999px;background:${s.bg};color:${s.col};">${escapeCm(s.chip)}</span>` : ''}</div>
       <div style="font-size:13px;color:#5b4b49;margin-top:3px;">📅 Signed up ${escapeCm(stepsWhen(x.joined))}${x.added ? ' · added by you' : ''}${pays ? '<br><b>' + escapeCm(meth) + '</b>' + (s.how && s.k !== 'unpaid' ? ' · ' + escapeCm(s.how) : '') + (s.when ? ' · ' + escapeCm(stepsWhen(s.when)) : '') : ''}</div>
       <label style="display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px;font-weight:700;margin-top:4px;cursor:pointer;"><input type="checkbox" class="sp-wa" data-rid="${escapeCm(r.id)}" data-uid="${escapeCm(x.id)}" ${wa ? 'checked' : ''} style="width:22px;height:22px;"> 📱 Added to the WhatsApp group${wa ? ' <small style="font-weight:400;color:#776867;">· ' + escapeCm(stepsWhen(wa)) + '</small>' : ''}</label>
@@ -16250,7 +16251,7 @@ function stepsPeopleHtml(r){
   const pot = pays ? stepsPotHtml(r.pot, true) : '';
   return `<button type="button" class="fb-mini sp-back" style="margin-bottom:10px;">← All challenges</button><h3 style="margin:0 0 2px;overflow-wrap:anywhere;">👥 ${escapeCm(r.title)}</h3>
     <p style="margin:0 0 8px;font-size:14px;font-weight:700;">${all.length} signed up${pays ? ` · 💚 ${n('paid')} paid · ⏳ ${n('check')} to check · ❌ ${n('unpaid')} not paid` : ''} · 📱 ${all.filter(x => x.pay && x.pay.wa).length} in the WhatsApp group</p>${pot}
-    <input id="spSearch" type="search" placeholder="🔍 Search a name…" autocomplete="off" style="width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;margin-bottom:8px;">
+    <input id="spSearch" type="search" placeholder="🔍 Name or last 4 digits of phone…" autocomplete="off" style="width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;margin-bottom:8px;">
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">${chip('all', 'All ' + all.length)}${pays ? chip('paid', '💚 Paid ' + n('paid')) + chip('check', '⏳ To check ' + n('check')) + chip('unpaid', '❌ Not paid ' + n('unpaid')) : ''}${chip('nowa', '📱 Not in WhatsApp ' + all.filter(x => !(x.pay && x.pay.wa)).length)}</div>
     <div id="spList">${all.map(row).join('') || '<p class="av-msg">Nobody has signed up yet.</p>'}</div><div id="spNone" class="av-msg" style="display:none;">No one matches.</div>
     ${all.length ? `<button type="button" class="club-guide-btn sp-csv" data-rid="${escapeCm(r.id)}" style="width:100%;min-height:46px;text-align:center;justify-content:center;margin-top:8px;">⬇️ Download spreadsheet</button>` : ''}`;
