@@ -1121,7 +1121,29 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
  /* visitors: no tab bar on the landing page; signed-in people keep it */
   body.on-home:not(.signed-in){ padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px)) !important; }
   .home-bubbles.still .home-bubble{ animation:none !important; }
-  .home-bubbles{ display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:14px; max-width:640px; margin:6px auto 22px; padding:6px 4px; }
+  
+.ap-wrap{max-width:680px;margin:0 auto;}
+.ap-intro{text-align:center;margin:0 0 2px;font-size:15px;line-height:1.5;}
+.ap-dua{text-align:center;margin:0 0 14px;font-size:16px;font-weight:800;color:#e07a1f;}
+.ap-search{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;margin-bottom:8px;}
+.ap-chipsrow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+.ap-card{display:flex;gap:12px;background:#fff;border:2px solid rgba(118,34,11,.18);border-radius:16px;padding:14px;margin-bottom:10px;}
+.ap-closed{opacity:.6;filter:grayscale(.5);}
+.ap-logo{flex:none;width:52px;height:52px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;}
+.ap-main{flex:1;min-width:0;}
+.ap-title{font-weight:800;font-size:17px;color:#0a66c2;overflow-wrap:anywhere;}
+.ap-org{font-size:14px;font-weight:600;margin-top:1px;}
+.ap-meta{font-size:13px;color:#776867;margin-top:1px;}
+.ap-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.ap-chip{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:#f3efe9;}
+.ap-k-volunteer{background:#e6f4ea;color:#1e6a3a;}.ap-k-internship{background:#eaf0fb;color:#1f4f9a;}.ap-k-job{background:#f1eafa;color:#5b3a8a;}
+.ap-desc{font-size:14px;line-height:1.5;margin-top:10px;white-space:normal;overflow-wrap:anywhere;}
+.ap-desc.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;}
+.ap-more{border:none;background:none;color:#0a66c2;font-weight:700;cursor:pointer;padding:4px 0;font:inherit;font-size:13px;}
+.ap-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.ap-ago{font-size:12.5px;color:#776867;flex:1;min-width:110px;}
+.ap-btn{display:inline-flex;align-items:center;min-height:40px;padding:0 20px;border-radius:999px;background:#0a66c2;color:#fff;font-weight:800;text-decoration:none;}
+.home-bubbles{ display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:14px; max-width:640px; margin:6px auto 22px; padding:6px 4px; }
   .home-bubble{ flex:0 0 calc((100% - 28px) / 3); min-width:0; aspect-ratio:1; border-radius:50%; border:2px solid; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:6px; box-sizing:border-box; cursor:pointer; font-family:'Outfit','Inter',sans-serif; font-weight:800; text-align:center; --ds:.6; animation:clubBubbleFloat var(--dur,9s) ease-in-out var(--delay,0s) infinite alternate; will-change:transform; transition:translate .45s cubic-bezier(.2,.8,.2,1), scale .3s cubic-bezier(.2,.8,.2,1); }
   .home-bubble:hover{ scale:1.1; }
   .home-bubble .hb-ic{ font-size:clamp(28px,9vw,48px); line-height:1; }
@@ -3099,7 +3121,7 @@ function renderHomescreenSlot(){
 
 // Contribution pills above the footer: a pink "Submit an event" and an "Add a resource" on every page EXCEPT
 // the Clubs area (and the two submit pages themselves).
-const NO_PILL_TABS = ['week','submit','admin','clubs','stay','steps','badminton','eventform','eventedit','clubideas','clubmembers','clubstart','clubjoin','fallsignup','submitevent','submitresource'];
+const NO_PILL_TABS = ['apply','week','submit','admin','clubs','stay','steps','badminton','eventform','eventedit','clubideas','clubmembers','clubstart','clubjoin','fallsignup','submitevent','submitresource'];
 function renderPageCta(){
   const slot = document.getElementById('pageCtaSlot');
   if(!slot) return;
@@ -4133,6 +4155,7 @@ function renderDirectory(){
   if(state.tab === 'notifications'){ document.getElementById('resourcePagination').innerHTML = ''; el.innerHTML = notificationsPageHtml(); return; }
   if(state.tab === 'search'){ document.getElementById('resourcePagination').innerHTML = ''; el.innerHTML = searchPageHtml(); wireSearchPage(); return; }
   if(state.tab === 'profile'){ document.getElementById('resourcePagination').innerHTML = ''; el.innerHTML = profilePageHtml(); return; }
+  if(state.tab === 'apply'){ document.getElementById('resourcePagination').innerHTML = ''; el.innerHTML = applyPageHtml(); wireApplyPage(); return; }
   if(state.tab === 'week'){ document.getElementById('resourcePagination').innerHTML = ''; el.innerHTML = weekPageHtml(); wireWeekPage(); return; }
   if(state.tab === 'steps'){
     document.getElementById('resourcePagination').innerHTML = '';
@@ -6450,7 +6473,7 @@ async function saveAboutEdit(){
 /* ============================================================
    MAIN RENDER
    ============================================================ */
-const DIRECTORY_TABS = ['week','trophy','notifications','search','profile','admin','clubs','stay','steps','badminton','eventform','eventedit','resources','home','travel','rules','clubstart','clubjoin','fallsignup','homescreen','subscribe','submit','submitevent','submitresource','clubmembers','clubideas'];
+const DIRECTORY_TABS = ['apply','week','trophy','notifications','search','profile','admin','clubs','stay','steps','badminton','eventform','eventedit','resources','home','travel','rules','clubstart','clubjoin','fallsignup','homescreen','subscribe','submit','submitevent','submitresource','clubmembers','clubideas'];
 
 /* ============================================================
    CLUB MEMBERS SCHEDULE (private per-club sign-in + per-event availability)
@@ -10488,7 +10511,7 @@ function homeCustomize(){
 function homeIsSignedIn(){ return !!getCmSession() || state.cmAdminLoggedIn === true || !!state.cmLead; }
 function homeGridHtml(){
   const pal = [['#f2d8d7', '#76220b'], ['#d6e8f7', '#4c6a82'], ['#ffefb7', '#a8851f'], ['#e2ddf4', '#6b5aa8'], ['#deebd1', '#4a7a3a'], ['#fbf0ee', '#8a4a63'], ['#f8efdb', '#8a6a2f'], ['#e1eaf1', '#4c6a82']];
-  const items = [['events', '📅', 'Calendar'], ['week', '🗓️', 'This week'], ['clubs', '🏛️', 'Clubs'], ['resources', '📖', 'Directory'], ['travel', '✈️', 'Travel'], ['trophy', '🏆', 'Leaderboards'], ...(stepsOn() || state.cmAdminLoggedIn === true ? [['steps', '👟', 'Steps']] : []), ['submit', '➕', 'Contribute']];
+  const items = [['events', '📅', 'Calendar'], ['week', '🗓️', 'This week'], ['clubs', '🏛️', 'Clubs'], ['resources', '📖', 'Directory'], ['travel', '✈️', 'Travel'], ['apply', '💼', 'APPLY!'], ['trophy', '🏆', 'Leaderboards'], ...(stepsOn() || state.cmAdminLoggedIn === true ? [['steps', '👟', 'Steps']] : []), ['submit', '➕', 'Contribute']];
   const bubbles = items.map(([k, ic, l], i) => {
     const [bg, fg] = pal[i % pal.length], dx = [12, -10, 9, -12, 10][i % 5], dy = [-14, 12, -10, 13, -12][i % 5];
     const attr = k === 'submit' ? 'data-contribute="1"' : k === 'badminton' ? 'data-href="/badminton"' : k === 'steps' ? 'data-href="#/steps"' : `data-hometab="${k}"`;
@@ -11156,6 +11179,62 @@ function weekPageHtml(){
     <p class="ideas-hint" style="text-align:center;margin:0 0 10px;">Everything on in the next 7 days — public events and 4DS events.</p>
     ${total ? `<button type="button" class="club-guide-btn" id="wkIcs" style="width:100%;min-height:50px;text-align:center;background:var(--brand-rose);color:#fff;margin-bottom:12px;">📅 Add all ${total} to my calendar</button>` : ''}
     <div class="pf-card">${rows}</div></div>`;
+}
+
+/* ---------- 💼 APPLY! — value-aligned jobs, volunteer roles and internships (LinkedIn-style list) ---------- */
+const APPLY_KINDS = { job:['💼', 'Job'], volunteer:['🙋', 'Volunteer'], internship:['🎓', 'Internship'] };
+async function applyLoad(force){
+  if(state.applyLoading || (state.applyItems && !force)) return; state.applyLoading = true;
+  try { const r = await fetch('/api/apply', { cache:'no-store' }); state.applyItems = r.ok ? (await r.json()).items || [] : []; } catch { state.applyItems = state.applyItems || []; }
+  state.applyLoading = false; if(state.tab === 'apply') render();
+}
+const applyAgo = ts => { const d = Math.floor((Date.now() - ts) / 86400000); return d <= 0 ? 'Posted today' : d === 1 ? 'Posted yesterday' : d < 30 ? 'Posted ' + d + ' days ago' : 'Posted ' + Math.floor(d / 30) + ' mo ago'; };
+function applyCardHtml(x){
+  const [ic, lab] = APPLY_KINDS[x.kind] || APPLY_KINDS.job, today = new Date().toLocaleDateString('en-CA'), closed = x.deadline && x.deadline < today, adm = state.cmAdminLoggedIn === true;
+  const hue = [...(x.org || x.title)].reduce((n, c) => n + c.charCodeAt(0), 0) % 360, long = (x.desc || '').length > 220;
+  return `<div class="ap-card${closed ? ' ap-closed' : ''}" data-id="${escapeCm(x.id)}">
+    <div class="ap-logo" style="background:hsl(${hue},55%,88%);color:hsl(${hue},45%,30%);">${escapeCm((x.org || x.title).trim().charAt(0).toUpperCase())}</div>
+    <div class="ap-main"><div class="ap-title">${escapeCm(x.title)}</div><div class="ap-org">${escapeCm(x.org || '')}</div><div class="ap-meta">${[x.location, x.mode].filter(Boolean).map(escapeCm).join(' · ')}</div>
+      <div class="ap-chips"><span class="ap-chip ap-k-${x.kind}">${ic} ${lab}</span>${x.pay ? `<span class="ap-chip">💵 ${escapeCm(x.pay)}</span>` : ''}${x.deadline ? `<span class="ap-chip" style="${closed ? '' : 'background:#fff1e0;color:#a85500;'}">${closed ? '⛔ Closed' : '⏰ Apply by ' + escapeCm(ideaLongDate(x.deadline))}</span>` : ''}</div>
+      ${x.desc ? `<div class="ap-desc${long ? ' clamp' : ''}">${escapeCm(x.desc).replace(/\n/g, '<br>')}</div>${long ? '<button type="button" class="ap-more">Show more</button>' : ''}` : ''}
+      <div class="ap-foot"><span class="ap-ago">${applyAgo(x.posted)}</span>${x.link && !closed ? `<a class="ap-btn" href="${escapeCm(x.link)}" target="_blank" rel="noopener noreferrer">Apply ↗</a>` : ''}${adm ? `<button type="button" class="fb-mini ap-edit" data-id="${escapeCm(x.id)}">✏️ Edit</button>` : ''}</div></div></div>`;
+}
+function applyPageHtml(){
+  applyLoad();
+  const items = (state.applyItems || []).slice(), f = state.applyF || 'all', q = (state.applyQ || '').trim().toLowerCase(), today = new Date().toLocaleDateString('en-CA'), adm = state.cmAdminLoggedIn === true;
+  const shown = items.filter(x => (f === 'all' || x.kind === f) && (!q || [x.title, x.org, x.location, x.desc].join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => ((a.deadline && a.deadline < today) - (b.deadline && b.deadline < today)) || b.posted - a.posted);
+  const chip = (k, l) => `<button type="button" class="filter-chip ap-f${f === k ? ' active' : ''}" data-f="${k}" style="min-height:40px;">${l}</button>`;
+  return `<div class="ap-wrap"><button type="button" class="back-btn" onclick="goToTab('home')">← Back</button><h3 class="clubs-popular-title">💼 APPLY!</h3>
+    <p class="ap-intro">Someone has to make a resource for all the value-aligned opportunities, no?</p><p class="ap-dua">May Allah put barakah in your fruitful journey 🤲</p>
+    ${adm ? '<button type="button" class="club-guide-btn" id="apAdd" style="width:100%;min-height:48px;text-align:center;justify-content:center;background:var(--brand-rose);color:#fff;margin:0 0 10px;">➕ Add a posting</button>' : ''}
+    <input id="apSearch" type="search" value="${escapeCm(state.applyQ || '')}" placeholder="🔍 Search title, organization or city…" autocomplete="off" class="ap-search">
+    <div class="ap-chipsrow">${chip('all', 'All ' + items.length)}${chip('job', '💼 Jobs')}${chip('volunteer', '🙋 Volunteer')}${chip('internship', '🎓 Internships')}</div>
+    <div id="apList">${!state.applyItems ? '<p class="av-msg">Loading…</p>' : shown.map(applyCardHtml).join('') || `<p class="av-msg">${items.length ? 'Nothing matches.' : 'No postings yet — check back soon 💛'}</p>`}</div></div>`;
+}
+function applyEditor(x){
+  const nw = !x, v = x || { kind:'job', mode:'', posted: Date.now() }, inp = 'width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;margin-bottom:6px;', lab = t => `<label style="display:block;font-size:12px;font-weight:700;color:#776867;margin:4px 0 2px;">${t}</label>`;
+  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">${nw ? '➕ Add a posting' : '✏️ Edit posting'}</h3>
+    ${lab('Type')}<select id="apK" style="${inp}"><option value="job">💼 Job</option><option value="volunteer">🙋 Volunteer</option><option value="internship">🎓 Internship</option></select>
+    ${lab('Title')}<input id="apT" style="${inp}" value="${escapeCm(v.title || '')}">${lab('Organization')}<input id="apO" style="${inp}" value="${escapeCm(v.org || '')}">
+    ${lab('City / location')}<input id="apL" style="${inp}" value="${escapeCm(v.location || '')}"><div style="display:flex;gap:8px;"><div style="flex:1;">${lab('Where')}<select id="apM" style="${inp}"><option value="">—</option><option>In person</option><option>Hybrid</option><option>Remote</option></select></div><div style="flex:1;">${lab('Pay (optional)')}<input id="apP" style="${inp}" value="${escapeCm(v.pay || '')}" placeholder="$22/hr"></div></div>
+    ${lab('Apply by (optional)')}<input id="apD" type="date" style="${inp}" value="${escapeCm(v.deadline || '')}">${lab('Apply link (their website or the Instagram post)')}<input id="apLink" type="url" style="${inp}" value="${escapeCm(v.link || '')}" placeholder="https://…">
+    ${lab('Description — paste the caption')}<textarea id="apDesc" rows="6" style="${inp}">${escapeCm(v.desc || '')}</textarea><div id="apMsg" style="color:#b3261e;font-size:13px;min-height:16px;"></div>
+    <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn" id="apSave" style="flex:1;text-align:center;justify-content:center;background:var(--brand-rose);color:#fff;">Save</button>${nw ? '' : '<button type="button" class="club-guide-btn" id="apDel" style="background:#fdecea;">🗑 Delete</button>'}</div>`);
+  wrap.querySelector('#apK').value = v.kind || 'job'; wrap.querySelector('#apM').value = v.mode || '';
+  const put = async list => { const r = await fetch('/api/admin/apply', { method:'PUT', credentials:'include', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ items: list }) }), j = await r.json().catch(() => ({})); if(!r.ok) throw new Error(j.error || 'Could not save'); state.applyItems = j.items; };
+  wrap.querySelector('#apSave').addEventListener('click', async () => { const g = i => wrap.querySelector(i).value.trim(), title = g('#apT'); if(!title){ wrap.querySelector('#apMsg').textContent = 'Add a title'; return; }
+    const item = { id: v.id, kind: g('#apK'), title, org: g('#apO'), location: g('#apL'), mode: g('#apM'), pay: g('#apP'), deadline: g('#apD'), link: g('#apLink'), desc: g('#apDesc'), posted: v.posted || Date.now() };
+    const list = (state.applyItems || []).filter(q => q.id !== v.id); list.push(item);
+    try { await put(list); close(); render(); } catch(e){ wrap.querySelector('#apMsg').textContent = e.message; } });
+  const del = wrap.querySelector('#apDel'); if(del) del.addEventListener('click', async () => { if(!confirm('Delete this posting?')) return; try { await put((state.applyItems || []).filter(q => q.id !== v.id)); close(); render(); } catch(e){ wrap.querySelector('#apMsg').textContent = e.message; } });
+}
+function wireApplyPage(){
+  const a = document.getElementById('apAdd'); if(a) a.addEventListener('click', () => applyEditor(null));
+  document.querySelectorAll('.ap-edit').forEach(b => b.addEventListener('click', () => applyEditor((state.applyItems || []).find(x => x.id === b.dataset.id))));
+  document.querySelectorAll('.ap-more').forEach(b => b.addEventListener('click', () => { const d = b.previousElementSibling; d.classList.toggle('clamp'); b.textContent = d.classList.contains('clamp') ? 'Show more' : 'Show less'; }));
+  document.querySelectorAll('.ap-f').forEach(b => b.addEventListener('click', () => { state.applyF = b.dataset.f; render(); }));
+  const q = document.getElementById('apSearch'); if(q) q.addEventListener('input', () => { state.applyQ = q.value; const pos = q.selectionStart; render(); const n = document.getElementById('apSearch'); if(n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } });
 }
 function wireWeekPage(){
   const el = document.getElementById('directory-view');
@@ -16675,7 +16754,7 @@ const LAST_TAB_STORAGE_KEY = 'lastAppState';
 // instead of the old #tab=events&cat=all&view=list&... query-string look. The full
 // state (filters, view mode, etc.) still round-trips through localStorage below —
 // only what's actually shown in the URL bar has been simplified.
-const TAB_SLUGS = { week:'this-week', submit:'submit', trophy:'leaderboards', admin:'admin', events:'calendar', clubs:'clubs', stay:'stay', steps:'steps', badminton:'badminton', resources:'resources', travel:'travel', rules:'about', homescreen:'add-to-homescreen', subscribe:'subscribe', submitevent:'submit-event', submitresource:'add-resource' };
+const TAB_SLUGS = { apply:'apply', week:'this-week', submit:'submit', trophy:'leaderboards', admin:'admin', events:'calendar', clubs:'clubs', stay:'stay', steps:'steps', badminton:'badminton', resources:'resources', travel:'travel', rules:'about', homescreen:'add-to-homescreen', subscribe:'subscribe', submitevent:'submit-event', submitresource:'add-resource' };
 const SLUG_TO_TAB = Object.fromEntries(Object.entries(TAB_SLUGS).map(([tab, slug]) => [slug, tab]));
 /* Every page and sub-page has its own shareable link (all hash-based, so they work with the static host):
      #/calendar  #/calendar/sports  #/calendar/sports/badminton  #/calendar/activities/Mississauga

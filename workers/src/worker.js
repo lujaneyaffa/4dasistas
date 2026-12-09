@@ -3702,6 +3702,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       u.bday = md; u.bdayShow = !!md && !!b.show; await writeUser(env, u); _pulseMemo = { at: 0, data: null };
       return jsonResponse({ ok: true, bday: u.bday, show: u.bdayShow }, 200, corsHeaders);
     }
+    if (path === "/api/apply" && request.method === "GET") { // APPLY!: value-aligned jobs, volunteer roles and internships (public)
+      let list = []; try { list = JSON.parse((await env.SITE_DATA.get("apply:list")) || "[]") || []; } catch {}
+      return jsonResponse({ items: list }, 200, { ...corsHeaders, "Cache-Control": "public, max-age=60" });
+    }
     if (path === "/api/spotlight" && request.method === "GET") {
       let sp = null; try { sp = JSON.parse((await env.SITE_DATA.get("spotlight")) || "null"); } catch {}
       return jsonResponse(sp && sp.on && sp.name ? { on: true, name: sp.name, fact: sp.fact || "", club: sp.club || "", img: sp.img || "", week: sp.week || "" } : { on: false }, 200, { ...corsHeaders, "Cache-Control": "public, max-age=120" });
@@ -5394,7 +5398,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
 
     // ---- Auth guard for editor and writes ----
 
-    const requiresAuth = path === "/editor" || (path.startsWith("/api/data/") && request.method === "POST") || path.startsWith("/api/admin/club-members") || path.startsWith("/api/admin/join-requests") || path.startsWith("/api/admin/event-suggestions") || path.startsWith("/api/admin/resource-suggestions") || path.startsWith("/api/admin/club-events") || path.startsWith("/api/admin/club-cal") || path.startsWith("/api/admin/event-form") || path === "/api/admin/users" || path.startsWith("/api/admin/users/") || path.startsWith("/api/admin/import-phones") || path.startsWith("/api/admin/remind-availability") || path.startsWith("/api/admin/push") || path.startsWith("/api/admin/reminders") || path.startsWith("/api/admin/squad") || path.startsWith("/api/admin/calendar-event") || path.startsWith("/api/admin/resource") || path.startsWith("/api/admin/sitetext") || path.startsWith("/api/admin/club-ideas") || path.startsWith("/api/admin/idea-availability") || path.startsWith("/api/admin/reviews") || path.startsWith("/api/admin/app-config") || path.startsWith("/api/admin/clubs") || path.startsWith("/api/admin/club-leads") || path.startsWith("/api/admin/labels") || path.startsWith("/api/admin/avail-period") || path.startsWith("/api/admin/d1-") || path.startsWith("/api/admin/backup") || path.startsWith("/api/admin/wa-templates") || path.startsWith("/api/admin/email-preview") || path.startsWith("/api/admin/albums") || path.startsWith("/api/admin/spotlight") || path.startsWith("/api/admin/reports") || path.startsWith("/api/admin/verify");
+    const requiresAuth = path === "/editor" || (path.startsWith("/api/data/") && request.method === "POST") || path.startsWith("/api/admin/club-members") || path.startsWith("/api/admin/join-requests") || path.startsWith("/api/admin/event-suggestions") || path.startsWith("/api/admin/resource-suggestions") || path.startsWith("/api/admin/club-events") || path.startsWith("/api/admin/club-cal") || path.startsWith("/api/admin/event-form") || path === "/api/admin/users" || path.startsWith("/api/admin/users/") || path.startsWith("/api/admin/import-phones") || path.startsWith("/api/admin/remind-availability") || path.startsWith("/api/admin/push") || path.startsWith("/api/admin/reminders") || path.startsWith("/api/admin/squad") || path.startsWith("/api/admin/calendar-event") || path.startsWith("/api/admin/resource") || path.startsWith("/api/admin/sitetext") || path.startsWith("/api/admin/club-ideas") || path.startsWith("/api/admin/idea-availability") || path.startsWith("/api/admin/reviews") || path.startsWith("/api/admin/app-config") || path.startsWith("/api/admin/clubs") || path.startsWith("/api/admin/club-leads") || path.startsWith("/api/admin/labels") || path.startsWith("/api/admin/avail-period") || path.startsWith("/api/admin/d1-") || path.startsWith("/api/admin/backup") || path.startsWith("/api/admin/wa-templates") || path.startsWith("/api/admin/email-preview") || path.startsWith("/api/admin/albums") || path.startsWith("/api/admin/spotlight") || path.startsWith("/api/admin/apply") || path.startsWith("/api/admin/reports") || path.startsWith("/api/admin/verify");
 
     if (requiresAuth && !leadCtx) {
       const token = getSessionToken(request);
@@ -6323,6 +6327,18 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (path === "/api/admin/spotlight/image" && request.method === "POST") {
       if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
       const r = await calImgSave(request, env, "spotlight"); return r.error ? jsonResponse({ error: r.error }, 400, corsHeaders) : jsonResponse(r, 201, corsHeaders);
+    }
+    if (path === "/api/admin/apply" && request.method === "PUT") {
+      if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
+      let b = {}; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+      const cl = (v, n) => String(v || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, n), url = (v) => { const t = String(v || "").trim().slice(0, 500); return /^https?:\/\//i.test(t) ? t : ""; };
+      const items = (Array.isArray(b.items) ? b.items : []).slice(0, 300).map((x) => ({
+        id: /^[a-z0-9]{6,20}$/.test(String(x && x.id)) ? String(x.id) : Math.random().toString(36).slice(2, 10),
+        kind: ["job", "volunteer", "internship"].includes(x && x.kind) ? x.kind : "job", title: cl(x && x.title, 120), org: cl(x && x.org, 100), location: cl(x && x.location, 100),
+        mode: ["In person", "Hybrid", "Remote"].includes(x && x.mode) ? x.mode : "", pay: cl(x && x.pay, 80), deadline: /^\d{4}-\d{2}-\d{2}$/.test(String(x && x.deadline)) ? x.deadline : "",
+        desc: cl(x && x.desc, 3000), link: url(x && x.link), posted: Number(x && x.posted) > 0 ? Number(x.posted) : Date.now() })).filter((x) => x.title);
+      await env.SITE_DATA.put("apply:list", JSON.stringify(items));
+      return jsonResponse({ ok: true, items }, 200, corsHeaders);
     }
     if (path === "/api/admin/spotlight" && (request.method === "GET" || request.method === "PUT")) {
       if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
