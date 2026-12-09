@@ -7747,11 +7747,19 @@ function clubCalManage(ev){
       admWaPrompt(b.dataset.k === 'payRemind' ? '💳 Payment reminder' : '📅 Event reminder', r.name, u && u.phone, waEventMsg(b.dataset.k, r.name, ev), 'this reminder');
     }));
     wrap.querySelectorAll('.calrs').forEach(b => b.addEventListener('click', async () => {
+      const a = b.dataset.a, r0 = (ev.rsvps || []).find(x => x.id === b.dataset.u), snap = r0 ? JSON.parse(JSON.stringify(r0)) : null;
+      if(r0 && ['paid', 'unpaid', 'vol', 'unvol', 'wa', 'nowa'].includes(a)){ // show the tick straight away, then confirm with the server
+        if(a === 'paid'){ r0.paid = true; r0.paidAt = Date.now(); r0.paidVia = r0.paidVia || 'admin'; delete r0.claimedPaid; }
+        else if(a === 'unpaid' || a === 'unvol'){ delete r0.paid; delete r0.volunteer; delete r0.paidAt; }
+        else if(a === 'vol'){ r0.paid = true; r0.volunteer = Date.now(); delete r0.claimedPaid; }
+        else if(a === 'wa') r0.wa = Date.now(); else delete r0.wa;
+        paint();
+      }
       try {
-        const j = await clubCalAdminCall('/' + encodeURIComponent(ev.id) + '/rsvp/' + encodeURIComponent(b.dataset.u) + '/' + b.dataset.a, 'POST');
+        const j = await clubCalAdminCall('/' + encodeURIComponent(ev.id) + '/rsvp/' + encodeURIComponent(b.dataset.u) + '/' + a, 'POST');
         ev.rsvps = j.event.rsvps; const i = state.clubCal.findIndex(e => e.id === ev.id); if(i >= 0) state.clubCal[i] = j.event;
         paint(); if(state.tab === 'clubs') render();
-      } catch(err){ wrap.querySelector('#calMsg').textContent = err.message; }
+      } catch(err){ if(r0 && snap){ Object.keys(r0).forEach(k => delete r0[k]); Object.assign(r0, snap); paint(); } const m = wrap.querySelector('#calMsg'); if(m) m.textContent = err.message; }
     }));
   };
   paint();
@@ -16292,8 +16300,13 @@ function wireStepsPeople(){
   const apply = () => { const q = (document.getElementById('spSearch').value || '').trim().toLowerCase(), f = state.stepsPF || 'all'; let shown = 0; list.querySelectorAll('.sp-row').forEach(el => { const ok = (f === 'all' || (f === 'nowa' ? el.dataset.wa === '0' : el.dataset.st === f)) && (!q || el.dataset.q.includes(q)); el.style.display = ok ? '' : 'none'; if(ok) shown++; }); document.getElementById('spNone').style.display = shown || !list.children.length ? 'none' : 'block'; };
   document.getElementById('spSearch').addEventListener('input', apply);
   document.querySelectorAll('.sp-f').forEach(b => b.addEventListener('click', () => { state.stepsPF = b.dataset.f; document.querySelectorAll('.sp-f').forEach(x => x.classList.toggle('active', x === b)); apply(); }));
-  document.querySelectorAll('.sp-paid').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await leadApi('POST', '/api/admin/step-participants/paid', { roundId: b.dataset.rid, userId: b.dataset.uid, paid: b.dataset.paid === '1', volunteer: b.dataset.vol === '1' }); const rid = state.stepsPeople; state.stepsAdmin = null; await loadStepsAdmin(); state.stepsPeople = rid; render(); } catch(e){ b.disabled = false; alert(e.message); } }));
-  document.querySelectorAll('.sp-wa').forEach(b => b.addEventListener('change', async () => { const on = b.checked; b.disabled = true; try { await leadApi('POST', '/api/admin/step-participants/wa', { roundId: b.dataset.rid, userId: b.dataset.uid, on }); const rid = state.stepsPeople; state.stepsAdmin = null; await loadStepsAdmin(); state.stepsPeople = rid; render(); } catch(e){ b.checked = !on; b.disabled = false; alert(e.message); } }));
+  const stepsLocal = (rid, uid, fn) => { const x = ((state.stepsAdmin || []).find(q => q.id === rid) || {}).participantList; const m = (x || []).find(q => q.id === uid); if(!m) return null; const snap = JSON.stringify(m.pay || null); m.pay = m.pay || {}; fn(m.pay); return () => { m.pay = JSON.parse(snap); }; };
+  document.querySelectorAll('.sp-paid').forEach(b => b.addEventListener('click', async () => { const on = b.dataset.paid === '1';
+    const undo = stepsLocal(b.dataset.rid, b.dataset.uid, p => { if(on){ p.paid = true; p.paidVia = 'admin'; p.paidAt = Date.now(); delete p.claimed; } else { p.paid = false; delete p.volunteer; delete p.paidVia; delete p.paidAt; } }); render();
+    try { await leadApi('POST', '/api/admin/step-participants/paid', { roundId: b.dataset.rid, userId: b.dataset.uid, paid: on, volunteer: b.dataset.vol === '1' }); } catch(e){ if(undo){ undo(); render(); } alert(e.message); } }));
+  document.querySelectorAll('.sp-wa').forEach(b => b.addEventListener('change', async () => { const on = b.checked;
+    const undo = stepsLocal(b.dataset.rid, b.dataset.uid, p => { if(on) p.wa = Date.now(); else delete p.wa; }); render();
+    try { await leadApi('POST', '/api/admin/step-participants/wa', { roundId: b.dataset.rid, userId: b.dataset.uid, on }); } catch(e){ if(undo){ undo(); render(); } alert(e.message); } }));
   document.querySelectorAll('.sp-msg').forEach(b => b.addEventListener('click', async () => {
     const r = (state.stepsAdmin || []).find(x => x.id === (state.stepsPeople || state.stepsInline)), x = r && (r.participantList || []).find(q => q.id === b.dataset.uid); if(!x) return;
     b.disabled = true; try { if(!state.waTemplates) await loadWaTemplates(); const users = await calLoadUsers(), u = (users || []).find(q => q.id === x.id); admWaPrompt(b.dataset.k === 'payRemind' ? '💳 Payment reminder' : '👟 Steps reminder', x.name, u && u.phone, waEventMsg(b.dataset.k, x.name, { title: r.title, date: r.start, form: r.form }), 'this reminder'); } finally { b.disabled = false; }
