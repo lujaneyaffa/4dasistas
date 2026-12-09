@@ -1113,6 +1113,16 @@
       "category": "catering"
     },
     {
+      "title": "Serena’s Creations",
+      "type": "shops",
+      "category": "shops",
+      "location": "Virtual",
+      "desc": "Most of my handmade products are tailored to the Muslim community, with personalized gifts and Islamic items that are perfect for Ramadan, Eid, etc. Some of these items include resin hanging decor, trays, bookmarks, as well as resin keychains, 2D and 3D pop-up cards, money cards, cake toppers, custom jewelry boxes, clothing, graduation/birthday stole, etc.",
+      "ownedBy": "Community submission",
+      "instagram": "https://www.instagram.com/serenas__creations/",
+      "id": "serenas-creations"
+    },
+    {
       "id": "shop-abaan-fragrances",
       "title": "Abaán Fragrances",
       "type": "Fragrance / Perfume",
