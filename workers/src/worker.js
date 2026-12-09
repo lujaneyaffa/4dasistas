@@ -588,7 +588,7 @@ const notifyAdminOfSuggestion = async (env, ctx, kind, sug) => {
   if (!env.RESEND_API_KEY || !env.ADMIN_NOTIFY_EMAIL) return;
   const isEvent = kind === "event";
   const rows = isEvent
-    ? (sug.extra || []).map((x) => emailRow(escapeHtml(x.label), escapeHtml(x.value))).join("") + emailRow("Event", escapeHtml(sug.name)) + emailRow("Date", escapeHtml(sug.date)) + emailRow("For", escapeHtml((sug.audience || []).join(", ") || "—")) + emailRow("Genre", escapeHtml(sug.genre === "other" ? `Other: ${sug.genreOther || ""}` : (sug.genre || "—"))) + emailRow("City", escapeHtml(sug.city)) + emailRow("Link", `<a href="${escapeHtml(sug.link)}">${escapeHtml(sug.link)}</a>`)
+    ? (sug.extra || []).map((x) => emailRow(escapeHtml(x.label), escapeHtml(x.value))).join("") + emailRow("Event", escapeHtml(sug.name)) + emailRow("Date", escapeHtml(sug.date)) + emailRow("For", escapeHtml((sug.audience || []).join(", ") || "—")) + (sug.time || sug.allDay ? emailRow("Time", escapeHtml(sug.allDay ? "All day" : `${sug.time}${sug.endTime ? "–" + sug.endTime : ""}`)) : "") + (sug.repeat && sug.repeat !== "none" ? emailRow("Repeats", escapeHtml(`${sug.repeat}${(sug.days || []).length ? " · " + sug.days.join(", ") : ""}`)) : "") + (sug.organizer ? emailRow("Organizer", escapeHtml(sug.organizer)) : "") + emailRow("Genre", escapeHtml(sug.genre === "other" ? `Other: ${sug.genreOther || ""}` : (sug.genre || "—"))) + emailRow("City", escapeHtml(sug.city)) + emailRow("Link", `<a href="${escapeHtml(sug.link)}">${escapeHtml(sug.link)}</a>`)
     : emailRow("Name", escapeHtml(sug.title)) + emailRow("Type", escapeHtml(sug.type === "other" ? `Other: ${sug.typeOther || ""}` : sug.type)) + emailRow("City", escapeHtml(sug.city)) + emailRow("Link", `<a href="${escapeHtml(sug.link)}">${escapeHtml(sug.link)}</a>`) + (sug.email ? emailRow("Submitter email", escapeHtml(sug.email)) : "");
   const comments = sug.comments ? emailNote(`<div style="font-size:12px;opacity:.8;margin-bottom:2px">💬 Comments from the submitter</div>${escapeHtml(sug.comments).replace(/\n/g, "<br>")}`) : "";
   const html = emailShell(env, {
@@ -2451,9 +2451,10 @@ export default {
       const fields = kind === "event"
         ? `<label>Event name</label><input id="f_title" value="${e(sug.name)}"><label>Date</label><input id="f_date" type="date" value="${e(sug.date)}"><label>City</label><input id="f_city" value="${e(sug.virtual ? "" : sug.city)}"><label><input id="f_virtual" type="checkbox" ${sug.virtual ? "checked" : ""}>Virtual event</label><label>Link</label><input id="f_link" value="${e(sug.link)}"><label>Show it under which Calendar tab?</label><select id="f_section">${[["functions", "Functions (markets, festivals, gatherings)"], ["activities", "Activities"], ["sports", "Sports"], ["trips", "Trips"], ["mosqueprograms", "Knowledge (mosque programs)"], ["supportprograms", "Support programs"]].map(([k, l]) => `<option value="${k}" ${k === (GENRE_TO_SECTION[sug.genre] || "functions") ? "selected" : ""}>${e(l)}</option>`).join("")}</select>`
         : `<label>Name</label><input id="f_title" value="${e(sug.title)}"><label>Type</label>${sug.type === "other" ? `<div class="note" style="margin:4px 0">They chose “Other”: <strong>${e(sug.typeOther || "")}</strong> — pick the closest type below.</div>` : ""}<select id="f_type">${sug.type === "other" ? '<option value="">Pick a type…</option>' : ""}${genres.all.map((k) => `<option value="${k}" ${k === sug.type ? "selected" : ""}>${e(genres.name(k))}</option>`).join("")}</select><label>Link (Instagram / WhatsApp)</label><input id="f_link" value="${e(sug.link)}"><label>City</label><input id="f_city" value="${e(sug.virtual ? "" : sug.city)}"><label><input id="f_virtual" type="checkbox" ${sug.virtual ? "checked" : ""}>Virtual / online only</label>`;
+      const moreNote = kind === "event" ? `<div class="note" style="margin:4px 0"><strong>Also sent:</strong> ${[sug.endDate && `ends ${sug.endDate}`, sug.allDay ? "all day" : sug.time && `${sug.time}${sug.endTime ? "–" + sug.endTime : ""}`, sug.repeat && sug.repeat !== "none" && `repeats ${sug.repeat}${(sug.days || []).length ? " on " + sug.days.join("/") : ""}${sug.repeat === "monthly" ? ` (${sug.mWeek} ${sug.mDay})` : ""}${sug.recurEnd ? " until " + sug.recurEnd : ""}`, (sug.extraDates || []).length && `extra dates: ${sug.extraDates.join(", ")}`, sug.organizer && `by ${sug.organizer}`, sug.sport && `sport: ${sug.sport}`].filter(Boolean).map((x) => e(x)).join(" · ") || "nothing extra"}</div>` : "";
       const audNote = kind === "event" ? `<div class="note" style="margin:4px 0"><strong>Who is it for?</strong><br>${EVENT_AUDIENCES.map((a) => `<label style="display:inline-block;margin:2px 10px 2px 0"><input type="checkbox" class="f_aud" value="${e(a)}" ${(sug.audience || []).includes(a) ? "checked" : ""}> ${e(a)}</label>`).join("")}</div>` : "";
       const genreNote = kind === "event" && sug.genre ? `<div class="note" style="margin:4px 0"><strong>Genre:</strong> ${e(sug.genre === "other" ? `Other — ${sug.genreOther || ""}` : sug.genre)}</div>` : "";
-      const comments = genreNote + audNote + (sug.comments ? `<div class="note"><strong>Comments from the submitter</strong>\n${e(sug.comments)}</div>` : "") + (sug.email ? `<div class="note"><strong>Submitter's email</strong> (they'll be told the outcome): ${e(sug.email)}</div>` : "");
+      const comments = genreNote + audNote + moreNote + (sug.comments ? `<div class="note"><strong>Comments from the submitter</strong>\n${e(sug.comments)}</div>` : "") + (sug.email ? `<div class="note"><strong>Submitter's email</strong> (they'll be told the outcome): ${e(sug.email)}</div>` : "");
       return page(`<h1>${kind === "event" ? "Event" : "Resource"} submitted</h1><p style="margin:0;color:#776867">Change anything below, then accept or deny.</p>${comments}${fields}<label>If you deny: reason (emailed to the submitter — optional)</label><textarea id="f_reason" rows="3" maxlength="500" placeholder="e.g. We only list events in the GTA" style="width:100%;padding:10px;border-radius:10px;border:2px solid #76220b;font:inherit"></textarea><div class="row"><button class="ok" id="btnAccept">✅ Accept &amp; publish</button><button class="no" id="btnDeny">❌ Deny</button></div><div class="msg" id="msg"></div>
 <script>
 const KIND=${JSON.stringify(kind)},ID=${JSON.stringify(id)},SIG=${JSON.stringify(sig)},PRE=${JSON.stringify(a)};
@@ -2488,7 +2489,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const clean = (v, max) => String(v || "").replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
       const title = clean(f.title, 120);
       const virtual = f.virtual === true;
-      const city = virtual ? "Virtual" : clean(f.city, 60);
+      const city = virtual ? "Virtual" : clean(f.city, 160);
       let link = "";
       try { const u = new URL(String(f.link || "").trim()); if (u.protocol === "https:" || u.protocol === "http:") link = u.href.slice(0, 500); } catch {}
       if (title.length < 2) return jsonResponse({ error: "Please add a name" }, 400, corsHeaders);
@@ -2501,7 +2502,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (!CALENDAR_SECTIONS.includes(f.section)) return jsonResponse({ error: "Please pick a Calendar tab" }, 400, corsHeaders);
         const longDate = new Date(date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
         const audienceType = (Array.isArray(f.audience) ? f.audience : sug.audience || []).filter((a) => EVENT_AUDIENCES.includes(a));
-        content = { title, section: f.section, eventDate: date, date: longDate, location: city, virtual, link, desc: sug.comments || "", ...(audienceType.length ? { audienceType } : {}) };
+        const rp = sug.repeat || "none";
+        content = { title, section: f.section, eventDate: date, date: longDate, location: city, virtual, link, desc: sug.comments || "", ...(audienceType.length ? { audienceType } : {}),
+          ...(sug.organizer ? { organizedBy: sug.organizer } : {}), ...(sug.endDate ? { endDate: sug.endDate } : {}), ...(sug.allDay ? { allDay: true } : {}), ...(sug.time ? { time: sug.time } : {}), ...(sug.endTime ? { endTime: sug.endTime } : {}),
+          ...(rp === "weekly" || rp === "biweekly" ? { days: sug.days || [], recurEvery: rp === "biweekly" ? 2 : 1 } : {}), ...(rp === "monthly" ? { recurFrequency: "monthly", monthlyType: "weekday", monthlyWeek: sug.mWeek || "1", monthlyDay: sug.mDay || "sat" } : {}),
+          ...(rp !== "none" && sug.recurEnd ? { recurEnd: sug.recurEnd } : {}), ...((sug.extraDates || []).length ? { extraDates: sug.extraDates.map((d) => ({ date: d })) } : {}), ...(sug.sport && f.section === "sports" ? { sportKey: sug.sport } : {}) };
         baseSlug = slugify(title);
         filePath = calendarFilePath;
       } else {
@@ -3779,7 +3784,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (body.website) return jsonResponse({ ok: true }, 200, corsHeaders); // honeypot: bots fill hidden fields
       const clean = (v, max) => String(v || "").replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
       const virtual = body.virtual === true;
-      const name = clean(body.name, 120), city = virtual ? "Virtual" : clean(body.city, 60), date = clean(body.date, 10);
+      const name = clean(body.name, 120), city = virtual ? "Virtual" : clean(body.city, 160), date = clean(body.date, 10);
       let link = "";
       try { const u = new URL(String(body.link || "").trim()); if (u.protocol === "https:" || u.protocol === "http:") link = u.href.slice(0, 500); } catch {}
       if (!link) return jsonResponse({ error: "Please add a link to the event (starting with https://)" }, 400, corsHeaders);
@@ -3794,6 +3799,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const genreOther = genre === "other" ? clean(body.genreOther, 40) : "";
       const audience = [...new Set((Array.isArray(body.audience) ? body.audience : []).map(String).filter((a) => EVENT_AUDIENCES.includes(a)))];
       if (!audience.length) return jsonResponse({ error: "Please tick who the event is for" }, 400, corsHeaders);
+      const dOk = (v) => { v = clean(v, 10); return isValidDateString(v) ? v : ""; }, tOk = (v) => { v = clean(v, 5); return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : ""; };
+      const WD = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"], repeat = ["weekly", "biweekly", "monthly"].includes(body.repeat) ? body.repeat : "none";
+      const more = { endDate: dOk(body.endDate), time: tOk(body.time), endTime: tOk(body.endTime), allDay: body.allDay === true, repeat, days: repeat === "weekly" || repeat === "biweekly" ? [...new Set((Array.isArray(body.days) ? body.days : []).map(String).filter((x) => WD.includes(x)))] : [], mWeek: ["1", "2", "3", "4", "last"].includes(String(body.mWeek)) ? String(body.mWeek) : "1", mDay: WD.includes(body.mDay) ? body.mDay : "sat", recurEnd: repeat === "none" ? "" : dOk(body.recurEnd), extraDates: (Array.isArray(body.extraDates) ? body.extraDates : []).map(dOk).filter(Boolean).slice(0, 12), organizer: clean(body.organizer, 80), sport: genre === "sports" ? clean(body.sport, 40) : "" };
+      if (more.allDay) { more.time = ""; more.endTime = ""; }
+      if (more.endDate && more.endDate < date) more.endDate = "";
       if (genre === "other" && genreOther.length < 2) return jsonResponse({ error: "Please type what kind of event it is" }, 400, corsHeaders);
       if (body.confirmDup !== true) {
         // Someone else may already have sent the same event and it is still waiting for review.
@@ -3820,8 +3830,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!old && dayCount >= EVENT_SUGGESTION_MAX_PENDING) return jsonResponse({ error: "The submission box is full right now — please try again later" }, 503, corsHeaders);
       await env.SITE_DATA.put(rateKey, String(used + 1), { expirationTtl: 3700 });
       await env.SITE_DATA.put(dayKey, String(dayCount + 1), { expirationTtl: 172800 });
-      const comments = String(body.comments || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, " ").trim().slice(0, 600);
-      const sug = { id: `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, link, name, date, city, virtual, genre, genreOther, audience, comments, email, at: Date.now(), key: crypto.randomUUID() };
+      const comments = String(body.comments || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, " ").trim().slice(0, 1200);
+      const sug = { id: `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, link, name, date, city, virtual, genre, genreOther, audience, ...more, comments, email, at: Date.now(), key: crypto.randomUUID() };
       { try { const mid = await memberIdFromRequest(); if (mid) { const u = await readUser(env, mid); if (u) sug.by = { id: u.id, name: u.name || "", username: u.username || "", phone: u.phone || "" }; } } catch {} }
       { const cfg = await readEventFormCfg(); if (cfg.form) { const chk = checkCalAnswers(cfg.form, body.extra); if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders); sug.extra = cfg.form.fields.filter((f) => chk.answers[f.id] !== undefined).map((f) => ({ label: f.label, value: Array.isArray(chk.answers[f.id]) ? chk.answers[f.id].join(", ") : (chk.answers[f.id] && typeof chk.answers[f.id] === "object" ? String(chk.answers[f.id].address || "") : String(chk.answers[f.id])) })); } }
       await env.SITE_DATA.put(`eventsug:${sug.id}`, JSON.stringify(sug));
