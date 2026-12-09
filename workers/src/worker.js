@@ -6112,8 +6112,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const user = await readUser(env, userId);
       if (!user) return jsonResponse({ error: "Not found" }, 404, corsHeaders);
       // The last 5 events of their clubs that have happened: were they on the list or not?
-      const inClubs = await allClubIdsContaining(env, user.id), todayIso = bmToronto(), roster = await readClubRoster(env);
-      const recent = (await readClubCal(env)).filter((e) => !e.tbd && e.kind !== "idea" && e.date && e.date < todayIso && calClubs(e).some((c) => inClubs.includes(c)))
+      const inClubs = await allClubIdsContaining(env, user.id), todayIso = bmToronto(), roster = await readClubRoster(env), joinedIso = user.createdAt ? new Date(user.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }) : "";
+      const recent = (await readClubCal(env)).filter((e) => !e.tbd && e.kind !== "idea" && e.date && e.date < todayIso && (!joinedIso || e.date >= joinedIso || (e.rsvps || []).some((x) => x.id === user.id && x.status === "going")) && calClubs(e).some((c) => inClubs.includes(c)))
         .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
         .map((e) => ({ id: e.id, title: e.title, date: e.date, club: calClubs(e).map((cid) => (roster.find((c) => c.id === cid) || {}).title).filter(Boolean).join(" × "), attended: (e.rsvps || []).some((x) => x.id === user.id && x.status === "going") }));
       return jsonResponse({
