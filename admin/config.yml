@@ -159,8 +159,11 @@ collections:
     name: audienceType
     widget: select
     options:
+    - All Welcome
+    - Women Only
     - Muslim Women
     - Muslim Youth
+    - Muslim Family
     - Hijabi Friendly
     - Family Event
     - All Women
@@ -339,8 +342,11 @@ collections:
     name: audienceType
     widget: select
     options:
+    - All Welcome
+    - Women Only
     - Muslim Women
     - Muslim Youth
+    - Muslim Family
     - Hijabi Friendly
     - Family Event
     - All Women
@@ -483,8 +489,11 @@ collections:
     name: audienceType
     widget: select
     options:
+    - All Welcome
+    - Women Only
     - Muslim Women
     - Muslim Youth
+    - Muslim Family
     - Hijabi Friendly
     - Family Event
     - All Women
@@ -627,8 +636,11 @@ collections:
     name: audienceType
     widget: select
     options:
+    - All Welcome
+    - Women Only
     - Muslim Women
     - Muslim Youth
+    - Muslim Family
     - Hijabi Friendly
     - Family Event
     - All Women
@@ -770,8 +782,11 @@ collections:
     name: audienceType
     widget: select
     options:
+    - All Welcome
+    - Women Only
     - Muslim Women
     - Muslim Youth
+    - Muslim Family
     - Hijabi Friendly
     - Family Event
     - All Women
@@ -914,8 +929,11 @@ collections:
     name: audienceType
     widget: select
     options:
+    - All Welcome
+    - Women Only
     - Muslim Women
     - Muslim Youth
+    - Muslim Family
     - Hijabi Friendly
     - Family Event
     - All Women

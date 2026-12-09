@@ -1,6 +1,20 @@
 {
   "updates": [
     {
+      "no": 46,
+      "date": "2026-12-09",
+      "title": "Who is the event for?",
+      "items": [
+        {
+          "text": "✨ When you submit an event, tick who it's for: All Welcome, Women Only, Muslim Women, Muslim Youth or Muslim Family."
+        },
+        {
+          "text": "✨ You see their choice in the review email and can change it before accepting; it shows on the event as a pill.",
+          "for": "admin"
+        }
+      ]
+    },
+    {
       "no": 45,
       "date": "2026-12-09",
       "title": "New on Home",
