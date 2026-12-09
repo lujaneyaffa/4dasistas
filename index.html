@@ -14917,7 +14917,7 @@ function renderClubAdminPanel(){
   // Old tab names still land somewhere sensible (the admin page used to have 8 tabs; it now has 6)
   const OLD_GROUPS = { team:'settings', directory:'resources', programs:'badminton', profiles:'people', featured:'settings' };
   const grp = OLD_GROUPS[state.admGroup] || state.admGroup;
-  const allowedGroups = lead ? ['clubs', 'events', 'people'] : ['todo', 'events', 'calendar', 'resources', 'clubs', 'signups', 'people', 'badminton', 'steps', 'settings'];
+  const allowedGroups = lead ? ['clubs', 'events', 'people'] : ['todo', 'events', 'calendar', 'resources', 'clubs', 'people', 'badminton', 'steps', 'settings'];
   const gsel = allowedGroups.includes(grp) ? grp : (lead ? 'clubs' : 'todo');
   // Club events + quick member (per club) — lives in the Clubs grid
   const clubToolsHtml = `
@@ -14987,6 +14987,7 @@ function renderClubAdminPanel(){
     <div style="display:flex;gap:8px;margin:0 0 10px;">${[['events', '🗓️ Events'], ['trips', '✈️ Trips']].map(([k, l]) => `<button type="button" class="filter-chip${(state.admCalSub || 'events') === k ? ' active' : ''}" data-admcal="${k}" style="flex:1;min-height:46px;font-size:15px;">${l}</button>`).join('')}</div>
     ${state.admCalSub === 'trips' ? admTripsHtml() : calendarGrid}`;
   const settingsGrid = lead ? '' : `
+    ${signupsGrid}
     ${featuredGrid}
     ${spotGrid}
     ${admSec('clublinks', '🔗 Club links (WhatsApp groups)', clubLinksHtml())}
@@ -15031,7 +15032,7 @@ function renderClubAdminPanel(){
     ${lead ? `<p style="font-size:12px;color:#776867;margin:6px 0 0;">You manage: <strong>${adminClubs().map(c => escapeCm(c.title)).join(', ') || 'no clubs yet'}</strong>. Reminders only go to your clubs' members. Use "➕ New event" at the bottom of the page to add an official event.</p>` : ''}
     ${lead ? '' : admNeedsHtml()}
     ${admFinderHtml(lead)}
-    ${gsel === 'todo' ? todoGrid : gsel === 'clubs' ? clubsGrid : gsel === 'signups' ? signupsGrid : gsel === 'events' ? eventsGrid : gsel === 'calendar' ? calendarTabGrid : gsel === 'resources' ? admResourcesHtml() : gsel === 'featured' ? featuredGrid : gsel === 'forms' ? admFormsHtml() : gsel === 'settings' ? settingsGrid : gsel === 'badminton' ? badmintonGrid : gsel === 'steps' ? stepsGrid : profilesGrid}
+    ${gsel === 'todo' ? todoGrid : gsel === 'clubs' ? clubsGrid : gsel === 'events' ? eventsGrid : gsel === 'calendar' ? calendarTabGrid : gsel === 'resources' ? admResourcesHtml() : gsel === 'featured' ? featuredGrid : gsel === 'forms' ? admFormsHtml() : gsel === 'settings' ? settingsGrid : gsel === 'badminton' ? badmintonGrid : gsel === 'steps' ? stepsGrid : profilesGrid}
   </div>`;
 }
 // ⭐ Featured on Home: pin specific events / businesses for as long as you like; anything left empty is picked automatically each day (no repeats until everything has had a turn).
@@ -15099,7 +15100,7 @@ document.addEventListener('click', async e => { const b = e.target.closest('#adm
 function admNeedsHtml(){
   if(!state.admNeeds){ admNeedsLoad(); return ''; }
   const n = state.admNeeds, inbox = admInboxCount();
-  const chips = [[admSubCount(), '📥', 'submissions to approve', 'todo'], [admJoinCount(), '🙋', 'club join requests', 'signups'], [n.pendingRsvps, '⏳', 'RSVPs to approve', 'events'], [n.tbdKeen, '🕒', 'undated events with interest', 'events']].filter(c => c[0] > 0);
+  const chips = [[admSubCount(), '📥', 'submissions to approve', 'todo'], [admJoinCount(), '🙋', 'club join requests', 'settings'], [n.pendingRsvps, '⏳', 'RSVPs to approve', 'events'], [n.tbdKeen, '🕒', 'undated events with interest', 'events']].filter(c => c[0] > 0);
   return `<div class="cp-box" style="margin:10px 0;padding:10px 12px;"><p style="margin:0 0 6px;font-weight:800;">${chips.length ? '🔔 Needs you' : !admNotif.done ? (admNotif.failed ? '⚠️ Couldn\'t check just now. Tap Refresh.' : '⏳ Checking what needs you…') : '✅ Nothing needs you right now'} <button type="button" class="fb-mini" id="admNeedsRefresh" style="float:right;font-weight:600;">🔄 Refresh</button></p>${chips.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${chips.map(([c, ic, l, g]) => `<button type="button" class="filter-chip adm-need" data-needgroup="${g}" style="min-height:40px;">${ic} <b>${c}</b> ${l}</button>`).join('')}</div>` : ''}<button type="button" class="adm-need-refresh" style="margin-top:6px;border:none;background:none;color:#776867;font-size:12px;text-decoration:underline;cursor:pointer;">↻ refresh</button></div>`;
 }
 // 📝 Sign ups tab: edit the public sign-up / log-in form (title, intro, which questions show, good-to-knows) + see club requests.
@@ -15146,17 +15147,16 @@ function admGroupTilesHtml(lead, cur){
     ${lead ? '' : tile('calendar', '📅', 'Public Calendar', 'Add &amp; edit public events', '')}
     ${lead ? '' : tile('resources', '📖', 'Resources', 'Businesses · genres', (state.cmAdminResSugs || []).length || '')}
     ${tile('clubs', '🏛️', 'Clubs', lead ? 'Requests · availability' : 'Clubs · availability · club admins', lead ? admJoinCount() : '')}
-    ${lead ? '' : tile('signups', '📝', 'Sign ups', 'Club requests · sign-up &amp; log-in form', admJoinCount())}
     ${tile('people', '👥', 'People', lead ? 'Profiles' : 'Profiles · messages', '')}
     ${lead ? '' : tile('badminton', '🏸', 'Badminton', 'Leaderboards · players · kiosk', '')}
     ${lead ? '' : tile('steps', '👟', 'Steps', 'Rounds · pledges · leaderboard', n.stepsStuck || '')}
-    ${lead ? '' : tile('settings', '⚙️', 'Site settings', 'Featured · club links', '')}
+    ${lead ? '' : tile('settings', '⚙️', 'Site settings', 'Club requests · sign-up form · featured · links', admJoinCount())}
   </nav>`;
 }
 // "Where is…?": type what you want to do, tap the answer, and it opens the right tab and section.
 const ADM_FIND = [
-  ['Approve club join requests', 'join request approve accept decline member', 'signups', '', 'inbox'],
-  ['Edit the sign-up / log-in form', 'signup sign up login form edit questions intro title', 'signups', '', 'signupcfg', true],
+  ['Approve club join requests', 'join request approve accept decline member', 'settings', '', 'inbox'],
+  ['Edit the sign-up / log-in form', 'signup sign up login form edit questions intro title', 'settings', '', 'signupcfg', true],
   ['Submitted events / resources to accept', 'submitted suggestion event resource accept reject', 'todo', '', 'inbox', true],
   ['Add a 4DS activity (hosted event)', 'add new club event create hosted activity activities', 'events', '', 'clubcal'],
   ['RSVPs, spots, waitlist, who paid, answers, CSV', 'rsvp spots capacity waitlist paid payment answers csv attendees message', 'events', '', 'clubcal'],
