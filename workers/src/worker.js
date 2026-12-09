@@ -656,6 +656,26 @@ const pubId = async (env, uid) => (await sha256Hex(`${uid}:pub:${env.ADMIN_PASSW
 // Public lists never show a full username: the LAST THREE characters are replaced by ***  (alice.a → alic***).
 // Public lists show a person as "First L." (first name + first letter of the last name) — never the username.
 const pubName = (name, fallback) => { const parts = String(name || "").trim().split(/\s+/).filter(Boolean); if (!parts.length) return String(fallback || "Member"); const f = parts[0].slice(0, 20); return parts.length > 1 ? f + " " + parts[parts.length - 1][0].toUpperCase() + "." : f; };
+const torontoToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+// Consecutive weeks (Mon–Sun) with at least one attended event. "streak" is alive if this week OR last week has one.
+const weekStreak = (dates, todayT) => {
+  const wk = (d) => { const t = Date.parse(d + "T12:00:00Z"), dow = new Date(t).getUTCDay(); return new Date(t - ((dow + 6) % 7) * 86400000).toISOString().slice(0, 10); };
+  const weeks = new Set(dates.filter(Boolean).map(wk)), step = (k, n) => new Date(Date.parse(k + "T12:00:00Z") + n * 7 * 86400000).toISOString().slice(0, 10);
+  let best = 0; for (const k of weeks) { if (weeks.has(step(k, -1))) continue; let n = 1, c = k; while (weeks.has(step(c, 1))) { c = step(c, 1); n++; } best = Math.max(best, n); }
+  let c = wk(todayT); if (!weeks.has(c)) c = step(c, -1); let streak = 0; while (weeks.has(c)) { streak++; c = step(c, -1); }
+  return { streak, best };
+};
+let _pulseMemo = { at: 0, data: null }, _wallMemo = { at: 0, data: null };
+const homePulseData = async (env) => {
+  if (_pulseMemo.data && Date.now() - _pulseMemo.at < 300000) return _pulseMemo.data;
+  const todayT = torontoToday(), md = todayT.slice(5), cy = Number(todayT.slice(0, 4));
+  const users = (await listAllUsers(env)).filter((u) => u && u.name && u.username && !(u.archived && u.archived.reason !== "travelling"));
+  const wk = Date.now() - 7 * 86400000, fresh = users.filter((u) => u.createdAt && u.createdAt >= wk).sort((a, b) => b.createdAt - a.createdAt);
+  const annivs = []; for (const u of users) { if (!u.createdAt) continue; const cd = new Date(u.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }); if (cd.slice(5) === md && cy > Number(cd.slice(0, 4))) annivs.push({ name: pubName(u.name, u.username), years: cy - Number(cd.slice(0, 4)) }); }
+  let eventsToday = 0, goingToday = 0; try { for (const e of await readClubCal(env)) if (!e.tbd && e.date === todayT && e.kind !== "idea") { eventsToday++; goingToday += (e.rsvps || []).filter((r) => r.status === "going").length; } } catch {}
+  const data = { total: users.length, newCount: fresh.length, newNames: fresh.slice(0, 6).map((u) => pubName(u.name, u.username)), bdays: users.filter((u) => u.bday === md && u.bdayShow).map((u) => pubName(u.name, u.username)).slice(0, 10), annivs: annivs.slice(0, 10), today: { events: eventsToday, going: goingToday } };
+  _pulseMemo = { at: Date.now(), data }; return data;
+};
 const maskPublic = (n) => { const t = String(n || "").trim(); return t.length > 3 ? t.slice(0, -3) + "***" : "***"; };
 const firstNameOnly = (n) => String(n || "").trim().split(/\s+/)[0].slice(0, 30) || "Member";
 // A brand-new member created from an event FORM (the base fields every form asks logged-out people for: name, phone, a 4-digit PIN).
@@ -3616,16 +3636,17 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     // ---- 📸 Event photo albums: people who went add their photos after the event; the admin approves them; approved ones show on the event page ----
     const albumMatch = path.match(/^\/api\/album\/([^/]+)\/?$/);
     if (albumMatch && (request.method === "GET" || request.method === "POST")) {
-      const ev = calFind(await readClubCal(env), decodeURIComponent(albumMatch[1])); if (!ev) return jsonResponse({ error: "Event not found" }, 404, corsHeaders);
+      const isWall = decodeURIComponent(albumMatch[1]) === "wall"; // the open 4DS photo wall: any signed-in member can add (admin approves)
+      const ev = isWall ? { id: "wall", date: "0000", rsvps: [] } : calFind(await readClubCal(env), decodeURIComponent(albumMatch[1])); if (!ev) return jsonResponse({ error: "Event not found" }, 404, corsHeaders);
       let list = []; try { list = JSON.parse((await env.SITE_DATA.get(`album:${ev.id}`)) || "[]"); } catch {}
       const me = await memberIdFromRequest(), todayT = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
-      const went = !!me && !ev.tbd && ev.date <= todayT && (ev.rsvps || []).some((r) => r.id === me && r.status === "going");
+      const went = !!me && (isWall || (!ev.tbd && ev.date <= todayT && (ev.rsvps || []).some((r) => r.id === me && r.status === "going")));
       if (request.method === "GET") return jsonResponse({ photos: list.filter((x) => x.ok).map((x) => ({ img: x.img, by: pubName(x.name) })), canAdd: went, mineWaiting: me ? list.filter((x) => x.uid === me && !x.ok).length : 0 }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
       if (!went) return jsonResponse({ error: "Only people who went can add photos (after the event starts)" }, 403, corsHeaders);
       if (list.filter((x) => x.uid === me).length >= 12) return jsonResponse({ error: "You've added 12 photos already — thank you! 💗" }, 400, corsHeaders);
       const r = await calImgSave(request, env, "album:" + ev.id); if (r.error) return jsonResponse({ error: r.error }, 400, corsHeaders);
       const u = await readUser(env, me);
-      list.push({ img: r.id, uid: me, name: (u && u.name) || "Member", at: Date.now(), ok: false }); await env.SITE_DATA.put(`album:${ev.id}`, JSON.stringify(list.slice(-400)));
+      list.push({ img: r.id, uid: me, name: (u && u.name) || "Member", at: Date.now(), ok: false }); await env.SITE_DATA.put(`album:${ev.id}`, JSON.stringify(list.slice(-400))); _wallMemo = { at: 0, data: null };
       return jsonResponse({ ok: true, waiting: true }, 200, corsHeaders);
     }
     // ---- 🚩 Reports (anyone) + 🚫 block (members) ----
@@ -3648,6 +3669,36 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const set = new Set(u.blocked || []); if (b.on === false) set.delete(target); else set.add(target); u.blocked = [...set].slice(-300); await writeUser(env, u); _memberSearchCache = null;
       return jsonResponse({ ok: true, blocked: u.blocked.length }, 200, corsHeaders);
     }
+    // ---- 💛 Home extras: community pulse, birthdays & anniversaries, member spotlight, photo wall ----
+    if (path === "/api/home/pulse" && request.method === "GET") {
+      const me = await memberIdFromRequest(), d = await homePulseData(env), out = { total: d.total, newCount: d.newCount, today: d.today };
+      if (me) {
+        out.newNames = d.newNames; out.bdays = d.bdays; out.annivs = d.annivs;
+        const u = await readUser(env, me);
+        if (u) { const md = torontoToday().slice(5), cy = Number(torontoToday().slice(0, 4)), y0 = u.createdAt ? Number(new Date(u.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }).slice(0, 4)) : cy; out.mine = { bday: u.bday || "", show: !!u.bdayShow, birthdayToday: !!u.bday && u.bday === md, years: u.createdAt && new Date(u.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }).slice(5) === md && cy > y0 ? cy - y0 : 0 }; }
+      }
+      return jsonResponse(out, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+    }
+    if (path === "/api/me/birthday" && request.method === "POST") {
+      const me = await memberIdFromRequest(), u = me ? await readUser(env, me) : null; if (!u) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
+      let b = {}; try { b = await request.json(); } catch {}
+      const md = String(b.md || ""); if (md && !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(md)) return jsonResponse({ error: "Pick a month and day" }, 400, corsHeaders);
+      u.bday = md; u.bdayShow = !!md && !!b.show; await writeUser(env, u); _pulseMemo = { at: 0, data: null };
+      return jsonResponse({ ok: true, bday: u.bday, show: u.bdayShow }, 200, corsHeaders);
+    }
+    if (path === "/api/spotlight" && request.method === "GET") {
+      let sp = null; try { sp = JSON.parse((await env.SITE_DATA.get("spotlight")) || "null"); } catch {}
+      return jsonResponse(sp && sp.on && sp.name ? { on: true, name: sp.name, fact: sp.fact || "", club: sp.club || "", img: sp.img || "", week: sp.week || "" } : { on: false }, 200, { ...corsHeaders, "Cache-Control": "public, max-age=120" });
+    }
+    if (path === "/api/wall" && request.method === "GET") { // latest approved photos from every event album + the open wall — members only
+      const me = await memberIdFromRequest(); if (!me) return jsonResponse({ locked: true, photos: [] }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      if (!_wallMemo.data || Date.now() - _wallMemo.at > 300000) {
+        const all = [];
+        for (const k of (await env.SITE_DATA.list({ prefix: "album:" })).keys) { let l = []; try { l = JSON.parse((await env.SITE_DATA.get(k.name)) || "[]"); } catch {} for (const x of l) if (x.ok) all.push({ img: x.img, by: pubName(x.name), at: x.at || 0 }); }
+        all.sort((a, b) => b.at - a.at); _wallMemo = { at: Date.now(), data: all.slice(0, 60) };
+      }
+      return jsonResponse({ photos: _wallMemo.data }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+    }
     // ---- 🏠 The member's own home card: next events, things to rate, badges, invites ----
     if (path === "/api/me/home" && request.method === "GET") {
       const me = await memberIdFromRequest(); const u = me ? await readUser(env, me) : null; if (!u) return jsonResponse({ error: "Not signed in" }, 401, corsHeaders);
@@ -3664,12 +3715,14 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       let refs = []; try { refs = JSON.parse((await env.SITE_DATA.get(`refs:${me}`)) || "[]"); } catch {}
       let stepper = false; if (env.DB) { try { stepper = !!(await env.DB.prepare("SELECT 1 FROM step_participants WHERE user_id = ? LIMIT 1").bind(me).first()); } catch {} }
       const days = Math.floor((Date.now() - (u.createdAt || Date.now())) / 86400000), n = went.length;
+      const { streak, best } = weekStreak(went.map((e) => e.date), todayT);
       const B = (id, icon, name, how, got, prog) => ({ id, icon, name, how, got: !!got, prog: got ? "" : prog || "" });
       const badges = [B("first", "🌱", "First step", "Go to your first 4DS event", n >= 1, "0 / 1"), B("regular", "⭐", "Regular", "Go to 5 events", n >= 5, `${n} / 5`), B("star", "🌟", "Superstar", "Go to 15 events", n >= 15, `${n} / 15`),
+        B("streak4", "🔥", "On fire", "Come to an event 4 weeks in a row", best >= 4, `${best} / 4 weeks`), B("streak12", "🚀", "Unstoppable", "Come to an event 12 weeks in a row", best >= 12, `${best} / 12 weeks`),
         B("explorer", "🧭", "Explorer", "Go to events from 3 different clubs", clubsAt.size >= 3, `${clubsAt.size} / 3`), B("reviewer", "💗", "Reviewer", "Rate 3 events you went to", nReviews >= 3, `${nReviews} / 3`),
         B("connector", "🤝", "Connector", "Invite a friend who joins", refs.length >= 1, `${refs.length} / 1`), B("superconnector", "💐", "Super connector", "Invite 5 friends who join", refs.length >= 5, `${refs.length} / 5`),
         ...(stepper || (await stepsPublished(env)) ? [B("stepper", "👟", "Stepper", "Join a steps challenge", stepper, "")] : []), B("year", "🎂", "One year", "Be a 4DS member for a year", days >= 365, `${days} / 365 days`)];
-      return jsonResponse({ name: u.name, username: u.username, next, rate, badges, attended: n, refs: { count: refs.length, names: refs.slice(-10).map((r) => pubName(r.name)) } }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      return jsonResponse({ name: u.name, username: u.username, next, rate, badges, attended: n, streak, best, refs: { count: refs.length, names: refs.slice(-10).map((r) => pubName(r.name)) } }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
     if (path === "/api/ig-ok" && request.method === "GET") { // does this Instagram profile embed actually show (not private / renamed)? cached 3 days
       const u = String(new URL(request.url).searchParams.get("u") || "").toLowerCase(); if (!/^[a-z0-9._]{1,30}$/.test(u)) return jsonResponse({ ok: false }, 200, corsHeaders);
@@ -3987,7 +4040,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const meId = await memberIdFromRequest();
       const me = meId ? await readUser(env, meId) : null;
       if (!me) return jsonResponse({ error: "Not signed in" }, 401, corsHeaders);
-      const KEYS = ["todo", "events", "whatson", "steps", "badminton", "links"];
+      const KEYS = ["todo", "events", "whatson", "steps", "badminton", "links", "pulse", "spotlight", "wall"];
       if (request.method === "POST") {
         let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
         const hidden = [...new Set((Array.isArray(b.hidden) ? b.hidden : []).map(String).filter((k) => KEYS.includes(k)))];
@@ -5306,7 +5359,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
 
     // ---- Auth guard for editor and writes ----
 
-    const requiresAuth = path === "/editor" || (path.startsWith("/api/data/") && request.method === "POST") || path.startsWith("/api/admin/club-members") || path.startsWith("/api/admin/join-requests") || path.startsWith("/api/admin/event-suggestions") || path.startsWith("/api/admin/resource-suggestions") || path.startsWith("/api/admin/club-events") || path.startsWith("/api/admin/club-cal") || path.startsWith("/api/admin/event-form") || path === "/api/admin/users" || path.startsWith("/api/admin/users/") || path.startsWith("/api/admin/import-phones") || path.startsWith("/api/admin/remind-availability") || path.startsWith("/api/admin/push") || path.startsWith("/api/admin/reminders") || path.startsWith("/api/admin/squad") || path.startsWith("/api/admin/calendar-event") || path.startsWith("/api/admin/resource") || path.startsWith("/api/admin/sitetext") || path.startsWith("/api/admin/club-ideas") || path.startsWith("/api/admin/idea-availability") || path.startsWith("/api/admin/reviews") || path.startsWith("/api/admin/app-config") || path.startsWith("/api/admin/clubs") || path.startsWith("/api/admin/club-leads") || path.startsWith("/api/admin/labels") || path.startsWith("/api/admin/avail-period") || path.startsWith("/api/admin/d1-") || path.startsWith("/api/admin/backup") || path.startsWith("/api/admin/wa-templates") || path.startsWith("/api/admin/email-preview") || path.startsWith("/api/admin/albums") || path.startsWith("/api/admin/reports") || path.startsWith("/api/admin/verify");
+    const requiresAuth = path === "/editor" || (path.startsWith("/api/data/") && request.method === "POST") || path.startsWith("/api/admin/club-members") || path.startsWith("/api/admin/join-requests") || path.startsWith("/api/admin/event-suggestions") || path.startsWith("/api/admin/resource-suggestions") || path.startsWith("/api/admin/club-events") || path.startsWith("/api/admin/club-cal") || path.startsWith("/api/admin/event-form") || path === "/api/admin/users" || path.startsWith("/api/admin/users/") || path.startsWith("/api/admin/import-phones") || path.startsWith("/api/admin/remind-availability") || path.startsWith("/api/admin/push") || path.startsWith("/api/admin/reminders") || path.startsWith("/api/admin/squad") || path.startsWith("/api/admin/calendar-event") || path.startsWith("/api/admin/resource") || path.startsWith("/api/admin/sitetext") || path.startsWith("/api/admin/club-ideas") || path.startsWith("/api/admin/idea-availability") || path.startsWith("/api/admin/reviews") || path.startsWith("/api/admin/app-config") || path.startsWith("/api/admin/clubs") || path.startsWith("/api/admin/club-leads") || path.startsWith("/api/admin/labels") || path.startsWith("/api/admin/avail-period") || path.startsWith("/api/admin/d1-") || path.startsWith("/api/admin/backup") || path.startsWith("/api/admin/wa-templates") || path.startsWith("/api/admin/email-preview") || path.startsWith("/api/admin/albums") || path.startsWith("/api/admin/spotlight") || path.startsWith("/api/admin/reports") || path.startsWith("/api/admin/verify");
 
     if (requiresAuth && !leadCtx) {
       const token = getSessionToken(request);
@@ -6220,7 +6273,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (path === "/api/admin/albums" && request.method === "GET") {
       if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
       const evs = await readClubCal(env), out = [];
-      for (const k of (await env.SITE_DATA.list({ prefix: "album:" })).keys) { let l = []; try { l = JSON.parse((await env.SITE_DATA.get(k.name)) || "[]"); } catch {} const id = k.name.slice(6), ev = evs.find((e) => e.id === id); for (const x of l) if (!x.ok) out.push({ ev: id, evTitle: ev ? ev.title : "(removed event)", evDate: ev ? ev.date : "", img: x.img, name: x.name, at: x.at }); }
+      for (const k of (await env.SITE_DATA.list({ prefix: "album:" })).keys) { let l = []; try { l = JSON.parse((await env.SITE_DATA.get(k.name)) || "[]"); } catch {} const id = k.name.slice(6), ev = evs.find((e) => e.id === id); for (const x of l) if (!x.ok) out.push({ ev: id, evTitle: ev ? ev.title : id === "wall" ? "📸 Photo wall" : "(removed event)", evDate: ev ? ev.date : "", img: x.img, name: x.name, at: x.at }); }
       out.sort((a, b) => b.at - a.at); return jsonResponse({ pending: out.slice(0, 200) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
     const admAlbumMatch = path.match(/^\/api\/admin\/albums\/([^/]+)\/([a-z0-9]{8,24})\/?$/);
@@ -6230,7 +6283,23 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const key = `album:${decodeURIComponent(admAlbumMatch[1])}`; let l = []; try { l = JSON.parse((await env.SITE_DATA.get(key)) || "[]"); } catch {}
       const i = l.findIndex((x) => x.img === admAlbumMatch[2]); if (i < 0) return jsonResponse({ error: "Photo not found" }, 404, corsHeaders);
       if (b.ok) l[i].ok = true; else { l.splice(i, 1); try { await env.DB.prepare("DELETE FROM cal_images WHERE id = ?").bind(admAlbumMatch[2]).run(); } catch {} }
-      await env.SITE_DATA.put(key, JSON.stringify(l)); return jsonResponse({ ok: true }, 200, corsHeaders);
+      await env.SITE_DATA.put(key, JSON.stringify(l)); _wallMemo = { at: 0, data: null }; return jsonResponse({ ok: true }, 200, corsHeaders);
+    }
+    if (path === "/api/admin/spotlight/image" && request.method === "POST") {
+      if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
+      const r = await calImgSave(request, env, "spotlight"); return r.error ? jsonResponse({ error: r.error }, 400, corsHeaders) : jsonResponse(r, 201, corsHeaders);
+    }
+    if (path === "/api/admin/spotlight" && (request.method === "GET" || request.method === "PUT")) {
+      if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
+      let sp = {}; try { sp = JSON.parse((await env.SITE_DATA.get("spotlight")) || "{}") || {}; } catch {}
+      if (request.method === "PUT") {
+        let b = {}; try { b = await request.json(); } catch {}
+        const cl = (v, n) => String(v || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, n), img = /^\/api\/cal-img\/[a-z0-9]{8,24}$/.test(String(b.img || "")) ? String(b.img) : "";
+        if (sp.img && sp.img !== img) { try { await env.DB.prepare("DELETE FROM cal_images WHERE id = ?").bind(sp.img.split("/").pop()).run(); } catch {} }
+        sp = { on: !!b.on, name: cl(b.name, 60), fact: cl(b.fact, 280), club: cl(b.club, 60), img, week: torontoToday(), at: Date.now() };
+        await env.SITE_DATA.put("spotlight", JSON.stringify(sp));
+      }
+      return jsonResponse({ on: !!sp.on, name: sp.name || "", fact: sp.fact || "", club: sp.club || "", img: sp.img || "" }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
     if (path === "/api/admin/reports" && request.method === "GET") {
       if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);

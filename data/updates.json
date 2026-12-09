@@ -1,6 +1,35 @@
 {
   "updates": [
     {
+      "no": 45,
+      "date": "2026-12-09",
+      "title": "New on Home",
+      "items": [
+        {
+          "text": "✨ \"Who's here today\": see how many sisters are on 4DS, who just joined and what's on today."
+        },
+        {
+          "text": "✨ A new \"This week\" page lists everything for the next 7 days, with one button to add it all to your calendar."
+        },
+        {
+          "text": "✨ Member spotlight, birthday wishes and 1-year celebrations on Home — add your own birthday (day and month only) if you'd like."
+        },
+        {
+          "text": "✨ 🔥 Streaks: come to an event 4 weeks in a row for a new badge."
+        },
+        {
+          "text": "✨ 📸 Photo wall: members can share photos from events (an admin checks them first)."
+        },
+        {
+          "text": "✨ Add 4DS to your home screen — key pages now work offline too."
+        },
+        {
+          "text": "✨ New: Site settings → Member spotlight, to feature a sister on Home. Wall photos appear in the usual photo approvals.",
+          "for": "admin"
+        }
+      ]
+    },
+    {
       "no": 44,
       "date": "2026-12-08",
       "title": "Steps made easier",

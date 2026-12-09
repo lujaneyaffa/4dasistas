@@ -1,4 +1,4 @@
-const CACHE_NAME = '4dasistas-v511';
+const CACHE_NAME = '4dasistas-v512';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/app-icon.svg', '/assets/apple-touch-icon.png', '/assets/icon-192.png', '/assets/icon-512.png'];
 
 // Everything the app needs to open and show its content with no connection. Data files are added one by one so a missing
@@ -26,7 +26,7 @@ self.addEventListener('activate', event => {
 // of the Authorization header), so one person's data can never be served to someone else who logs in on the same phone.
 // Also 4DS events (list + each event page), your own account summary, the Home "Featured" picks, steps and badminton groups,
 // so the events you signed up for still open with no signal at the venue.
-const CACHEABLE_API = /^\/api\/(clubs|idea-availability|members|labels|avail-period|club-calendar|me|featured|steps\/public|bm\/leagues)(\/|$)/;
+const CACHEABLE_API = /^\/api\/(clubs|idea-availability|members|labels|avail-period|club-calendar|me|featured|spotlight|wall|home|steps\/public|bm\/leagues)(\/|$)/;
 async function apiCacheKey(request, url) {
   const auth = request.headers.get('Authorization') || '';
   let h = 'anon';
