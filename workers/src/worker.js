@@ -920,7 +920,7 @@ const stepPot = async (env, round) => {
   const fee = parseFloat(String(((round.form || {}).payment || {}).amount || "").replace(/[^0-9.]/g, ""));
   const rows = (await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ?").bind(round.id).all()).results || [];
   let confirmed = 0, waiting = 0;
-  for (const r of rows) { const p = stepPayRead(r.pay); if (!p || !(p.paid || p.claimed)) continue; const v = Number.isFinite(fee) ? fee : Number(p.total) || 0; if (p.paid) confirmed += v; else waiting += v; }
+  for (const r of rows) { const p = stepPayRead(r.pay); if (!p || p.volunteer || !(p.paid || p.claimed)) continue; const v = Number.isFinite(fee) ? fee : Number(p.total) || 0; if (p.paid) confirmed += v; else waiting += v; }
   const money = (n) => Math.round(n * 100) / 100, total = money(confirmed + waiting), winnerPct = round.winnerPct || 0;
   return { total, confirmed: money(confirmed), waiting: money(waiting), winnerPct, prize: money((total * winnerPct) / 100) };
 };
@@ -3320,7 +3320,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (!calMatch[2] && M === "GET") {
           return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubId: ev.clubId, clubIds: calClubs(ev), clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], signup: ev.signup || "", ...calRsvpOut(ev),
             going: calPublicCap(ev).countHidden ? null : calGoingN(ev), mine: mine ? mine.status : null, inClub,
-            publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", ...calPublicCap(ev), waitPos: mine && mine.status === "waitlist" ? calWaitPos(ev, uid) : 0, claimedPaid: !!(mine && mine.claimedPaid), paid: !!(mine && mine.paid), cardPay: stripeOn(env), myAddons: ev.form && uid ? ((JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[uid] || {}).addons || []) : [], myAnswers: ev.form && uid ? ((JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[uid] || {}).answers || null) : null }, who.id === "admin" || !!(mine && mine.status === "going")), 200, corsHeaders);
+            publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", ...calPublicCap(ev), waitPos: mine && mine.status === "waitlist" ? calWaitPos(ev, uid) : 0, claimedPaid: !!(mine && mine.claimedPaid), paid: !!(mine && mine.paid), volunteer: !!(mine && mine.volunteer), cardPay: stripeOn(env), myAddons: ev.form && uid ? ((JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[uid] || {}).addons || []) : [], myAnswers: ev.form && uid ? ((JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[uid] || {}).answers || null) : null }, who.id === "admin" || !!(mine && mine.status === "going")), 200, corsHeaders);
         }
         if (calMatch[2] === "/form" && M === "POST") {
           if (!uid) return jsonResponse({ error: "Sign in as a member to fill the form" }, 403, corsHeaders);
@@ -4361,8 +4361,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const row = await env.DB.prepare("SELECT pay FROM step_participants WHERE round_id = ? AND user_id = ?").bind(String(b.roundId), String(b.userId)).first();
       if (!row) return jsonResponse({ error: "Not in this challenge" }, 404, corsHeaders);
       const rec = stepPayRead(row.pay) || { total: null, addons: [], claimed: false };
-      rec.paid = b.paid === true; if (rec.paid) { rec.paidVia = "admin"; rec.paidAt = Date.now(); } else { delete rec.paidVia; delete rec.paidAmount; delete rec.paidAt; }
-      rec.log = [...(Array.isArray(rec.log) ? rec.log : []), { at: Date.now(), what: rec.paid ? "You marked it paid" : "You marked it not paid" }].slice(-30);
+      const vol = b.volunteer === true; rec.paid = b.paid === true || vol; delete rec.volunteer; if (rec.paid) { rec.paidVia = vol ? "volunteer" : "admin"; rec.paidAt = Date.now(); if (vol) { rec.volunteer = Date.now(); rec.paidAmount = 0; delete rec.claimed; } } else { delete rec.paidVia; delete rec.paidAmount; delete rec.paidAt; }
+      rec.log = [...(Array.isArray(rec.log) ? rec.log : []), { at: Date.now(), what: vol ? "You marked her as a volunteer — fee waived" : rec.paid ? "You marked it paid" : "You marked it not paid" }].slice(-30);
       _stepsPublicMemo = { at: 0, data: null };
       await env.DB.prepare("UPDATE step_participants SET pay = ? WHERE round_id = ? AND user_id = ?").bind(JSON.stringify(rec), String(b.roundId), String(b.userId)).run();
       return jsonResponse({ ok: true }, 200, corsHeaders);
@@ -6341,7 +6341,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const ev = (await readClubCal(env)).find((e) => e.id === adminCalRespMatch[1]);
       if (!ev || (leadCtx && !(Array.isArray(ev.formLeads) && ev.formLeads.includes(leadCtx.username)))) return jsonResponse({ error: leadCtx && ev ? "Ask the main admin to give you access to this event's form" : "Event not found" }, leadCtx && ev ? 403 : 404, corsHeaders);
       let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
-      return jsonResponse({ form: ev.form || null, responses: Object.keys(map).map((uid) => ({ userId: uid, name: map[uid].name, contact: map[uid].contact || "", guest: !!map[uid].guest, paid: !!((ev.rsvps || []).find((x) => x.id === uid) || {}).paid, claimedPaid: !!((ev.rsvps || []).find((x) => x.id === uid) || {}).claimedPaid, status: ((ev.rsvps || []).find((x) => x.id === uid) || {}).status || (map[uid].cancelledAt ? "cancelled" : ""), cancelledAt: map[uid].cancelledAt || 0, addons: map[uid].addons || [], total: map[uid].total ?? null, answers: map[uid].answers, at: map[uid].at })).sort((a, b) => a.at - b.at) }, 200, corsHeaders);
+      return jsonResponse({ form: ev.form || null, responses: Object.keys(map).map((uid) => ({ userId: uid, name: map[uid].name, contact: map[uid].contact || "", guest: !!map[uid].guest, paid: !!((ev.rsvps || []).find((x) => x.id === uid) || {}).paid, volunteer: !!((ev.rsvps || []).find((x) => x.id === uid) || {}).volunteer, claimedPaid: !!((ev.rsvps || []).find((x) => x.id === uid) || {}).claimedPaid, status: ((ev.rsvps || []).find((x) => x.id === uid) || {}).status || (map[uid].cancelledAt ? "cancelled" : ""), cancelledAt: map[uid].cancelledAt || 0, addons: map[uid].addons || [], total: map[uid].total ?? null, answers: map[uid].answers, at: map[uid].at })).sort((a, b) => a.at - b.at) }, 200, corsHeaders);
     }
     const adminCalEditAnsMatch = path.match(/^\/api\/admin\/club-cal\/([^/]+)\/edit-answers\/?$/);
     if (adminCalEditAnsMatch && request.method === "POST") { // the organiser changes someone's time slot / activity picks (any limits are the organiser's call)
@@ -6489,7 +6489,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       calConfirmEmail(env, ctx, ev, { mode: ["updated", "reminder"].includes(b.mode) ? b.mode : "", customMsg: String(b.message || "").slice(0, 3000), subject: String(b.subject || "").replace(/[\r\n]+/g, " ").trim(), changes: Array.isArray(b.changes) ? b.changes.slice(0, 10).map((x) => String(x).slice(0, 300)) : [], answers: ent.answers, name: ent.name, email, status: r.status, paid: !!r.paid, total: ent.total, addons: (pay.addons || []).filter((a) => (ent.addons || []).includes(a.id)).map((a) => a.label) });
       return jsonResponse({ ok: true, to: email }, 200, corsHeaders);
     }
-    const adminCalMatch = path.match(/^\/api\/admin\/club-cal(?:\/([^/]+)(?:\/rsvp\/([^/]+)\/(accept|decline|remove|add|paid|unpaid|wa|nowa)|\/(message|edit-link|restore))?)?\/?$/);
+    const adminCalMatch = path.match(/^\/api\/admin\/club-cal(?:\/([^/]+)(?:\/rsvp\/([^/]+)\/(accept|decline|remove|add|paid|unpaid|wa|nowa|vol|unvol)|\/(message|edit-link|restore))?)?\/?$/);
     if (adminCalMatch) {
       const M = request.method;
       const canClub = (cid) => !leadCtx || leadCtx.clubs.includes(cid);
@@ -6621,12 +6621,14 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (adminCalMatch[2] && M === "POST") {
         const r = (ev.rsvps || []).find((x) => x.id === adminCalMatch[2]);
         if (!r) return jsonResponse({ error: "Not on the list" }, 404, corsHeaders);
-        if ((adminCalMatch[3] === "paid" || adminCalMatch[3] === "unpaid") && !canForm(ev)) return jsonResponse({ error: "Ask the main admin to give you access to this event's form" }, 403, corsHeaders);
+        if (["paid", "unpaid", "vol", "unvol"].includes(adminCalMatch[3]) && !canForm(ev)) return jsonResponse({ error: "Ask the main admin to give you access to this event's form" }, 403, corsHeaders);
         let freed = false;
         const rlog = (what) => { r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what }].slice(-30); };
         if (adminCalMatch[3] === "accept") { r.status = "going"; rlog("You let her in"); await calClaimSpot(env, ev, r.id, true); } // the organiser can always let someone in, even over the limit
         else if (adminCalMatch[3] === "paid") { const wasPaid = r.paid; r.paid = true; if (!wasPaid) { r.paidAt = Date.now(); if (!r.paidVia) r.paidVia = "admin"; rlog("You marked it paid"); } delete r.claimedPaid; if (!wasPaid) calPaidNotify(env, ctx, ev, r); }
-        else if (adminCalMatch[3] === "unpaid") { delete r.paid; delete r.paidAt; if (r.paidVia === "admin") delete r.paidVia; rlog("You marked it not paid"); }
+        else if (adminCalMatch[3] === "unpaid") { delete r.paid; delete r.paidAt; delete r.volunteer; if (r.paidVia === "admin" || r.paidVia === "volunteer") delete r.paidVia; rlog("You marked it not paid"); }
+        else if (adminCalMatch[3] === "vol") { r.paid = true; r.volunteer = Date.now(); r.paidVia = "volunteer"; r.paidAt = Date.now(); r.paidAmount = 0; delete r.claimedPaid; rlog("You marked her as a volunteer — fee waived"); }
+        else if (adminCalMatch[3] === "unvol") { delete r.paid; delete r.volunteer; delete r.paidAt; delete r.paidAmount; if (r.paidVia === "volunteer") delete r.paidVia; rlog("You removed volunteer — fee applies again"); }
         else if (adminCalMatch[3] === "wa") { r.wa = Date.now(); rlog("You added her to the WhatsApp group"); }
         else if (adminCalMatch[3] === "nowa") { delete r.wa; rlog("You unticked the WhatsApp group"); }
         else { ev.rsvps = ev.rsvps.filter((x) => x.id !== r.id); freed = true; }
