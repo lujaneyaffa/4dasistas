@@ -1555,6 +1555,7 @@ const igCheck = async (env, u) => { // an Instagram profile embed that really sh
   let ok = false; try { const r = await fetch(`https://www.instagram.com/${u}/embed/`, { headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15" } }); const t = r.ok ? await r.text() : ""; ok = !!t && !/may be broken/i.test(t) && /followers/i.test(t); } catch {}
   await env.SITE_DATA.put(`igok:${u}`, ok ? "1" : "0", { expirationTtl: ok ? 14 * 86400 : 2 * 86400 }); return ok;
 };
+const featSlots = (col) => (col === "biz" ? 1 : col === "hosted" ? 3 : 2);
 const FEAT_KEY = "featured", FEAT_COLS = ["public", "hosted", "biz"], FEAT_BIZ_CATS = ["shops", "restaurants", "cafes", "beautycare", "catering", "eventservices", "clothing", "wellness"];
 const featToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 const readFeat = async (env) => { let o = {}; try { o = JSON.parse((await env.SITE_DATA.get(FEAT_KEY)) || "{}") || {}; } catch {} const pins = {}, rot = o.rot && typeof o.rot === "object" ? o.rot : {}; for (const c of FEAT_COLS) pins[c] = Array.isArray(o.pins && o.pins[c]) ? o.pins[c] : []; return { pins, rot: { day: rot.day || "", picks: rot.picks || {}, shown: rot.shown || {} } }; };
@@ -1583,7 +1584,7 @@ const featResolve = async (env, doc, today, save) => {
   const pools = await featPools(env, today), before = JSON.stringify(doc.rot), rot = doc.rot, out = { day: today };
   if (rot.day !== today) { rot.day = today; rot.picks = { public: [], hosted: [], biz: [] }; }
   for (const col of FEAT_COLS) {
-    const pool = pools[col], slots = col === "biz" ? 1 : 2;
+    const pool = pools[col], slots = featSlots(col);
     const pinned = (doc.pins[col] || []).filter((p) => p && p.until >= today && pool.ok.has(p.id)).slice(0, slots), pinIds = pinned.map((p) => p.id), need = slots - pinned.length;
     const picks = (rot.picks[col] || []).filter((id) => pool.pick.includes(id) && !pinIds.includes(id)).slice(0, need);
     let shown = new Set((rot.shown[col] || []).filter((id) => pool.pick.includes(id)));
@@ -3620,7 +3621,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const doc = await readFeat(env), today = featToday(), pools = await featPools(env, today);
       for (const col of FEAT_COLS) {
         const list = Array.isArray(body && body.pins && body.pins[col]) ? body.pins[col] : [], clean = [];
-        for (const p of list.slice(0, 2)) {
+        for (const p of list.slice(0, featSlots(col))) {
           const id = String((p && p.id) || ""), until = String((p && p.until) || "");
           if (!/^[^\x00-\x1f<>"]{1,120}$/.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(until) || until < today) continue;
           if (!pools[col].ok.has(id) || clean.some((c) => c.id === id)) continue;
