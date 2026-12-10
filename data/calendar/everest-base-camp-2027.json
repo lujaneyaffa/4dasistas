@@ -1,0 +1,31 @@
+{
+  "section": "trips",
+  "title": "Everest Base Camp 2027",
+  "audienceType": [
+    "All Welcome"
+  ],
+  "emoji": "",
+  "organizedBy": "Muslim Hikers",
+  "eventDate": "2027-11-24",
+  "endDate": "2027-12-08",
+  "time": "",
+  "endTime": "",
+  "allDay": false,
+  "days": [],
+  "recurEvery": 1,
+  "recurFrequency": "",
+  "monthlyType": "weekday",
+  "monthlyWeek": "1",
+  "monthlyDay": "sat",
+  "monthlyDate": "",
+  "recurStart": "",
+  "recurEnd": "",
+  "extraDates": [],
+  "virtual": false,
+  "location": "Everest Base Camp, Khumbu Pasang Lhamu, Koshi Province, Nepal",
+  "link": "https://muslimhikers.com",
+  "desc": "",
+  "sportKey": "",
+  "alsoSportKeys": [],
+  "alsoShowIn": []
+}
