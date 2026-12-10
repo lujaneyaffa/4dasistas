@@ -16076,7 +16076,7 @@ function tnQuickWire(root, l, close){
   const ev = async () => { const all = (await clubCalAdminCall('', 'GET')).events || []; return all.find(e => e.id === l.signupEvent) || null; };
   const noForm = () => alert('This tournament has no sign-up form yet. Open ✏️ Edit and tap “Create the sign-up form”.');
   const a = root.querySelector('.tnAtt'), f = root.querySelector('.tnForm');
-  if(a) a.addEventListener('click', async () => { if(!l.signupEvent) return noForm(); a.disabled = true; try { const e = await ev(); if(!e) return noForm(); close(); state.calMgTab = 'people'; clubCalManage(e); } catch(err){ alert(err.message); } a.disabled = false; });
+  if(a) a.addEventListener('click', async () => { if(!l.signupEvent) return noForm(); a.disabled = true; try { const e = await ev(); if(!e) return noForm(); close(); state.admFormSel = e.id; openAttendeesPopup(e); if(!document.querySelector('.afm-row, #afmTable')){ state.calMgTab = 'people'; clubCalManage(e); } } catch(err){ alert(err.message); } a.disabled = false; });
   if(f) f.addEventListener('click', async () => { if(!l.signupEvent) return noForm(); f.disabled = true; try { const e = await ev(); if(!e) return noForm(); close(); clubCalForm(e); } catch(err){ alert(err.message); } f.disabled = false; });
 }
 // Tapping a tournament: a read-only mini view (attendees first, with paid / not paid). Editing is one button away.
@@ -16112,7 +16112,6 @@ async function openTournamentView(id){
       ${line('🧮', l.scoring && BM_SCORING[l.scoring] ? escapeCm(String((BM_SCORING[l.scoring] || [])[0] || (BM_SCORING[l.scoring] || {}).label || '')) : '')}
       ${line('🗓️', upcoming.length ? 'Next: ' + upcoming.slice(0, 4).map(day).join(', ') + (upcoming.length > 4 ? ` +${upcoming.length - 4} more` : '') : '')}
       ${l.caption ? `<p style="margin:8px 0;white-space:pre-wrap;">${escapeCm(l.caption)}</p>` : ''}
-      ${ev && ev.form ? `<details style="border:2px solid #e3d2cf;border-radius:14px;padding:8px 12px;margin:8px 0;" open><summary style="cursor:pointer;font-weight:800;">📝 Sign-up form</summary><div class="tvForm" style="font-size:13px;pointer-events:none;opacity:.85;max-height:320px;overflow:auto;">${calFormFieldsHtml(ev.form, {}, true)}${calAddonsHtml(ev.form, [])}</div></details>` : ''}
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;"><button type="button" class="club-guide-btn tvEdit" style="flex:1;min-height:46px;text-align:center;">✏️ Edit</button><a class="club-guide-btn" href="/badminton${l.id === 'main' ? '' : '?league=' + encodeURIComponent(l.id)}" style="flex:1;min-height:46px;text-align:center;text-decoration:none;line-height:30px;">👁 Standings</a></div>`;
     tnQuickWire(body, l, close);
     body.querySelector('.tvAtt').addEventListener('toggle', e => { open = e.target.open; });
