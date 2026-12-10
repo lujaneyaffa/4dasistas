@@ -1,0 +1,31 @@
+{
+  "section": "activities",
+  "title": "Crochet with Purpose | ICCO Winter Program for Youth Girls",
+  "audienceType": [
+    "Muslim Youth"
+  ],
+  "emoji": "",
+  "organizedBy": "ICCO (Islamic Community Centre of Ontario)",
+  "eventDate": "2026-12-21",
+  "endDate": "2026-12-23",
+  "time": "11:30",
+  "endTime": "13:30",
+  "allDay": false,
+  "days": [],
+  "recurEvery": 1,
+  "recurFrequency": "",
+  "monthlyType": "weekday",
+  "monthlyWeek": "1",
+  "monthlyDay": "sat",
+  "monthlyDate": "",
+  "recurStart": "",
+  "recurEnd": "",
+  "extraDates": [],
+  "virtual": false,
+  "location": "2550 Dunwin Drive, Mississauga, Ontario",
+  "link": "https://icco.ca",
+  "desc": "",
+  "sportKey": "",
+  "alsoSportKeys": [],
+  "alsoShowIn": []
+}
