@@ -1,0 +1,31 @@
+{
+  "section": "mosqueprograms",
+  "title": "Ladies of Light: Qur'an Healing Circle",
+  "audienceType": [
+    "Women Only"
+  ],
+  "emoji": "",
+  "organizedBy": "The Rabbani Project & Rabata UK",
+  "eventDate": "2027-01-01",
+  "endDate": "2027-01-02",
+  "time": "19:00",
+  "endTime": "20:00",
+  "allDay": false,
+  "days": [],
+  "recurEvery": 1,
+  "recurFrequency": "",
+  "monthlyType": "weekday",
+  "monthlyWeek": "1",
+  "monthlyDay": "sat",
+  "monthlyDate": "",
+  "recurStart": "",
+  "recurEnd": "",
+  "extraDates": [],
+  "virtual": true,
+  "location": "",
+  "link": "https://www.therabbaniproject.com/quranhealingcircle",
+  "desc": "",
+  "sportKey": "",
+  "alsoSportKeys": [],
+  "alsoShowIn": []
+}
