@@ -1,0 +1,31 @@
+{
+  "section": "trips",
+  "title": "K2 Base Camp Expedition",
+  "audienceType": [
+    "All Welcome"
+  ],
+  "emoji": "",
+  "organizedBy": "Muslim Hikers",
+  "eventDate": "2027-06-22",
+  "endDate": "2027-07-12",
+  "time": "",
+  "endTime": "",
+  "allDay": false,
+  "days": [],
+  "recurEvery": 1,
+  "recurFrequency": "",
+  "monthlyType": "weekday",
+  "monthlyWeek": "1",
+  "monthlyDay": "sat",
+  "monthlyDate": "",
+  "recurStart": "",
+  "recurEnd": "",
+  "extraDates": [],
+  "virtual": false,
+  "location": "K2 Base Camp, ABC to Camp 1, Shigar Tehsil, Gilgit-Baltistan, Pakistan",
+  "link": "https://muslimhikers.com",
+  "desc": "",
+  "sportKey": "",
+  "alsoSportKeys": [],
+  "alsoShowIn": []
+}
