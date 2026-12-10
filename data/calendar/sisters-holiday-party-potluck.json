@@ -1,0 +1,32 @@
+{
+  "section": "functions",
+  "title": "Sisters Holiday Party & Potluck",
+  "audienceType": [
+    "Women Only",
+    "Family Event"
+  ],
+  "emoji": "",
+  "organizedBy": "Sisters Fitness Club x Atlas Boxing and Fitness Club",
+  "eventDate": "2026-12-17",
+  "endDate": "2026-12-17",
+  "time": "19:30",
+  "endTime": "21:00",
+  "allDay": false,
+  "days": [],
+  "recurEvery": 1,
+  "recurFrequency": "",
+  "monthlyType": "weekday",
+  "monthlyWeek": "1",
+  "monthlyDay": "sat",
+  "monthlyDate": "",
+  "recurStart": "",
+  "recurEnd": "",
+  "extraDates": [],
+  "virtual": false,
+  "location": "1230 Sheppard Avenue West, Toronto, Ontario",
+  "link": "https://www.instagram.com/sistersfitnessclub",
+  "desc": "",
+  "sportKey": "",
+  "alsoSportKeys": [],
+  "alsoShowIn": []
+}
