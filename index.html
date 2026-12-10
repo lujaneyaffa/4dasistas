@@ -3738,7 +3738,7 @@ function parseStepRows(text){
 }
 function openStepImport(round, asLeader){
   const had = asLeader ? (round.board || {}).count || 0 : ((round.imported || {}).rows || []).length;
-  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">📥 Update the leaderboard from StepUp</h3><p class="ideas-hint" style="text-align:left;margin:0 0 8px;">In StepUp, export your group’s report (Manage Groups → Export Reports). Choose that file here, or paste the names and steps, one person per line. Export from the challenge’s first day to today: this <b>replaces</b> the current leaderboard${had ? ' (' + had + ' people)' : ''}. People outside 4DS see first names and last initials.</p><input type="file" id="siFile" accept=".csv,.tsv,.txt,text/csv,text/plain" style="margin-bottom:8px;max-width:100%;"><textarea id="siText" rows="6" placeholder="Aya Sample, 12450&#10;Noor Example, 9800" style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;"></textarea><div id="siPrev" style="max-height:32vh;overflow:auto;margin:8px 0;font-size:14px;"></div><button type="button" class="club-guide-btn" id="siSave" disabled style="width:100%;min-height:48px;text-align:center;justify-content:center;">Save leaderboard</button>`);
+  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">📥 Update the leaderboard from StepUp</h3><p class="ideas-hint" style="text-align:left;margin:0 0 8px;"><b>1.</b> In StepUp: Manage Groups → Export Reports (from the challenge’s first day to today).<br><b>2.</b> Tap “Choose file” below and pick that file — or paste the names and steps, one person per line.<br><b>3.</b> Check the list, then tap Save. This <b>replaces</b> the current leaderboard${had ? ' (' + had + ' people)' : ''}. People outside 4DS see first names and last initials.</p><input type="file" id="siFile" accept=".csv,.tsv,.txt,text/csv,text/plain" style="margin-bottom:8px;max-width:100%;"><textarea id="siText" rows="6" placeholder="Aya Sample, 12450&#10;Noor Example, 9800" style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;"></textarea><div id="siPrev" style="max-height:32vh;overflow:auto;margin:8px 0;font-size:14px;"></div><button type="button" class="club-guide-btn" id="siSave" disabled style="width:100%;min-height:48px;text-align:center;justify-content:center;">Save leaderboard</button>`);
   const ta = wrap.querySelector('#siText'), prev = wrap.querySelector('#siPrev'), save = wrap.querySelector('#siSave'); let rows = [];
   const paint = () => { rows = parseStepRows(ta.value); save.disabled = !rows.length; save.textContent = rows.length ? 'Save leaderboard (' + rows.length + ' people)' : 'Save leaderboard'; prev.innerHTML = !ta.value.trim() ? '' : rows.length ? '<b>Check this before saving:</b>' + rows.slice(0, 100).map((x, i) => `<div style="display:flex;gap:8px;padding:4px 0;border-top:1px solid rgba(0,0,0,.08);"><span style="width:26px;">${i + 1}</span><span style="flex:1;">${escapeCm(x.name)}</span><b>${stepsFmt(x.steps)}</b></div>`).join('') : '<span style="color:#b3261e;">I couldn’t find names with step numbers in that.</span>'; };
   ta.addEventListener('input', paint);
@@ -3793,8 +3793,12 @@ function stepsPodiumHtml(r){
   return `<div class="panel-card" style="max-width:560px;margin:0 auto 12px;padding:14px;text-align:center;"><p style="margin:0 0 8px;font-weight:800;">${r.finalizing ? '⏳ Podium (not final yet)' : r.status === 'finished' ? '🏁 Final podium' : '🏆 Podium'}</p><div style="display:flex;gap:8px;align-items:flex-end;">${spot(1, '🥈', 46)}${spot(0, '🥇', 64)}${spot(2, '🥉', 34)}</div>${cd ? `<div id="stepsCd" style="margin-top:12px;">${cd}</div>` : ''}</div>`;
 }
 function stepsBoardHtml(r){
-  const lb = r.board || [];
-  return `<div class="panel-card" style="max-width:560px;margin:12px auto 0;padding:14px;"><p style="margin:0 0 6px;font-weight:800;">📊 Standings</p>${lb.length ? lb.map((x, i) => `<div style="display:flex;gap:8px;padding:7px 0;border-top:1px solid rgba(0,0,0,.08);"><span style="width:28px;">${i + 1}</span><span style="flex:1;">${escapeCm(x.name)}</span><b>${stepsFmt(x.steps)}</b></div>`).join('') : '<p class="av-msg" style="margin:0;">No one has signed up yet — be the first! 👟</p>'}</div>`;
+  const lb = r.board || [], card = 'max-width:560px;margin:12px auto 0;padding:14px;';
+  if(!lb.length) return `<div class="panel-card" style="${card}text-align:center;"><p style="margin:0 0 6px;font-weight:800;font-size:17px;">🏆 Leaderboard</p><p class="av-msg" style="margin:0;">No steps yet — be the first on the board! 👟</p></div>`;
+  const top = Math.max(1, Number(lb[0].steps) || 1), med = ['🥇', '🥈', '🥉'], tone = ['#f6c344', '#c9ced6', '#d99a6c'];
+  const pod = [1, 0, 2].filter(k => lb[k]).map(k => { const x = lb[k], h = k === 0 ? 92 : k === 1 ? 72 : 58; return `<div style="flex:1;min-width:0;text-align:center;"><div style="font-size:${k === 0 ? 34 : 28}px;line-height:1;">${med[k]}</div><div style="font-weight:800;font-size:14px;margin:4px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px;">${escapeCm(x.name)}</div><div style="font-size:13px;font-weight:700;color:#76220b;">${stepsFmt(x.steps)}</div><div style="height:${h}px;margin-top:6px;border-radius:12px 12px 0 0;background:linear-gradient(180deg,${tone[k]},${tone[k]}aa);display:flex;align-items:flex-start;justify-content:center;font-weight:900;font-size:20px;padding-top:6px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25);">${k + 1}</div></div>`; }).join('');
+  const rest = lb.slice(3).map((x, i) => `<div style="padding:7px 0;border-top:1px solid rgba(0,0,0,.07);"><div style="display:flex;gap:8px;align-items:baseline;"><span style="width:28px;color:#776867;font-weight:700;">${i + 4}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;">${escapeCm(x.name)}</span><b>${stepsFmt(x.steps)}</b></div><div style="height:6px;border-radius:99px;background:#f3e6e3;margin:4px 0 0 36px;overflow:hidden;"><div style="height:100%;width:${Math.max(3, Math.round((Number(x.steps) || 0) / top * 100))}%;background:linear-gradient(90deg,#ce8491,#76220b);border-radius:99px;"></div></div></div>`).join('');
+  return `<div class="panel-card" style="${card}"><p style="margin:0 0 10px;font-weight:800;font-size:17px;text-align:center;">🏆 Leaderboard 👟</p><div style="display:flex;gap:8px;align-items:flex-end;padding:0 4px;">${pod}</div>${rest ? `<div style="margin-top:12px;">${rest}</div>` : ''}<p class="ideas-hint" style="text-align:center;margin:10px 0 0;">Keep stepping — every step counts 💛</p></div>`;
 }
 function stepsPayBoxHtml(r, m){
   if(!r.form || !r.form.payment || !m.joined || !m.formDone) return '';
@@ -16063,6 +16067,18 @@ async function pickPastForm(skip){
     wrap.addEventListener('click', e => { if(e.target === wrap || e.target.closest('.mem-pop-close')) fin(null); });
   });
 }
+// Three big shortcut buttons shown at the top of every tournament admin page
+function tnQuickHtml(l){
+  const big = 'display:block;box-sizing:border-box;width:100%;min-height:52px;margin:0 0 8px;text-align:center;text-decoration:none;font-size:16px;font-weight:800;line-height:30px;';
+  return `<div class="tnQuick" style="margin:0 0 12px;"><button type="button" class="club-guide-btn tnAtt" style="${big}">👥 Attendees &amp; their answers</button><a class="club-guide-btn" target="_blank" rel="noopener" href="/badminton${l.id === 'main' ? '' : '?league=' + encodeURIComponent(l.id)}#kiosk" style="${big}">📱 Open the kiosk</a><button type="button" class="club-guide-btn tnForm" style="${big}">📝 Open &amp; edit the form</button></div>`;
+}
+function tnQuickWire(root, l, close){
+  const ev = async () => { const all = (await clubCalAdminCall('', 'GET')).events || []; return all.find(e => e.id === l.signupEvent) || null; };
+  const noForm = () => alert('This tournament has no sign-up form yet. Open ✏️ Edit and tap “Create the sign-up form”.');
+  const a = root.querySelector('.tnAtt'), f = root.querySelector('.tnForm');
+  if(a) a.addEventListener('click', async () => { if(!l.signupEvent) return noForm(); a.disabled = true; try { const e = await ev(); if(!e) return noForm(); close(); state.calMgTab = 'people'; clubCalManage(e); } catch(err){ alert(err.message); } a.disabled = false; });
+  if(f) f.addEventListener('click', async () => { if(!l.signupEvent) return noForm(); f.disabled = true; try { const e = await ev(); if(!e) return noForm(); close(); clubCalForm(e); } catch(err){ alert(err.message); } f.disabled = false; });
+}
 // Tapping a tournament: a read-only mini view (attendees first, with paid / not paid). Editing is one button away.
 async function openTournamentView(id){
   const { wrap, close } = ideaPopup('<div class="tvBody"><p class="av-msg">Loading…</p></div>');
@@ -16089,7 +16105,7 @@ async function openTournamentView(id){
     const title = ev ? `👥 Attendees · ${going.length}${ev.capacity ? ' of ' + ev.capacity : ''}${priced ? ` · ${paid} paid, ${going.length - paid} not paid` : ''}${wait.length ? ` · ${wait.length} waiting` : ''}` : `👥 Players · ${names.length}`;
     const list = ev ? (rs.length ? going.concat(wait).map(row).join('') : '<p class="av-msg">Nobody has signed up yet.</p>')
       : (names.length ? names.map(n => `<div style="padding:7px 0;border-top:1px solid rgba(0,0,0,.08);font-weight:600;">${escapeCm(n)}</div>`).join('') : '<p class="av-msg">Open to everyone who comes.</p>');
-    body.innerHTML = `<h3 style="margin:0 0 8px;">🏸 ${escapeCm(l.id === 'main' ? 'Thursday Rallies' : l.name || 'Tournament')}</h3>
+    body.innerHTML = `<h3 style="margin:0 0 8px;">🏸 ${escapeCm(l.id === 'main' ? 'Thursday Rallies' : l.name || 'Tournament')}</h3>${tnQuickHtml(l)}
       <details class="tvAtt" ${open ? 'open' : ''} style="border:2px solid var(--brand-rose);border-radius:14px;padding:8px 12px;margin:0 0 10px;"><summary style="cursor:pointer;font-weight:800;min-height:30px;">${title}</summary>${list}${ev ? '<button type="button" class="club-guide-btn tvManage" style="width:100%;min-height:44px;margin-top:8px;text-align:center;">Manage attendees (add, remove, remind)</button>' : ''}</details>
       ${line('📅', [l.day ? escapeCm(l.day) + 's' : '', l.start ? escapeCm(t12(l.start) + (l.end ? ' – ' + t12(l.end) : '')) : ''].filter(Boolean).join(' · '))}
       ${line('📍', escapeCm(l.place || ''))}
@@ -16098,6 +16114,7 @@ async function openTournamentView(id){
       ${l.caption ? `<p style="margin:8px 0;white-space:pre-wrap;">${escapeCm(l.caption)}</p>` : ''}
       ${ev && ev.form ? `<details style="border:2px solid #e3d2cf;border-radius:14px;padding:8px 12px;margin:8px 0;" open><summary style="cursor:pointer;font-weight:800;">📝 Sign-up form</summary><div class="tvForm" style="font-size:13px;pointer-events:none;opacity:.85;max-height:320px;overflow:auto;">${calFormFieldsHtml(ev.form, {}, true)}${calAddonsHtml(ev.form, [])}</div></details>` : ''}
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;"><button type="button" class="club-guide-btn tvEdit" style="flex:1;min-height:46px;text-align:center;">✏️ Edit</button><a class="club-guide-btn" href="/badminton${l.id === 'main' ? '' : '?league=' + encodeURIComponent(l.id)}" style="flex:1;min-height:46px;text-align:center;text-decoration:none;line-height:30px;">👁 Standings</a></div>`;
+    tnQuickWire(body, l, close);
     body.querySelector('.tvAtt').addEventListener('toggle', e => { open = e.target.open; });
     body.querySelector('.tvEdit').addEventListener('click', () => { close(); openTournamentSettings(id); });
     const m = body.querySelector('.tvManage'); if(m) m.addEventListener('click', () => { close(); state.calMgTab = 'people'; clubCalManage(ev); });
@@ -16135,7 +16152,7 @@ async function openTournamentSettings(id){
   const validate = () => { if(!l.scoring) return 'Choose how this tournament is ranked.'; if(!l.name) return 'Give it a name.'; return pending(); };
   const save = async then => { const msg = $q('#tmMsg'); read(); const bad = validate(); if(bad){ msg.style.color = '#b3261e'; msg.textContent = bad; return false; } msg.style.color = '#776867'; msg.textContent = 'Saving…'; try { const r = await put(false); const saved = (r.leagues || []).find(x => x.id === l.id); delete l.kioskPassword; if(saved) l.hasKiosk = saved.hasKiosk; refreshList(); const note = calNote(r.calendar); if(then) await then(); else { close(); admToastLite('✓ Saved' + (note ? ' · ' + note : '')); } return true; } catch(err){ msg.style.color = '#b3261e'; msg.textContent = err.message; return false; } };
   const draw = () => {
-    body.innerHTML = `<h3 style="margin:0 0 8px;">${isNew ? '➕ New tournament' : '⚙️ ' + escapeCm(main ? 'Thursday Rallies' : l.name || 'Tournament')}</h3>
+    body.innerHTML = `<h3 style="margin:0 0 8px;">${isNew ? '➕ New tournament' : '⚙️ ' + escapeCm(main ? 'Thursday Rallies' : l.name || 'Tournament')}</h3>${isNew ? '' : tnQuickHtml(l)}
       ${!main && l.signupEvent ? '<button type="button" class="club-guide-btn" id="tmLink" style="width:100%;min-height:46px;margin:0 0 10px;text-align:center;justify-content:center;">🔗 Copy sign-up link</button>' : ''}
       <p style="margin:0 0 6px;font-weight:800;">🧮 How is it ranked?${isNew ? ' <small style="color:#b3261e;">(choose first)</small>' : ''}</p>
       ${Object.entries(BM_SCORING).map(([k, v]) => `<label style="display:flex;gap:10px;align-items:flex-start;padding:10px;margin-bottom:6px;border-radius:14px;border:3px solid ${l.scoring === k ? '#76220b' : '#e3d2cf'};background:${l.scoring === k ? '#fff7f1' : '#fff'};cursor:pointer;"><input type="radio" name="tmScore" class="tmScore" value="${k}" ${l.scoring === k ? 'checked' : ''} style="width:22px;height:22px;flex:none;"><span><b>${v[0]}</b><small style="display:block;color:#5b4b49;line-height:1.45;">${v[1]}</small></span></label>`).join('')}
@@ -16168,6 +16185,7 @@ async function openTournamentSettings(id){
     body.querySelectorAll('.tmPx').forEach(b => b.addEventListener('click', () => { read(); l.players = l.players.filter(x => x !== b.dataset.p); redraw(); }));
     const q = $q('#tmPlQ'); if(q) q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(), have = new Set(l.players), box = $q('#tmPlRes'); box.innerHTML = v ? players.filter(p => !have.has(p.id) && String(p.label).toLowerCase().includes(v)).slice(0, 20).map(p => `<button type="button" class="fb-mini tmPick" data-p="${escapeCm(p.id)}">➕ ${escapeCm(p.label)}</button>`).join('') || '<small style="color:#776867;">No match — create them below.</small>' : ''; box.querySelectorAll('.tmPick').forEach(b => b.addEventListener('click', () => { read(); l.players = [...new Set([...l.players, b.dataset.p])]; redraw(); })); });
     const ng = $q('#tmNewGo'); if(ng) ng.addEventListener('click', async () => { const n = $q('#tmNewN').value.trim(); if(!n) return; read(); try { const d = await api('/api/admin/badminton/players', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ name:n, phone:$q('#tmNewP').value }) }); const pid = (d.player && d.player.id) || d.id; if(pid){ if(!players.some(p => p.id === pid)) players.push(d.player || { id:pid, label:n }); l.players = [...new Set([...l.players, pid])]; } redraw(); } catch(err){ $q('#tmMsg').textContent = err.message; } });
+    tnQuickWire(body, l, close);
     $q('#tmSave').addEventListener('click', () => save());
     const fm = $q('#tmForm'); if(fm) fm.addEventListener('click', () => save(async () => { try { const r = await api('/api/admin/badminton/signup-event', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ leagueId:l.id }) }); close(); for(let n = 0; n < 40 && state.clubCalLoading; n++) await new Promise(z => setTimeout(z, 150)); await clubCalLoad(true); const ev = (state.clubCal || []).find(e => e.id === r.id); if(r.created && ev) clubCalForm(ev); else clubCalOpenAny(r.id); } catch(err){ const m = $q('#tmMsg'); m.style.color = '#b3261e'; m.textContent = 'Tournament saved. ' + err.message; } }));
     const pst = $q('#tmPaste'); if(pst) pst.addEventListener('click', async () => { read(); const bad = validate(); if(bad){ const m = $q('#tmMsg'); m.style.color = '#b3261e'; m.textContent = bad; return; }
@@ -16226,7 +16244,7 @@ function wireBmImport(){
 async function loadStepsAdmin(){
   if(state.stepsAdminLoading) return; state.stepsAdminLoading = true;
   try { const r = await fetch('/api/admin/steps', { credentials:'include', cache:'no-store' }); const d = await r.json().catch(() => ({})); state.stepsAdmin = r.ok ? (d.rounds || []) : []; if(r.ok){ state.stepsPublished = d.shown === true; state.stepsLeaders = d.leaders || []; stepsNoteShown(d); } state.stepsAdminErr = r.ok ? '' : (d.error || 'Could not load'); } catch { state.stepsAdmin = []; state.stepsAdminErr = 'Could not load'; }
-  state.stepsAdminLoading = false; if(state.tab === 'admin' || state.tab === 'steps') render();
+  state.stepsAdminLoading = false; state.stepsAdminAt = Date.now(); if(state.tab === 'admin' || state.tab === 'steps') render();
 }
 function stepsAnswerText(v){ return admFormFmt(v === undefined ? '' : v); }
 function stepsPayLabel(p){
@@ -16270,6 +16288,7 @@ async function stepsCopyFormLink(r, btn){
 }
 function stepsAdminHtml(){
   if(!state.stepsAdmin){ if(!state.stepsAdminLoading) loadStepsAdmin(); return '<p class="av-msg">Loading…</p>'; }
+  if((state.admGroup === 'steps' || state.tab === 'steps') && !state.stepsAdminLoading && !state.stepsOpen && !state.stepsPeople && Date.now() - (state.stepsAdminAt || 0) > 10000) loadStepsAdmin(); // always fresh when you open Steps — no manual refresh
   const inp = 'width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;margin-bottom:8px;';
   const lab = t => `<label style="display:block;font-size:12px;font-weight:700;color:#776867;margin:4px 0 3px;">${t}</label>`;
   const open = state.stepsAdmin.findIndex(r => (r.id || 'new') === state.stepsOpen);

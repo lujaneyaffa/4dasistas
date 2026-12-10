@@ -6642,7 +6642,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         return jsonResponse({ ok: true, event: view(ev) }, 200, corsHeaders);
       }
       if (adminCalMatch[2] && M === "POST") {
-        const r = (ev.rsvps || []).find((x) => x.id === adminCalMatch[2]);
+        const r = (ev.rsvps || []).find((x) => x.id === (() => { try { return decodeURIComponent(adminCalMatch[2]); } catch { return adminCalMatch[2]; } })());
         if (!r) return jsonResponse({ error: "Not on the list" }, 404, corsHeaders);
         if (["paid", "unpaid", "vol", "unvol"].includes(adminCalMatch[3]) && !canForm(ev)) return jsonResponse({ error: "Ask the main admin to give you access to this event's form" }, 403, corsHeaders);
         let freed = false;
