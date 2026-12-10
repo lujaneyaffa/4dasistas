@@ -15224,6 +15224,7 @@ async function admNeedsLoad(){
 }
 document.addEventListener('click', async e => { const b = e.target.closest('#admNeedsRefresh'); if(!b) return; b.disabled = true; b.textContent = 'Checking…'; admNotif.done = false; state.admNeeds = null; try { await admNotifPoll(); } catch {} admNeedsLoad(); setTimeout(() => { if(state.tab === 'admin') render(); }, 400); });
 function admNeedsHtml(){
+  if(state.admGroup !== 'todo') return ''; // only on the Submissions tab
   if(!state.admNeeds){ admNeedsLoad(); return ''; }
   const n = state.admNeeds, inbox = admInboxCount();
   const chips = [[admSubCount(), '📥', 'submissions to approve', 'todo'], [admJoinCount(), '🙋', 'club join requests', 'settings'], [n.pendingRsvps, '⏳', 'RSVPs to approve', 'events'], [n.tbdKeen, '🕒', 'undated events with interest', 'events']].filter(c => c[0] > 0);
