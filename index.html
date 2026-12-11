@@ -3494,7 +3494,6 @@ function setupFallSignupForm(){
     const enteredName = (form.elements['name'].value || '').trim();
     const enteredPin = (document.getElementById('fallPin').value || '').trim();
     if(!enteredName || enteredName.trim().split(/\s+/).length < 2) missing.push('add your first name and last initial (e.g. Amina K.)');
-    if(!isNativeApp() && siteText.signupWaRequired !== false && !form.whatsapp.value.trim()) missing.push('add your WhatsApp number');
     if(!/^\d{4}$/.test(enteredPin)) missing.push('choose a 4-digit PIN');
     else if(enteredPin !== (document.getElementById('fallPin2').value || '').trim()) missing.push("type the same PIN twice (the two PINs don't match)");
     if(!checkedClubCount) missing.push('pick at least one club above');
@@ -4430,7 +4429,7 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
             <p class="fall-hint" style="margin:8px 0 0;">Forgot your PIN? No stress — an admin can reset it for you.</p>
           </div>
           <div class="fall-section">
-            <h3>${escapeCm(siteText.signupWaLabel || 'WhatsApp number')} <span class="fall-hint">${isNativeApp() ? '(optional, but recommended: it is how organizers help you with registration and confirm your choices)' : '(so organizers can help you with registration and confirm your choices)'}</span></h3>
+            <h3>${escapeCm(siteText.signupWaLabel || 'WhatsApp number')} <span class="fall-hint">(optional, but recommended: it is how organizers help you with registration and confirm your choices)</span></h3>
             <input type="tel" name="whatsapp" placeholder="e.g. 416-555-0123" class="fall-text-input">
           </div>
           <div class="fall-section">
@@ -4731,8 +4730,8 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
             <input type="text" name="name" required style="width:100%; padding:10px 12px; border:1.5px solid var(--brand-brown); border-radius:8px; font-size:14px; box-sizing:border-box;">
           </div>
           <div>
-            <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">Phone Number ${isNativeApp() ? '<span style="font-weight:400;color:#776867;">(optional)</span>' : ''}</label>
-            <input type="tel" name="phone" ${isNativeApp() ? '' : 'required'} style="width:100%; padding:10px 12px; border:1.5px solid var(--brand-brown); border-radius:8px; font-size:14px; box-sizing:border-box;">
+            <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">Phone Number <span style="font-weight:400;color:#776867;">(optional)</span></label>
+            <input type="tel" name="phone" style="width:100%; padding:10px 12px; border:1.5px solid var(--brand-brown); border-radius:8px; font-size:14px; box-sizing:border-box;">
           </div>
           <div>
             <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">Email</label>
@@ -7407,7 +7406,7 @@ async function clubCalPublicCard(box, id){
         <div style="display:none;"><button type="button" class="club-guide-btn pfModeGuest" style="flex:1;min-width:140px;min-height:48px;text-align:center;">⚡ Continue as a guest</button><button type="button" class="club-guide-btn pfModeIn" style="flex:1;min-width:140px;min-height:48px;text-align:center;">👤 Sign in</button></div>
         <div class="pfGuestBox" style="display:none;">
           <div class="fb-q"><label>Your full name <span class="req">*</span></label><input ${inp} data-base="name" type="text" maxlength="60" autocomplete="name" placeholder="First and last name"></div>
-          <div class="fb-q"><label>Phone / WhatsApp number ${isNativeApp() ? '<small style="font-weight:400;color:#776867;">(optional, but recommended so we can confirm your choices)</small>' : '<span class="req">*</span>'}</label><input ${inp} data-base="phone" type="tel" maxlength="25" autocomplete="tel" inputmode="tel"></div>
+          <div class="fb-q"><label>Phone / WhatsApp number <small style="font-weight:400;color:#776867;">(optional, but recommended so we can confirm your choices)</small></label><input ${inp} data-base="phone" type="tel" maxlength="25" autocomplete="tel" inputmode="tel"></div>
           <div class="fb-q" style="grid-column:1 / -1;"><label>Email <span class="req">*</span> <small style="font-weight:400;color:#776867;">(we send your confirmation here)</small></label><input ${inp} data-base="email" type="email" maxlength="120" autocomplete="email" inputmode="email" autocapitalize="none" placeholder="you@example.com"></div></div>
         <div class="pfInBox" style="display:none;margin-top:12px;">
           <div class="pfFind">
@@ -7418,7 +7417,7 @@ async function clubCalPublicCard(box, id){
           <p style="margin:8px 0 0;font-size:14px;">No account yet? <button type="button" class="pfModeNew" style="border:none;background:none;color:#76220b;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px 2px;">Create one</button></p></div>
         <div class="pfNewBox" style="display:none;margin-top:12px;"><p style="margin:0 0 8px;font-weight:700;">New here? Fill in your details — this creates your 4DASISTAS account.</p>
           <div class="fb-q"><label>Your full name <span class="req">*</span></label><input ${inp} data-base="name" type="text" maxlength="60" autocomplete="name" placeholder="First and last name"></div>
-          <div class="fb-q"><label>Phone / WhatsApp number ${isNativeApp() ? '<small style="font-weight:400;color:#776867;">(optional, but recommended so we can confirm your choices)</small>' : '<span class="req">*</span>'}</label><input ${inp} data-base="phone" type="tel" maxlength="25" autocomplete="tel" inputmode="tel"></div>
+          <div class="fb-q"><label>Phone / WhatsApp number <small style="font-weight:400;color:#776867;">(optional, but recommended so we can confirm your choices)</small></label><input ${inp} data-base="phone" type="tel" maxlength="25" autocomplete="tel" inputmode="tel"></div>
           <div class="fb-q"><label>Create a 4-digit PIN <span class="req">*</span></label><input ${inp} data-base="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div>
           <div class="fb-q"><label>Confirm your PIN <span class="req">*</span></label><input ${inp} data-base="pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div>
           <div class="fb-q"><label>Which clubs are you interested in? <small style="font-weight:400;color:#776867;">(optional)</small></label><div class="pfClubs" style="display:flex;flex-wrap:wrap;gap:8px;">${clubsData.map(c => `<label style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:2px solid var(--brand-brown);background:#fff;font-size:14px;"><input type="checkbox" class="pfClub" value="${escapeCm(c.id)}" style="width:18px;height:18px;"> ${escapeCm(c.title)}</label>`).join('')}</div></div>
@@ -7478,7 +7477,6 @@ async function clubCalPublicCard(box, id){
       if(!mode || mode === 'in'){ m.textContent = mode === 'in' ? 'Find yourself and enter your PIN above first — or tap “Continue as a guest”.' : 'Choose “Continue as a guest” or “Sign in” above first.'; return; }
       const quick = mode === 'guest';
       if(base('name').trim().split(/\s+/).length < 2){ m.textContent = 'Please enter your first and last name.'; return; }
-      if(!isNativeApp() && !base('phone').trim()){ m.textContent = 'Please add your phone / WhatsApp number.'; return; }
       if(!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(base('email').trim())){ m.textContent = 'Please add your email — your confirmation is sent there.'; return; }
       try { localStorage.setItem('ev_email', base('email').trim()); } catch {}
       if(!quick && !/^\d{4}$/.test(base('pin'))){ m.textContent = 'Choose a 4-digit PIN.'; return; }
@@ -7837,13 +7835,13 @@ async function calMyContact(){ if(!getCmSession()) return null; try { return awa
 function calMissingHtml(me){
   const q = (k, label, extra) => `<div class="fb-q" style="margin:8px 0 0;"><label>${label}</label><input class="fb-in" data-base="${k}" ${extra}></div>`;
   return (me.email ? '' : q('email', 'Email <span class="req">*</span> <small style="font-weight:400;color:#776867;">(we send your confirmation here)</small>', 'type="email" maxlength="120" autocomplete="email" inputmode="email" autocapitalize="none" placeholder="you@example.com"'))
-    + (me.phone ? '' : q('phone', 'Phone / WhatsApp number ' + (isNativeApp() ? '<small style="font-weight:400;color:#776867;">(optional)</small>' : '<span class="req">*</span>'), 'type="tel" maxlength="25" autocomplete="tel" inputmode="tel"'));
+    + (me.phone ? '' : q('phone', 'Phone / WhatsApp number <small style="font-weight:400;color:#776867;">(optional)</small>', 'type="tel" maxlength="25" autocomplete="tel" inputmode="tel"'));
 }
 // Reads those boxes, checks them, and copies them into any matching question on the form. Returns {email, phone} or {error, el}.
 function calMissingRead(root, box, form, me, isNew){
   const em = root.querySelector('[data-base="email"]'), ph = root.querySelector('[data-base="phone"]'), email = em ? em.value.trim() : '', phone = ph ? ph.value.trim() : '';
   if(em && (isNew || email) && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return { error:'Please add your email — your confirmation is sent there.', el:em };
-  if(ph && ((isNew && !isNativeApp()) || phone) && phone.replace(/\D/g, '').length < 7) return { error:'Please add your phone number.', el:ph };
+  if(ph && phone && phone.replace(/\D/g, '').length < 7) return { error:'Please add your phone number.', el:ph };
   const full = { name: me.name, email: email || me.email, phone: phone || me.phone };
   ((form && form.fields) || []).forEach(f => { if(!['email', 'phone'].includes(calContactKind(f))) return; const h = box.querySelector(`input[type="hidden"][data-fid="${f.id}"]`), v = calContactValue(f, full); if(h && v) h.value = v; });
   return { email, phone };
@@ -9810,7 +9808,7 @@ function pushGateMode(){
 }
 async function maybeShowPushGate(){
   const sessNow = getCmSession();
-  if(sessNow && state.meLoadedFor === sessNow.token && state.phoneConfirmed === false && !isNativeApp()){ renderPhoneGate(); return; } // phone first, then notifications
+  if(sessNow && state.meLoadedFor === sessNow.token && state.phoneConfirmed === false && false){ renderPhoneGate(); return; } // phone is optional everywhere (website and app alike), so this screen never blocks anyone
   const gate = document.getElementById('pushGate');
   let mode = pushGateMode();
   // Permission already granted on this device but the server doesn't know about it yet (new login, new device): register quietly.
@@ -15243,7 +15241,7 @@ function signupCfgHtml(){
     ${lab('Page title')}<input id="suTitle" maxlength="120" value="${escapeCm(t.signupTitle || '')}" placeholder="Pick Your Clubs — Fall Season 🌸" style="${inp}">
     ${lab('Intro paragraph (under the title)')}<textarea id="suIntro" rows="4" maxlength="900" placeholder="Leave empty to keep the standard explanation" style="${inp}">${escapeCm(t.signupIntro || '')}</textarea>
     ${lab('Phone / WhatsApp question title')}<input id="suWaLabel" maxlength="80" value="${escapeCm(t.signupWaLabel || '')}" placeholder="WhatsApp number" style="${inp}">
-    ${chk('suWaReq', t.signupWaRequired !== false, 'Phone / WhatsApp number is <b>required</b> on the website (always optional inside the iPhone app)')}
+    <p class="ideas-hint" style="text-align:left;margin:6px 0;">Phone / WhatsApp is always optional (website and app), but people are asked for it as a recommendation.</p>
     ${chk('suShowWhy', t.signupShowWhy !== false, 'Show the “Why do you want to join?” question')}
     ${chk('suShowLead', t.signupShowLead !== false, 'Show the “Interested in leading a club?” question')}
     ${chk('suShowGood', t.signupShowGood !== false, 'Show the “good-to-knows” box')}
@@ -15258,8 +15256,8 @@ document.addEventListener('submit', e => { if(state.signupPreview && state.tab =
 document.addEventListener('click', async e => {
   const sv = e.target.closest('#suSave, #suReset'); if(!sv) return;
   const msg = document.getElementById('suMsg'), reset = sv.id === 'suReset', v = id => (document.getElementById(id) || {}).value || '', c = id => !!(document.getElementById(id) || {}).checked;
-  const fields = reset ? { signupTitle: '', signupIntro: '', signupWaLabel: '', signupWaRequired: true, signupShowWhy: true, signupShowLead: true, signupShowGood: true, signupGood: '', signupStartClubs: 2 }
-    : { signupTitle: v('suTitle').trim(), signupIntro: v('suIntro').trim(), signupWaLabel: v('suWaLabel').trim(), signupWaRequired: c('suWaReq'), signupShowWhy: c('suShowWhy'), signupShowLead: c('suShowLead'), signupShowGood: c('suShowGood'), signupGood: v('suGood').trim(), signupStartClubs: parseInt(v('suStart'), 10) || 2 };
+  const fields = reset ? { signupTitle: '', signupIntro: '', signupWaLabel: '', signupWaRequired: false, signupShowWhy: true, signupShowLead: true, signupShowGood: true, signupGood: '', signupStartClubs: 2 }
+    : { signupTitle: v('suTitle').trim(), signupIntro: v('suIntro').trim(), signupWaLabel: v('suWaLabel').trim(), signupWaRequired: false, signupShowWhy: c('suShowWhy'), signupShowLead: c('suShowLead'), signupShowGood: c('suShowGood'), signupGood: v('suGood').trim(), signupStartClubs: parseInt(v('suStart'), 10) || 2 };
   if(reset && !confirm('Put the sign-up form back to the standard wording and questions?')) return;
   msg.style.color = '#776867'; msg.textContent = 'Saving…'; sv.disabled = true;
   try {
