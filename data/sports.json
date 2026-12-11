@@ -913,6 +913,29 @@
       "section": "sports"
     },
     {
+      "title": "Sister's Sunday Sports (Basketball)",
+      "section": "sports",
+      "eventDate": "2026-12-13",
+      "date": "Sunday, December 13, 2026",
+      "location": "Islamic Foundation of Toronto Gym, 441 Nugget Ave, Scarborough",
+      "virtual": false,
+      "link": "https://www.instagram.com/ift.youth/",
+      "desc": "Basketball for sisters every Sunday, 3 to 5 PM. Ages 14+. Waiver required.",
+      "audienceType": [
+        "Women Only",
+        "Muslim Women"
+      ],
+      "organizedBy": "Islamic Foundation of Toronto Youth (@ift.youth)",
+      "time": "15:00",
+      "endTime": "17:00",
+      "days": [
+        "sun"
+      ],
+      "recurEvery": 1,
+      "sportKey": "basketball",
+      "id": "sisters-sunday-sports-basketball"
+    },
+    {
       "id": "sma-fitness-pilates-2026",
       "tag": "Mosque Program",
       "title": "Women's Fitness and Pilates Class",
