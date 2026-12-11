@@ -3890,7 +3890,7 @@ function stepsPublicPageHtml(){
 }
 // The admin's sign-up form for a challenge — same questions and fields as event forms.
 async function openStepsSignup(r){
-  const me = await calMyContact(); const missing = me ? calMissingHtml(me) : '';
+  const me = await calMyContact(); const missing = me ? calMissingHtml(me, r.form) : '';
   stepsPayPrep(r);
   const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">📝 Sign up: ${escapeCm(r.title)}</h3>${r.form.intro ? `<div style="margin:0 0 10px;">${richHtml(r.form.intro)}</div>` : ''}${missing}${calFormFieldsHtml(r.form, {}, false, me)}${calAddonsHtml(r.form, [])}${calPayInFormHtml(r.form, !!(r.cardPay && r.form.payment && calTotalFor(r.form, []).total != null))}<p class="ideas-hint" style="text-align:left;margin:10px 0 0;">Your first name, last initial and step total appear on the public standings. The Steps leader can also see your name and how you’re paying.</p><div id="ssMsg" style="color:#b3261e;font-size:13px;min-height:18px;margin:4px 0;"></div><button type="button" class="club-guide-btn" id="ssGo" style="width:100%;min-height:50px;text-align:center;background:var(--brand-rose);color:#fff;">Submit</button>`);
   const card = wrap.querySelector('.mem-pop-card'); card.style.width = 'min(480px,100%)';
@@ -7425,7 +7425,7 @@ async function clubCalPublicCard(box, id){
         <div style="display:none;"><button type="button" class="club-guide-btn pfModeGuest" style="flex:1;min-width:140px;min-height:48px;text-align:center;">⚡ Continue as a guest</button><button type="button" class="club-guide-btn pfModeIn" style="flex:1;min-width:140px;min-height:48px;text-align:center;">👤 Sign in</button></div>
         <div class="pfGuestBox" style="display:none;">
           <div class="fb-q"><label>Your full name <span class="req">*</span></label><input ${inp} data-base="name" type="text" maxlength="60" autocomplete="name" placeholder="First and last name"></div>
-          <div class="fb-q"><label>Phone / WhatsApp number <small style="font-weight:400;color:#776867;">(optional, but recommended so we can confirm your choices)</small></label><input ${inp} data-base="phone" type="tel" maxlength="25" autocomplete="tel" inputmode="tel"></div>
+          <div class="fb-q"><label>${calPhoneLabel(d.form)}</label><input ${inp} data-base="phone" type="tel" maxlength="25" autocomplete="tel" inputmode="tel"></div>
           <div class="fb-q" style="grid-column:1 / -1;"><label>Email <span class="req">*</span> <small style="font-weight:400;color:#776867;">(we send your confirmation here)</small></label><input ${inp} data-base="email" type="email" maxlength="120" autocomplete="email" inputmode="email" autocapitalize="none" placeholder="you@example.com"></div></div>
         <div class="pfInBox" style="display:none;margin-top:12px;">
           <div class="pfFind">
@@ -7436,7 +7436,7 @@ async function clubCalPublicCard(box, id){
           <p style="margin:8px 0 0;font-size:14px;">No account yet? <button type="button" class="pfModeNew" style="border:none;background:none;color:#76220b;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px 2px;">Create one</button></p></div>
         <div class="pfNewBox" style="display:none;margin-top:12px;"><p style="margin:0 0 8px;font-weight:700;">New here? Fill in your details — this creates your 4DASISTAS account.</p>
           <div class="fb-q"><label>Your full name <span class="req">*</span></label><input ${inp} data-base="name" type="text" maxlength="60" autocomplete="name" placeholder="First and last name"></div>
-          <div class="fb-q"><label>Phone / WhatsApp number <small style="font-weight:400;color:#776867;">(optional, but recommended so we can confirm your choices)</small></label><input ${inp} data-base="phone" type="tel" maxlength="25" autocomplete="tel" inputmode="tel"></div>
+          <div class="fb-q"><label>${calPhoneLabel(d.form)}</label><input ${inp} data-base="phone" type="tel" maxlength="25" autocomplete="tel" inputmode="tel"></div>
           <div class="fb-q"><label>Create a 4-digit PIN <span class="req">*</span></label><input ${inp} data-base="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div>
           <div class="fb-q"><label>Confirm your PIN <span class="req">*</span></label><input ${inp} data-base="pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div>
           <div class="fb-q"><label>Which clubs are you interested in? <small style="font-weight:400;color:#776867;">(optional)</small></label><div class="pfClubs" style="display:flex;flex-wrap:wrap;gap:8px;">${clubsData.map(c => `<label style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:2px solid var(--brand-brown);background:#fff;font-size:14px;"><input type="checkbox" class="pfClub" value="${escapeCm(c.id)}" style="width:18px;height:18px;"> ${escapeCm(c.title)}</label>`).join('')}</div></div>
@@ -7497,6 +7497,7 @@ async function clubCalPublicCard(box, id){
       const quick = mode === 'guest';
       if(base('name').trim().split(/\s+/).length < 2){ m.textContent = 'Please enter your first and last name.'; return; }
       if(!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(base('email').trim())){ m.textContent = 'Please add your email — your confirmation is sent there.'; return; }
+      if(calNeedPhone(d.form) && base('phone').replace(/\D/g, '').length < 7){ m.textContent = 'This event needs your phone / WhatsApp number — we coordinate it in a WhatsApp group.'; return; }
       try { localStorage.setItem('ev_email', base('email').trim()); } catch {}
       if(!quick && !/^\d{4}$/.test(base('pin'))){ m.textContent = 'Choose a 4-digit PIN.'; return; }
       if(!quick && base('pin') !== base('pin2')){ m.textContent = "The two PINs don't match."; return; }
@@ -7612,7 +7613,7 @@ async function clubCalMemberCard(box, id){
     paint();
     if(d.form){
       const meName = (getCmSession() || {}).name || '';
-      const me = (await calMyContact()) || { name: meName, email:'', phone:'-' }; const missing = calMissingHtml(me);
+      const me = (await calMyContact()) || { name: meName, email:'', phone:'-' }; const missing = calMissingHtml(me, d.form);
       formBox.innerHTML = `<div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 6px;">1 · 👤 About you</h3><p style="margin:0;">✅ Signed in as <strong>${escapeCm(meName)}</strong>${missing ? ' — just add what’s missing below. We’ll remember it.' : ' — we already have your details.'}</p>${missing}</div>
       <div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 4px;">2 · 📝 Sign up</h3>${d.form.intro ? `<div style="margin:0 0 10px;">${richHtml(d.form.intro)}</div>` : ''}${calFormFieldsHtml(d.form, d.myAnswers, false, me)}
         ${calAddonsHtml(d.form, d.myAddons)}
@@ -7851,16 +7852,19 @@ function calContactValue(f, me){
 }
 async function calMyContact(){ if(!getCmSession()) return null; try { return await cmApiRaw('/api/me/contact', { headers: ideaHeaders() }); } catch { return null; } }
 // The boxes for whatever the profile is missing (nothing at all when it has everything).
-function calMissingHtml(me){
+// Events the organizer marked "needs everyone's phone": the phone box becomes required (same on the website and in the app).
+const calNeedPhone = form => !!(form && form.needPhone);
+const calPhoneLabel = form => calNeedPhone(form) ? 'Phone / WhatsApp number <span class="req">*</span> <small style="font-weight:400;color:#776867;">(needed for this event: we coordinate it in a WhatsApp group)</small>' : 'Phone / WhatsApp number <small style="font-weight:400;color:#776867;">(optional, but recommended so we can confirm your choices)</small>';
+function calMissingHtml(me, form){
   const q = (k, label, extra) => `<div class="fb-q" style="margin:8px 0 0;"><label>${label}</label><input class="fb-in" data-base="${k}" ${extra}></div>`;
   return (me.email ? '' : q('email', 'Email <span class="req">*</span> <small style="font-weight:400;color:#776867;">(we send your confirmation here)</small>', 'type="email" maxlength="120" autocomplete="email" inputmode="email" autocapitalize="none" placeholder="you@example.com"'))
-    + (me.phone ? '' : q('phone', 'Phone / WhatsApp number <small style="font-weight:400;color:#776867;">(optional)</small>', 'type="tel" maxlength="25" autocomplete="tel" inputmode="tel"'));
+    + (me.phone ? '' : q('phone', calNeedPhone(form) ? calPhoneLabel(form) : 'Phone / WhatsApp number <small style="font-weight:400;color:#776867;">(optional)</small>', 'type="tel" maxlength="25" autocomplete="tel" inputmode="tel"'));
 }
 // Reads those boxes, checks them, and copies them into any matching question on the form. Returns {email, phone} or {error, el}.
 function calMissingRead(root, box, form, me, isNew){
   const em = root.querySelector('[data-base="email"]'), ph = root.querySelector('[data-base="phone"]'), email = em ? em.value.trim() : '', phone = ph ? ph.value.trim() : '';
   if(em && (isNew || email) && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return { error:'Please add your email — your confirmation is sent there.', el:em };
-  if(ph && phone && phone.replace(/\D/g, '').length < 7) return { error:'Please add your phone number.', el:ph };
+  if(ph && (phone || calNeedPhone(form)) && phone.replace(/\D/g, '').length < 7) return { error: calNeedPhone(form) ? 'This event needs your phone / WhatsApp number — we coordinate it in a WhatsApp group.' : 'Please add your phone number.', el:ph };
   const full = { name: me.name, email: email || me.email, phone: phone || me.phone };
   ((form && form.fields) || []).forEach(f => { if(!['email', 'phone'].includes(calContactKind(f))) return; const h = box.querySelector(`input[type="hidden"][data-fid="${f.id}"]`), v = calContactValue(f, full); if(h && v) h.value = v; });
   return { email, phone };
@@ -8744,6 +8748,7 @@ function openFormBuilder(initial, onDone, opts){
       <p class="ideas-hint" style="text-align:left;margin:0 0 10px;">${(opts && opts.hint) || 'Members fill this in from the event. Add as many questions as you like — you can edit it any time.'}</p>`}
       ${opts && opts.showRsvpBy && !opts.noDesc ? `<div class="fb-card"><strong style="font-size:14px;">📄 Event description</strong><p class="ideas-hint" style="text-align:left;margin:2px 0 6px;">Shown at the top of the page under the date — separate from the questions below.</p><textarea id="fbEvDesc" data-rich rows="5" maxlength="3000" placeholder="What the event is, what to bring, where to meet…">${escapeCm(form.desc || '')}</textarea></div>` : ''}
       <div class="fb-card"><strong style="font-size:14px;">📄 Intro above the questions (optional)</strong><textarea id="fbIntro" data-rich rows="3" maxlength="2000" placeholder="e.g. We can't wait to see you! Fill this in to save your spot." style="margin-top:6px;">${escapeCm(form.intro)}</textarea></div>
+      <div class="fb-card"><label style="display:flex;gap:10px;align-items:flex-start;margin:0;cursor:pointer;"><input type="checkbox" id="fbNeedPhone" ${form.needPhone ? 'checked' : ''} style="width:22px;height:22px;flex:none;margin-top:2px;"><span><strong style="font-size:14px;">📞 Everyone must give a phone / WhatsApp number</strong><br><span class="ideas-hint" style="text-align:left;">Tick for events you run in a WhatsApp group (e.g. paintball: ETAs, carpools, changes on the day). People see “needed for this event: we coordinate it in a WhatsApp group”. Leave it off and a phone or email is enough.</span></span></label></div>
       ${opts && opts.showRsvpBy ? `<div class="fb-card"><strong style="font-size:14px;">⏳ Last day to RSVP (optional)</strong><p class="ideas-hint" style="text-align:left;margin:2px 0 6px;">After this day the form closes — nobody new can sign up. It's the same date as the event's “last day to RSVP”.</p><input type="date" id="fbRsvpBy" value="${escapeCm(form.rsvpBy || '')}"></div>` : ''}
       ${cards || '<p class="av-msg" style="text-align:center;">No questions yet — add one below.</p>'}
       <div class="fb-card"><strong style="font-size:14px;">➕ Add a question</strong><div class="fb-row">${FB_TYPES.map(([k, l]) => `<button type="button" class="fb-mini fb-add" data-t="${k}">${l}</button>`).join('')}<button type="button" class="fb-mini" id="fbJersey">👕 Jersey number (one person each)</button>${opts && opts.noPayment ? '' : '<button type="button" class="fb-mini" id="fbPriced">💲 Priced activities</button>'}</div></div>
@@ -8762,6 +8767,7 @@ function openFormBuilder(initial, onDone, opts){
     richToolbarInit(page);
     const q = (sel, fn) => page.querySelectorAll(sel).forEach(el => fn(el, Number(el.dataset.i)));
     page.querySelector('#fbIntro').addEventListener('input', e => { form.intro = e.target.value; });
+    { const np = page.querySelector('#fbNeedPhone'); if(np) np.addEventListener('change', () => { if(np.checked) form.needPhone = true; else delete form.needPhone; }); }
     { const rb = page.querySelector('#fbRsvpBy'); if(rb) rb.addEventListener('input', () => { form.rsvpBy = rb.value; }); const ed = page.querySelector('#fbEvDesc'); if(ed) ed.addEventListener('input', () => { form.desc = ed.value; }); }
     const syncPay = () => { const p = { amount: page.querySelector('#fbPayAmt').value.trim(), link: page.querySelector('#fbPayLink').value.trim(), note: page.querySelector('#fbPayNote').value.trim() }; if(page.querySelector('#fbPayMode').value === 'required') p.required = true; const ao = (form.payment || {}).addons; if(ao && ao.length) p.addons = ao; if(p.amount || p.link || p.note || p.addons) form.payment = p; else delete form.payment; };
     page.querySelector('#fbAoAdd').addEventListener('click', () => { syncPay(); form.payment = form.payment || {}; (form.payment.addons = form.payment.addons || []).push({ id: nid(), label: '', price: '' }); paint(); const l = page.querySelectorAll('.fb-ao-label'); if(l.length) l[l.length - 1].focus(); });

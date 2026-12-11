@@ -1646,6 +1646,7 @@ const sanitizeCalForm = (f) => {
   if (typeof f.rsvpBy === "string") out.rsvpBy = /^\d{4}-\d{2}-\d{2}$/.test(f.rsvpBy) ? f.rsvpBy : ""; // the form builder can set the event's last RSVP day (moved onto the event below)
   if (typeof f.desc === "string") out.desc = longText(f.desc, 3000); // the EVENT description (set from the form builder; lives on the event, not in the form)
   const footer = longText(f.footer, 3000); if (footer) out.footer = footer; // description shown at the bottom of the form
+  if (f.needPhone === true) out.needPhone = true; // organizer ticked "everyone must give a phone / WhatsApp number" (events run in a WhatsApp group)
   // Payment: the site doesn't take money itself — it shows how to pay (an amount, a payment link, instructions) once someone has signed up.
   if (f.payment && typeof f.payment === "object") {
     let link = ""; try { const u = new URL(String(f.payment.link || "").trim()); if (u.protocol === "https:") link = u.href.slice(0, 500); } catch {}
@@ -3279,6 +3280,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
                 if (chk0.error) return jsonResponse({ error: chk0.error }, 400, corsHeaders);
                 { const ce = await calCapsPre(env, ev, "", chk0.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
                 if (!okEmail(fb.email)) return jsonResponse({ error: "Please add your email so we can send your confirmation" }, 400, corsHeaders);
+                if (ev.form && ev.form.needPhone && !sanitizePhone(fb.phone)) return jsonResponse({ error: "This event needs your phone / WhatsApp number — we coordinate it in a WhatsApp group" }, 400, corsHeaders);
                 const tmpPid = `t:${crypto.randomUUID().slice(0, 10)}`;
                 { const ce = await calClaimPicks(env, ev, tmpPid, chk0.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
                 const made = await createMemberFromForm(env, ctx, ideaIp, fb);
@@ -3295,6 +3297,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               if (nm.length < 2) return jsonResponse({ error: "Please type your name" }, 400, corsHeaders);
               const contact = String((fb && fb.contact) || "").replace(/[\x00-\x1f\x7f<>]/g, " ").trim().slice(0, 80);
               const gEmail = okEmail(fb && fb.email); if (!gEmail) return jsonResponse({ error: "Please add your email so we can send your confirmation" }, 400, corsHeaders);
+              if (ev.form && ev.form.needPhone && !sanitizePhone(contact)) return jsonResponse({ error: "This event needs your phone / WhatsApp number — we coordinate it in a WhatsApp group" }, 400, corsHeaders);
               const chk = checkCalAnswers(ev.form, fb && fb.answers);
               if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
               { const ce = await calCapsPre(env, ev, "", chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
@@ -3340,6 +3343,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           let fb; try { fb = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
           const meU = await readUser(env, uid);
           const newPhone = meU && !meU.phone ? sanitizePhone(fb && fb.phone) : ""; // a missing phone number typed on the form is saved to the profile
+          if (ev.form && ev.form.needPhone && !newPhone && !(meU && meU.phone)) return jsonResponse({ error: "This event needs your phone / WhatsApp number — we coordinate it in a WhatsApp group" }, 400, corsHeaders);
           const chk = checkCalAnswers(ev.form, calMeFill(ev.form, fb && fb.answers, { name: who.name, email: okEmail(fb && fb.email) || okEmail(meU && meU.email), phone: newPhone || (meU && meU.phone) }));
           if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
           { const ce = await calCapsPre(env, ev, uid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
@@ -4336,6 +4340,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (!jb || !jb.answers) return jsonResponse({ error: "Please fill in the sign-up form to join (refresh the page if you don't see it)" }, 400, corsHeaders);
         const su = await readUser(env, meId), sPhone = su && !su.phone ? sanitizePhone(jb.phone) : "", sEmail = su && !okEmail(su.email) ? okEmail(jb.email) : "";
         if (su && (sPhone || sEmail)) { if (sPhone) su.phone = sPhone; if (sEmail) su.email = sEmail; await writeUser(env, su); }
+        if (round.form.needPhone && su && !su.phone) return jsonResponse({ error: "This challenge needs your phone / WhatsApp number — we coordinate it in a WhatsApp group" }, 400, corsHeaders);
         if (su && !su.phone && !okEmail(su.email)) return jsonResponse({ error: "Please add a phone number or an email so organizers can reach you" }, 400, corsHeaders);
         const chk = checkCalAnswers(round.form, calMeFill(round.form, jb.answers, su)); if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
         answers = JSON.stringify(chk.answers);
