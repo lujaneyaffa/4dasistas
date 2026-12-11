@@ -869,6 +869,44 @@
       "tag": "Sip n Paint"
     },
     {
+      "title": "Sisters Night Skating Fundraiser",
+      "section": "activities",
+      "eventDate": "2026-12-13",
+      "date": "Sunday, December 13, 2026",
+      "location": "Meadowvale Four Rinks, Mississauga",
+      "virtual": false,
+      "link": "https://www.instagram.com/sisterssthroughfaith/",
+      "desc": "A skating fundraiser. Proceeds go to Islamic Relief Canada. Bring gently-worn activewear or shoes to donate.",
+      "audienceType": [
+        "Women Only",
+        "Muslim Women"
+      ],
+      "organizedBy": "@sisterssthroughfaith",
+      "time": "16:15",
+      "endTime": "19:15",
+      "id": "sisters-night-skating-fundraiser",
+      "tag": "Sisters Night Skating Fundraiser"
+    },
+    {
+      "title": "Sisters-Only Calligraphy Workshop",
+      "section": "activities",
+      "eventDate": "2027-01-02",
+      "date": "Saturday, January 2, 2027",
+      "location": "Deewan Coffee House",
+      "virtual": false,
+      "link": "https://www.instagram.com/ajnihawelfaresociety/",
+      "desc": "$25. Limited tickets. Proceeds go to AMI. Hosted by @jannahnkhaja. The city was not given in the post, so please check the location.",
+      "audienceType": [
+        "Women Only",
+        "Muslim Women"
+      ],
+      "organizedBy": "Hosted by @jannahnkhaja (posted by @ajnihawelfaresociety)",
+      "time": "16:00",
+      "endTime": "18:00",
+      "id": "sisters-only-calligraphy-workshop",
+      "tag": "Sisters-Only Calligraphy Workshop"
+    },
+    {
       "section": "activities",
       "virtual": false,
       "title": "Sisters Sip & Paint",
