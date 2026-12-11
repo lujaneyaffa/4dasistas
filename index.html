@@ -17783,7 +17783,10 @@ function wizardizeSignup(){
   const show = () => { groups.forEach((g, i) => g.forEach(x => { x.style.display = i === cur ? '' : 'none'; })); [...bar.children].forEach((d, i) => d.classList.toggle('on', i <= cur)); nav.querySelector('.su-prev').style.display = cur ? '' : 'none'; nav.querySelector('.su-next').style.display = cur < groups.length - 1 ? '' : 'none'; if(submit) submit.style.display = cur === groups.length - 1 ? '' : 'none'; bar.setAttribute('aria-label', 'Step ' + (cur + 1) + ' of ' + groups.length + ': ' + titles[cur]); window.scrollTo(0, 0); };
   nav.querySelector('.su-prev').addEventListener('click', () => { if(cur){ cur--; show(); } });
   nav.querySelector('.su-next').addEventListener('click', () => {
-    if(cur === 0){ const need = [...groups[0][0].querySelectorAll('input')].find(i => i.type !== 'hidden' && !i.value.trim()) || [...groups[0][1].querySelectorAll('input')].find(i => !i.value.trim()); if(need){ need.focus(); need.scrollIntoView({ block:'center' }); return; } }
+    if(cur === 0){ const need = [...groups[0][0].querySelectorAll('input')].find(i => i.type !== 'hidden' && !i.value.trim()) || [...groups[0][1].querySelectorAll('input')].find(i => !i.value.trim()); if(need){ need.focus(); need.scrollIntoView({ block:'center' }); return; }
+      const wa = f.querySelector('[name=whatsapp]'), em = f.querySelector('[name=contactEmail]'), st = document.getElementById('fallSubmitStatus');
+      if(wa && em && !wa.value.trim() && !em.value.trim()){ if(st){ st.textContent = 'Please add a phone number or an email so organizers can reach you.'; st.classList.add('fall-status-error'); } wa.focus(); wa.scrollIntoView({ block:'center' }); return; }
+      if(st && st.textContent.startsWith('Please add a phone number or an email')){ st.textContent = ''; st.classList.remove('fall-status-error'); } }
     if(cur < groups.length - 1){ cur++; show(); } });
   show();
 }
