@@ -995,6 +995,23 @@
       "tag": "Muslimah Mixer"
     },
     {
+      "title": "Muslimahs Dining: Industry Nights",
+      "section": "functions",
+      "eventDate": "2026-12-19",
+      "date": "Saturday, December 19, 2026",
+      "location": "TBD (restaurant is assigned 48 hours before the event)",
+      "virtual": false,
+      "link": "https://www.instagram.com/muslimahsdining/",
+      "desc": "Registration deadline is Dec 14. The restaurant is assigned 48 hours before the event, per the organizer.",
+      "audienceType": [
+        "Muslim Women"
+      ],
+      "organizedBy": "@muslimahsdining",
+      "time": "18:00",
+      "id": "muslimahs-dining-industry-nights",
+      "tag": "Muslimahs Dining: Industry Nights"
+    },
+    {
       "section": "functions",
       "eventDate": "2026-08-28",
       "endDate": "2026-08-30",
