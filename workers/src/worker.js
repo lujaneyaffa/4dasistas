@@ -2851,6 +2851,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       // form, or they're just not ready to pick yet) can create a login with no club attached; an
       // admin assigns their club(s) afterward from the member-edit screen.
       if (clubId && !clubIds.has(clubId)) return jsonResponse({ error: "Please pick a club from the list" }, 400, corsHeaders);
+      // Organizers need ONE way to reach every member (phone/WhatsApp OR email, their choice). Same rule on the website and in the app.
+      const suPhone = sanitizePhone(body.phone), suEmail = okEmail(body.email);
+      if (body.email && String(body.email).trim() && !suEmail) return jsonResponse({ error: "Please check the email address" }, 400, corsHeaders);
+      if (!suPhone && !suEmail && !(await isAdminRequest(env, request))) return jsonResponse({ error: "Please add a phone number or an email so organizers can reach you" }, 400, corsHeaders);
 
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const ipKey = `signuprate:${ip}:${Math.floor(Date.now() / 3600000)}`;
@@ -2868,8 +2872,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       user.lastLoginAt = user.createdAt; user.lastSeenAt = user.createdAt;
       { const sf = sanitizeSignupForm(body.form, "site"); if (sf) user.form = sf; }
       await refAttach(env, user, body.ref);
-      const phone = sanitizePhone(body.phone);
-      if (phone) user.phone = phone;
+      if (suPhone) user.phone = suPhone;
+      if (suEmail) user.email = suEmail;
       await writeUser(env, user);
       await reserveUsername(env, username, user.id);
       _memberSearchCache = null;
@@ -3985,7 +3989,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const clubs = await allClubIdsContaining(env, me.id);
       let notices = [];
       try { notices = JSON.parse((await env.SITE_DATA.get(`notice:${me.id}`)) || "[]"); } catch {}
-      return jsonResponse({ ...publicUser(me), invited: Array.isArray(me.invitedIds) ? me.invitedIds.length : 0, clubs, pending: await pendingClubIdsFor(env, me.id), waitlist: visibleWaitlist(me, clubs), notices, push: (await readPushSubs(env, me.id)).length > 0, notifOff: Array.isArray(me.notifOff) ? me.notifOff : [], phone: me.phone || "", phoneConfirmed: !!(me.phoneConfirmedAt || me.phone), ...(await (async () => {
+      return jsonResponse({ ...publicUser(me), invited: Array.isArray(me.invitedIds) ? me.invitedIds.length : 0, clubs, pending: await pendingClubIdsFor(env, me.id), waitlist: visibleWaitlist(me, clubs), notices, push: (await readPushSubs(env, me.id)).length > 0, notifOff: Array.isArray(me.notifOff) ? me.notifOff : [], phone: me.phone || "", phoneConfirmed: !!(me.phone || okEmail(me.email)), ...(await (async () => {
         // Squads became clubs: which of the four new clubs this person was in as a squad, and whether they've confirmed yet (the /stay page)
         return { stayClubs: await legacySquadClubsOf(env, me.id), stayDone: !!me.stayConfirmedAt };
       })()) }, 200, corsHeaders);
@@ -4332,6 +4336,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (!jb || !jb.answers) return jsonResponse({ error: "Please fill in the sign-up form to join (refresh the page if you don't see it)" }, 400, corsHeaders);
         const su = await readUser(env, meId), sPhone = su && !su.phone ? sanitizePhone(jb.phone) : "", sEmail = su && !okEmail(su.email) ? okEmail(jb.email) : "";
         if (su && (sPhone || sEmail)) { if (sPhone) su.phone = sPhone; if (sEmail) su.email = sEmail; await writeUser(env, su); }
+        if (su && !su.phone && !okEmail(su.email)) return jsonResponse({ error: "Please add a phone number or an email so organizers can reach you" }, 400, corsHeaders);
         const chk = checkCalAnswers(round.form, calMeFill(round.form, jb.answers, su)); if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
         answers = JSON.stringify(chk.answers);
         if (round.form.payment) {
@@ -4625,11 +4630,16 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!me) return jsonResponse({ error: "Not signed in" }, 401, corsHeaders);
       let body;
       try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const phone = sanitizePhone(body.phone);
-      if (!phone) return jsonResponse({ error: "That doesn't look like a phone number — please include the area code." }, 400, corsHeaders);
-      me.phone = phone; me.phoneConfirmedAt = Date.now();
+      // phone OR email (at least one): how organizers reach the member
+      const phone = sanitizePhone(body.phone), email = okEmail(body.email);
+      if (body.phone && String(body.phone).trim() && !phone) return jsonResponse({ error: "That doesn't look like a phone number — please include the area code." }, 400, corsHeaders);
+      if (body.email && String(body.email).trim() && !email) return jsonResponse({ error: "Please check the email address" }, 400, corsHeaders);
+      if (!phone && !email) return jsonResponse({ error: "Please add a phone number or an email" }, 400, corsHeaders);
+      if (phone) me.phone = phone;
+      if (email) me.email = email;
+      me.phoneConfirmedAt = Date.now();
       await writeUser(env, me);
-      return jsonResponse({ ok: true, phone }, 200, corsHeaders);
+      return jsonResponse({ ok: true, phone: me.phone || "", email: okEmail(me.email) }, 200, corsHeaders);
     }
     if (path === "/api/me/notices/ack" && request.method === "POST") {
       const meId = await memberIdFromRequest();
@@ -6130,7 +6140,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({
         recent,
         id: user.id, name: user.name, username: user.username, photo: user.photo || null,
-        phone: user.phone || "", createdAt: user.createdAt || 0, ...seenOf(SEEN, user), archived: user.archived || null, form: user.form || null, verified: !!user.verified, verifiedBy: user.verifiedBy || "",
+        phone: user.phone || "", email: okEmail(user.email), createdAt: user.createdAt || 0, ...seenOf(SEEN, user), archived: user.archived || null, form: user.form || null, verified: !!user.verified, verifiedBy: user.verifiedBy || "",
         stayClubs: await legacySquadClubsOf(env, user.id), stayAt: user.stayConfirmedAt || 0,
         clubs: await allClubIdsContaining(env, user.id), pending: await pendingClubIdsFor(env, user.id), waitlist: Array.isArray(user.waitlist) ? user.waitlist : [],
       }, 200, corsHeaders);

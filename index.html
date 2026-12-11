@@ -3418,10 +3418,15 @@ function setupFallQuickLoginForm(){
       statusEl.classList.add('fall-status-error');
       return;
     }
+    const qPhone = (document.getElementById('fallQuickPhone').value || '').trim(), qEmail = (document.getElementById('fallQuickEmail').value || '').trim();
+    const qErr = (!qPhone && !qEmail && state.cmAdminLoggedIn !== true) ? 'Please add a phone number or an email so organizers can reach you.'
+      : (qEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(qEmail)) ? 'Please check the email address.'
+      : (qPhone && qPhone.replace(/\D/g, '').length < 7) ? 'Please check the phone number (include the area code).' : '';
+    if(qErr){ statusEl.textContent = qErr; statusEl.classList.add('fall-status-error'); return; }
     submitBtn.disabled = true;
     submitBtn.textContent = 'Creating your login…';
     try {
-      const account = await cmApiRaw('/api/signup', { method:'POST', body: JSON.stringify({ name, pin, ref: refCode() }) });
+      const account = await cmApiRaw('/api/signup', { method:'POST', body: JSON.stringify({ name, pin, phone: qPhone, email: qEmail, ref: refCode() }) });
       if(state.cmAdminLoggedIn === true){
         // The admin is creating a login FOR someone else (from the 'already filled a form' link): don't sign the admin in as
         // her — that made it look like nothing had been created, and led to creating the same person again.
@@ -3496,6 +3501,10 @@ function setupFallSignupForm(){
     if(!enteredName || enteredName.trim().split(/\s+/).length < 2) missing.push('add your first name and last initial (e.g. Amina K.)');
     if(!/^\d{4}$/.test(enteredPin)) missing.push('choose a 4-digit PIN');
     else if(enteredPin !== (document.getElementById('fallPin2').value || '').trim()) missing.push("type the same PIN twice (the two PINs don't match)");
+    { const wa = (form.whatsapp.value || '').trim(), em = (form.elements['contactEmail'].value || '').trim();
+      if(!wa && !em) missing.push('add a phone number or an email so organizers can reach you');
+      else if(em && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(em)) missing.push('check your email address');
+      else if(wa && wa.replace(/\D/g, '').length < 7) missing.push('check your phone number (include the area code)'); }
     if(!checkedClubCount) missing.push('pick at least one club above');
     if(!form.terms.checked) missing.push('agree to the community terms & conditions');
 
@@ -3518,7 +3527,7 @@ function setupFallSignupForm(){
     let account;
     try {
       account = await cmApiRaw('/api/signup', { method:'POST', body: JSON.stringify({
-        name: enteredName, pin: enteredPin, phone: form.whatsapp.value.trim(), ref: refCode(),
+        name: enteredName, pin: enteredPin, phone: form.whatsapp.value.trim(), email: (form.elements['contactEmail'].value || '').trim(), ref: refCode(),
         clubId: firstClub.id, waitlist: rankedClubs.slice(1).map(c => c.id),
         form: { ranked: rankedClubs.map(c => c.title), other: ((form.elements['otherClubName'] || {}).value || '').trim(), why: ((form.elements['whyJoin'] || {}).value || '').trim(), lead: ((form.querySelector('input[name=leadInterest]:checked') || {}).value || '') }
       }) });
@@ -4411,6 +4420,13 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
             <input type="password" id="fallQuickPin" placeholder="Choose a 4-digit PIN (remember it!)" class="fall-text-input" inputmode="numeric" maxlength="4" autocomplete="new-password">
             <input type="password" id="fallQuickPin2" placeholder="Type your PIN again to confirm" class="fall-text-input" inputmode="numeric" maxlength="4" autocomplete="new-password" style="margin-top:8px;">
           </div>
+          <div class="fall-section">
+            <h3>How can organizers reach you? <span class="fall-hint">(Give us at least one so organizers can confirm your spot and update you about changes. Phone / WhatsApp is best.)</span></h3>
+            <label class="fall-hint" style="display:block;margin:0 0 4px;font-weight:700;">Phone / WhatsApp number</label>
+            <input type="tel" id="fallQuickPhone" placeholder="e.g. 416-555-0123" class="fall-text-input" autocomplete="tel" inputmode="tel">
+            <label class="fall-hint" style="display:block;margin:10px 0 4px;font-weight:700;">Email</label>
+            <input type="email" id="fallQuickEmail" placeholder="you@example.com" class="fall-text-input" autocomplete="email" inputmode="email" autocapitalize="none">
+          </div>
           <button type="submit" class="fall-submit-btn">Create my login →</button>
           <p class="fall-submit-status" id="fallQuickStatus"></p>
         </form>` : `
@@ -4429,8 +4445,11 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
             <p class="fall-hint" style="margin:8px 0 0;">Forgot your PIN? No stress — an admin can reset it for you.</p>
           </div>
           <div class="fall-section">
-            <h3>${escapeCm(siteText.signupWaLabel || 'WhatsApp number')} <span class="fall-hint">(optional, but recommended: it is how organizers help you with registration and confirm your choices)</span></h3>
-            <input type="tel" name="whatsapp" placeholder="e.g. 416-555-0123" class="fall-text-input">
+            <h3>How can organizers reach you? <span class="fall-hint">(Give us at least one so organizers can confirm your spot and update you about changes. Phone / WhatsApp is best.)</span></h3>
+            <label class="fall-hint" style="display:block;margin:0 0 4px;font-weight:700;">${escapeCm(siteText.signupWaLabel || 'Phone / WhatsApp number')}</label>
+            <input type="tel" name="whatsapp" placeholder="e.g. 416-555-0123" class="fall-text-input" autocomplete="tel" inputmode="tel">
+            <label class="fall-hint" style="display:block;margin:10px 0 4px;font-weight:700;">Email</label>
+            <input type="email" name="contactEmail" placeholder="you@example.com" class="fall-text-input" autocomplete="email" inputmode="email" autocapitalize="none">
           </div>
           <div class="fall-section">
             <h3>Which club(s) are you interested in? <span class="fall-hint">(pick as many as you like, favourites first. You start with up to ${startClubs()}: ${startClubs() === 1 ? 'your 1st pick goes' : 'your first ' + startClubs() + ' picks go'} to an admin for approval. The rest are saved, and you can join more once you’ve shown commitment.)</span></h3>
@@ -9808,7 +9827,7 @@ function pushGateMode(){
 }
 async function maybeShowPushGate(){
   const sessNow = getCmSession();
-  if(sessNow && state.meLoadedFor === sessNow.token && state.phoneConfirmed === false && false){ renderPhoneGate(); return; } // phone is optional everywhere (website and app alike), so this screen never blocks anyone
+  if(sessNow && state.meLoadedFor === sessNow.token && state.phoneConfirmed === false){ renderPhoneGate(); return; } // members with no phone AND no email are asked for one of them (same on the website and in the app)
   const gate = document.getElementById('pushGate');
   let mode = pushGateMode();
   // Permission already granted on this device but the server doesn't know about it yet (new login, new device): register quietly.
@@ -9821,33 +9840,39 @@ async function maybeShowPushGate(){
 
 // Required once for every member: confirm (or add) your phone number so it's saved on your profile.
 function renderPhoneGate(note){
+  // Shown only to members we have NO phone and NO email for: organizers need one way to confirm spots and send changes. Same on the website and in the app.
   let gate = document.getElementById('pushGate');
   if(!gate){
     gate = document.createElement('div'); gate.id = 'pushGate';
     gate.style.cssText = 'position:fixed;inset:0;z-index:20000;background:#fef7f4;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;';
     document.body.appendChild(gate); document.body.style.overflow = 'hidden';
   }
-  const had = !!state.myPhone;
+  const box = 'width:100%;padding:14px;border-radius:14px;border:2px solid var(--brand-brown);font-size:18px;box-sizing:border-box;text-align:center;';
   gate.innerHTML = `<div style="max-width:480px;margin:0 auto;">
       <div style="font-size:44px;text-align:center;">📞</div>
-      <h2 style="text-align:center;margin:8px 0 6px;color:#76220b;">${had ? 'Confirm your phone number' : 'Add your phone number'}</h2>
-      <p style="text-align:center;margin:0 0 14px;line-height:1.5;">${had ? 'Is this still your number?' : "We don't have your number yet."} The admins only use it to reach you about your clubs and events. You'll only be asked once.</p>
-      <input id="phoneGateInput" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 416-555-0123" value="${escapeCm(state.myPhone || '')}" style="width:100%;padding:14px;border-radius:14px;border:2px solid var(--brand-brown);font-size:18px;box-sizing:border-box;text-align:center;">
+      <h2 style="text-align:center;margin:8px 0 6px;color:#76220b;">How can organizers reach you?</h2>
+      <p style="text-align:center;margin:0 0 14px;line-height:1.5;">Add a phone number <b>or</b> an email (one is enough, phone / WhatsApp is best). Organizers only use it to confirm your spot and tell you about changes to your clubs and events. You'll only be asked once.</p>
+      <label style="display:block;font-weight:700;margin:0 0 4px;">Phone / WhatsApp number</label>
+      <input id="phoneGateInput" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 416-555-0123" value="${escapeCm(state.myPhone || '')}" style="${box}">
+      <label style="display:block;font-weight:700;margin:12px 0 4px;">or Email</label>
+      <input id="phoneGateEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="you@example.com" style="${box}">
       <div id="phoneGateNote" style="min-height:20px;text-align:center;margin-top:10px;font-size:14px;color:#b3261e;" aria-live="polite">${note ? escapeCm(note) : ''}</div>
-      <button type="button" id="phoneGateSave" style="width:100%;min-height:54px;border-radius:999px;border:2px solid #76220b;background:#ce8491;color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:6px;">${had ? 'Yes, that\'s my number' : 'Save my number'}</button>
+      <button type="button" id="phoneGateSave" style="width:100%;min-height:54px;border-radius:999px;border:2px solid #76220b;background:#ce8491;color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:6px;">Save</button>
       <p style="text-align:center;font-size:13px;color:#776867;margin-top:18px;">Stuck? <a href="${IG_DM_URL}" target="_blank" rel="noopener">Message an admin</a> · <button type="button" id="phoneGateLogout" class="av-link" style="font-size:13px;">Log out</button></p></div>`;
-  const input = gate.querySelector('#phoneGateInput'), noteEl = gate.querySelector('#phoneGateNote'), save = gate.querySelector('#phoneGateSave');
+  const input = gate.querySelector('#phoneGateInput'), emIn = gate.querySelector('#phoneGateEmail'), noteEl = gate.querySelector('#phoneGateNote'), save = gate.querySelector('#phoneGateSave');
   save.addEventListener('click', async () => {
-    const v = input.value.trim(), digits = v.replace(/\D/g, '');
-    if(digits.length < 7 || digits.length > 15){ noteEl.textContent = 'Please enter a valid phone number, with the area code.'; return; }
+    const v = input.value.trim(), digits = v.replace(/\D/g, ''), em = emIn.value.trim();
+    if(!v && !em){ noteEl.textContent = 'Please add a phone number or an email.'; return; }
+    if(v && (digits.length < 7 || digits.length > 15)){ noteEl.textContent = 'Please enter a valid phone number, with the area code.'; return; }
+    if(em && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(em)){ noteEl.textContent = 'Please check the email address.'; return; }
     save.disabled = true; save.textContent = 'Saving…';
     try {
       const session = getCmSession();
-      await cmApiRaw('/api/me/phone', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + session.token }, body: JSON.stringify({ phone: v }) });
-      state.phoneConfirmed = true; state.myPhone = v;
+      await cmApiRaw('/api/me/phone', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + session.token }, body: JSON.stringify({ phone: v, email: em }) });
+      state.phoneConfirmed = true; if(v) state.myPhone = v;
       gate.remove(); document.body.style.overflow = '';
       maybeShowPushGate(); // next requirement (home screen + notifications), if any
-    } catch(err){ noteEl.textContent = err.message; save.disabled = false; save.textContent = had ? "Yes, that's my number" : 'Save my number'; }
+    } catch(err){ noteEl.textContent = err.message; save.disabled = false; save.textContent = 'Save'; }
   });
   gate.querySelector('#phoneGateLogout').addEventListener('click', async () => { gate.remove(); document.body.style.overflow = ''; await cmMemberSignOut(); });
   setTimeout(() => input.focus(), 80);
@@ -14132,6 +14157,7 @@ async function openAdminProfile(userId){
     card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button>
       <div style="text-align:center;margin-bottom:8px;">${avatar}<h3 style="margin:10px 0 0;">${escapeCm(u.name)}${vBadge(u, true)}</h3><div style="font-size:13px;color:var(--muted);">${escapeCm(u.username)}</div></div>
       ${row('📞 Phone', u.phone ? `<a href="tel:${escapeCm(u.phone.replace(/[^\d+]/g, ''))}" style="font-weight:700;">${escapeCm(u.phone)}</a>` : '<span style="color:var(--muted);">No phone on file</span>')}
+      ${row('📧 Email', u.email ? `<a href="mailto:${escapeCm(u.email)}" style="font-weight:700;word-break:break-all;">${escapeCm(u.email)}</a>` : '<span style="color:var(--muted);">No email on file</span>')}
       ${row('Joined', u.createdAt ? `${escapeCm(admFmtDate(u.createdAt))}<br><span style="font-size:12px;color:var(--muted);">${escapeCm(admAgo(u.createdAt))}</span>` : '<span style="color:var(--muted);">Before records began</span>')}
       ${row('Last active', admLastActive(u) ? `${escapeCm(admFmtDate(admLastActive(u)))}<br><span style="font-size:12px;color:var(--muted);">${escapeCm(admAgo(admLastActive(u)))}</span>` : '<span style="color:var(--muted);">Not recorded yet</span>')}
       ${row('Already in', tags(u.clubs || []))}
@@ -15241,7 +15267,7 @@ function signupCfgHtml(){
     ${lab('Page title')}<input id="suTitle" maxlength="120" value="${escapeCm(t.signupTitle || '')}" placeholder="Pick Your Clubs — Fall Season 🌸" style="${inp}">
     ${lab('Intro paragraph (under the title)')}<textarea id="suIntro" rows="4" maxlength="900" placeholder="Leave empty to keep the standard explanation" style="${inp}">${escapeCm(t.signupIntro || '')}</textarea>
     ${lab('Phone / WhatsApp question title')}<input id="suWaLabel" maxlength="80" value="${escapeCm(t.signupWaLabel || '')}" placeholder="WhatsApp number" style="${inp}">
-    <p class="ideas-hint" style="text-align:left;margin:6px 0;">Phone / WhatsApp is always optional (website and app), but people are asked for it as a recommendation.</p>
+    <p class="ideas-hint" style="text-align:left;margin:6px 0;">Everyone must give a phone / WhatsApp number <b>or</b> an email (at least one), on the website and in the app. Apple doesn't allow the phone number alone to be required.</p>
     ${chk('suShowWhy', t.signupShowWhy !== false, 'Show the “Why do you want to join?” question')}
     ${chk('suShowLead', t.signupShowLead !== false, 'Show the “Interested in leading a club?” question')}
     ${chk('suShowGood', t.signupShowGood !== false, 'Show the “good-to-knows” box')}
