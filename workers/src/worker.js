@@ -1557,7 +1557,7 @@ const igCheck = async (env, u) => { // an Instagram profile embed that really sh
   let ok = false; try { const r = await fetch(`https://www.instagram.com/${u}/embed/`, { headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15" } }); const t = r.ok ? await r.text() : ""; ok = !!t && !/may be broken/i.test(t) && /followers/i.test(t); } catch {}
   await env.SITE_DATA.put(`igok:${u}`, ok ? "1" : "0", { expirationTtl: ok ? 14 * 86400 : 2 * 86400 }); return ok;
 };
-const featSlots = (col) => (col === "biz" ? 1 : col === "hosted" ? 3 : 2);
+const featSlots = (col) => (col === "biz" ? 2 : col === "hosted" ? 3 : 2);
 const FEAT_KEY = "featured", FEAT_COLS = ["public", "hosted", "biz"], FEAT_BIZ_CATS = ["shops", "restaurants", "cafes", "beautycare", "catering", "eventservices", "clothing", "wellness"];
 const featToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 const readFeat = async (env) => { let o = {}; try { o = JSON.parse((await env.SITE_DATA.get(FEAT_KEY)) || "{}") || {}; } catch {} const pins = {}, rot = o.rot && typeof o.rot === "object" ? o.rot : {}; for (const c of FEAT_COLS) pins[c] = Array.isArray(o.pins && o.pins[c]) ? o.pins[c] : []; return { pins, rot: { day: rot.day || "", picks: rot.picks || {}, shown: rot.shown || {} } }; };
