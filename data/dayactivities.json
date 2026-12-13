@@ -660,6 +660,25 @@
       "tag": "Nervous System Reset"
     },
     {
+      "title": "NISA Café: Coffee, Conversations & Tatreez (Windsor)",
+      "section": "activities",
+      "eventDate": "2026-12-19",
+      "date": "Saturday, December 19, 2026",
+      "location": "Lolo Café, 769 Erie Street, Windsor, ON",
+      "virtual": false,
+      "link": "https://nisafdn.ca/nisa-cafe-windsor",
+      "desc": "Traditional Palestinian Tatreez session, a Nisa Learning workshop on domestic violence in the Muslim community, and light snacks/tea/coffee. $20 per person, women 18+ only. In Windsor, not GTA — register at nisafdn.ca/nisa-cafe-windsor.",
+      "audienceType": [
+        "Women Only",
+        "Muslim Women"
+      ],
+      "organizedBy": "Nisa Foundation",
+      "time": "11:00",
+      "endTime": "14:00",
+      "id": "nisa-caf-coffee-conversations-tatreez-windsor",
+      "tag": "NISA Café: Coffee, Conversations & Tatreez (Windsor)"
+    },
+    {
       "section": "activities",
       "eventDate": "2026-09-03",
       "virtual": false,
