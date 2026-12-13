@@ -1133,6 +1133,25 @@
       "tag": "The Case Night"
     },
     {
+      "title": "The Sisters Corner x The Local: Girls' Morning Out (Last Social of 2026)",
+      "section": "activities",
+      "eventDate": "2026-12-20",
+      "date": "Sunday, December 20, 2026",
+      "location": "The Local by Masrawy, Mississauga, ON",
+      "virtual": false,
+      "link": "https://instagram.com/thesisterscorner_gta",
+      "desc": "Painting, coffee/matcha & pastries — girls only, ages 16+, no art experience needed. Early-bird tickets sold out; general admission available until Dec 17 at 5 PM. Comment \"PAINT\" on their Instagram or see link in bio to register.",
+      "audienceType": [
+        "Women Only",
+        "Muslim Youth"
+      ],
+      "organizedBy": "The Sisters Corner GTA x The Local by Masrawy",
+      "time": "10:00",
+      "endTime": "12:00",
+      "id": "the-sisters-corner-x-the-local-girls-morning-out-last-social-of-2026",
+      "tag": "The Sisters Corner x The Local: Girls' Morning Out (Last Social of 2026)"
+    },
+    {
       "city": "TBA",
       "date": "Tuesday, August 25, 2026",
       "organizer": "TMC Sisters Youth",
