@@ -2474,7 +2474,7 @@ async function act(action){
   document.querySelectorAll('button').forEach(b=>b.disabled=true);$('msg').style.color='#373d3b';$('msg').textContent='Working…';
   try{const r=await fetch('/api/review/'+KIND+'/'+encodeURIComponent(ID),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sig:SIG,action,fields:vals(),reason:$('f_reason').value})});const d=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(d.error||'Something went wrong');
-    $('msg').style.color=action==='accept'?'#2a7a4a':'#b3261e';$('msg').textContent=action==='accept'?'Accepted — it will be live on the site in about a minute.':'Denied and removed.'+(${JSON.stringify(!!sug.email)}?' The submitter was emailed.':'');
+    $('msg').style.color=action==='accept'?'#2a7a4a':'#b3261e';$('msg').textContent=action==='accept'?'Approved — it is on the site now.':'Denied and removed.'+(${JSON.stringify(!!sug.email)}?' The submitter was emailed.':'');
   }catch(e){$('msg').style.color='#b3261e';$('msg').textContent=e.message;document.querySelectorAll('button').forEach(b=>b.disabled=false)}
 }
 $('btnAccept').onclick=()=>act('accept');$('btnDeny').onclick=()=>act('deny');
@@ -2494,7 +2494,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (body.action !== "accept") return jsonResponse({ error: "Unknown action" }, 400, corsHeaders);
       if (!env.GITHUB_TOKEN) return jsonResponse({ error: "Server misconfigured: GITHUB_TOKEN is not set" }, 500, corsHeaders);
       let sug; try { sug = JSON.parse(raw); } catch { return jsonResponse({ error: "Could not read that submission" }, 500, corsHeaders); }
-      const f = body.fields && typeof body.fields === "object" ? body.fields : {};
+      // "quick" = the one-tap Approve button: publish exactly what was sent in
+      const f = body.quick ? { title: sug.name || sug.title, date: sug.date, city: sug.virtual ? "" : sug.city, virtual: !!sug.virtual, link: sug.link, type: sug.type, audience: sug.audience || [], section: GENRE_TO_SECTION[sug.genre] || "functions" }
+        : body.fields && typeof body.fields === "object" ? body.fields : {};
       const clean = (v, max) => String(v || "").replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
       const title = clean(f.title, 120);
       const virtual = f.virtual === true;
@@ -2533,10 +2535,19 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       }
       const res = await githubPutFile(env, filePath(finalSlug), content, undefined, `Create "${title}" from a community submission (approved via email)`);
       if (!res.ok) return jsonResponse({ error: "GitHub commit failed", detail: (await res.text().catch(() => "")).slice(0, 200) }, 502, corsHeaders);
+      // show it on the site straight away, without waiting for the rebuild (the app merges /api/fresh into what it loaded)
+      { const now = Date.now(); let list = []; try { list = JSON.parse((await env.SITE_DATA.get("fresh:items")) || "[]"); } catch {}
+        list = list.filter((x) => now - x.at < 2 * 864e5).concat({ at: now, section: kind === "event" ? content.section : "resources", item: { ...content, id: finalSlug } }).slice(-60);
+        await env.SITE_DATA.put("fresh:items", JSON.stringify(list)); }
       await sugArchive(env, kind, raw, "accepted");
       await emailSubmitterDecision(env, kind, sug, "accepted");
       await env.SITE_DATA.delete(kvKey);
       return jsonResponse({ ok: true, id: finalSlug }, 200, corsHeaders);
+    }
+
+    if (path === "/api/fresh" && request.method === "GET") {
+      let list = []; try { list = JSON.parse((await env.SITE_DATA.get("fresh:items")) || "[]"); } catch {}
+      return jsonResponse({ items: list.filter((x) => Date.now() - x.at < 2 * 864e5) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
 
     // Clean shareable links for the two public forms: 4dasistas.ca/submit-event and 4dasistas.ca/add-resource. Like the club

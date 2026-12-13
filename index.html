@@ -1881,6 +1881,7 @@ function applySiteText(){
 }
 
 async function loadData(){
+const freshP = fetch('/api/fresh', { cache:'no-store' }).then(r => r.ok ? r.json() : {}).then(j => j.items || []).catch(() => []);
 const [mosqueGatherings, sports, gatherings, dayactivities, trips, clubs, resources, supportprograms, text] = await Promise.all([
     fetchDataWithFallback('mosquegatherings', 'data/mosquegatherings.json'),
     fetchDataWithFallback('sports', 'data/sports.json'),
@@ -1892,6 +1893,10 @@ const [mosqueGatherings, sports, gatherings, dayactivities, trips, clubs, resour
     fetchDataWithFallback('supportprograms', 'data/supportprograms.json'),
     fetchSiteText(),
   ]);
+  { // just-approved submissions, shown before the rebuilt data files catch up
+    const into = { sports, functions: gatherings, activities: dayactivities, trips, mosqueprograms: mosqueGatherings, supportprograms, resources };
+    (await Promise.race([freshP, new Promise(ok => setTimeout(() => ok([]), 1500))])).forEach(x => { const arr = into[x.section]; if(arr && x.item && !arr.some(i => i.id === x.item.id)) arr.push({ ...x.item }); });
+  }
   sportsData = sports;
   gatheringsData = gatherings;
   dayActivitiesData = dayactivities;
@@ -14385,8 +14390,30 @@ function resourceSuggestionsAdminHtml(){
   return `<div class="cp-box"><h4 style="margin:0 0 6px;">Submitted resources${list.length ? ` (${list.length})` : ''}</h4>
     ${list.length ? list.map(x => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(0,0,0,0.1);">
       <span style="min-width:0;"><strong>${escapeCm(x.title)}</strong><br><span style="font-size:12px;color:#776867;">${escapeCm(x.type === 'other' ? 'Other: ' + (x.typeOther || '') : label(x.type))} · ${escapeCm(x.city)}</span><br><a href="${escapeCm(x.link)}" target="_blank" rel="noopener" style="font-size:12px;overflow-wrap:anywhere;">${escapeCm(x.link)}</a>${x.comments ? `<br><em style="font-size:12px;">“${escapeCm(x.comments)}”</em>` : ''}${(x.email||x.contact) ? `<br><span style="font-size:12px;">📇 Contact: <b>${escapeCm(x.email||x.contact)}</b></span>` : ''}</span>
-      <span style="display:flex;gap:6px;flex-wrap:wrap;">${x.reviewUrl ? `<a class="club-guide-btn" href="${escapeCm(x.reviewUrl)}" target="_blank" rel="noopener" style="padding:8px 14px;background:var(--brand-blush);text-align:center;text-decoration:none;">✅ Review &amp; add</a>` : ''}<button type="button" class="club-guide-btn res-sug-dismiss" data-sugid="${escapeCm(x.id)}" style="padding:8px 14px;background:transparent;text-align:center;">🚫 Reject</button></span></div>`).join('') : '<p style="font-size:13px;margin:0;">No submitted resources.</p>'}</div>`;
+      <span style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="club-guide-btn sug-approve" data-kind="resource" data-sugid="${escapeCm(x.id)}" data-url="${escapeCm(x.reviewUrl || '')}" style="padding:8px 14px;background:#d9f0d8;text-align:center;">✅ Approve</button>${x.reviewUrl ? `<a class="club-guide-btn" href="${escapeCm(x.reviewUrl)}" target="_blank" rel="noopener" style="padding:8px 14px;background:var(--brand-blush);text-align:center;text-decoration:none;">👀 Review</a>` : ''}<button type="button" class="club-guide-btn res-sug-dismiss" data-sugid="${escapeCm(x.id)}" style="padding:8px 14px;background:transparent;text-align:center;">🚫 Reject</button></span></div>`).join('') : '<p style="font-size:13px;margin:0;">No submitted resources.</p>'}</div>`;
 }
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('.sug-approve, .sug-reject'); if(!b || b.disabled) return;
+  e.preventDefault(); e.stopPropagation();
+  const kind = b.dataset.kind, id = b.dataset.sugid, yes = b.classList.contains('sug-approve'), label = b.textContent;
+  let why = '';
+  if(!yes){ why = prompt('Reject this. Reason for the submitter (emailed to them if they left an email; leave blank for none):'); if(why === null) return; }
+  b.disabled = true; b.textContent = yes ? 'Publishing…' : 'Rejecting…';
+  try {
+    let res;
+    if(yes){
+      const sig = new URL(b.dataset.url, location.origin).searchParams.get('sig') || '';
+      res = await fetch('/api/review/' + kind + '/' + encodeURIComponent(id), { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ sig, action:'accept', quick:true }) });
+    } else res = await fetch('/api/admin/' + kind + '-suggestions/' + encodeURIComponent(id) + '?outcome=rejected&reason=' + encodeURIComponent(why.trim()), { method:'DELETE', credentials:'include' });
+    if(!res.ok) throw new Error(((await res.json().catch(() => ({}))).error || 'Something went wrong') + (yes ? '. Tap Review to fix it first.' : ''));
+    if(typeof admNotif === 'object' && admNotif.items){ admNotif.items = admNotif.items.filter(i => !(i.x && i.x.id === id)); if(admNotif.panel) admRenderPanel(); }
+    state.admSubHist = null;
+    await (kind === 'event' ? cmAdminLoadEventSuggestions() : cmAdminLoadResourceSuggestions());
+    if(yes) await loadData();
+    render();
+    if(yes) admToastLite('✅ Approved, it’s on the site now');
+  } catch(err){ b.disabled = false; b.textContent = label; alert(err.message); }
+}, true);
 async function cmAdminLoadEventSuggestions(){
   try {
     const res = await fetch('/api/admin/event-suggestions', { credentials:'include' });
@@ -14399,7 +14426,7 @@ function eventSuggestionsAdminHtml(){
   return `<div class="cp-box"><h4 style="margin:0 0 6px;">Submitted events${list.length ? ` (${list.length})` : ''}</h4>
     ${list.length ? list.map(x => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(0,0,0,0.1);">
       <span style="min-width:0;"><strong>${escapeCm(x.name)}</strong>${(x.by || x.email || x.contact) ? `<br><span style="font-size:13px;">${x.by && x.by.name ? '👤 ' + escapeCm(x.by.name) + (x.by.phone ? ' · 📞 ' + escapeCm(x.by.phone) : '') : ''}${(x.email||x.contact) ? (x.by && x.by.name ? ' · ' : '') + '✉️ ' + escapeCm(x.email||x.contact) : ''}</span>` : ''}${(x.extra || []).length ? `<br><span style="font-size:12px;">${x.extra.map(q => `<b>${escapeCm(richPlain(q.label))}:</b> ${escapeCm(q.value)}`).join(' · ')}</span>` : ''}<br><span style="font-size:12px;color:#776867;">${escapeCm(x.date)} · ${escapeCm(x.city)}${x.genre ? ' · ' + escapeCm(x.genre === 'other' ? 'Other: ' + (x.genreOther || '') : x.genre) : ''}${(x.audience || []).length ? ' · 👥 ' + escapeCm(x.audience.join(', ')) : ''}${x.time ? ' · ⏰ ' + escapeCm(x.time) : ''}${x.repeat && x.repeat !== 'none' ? ' · 🔁 ' + escapeCm(x.repeat) : ''}</span><br><a href="${escapeCm(x.link)}" target="_blank" rel="noopener" style="font-size:12px;overflow-wrap:anywhere;">${escapeCm(x.link)}</a>${x.comments ? `<br><em style="font-size:12px;">“${escapeCm(x.comments)}”</em>` : ''}</span>
-      <span style="display:flex;gap:6px;flex-wrap:wrap;">${x.reviewUrl ? `<a class="club-guide-btn" href="${escapeCm(x.reviewUrl)}" target="_blank" rel="noopener" style="padding:8px 14px;background:var(--brand-blush);text-align:center;text-decoration:none;">Review</a>` : ''}<button type="button" class="club-guide-btn event-sug-dismiss" data-sugid="${escapeCm(x.id)}" style="padding:8px 14px;background:transparent;text-align:center;">❌ Reject</button></span></div>`).join('') : '<p style="font-size:13px;margin:0;">No submitted events.</p>'}</div>`;
+      <span style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="club-guide-btn sug-approve" data-kind="event" data-sugid="${escapeCm(x.id)}" data-url="${escapeCm(x.reviewUrl || '')}" style="padding:8px 14px;background:#d9f0d8;text-align:center;">✅ Approve</button>${x.reviewUrl ? `<a class="club-guide-btn" href="${escapeCm(x.reviewUrl)}" target="_blank" rel="noopener" style="padding:8px 14px;background:var(--brand-blush);text-align:center;text-decoration:none;">👀 Review</a>` : ''}<button type="button" class="club-guide-btn event-sug-dismiss" data-sugid="${escapeCm(x.id)}" style="padding:8px 14px;background:transparent;text-align:center;">❌ Reject</button></span></div>`).join('') : '<p style="font-size:13px;margin:0;">No submitted events.</p>'}</div>`;
 }
 function joinRequestsAdminHtml(){
   const reqs = state.cmAdminJoinRequests;
@@ -14654,7 +14681,7 @@ function admRenderPanel(){
     }
     const x = i.x, isEv = i.kind === 'event';
     return `<div style="padding:12px 0;border-top:1px solid #0001;">${dot}<strong>${escapeCm(isEv ? x.name : x.title)}</strong> <span style="font-size:12px;color:var(--muted);">· ${isEv ? 'event' : 'resource'} · ${ago(x.at)}</span><br><span style="font-size:13px;color:var(--muted);">${isEv ? escapeCm(x.date + ' · ' + x.city) : escapeCm(x.city)}</span>
-      <div style="margin-top:8px;"><a class="club-guide-btn" href="${escapeCm(x.reviewUrl || '#')}" target="_blank" rel="noopener" style="padding:10px 16px;background:var(--brand-blush);text-align:center;text-decoration:none;display:inline-block;">Review</a></div></div>`;
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><button type="button" class="club-guide-btn sug-approve" data-kind="${isEv ? 'event' : 'resource'}" data-sugid="${escapeCm(x.id)}" data-url="${escapeCm(x.reviewUrl || '')}" style="flex:1;padding:10px;background:#d9f0d8;text-align:center;">✅ Approve</button><a class="club-guide-btn" href="${escapeCm(x.reviewUrl || '#')}" target="_blank" rel="noopener" style="flex:1;padding:10px;background:var(--brand-blush);text-align:center;text-decoration:none;">👀 Review</a><button type="button" class="club-guide-btn sug-reject" data-kind="${isEv ? 'event' : 'resource'}" data-sugid="${escapeCm(x.id)}" style="flex:1;padding:10px;background:#f9dcdc;text-align:center;">❌ Reject</button></div></div>`;
   }).join('');
   card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button><h3 style="margin:0 0 4px;">🔔 Waiting for you</h3>
     <p class="ideas-hint" style="margin:0 0 6px;text-align:left;">${admNotif.items.length ? 'Join requests and submitted events / resources.' : ''}</p>
