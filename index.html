@@ -14380,7 +14380,7 @@ function wirePushAdmin(){
 async function cmAdminLoadResourceSuggestions(){
   try {
     const res = await fetch('/api/admin/resource-suggestions', { credentials:'include' });
-    state.cmAdminResSugs = res.ok ? ((await res.json()).suggestions || []) : [];
+    state.cmAdminResSugs = res.ok ? sugOpen((await res.json()).suggestions) : [];
   } catch { state.cmAdminResSugs = []; }
 }
 function resourceSuggestionsAdminHtml(){
@@ -14392,32 +14392,57 @@ function resourceSuggestionsAdminHtml(){
       <span style="min-width:0;"><strong>${escapeCm(x.title)}</strong><br><span style="font-size:12px;color:#776867;">${escapeCm(x.type === 'other' ? 'Other: ' + (x.typeOther || '') : label(x.type))} · ${escapeCm(x.city)}</span><br><a href="${escapeCm(x.link)}" target="_blank" rel="noopener" style="font-size:12px;overflow-wrap:anywhere;">${escapeCm(x.link)}</a>${x.comments ? `<br><em style="font-size:12px;">“${escapeCm(x.comments)}”</em>` : ''}${(x.email||x.contact) ? `<br><span style="font-size:12px;">📇 Contact: <b>${escapeCm(x.email||x.contact)}</b></span>` : ''}</span>
       <span style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="club-guide-btn sug-approve" data-kind="resource" data-sugid="${escapeCm(x.id)}" data-url="${escapeCm(x.reviewUrl || '')}" style="padding:8px 14px;background:#d9f0d8;text-align:center;">✅ Approve</button>${x.reviewUrl ? `<a class="club-guide-btn" href="${escapeCm(x.reviewUrl)}" target="_blank" rel="noopener" style="padding:8px 14px;background:var(--brand-blush);text-align:center;text-decoration:none;">👀 Review</a>` : ''}<button type="button" class="club-guide-btn res-sug-dismiss" data-sugid="${escapeCm(x.id)}" style="padding:8px 14px;background:transparent;text-align:center;">🚫 Reject</button></span></div>`).join('') : '<p style="font-size:13px;margin:0;">No submitted resources.</p>'}</div>`;
 }
-document.addEventListener('click', async e => {
-  const b = e.target.closest && e.target.closest('.sug-approve, .sug-reject'); if(!b || b.disabled) return;
+// Submissions already approved/rejected on this phone: the server list can lag a minute behind, so never show them again.
+const sugDone = () => { try { return JSON.parse(localStorage.getItem('sugDone') || '[]'); } catch { return []; } };
+const sugMarkDone = id => { try { localStorage.setItem('sugDone', JSON.stringify(sugDone().concat(id).slice(-200))); } catch {} };
+const sugBusy = new Set();
+const sugOpen = list => { const gone = new Set(sugDone()); return (list || []).filter(x => !gone.has(x.id) && !sugBusy.has(x.id)); };
+let sugQueue = Promise.resolve();
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.sug-approve, .sug-reject, .event-sug-dismiss, .res-sug-dismiss'); if(!b) return;
   e.preventDefault(); e.stopPropagation();
-  const kind = b.dataset.kind, id = b.dataset.sugid, yes = b.classList.contains('sug-approve'), label = b.textContent;
+  const id = b.dataset.sugid, yes = b.classList.contains('sug-approve');
+  const kind = b.dataset.kind || (b.classList.contains('res-sug-dismiss') ? 'resource' : 'event');
+  if(sugBusy.has(id)) return;
   let why = '';
   if(!yes){ why = prompt('Reject this. Reason for the submitter (emailed to them if they left an email; leave blank for none):'); if(why === null) return; }
-  b.disabled = true; b.textContent = yes ? 'Publishing…' : 'Rejecting…';
-  try {
-    let res;
-    if(yes){
-      const sig = new URL(b.dataset.url, location.origin).searchParams.get('sig') || '';
-      res = await fetch('/api/review/' + kind + '/' + encodeURIComponent(id), { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ sig, action:'accept', quick:true }) });
-    } else res = await fetch('/api/admin/' + kind + '-suggestions/' + encodeURIComponent(id) + '?outcome=rejected&reason=' + encodeURIComponent(why.trim()), { method:'DELETE', credentials:'include' });
-    if(!res.ok) throw new Error(((await res.json().catch(() => ({}))).error || 'Something went wrong') + (yes ? '. Tap Review to fix it first.' : ''));
-    if(typeof admNotif === 'object' && admNotif.items){ admNotif.items = admNotif.items.filter(i => !(i.x && i.x.id === id)); if(admNotif.panel) admRenderPanel(); }
-    state.admSubHist = null;
-    await (kind === 'event' ? cmAdminLoadEventSuggestions() : cmAdminLoadResourceSuggestions());
-    if(yes) await loadData();
-    render();
-    if(yes) admToastLite('✅ Approved, it’s on the site now');
-  } catch(err){ b.disabled = false; b.textContent = label; alert(err.message); }
+  sugBusy.add(id);
+  // take just this one off the screen — nothing else moves or reloads
+  const key = kind === 'event' ? 'cmAdminEventSugs' : 'cmAdminResSugs';
+  const item = (state[key] || []).find(x => x.id === id);
+  if(state[key]) state[key] = state[key].filter(x => x.id !== id);
+  const notif = admNotif.items.find(i => i.x && i.x.id === id);
+  admNotif.items = admNotif.items.filter(i => i !== notif);
+  const rows = [...document.querySelectorAll('[data-sugid="' + CSS.escape(id) + '"]')].map(x => x.parentElement.parentElement);
+  rows.forEach(r => { r.dataset.was = r.style.display; r.style.display = 'none'; });
+  const sec = b.closest('.adm-sec'), badge = sec && sec.querySelector('summary .adm-badge');
+  const bump = n => { if(badge){ const v = Math.max(0, (Number(badge.textContent) || 0) + n); badge.textContent = v; badge.style.display = v ? '' : 'none'; } };
+  bump(-1);
+  admToastLite(yes ? '✅ Approved' : 'Rejected');
+  sugQueue = sugQueue.then(async () => {
+    try {
+      let res;
+      if(yes){
+        const sig = new URL(b.dataset.url, location.origin).searchParams.get('sig') || '';
+        res = await fetch('/api/review/' + kind + '/' + encodeURIComponent(id), { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ sig, action:'accept', quick:true }) });
+      } else res = await fetch('/api/admin/' + kind + '-suggestions/' + encodeURIComponent(id) + '?outcome=rejected&reason=' + encodeURIComponent(why.trim()), { method:'DELETE', credentials:'include' });
+      const d = await res.json().catch(() => ({}));
+      if(!res.ok && !(res.status === 404 && d.error === 'Already handled')) throw new Error((d.error || 'Something went wrong') + (yes ? '. Tap Review to fix it first.' : ''));
+      sugMarkDone(id); sugBusy.delete(id); state.admSubHist = null;
+      if(yes) loadData().catch(() => {}); // the calendar picks it up quietly, ready for when you open it
+    } catch(err){
+      sugBusy.delete(id);
+      if(item) state[key] = (state[key] || []).concat(item);
+      if(notif) admNotif.items.push(notif);
+      rows.forEach(r => { r.style.display = r.dataset.was || ''; }); bump(1);
+      alert((item ? (item.name || item.title) + ': ' : '') + err.message);
+    }
+  });
 }, true);
 async function cmAdminLoadEventSuggestions(){
   try {
     const res = await fetch('/api/admin/event-suggestions', { credentials:'include' });
-    state.cmAdminEventSugs = res.ok ? ((await res.json()).suggestions || []) : [];
+    state.cmAdminEventSugs = res.ok ? sugOpen((await res.json()).suggestions) : [];
   } catch { state.cmAdminEventSugs = []; }
 }
 function eventSuggestionsAdminHtml(){
@@ -14638,8 +14663,8 @@ async function admNotifPoll(){
   admNotif.failed = false; admNotif.done = true;
   const items = [];
   ((j && j.requests) || []).forEach(r => items.push({ kind:'join', id:`j:${r.clubId}:${r.userId}`, at:r.at || 0, r }));
-  ((e && e.suggestions) || []).forEach(x => items.push({ kind:'event', id:`e:${x.id}`, at:x.at || 0, x }));
-  ((rs && rs.suggestions) || []).forEach(x => items.push({ kind:'resource', id:`r:${x.id}`, at:x.at || 0, x }));
+  sugOpen(e && e.suggestions).forEach(x => items.push({ kind:'event', id:`e:${x.id}`, at:x.at || 0, x }));
+  sugOpen(rs && rs.suggestions).forEach(x => items.push({ kind:'resource', id:`r:${x.id}`, at:x.at || 0, x }));
   const fresh = items.filter(i => !admNotif.dismissed.has(i.id)).sort((a, b) => b.at - a.at);
   const firstPoll = admNotif.known === null;
   const newOnes = firstPoll ? [] : fresh.filter(i => !admNotif.known.has(i.id));
@@ -16693,8 +16718,6 @@ function wireClubAdminPanel(){
   }
   document.querySelectorAll('.cm-admin-delete-profile').forEach(b => b.addEventListener('click', () => cmAdminDeleteProfile(b.dataset.memberId, b.dataset.name)));
   document.querySelectorAll('.adm-profile-link').forEach(b => b.addEventListener('click', () => openAdminProfile(b.dataset.userId)));
-  document.querySelectorAll('.res-sug-dismiss').forEach(b => b.addEventListener('click', async () => { const why = prompt('Reject this. Reason for the submitter (emailed to them if they left an email; leave blank for none):'); if(why === null) return; b.disabled = true; await fetch('/api/admin/resource-suggestions/' + encodeURIComponent(b.dataset.sugid) + '?outcome=rejected&reason=' + encodeURIComponent(why.trim()), { method:'DELETE', credentials:'include' }); await cmAdminLoadResourceSuggestions(); render(); }));
-  document.querySelectorAll('.event-sug-dismiss').forEach(b => b.addEventListener('click', async () => { const why = prompt('Reject this. Reason for the submitter (emailed to them if they left an email; leave blank for none):'); if(why === null) return; b.disabled = true; await fetch('/api/admin/event-suggestions/' + encodeURIComponent(b.dataset.sugid) + '?outcome=rejected&reason=' + encodeURIComponent(why.trim()), { method:'DELETE', credentials:'include' }); state.admSubHist = null; await cmAdminLoadEventSuggestions(); render(); }));
   document.querySelectorAll('.albOk,.albNo').forEach(b => b.addEventListener('click', async () => { b.disabled = true; await fetch('/api/admin/albums/' + encodeURIComponent(b.dataset.ev) + '/' + encodeURIComponent(b.dataset.img), { method:'POST', credentials:'include', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ ok: b.classList.contains('albOk') }) }); state.admAlbums = state.admAlbums.filter(x => x.img !== b.dataset.img); render(); }));
   document.querySelectorAll('.repDone').forEach(b => b.addEventListener('click', async () => { b.disabled = true; await fetch('/api/admin/reports/' + encodeURIComponent(b.dataset.id), { method:'DELETE', credentials:'include' }); state.admReports = state.admReports.filter(x => x.id !== b.dataset.id); render(); }));
   document.querySelectorAll('.repProf').forEach(b => b.addEventListener('click', () => openAdminProfile(b.dataset.uid)));

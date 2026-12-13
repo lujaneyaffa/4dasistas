@@ -2528,26 +2528,37 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         filePath = resourceFilePath;
       }
       if (!CALENDAR_ID_RE.test(baseSlug)) return jsonResponse({ error: "Could not derive a valid id from the name" }, 400, corsHeaders);
-      let finalSlug = baseSlug;
-      for (let n = 2; await githubGetFile(env, filePath(finalSlug)); n++) {
+      // if this exact thing is already published (approved twice, or sent in twice), don't make a second copy
+      let finalSlug = baseSlug, twin = false;
+      for (let n = 2; ; n++) {
+        const ex = await githubGetFile(env, filePath(finalSlug));
+        if (!ex) break;
+        const c = ex.content || {};
+        if (c.title === content.title && c.eventDate === content.eventDate && c.link === content.link && c.website === content.website && c.instagram === content.instagram) { twin = true; break; }
         if (n > 50) return jsonResponse({ error: "Could not find a unique id for this name" }, 500, corsHeaders);
         finalSlug = `${baseSlug}-${n}`;
       }
-      const res = await githubPutFile(env, filePath(finalSlug), content, undefined, `Create "${title}" from a community submission (approved via email)`);
-      if (!res.ok) return jsonResponse({ error: "GitHub commit failed", detail: (await res.text().catch(() => "")).slice(0, 200) }, 502, corsHeaders);
-      // show it on the site straight away, without waiting for the rebuild (the app merges /api/fresh into what it loaded)
-      { const now = Date.now(); let list = []; try { list = JSON.parse((await env.SITE_DATA.get("fresh:items")) || "[]"); } catch {}
-        list = list.filter((x) => now - x.at < 2 * 864e5).concat({ at: now, section: kind === "event" ? content.section : "resources", item: { ...content, id: finalSlug } }).slice(-60);
-        await env.SITE_DATA.put("fresh:items", JSON.stringify(list)); }
+      const section = kind === "event" ? content.section : "resources";
+      if (!twin) {
+        let res = await githubPutFile(env, filePath(finalSlug), content, undefined, `Create "${title}" from a community submission (approved via email)`);
+        if (res.status === 409) res = await githubPutFile(env, filePath(finalSlug), content, undefined, `Create "${title}" from a community submission (approved via email)`);
+        if (!res.ok) return jsonResponse({ error: "GitHub commit failed", detail: (await res.text().catch(() => "")).slice(0, 200) }, 502, corsHeaders);
+        // show it on the site straight away, without waiting for the rebuild (the app merges /api/fresh into what it loaded)
+        try {
+          await env.DB.prepare("CREATE TABLE IF NOT EXISTS fresh_items (id TEXT PRIMARY KEY, at INTEGER, data TEXT)").run();
+          await env.DB.prepare("INSERT OR REPLACE INTO fresh_items (id, at, data) VALUES (?, ?, ?)").bind(finalSlug, Date.now(), JSON.stringify({ section, item: { ...content, id: finalSlug } })).run();
+        } catch (err) { console.warn("fresh item not saved", err); }
+      }
       await sugArchive(env, kind, raw, "accepted");
       await emailSubmitterDecision(env, kind, sug, "accepted");
       await env.SITE_DATA.delete(kvKey);
-      return jsonResponse({ ok: true, id: finalSlug }, 200, corsHeaders);
+      return jsonResponse({ ok: true, id: finalSlug, section, item: { ...content, id: finalSlug } }, 200, corsHeaders);
     }
 
     if (path === "/api/fresh" && request.method === "GET") {
-      let list = []; try { list = JSON.parse((await env.SITE_DATA.get("fresh:items")) || "[]"); } catch {}
-      return jsonResponse({ items: list.filter((x) => Date.now() - x.at < 2 * 864e5) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      let items = [];
+      try { const { results } = await env.DB.prepare("SELECT data FROM fresh_items WHERE at > ? ORDER BY at").bind(Date.now() - 2 * 864e5).all(); items = (results || []).map((r) => JSON.parse(r.data)); } catch {}
+      return jsonResponse({ items }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
 
     // Clean shareable links for the two public forms: 4dasistas.ca/submit-event and 4dasistas.ca/add-resource. Like the club

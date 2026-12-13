@@ -16,11 +16,19 @@ on:
 permissions:
   contents: write
 
+# one rebuild at a time: approving several things in a row used to make these collide and email a failure
+concurrency:
+  group: rebuild-data
+  cancel-in-progress: false
+
 jobs:
   generate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -49,4 +57,4 @@ jobs:
           git config user.email "bot@4dasistas.ca"
           git add data/*.json calendar.ics
           git commit -m "Auto-rebuild aggregate data + calendar.ics [skip ci]"
-          git push
+          git push || (git pull --rebase -X theirs origin main && git push)
