@@ -1141,7 +1141,24 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
 .ap-meta{font-size:13px;color:#776867;margin-top:1px;}
 .ap-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
 .ap-chip{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:#f3efe9;}
-.ap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:start;}.ap-grid .ap-card{flex-direction:column;margin:0;min-width:0;}.ap-grid .ap-main{min-width:0;width:100%;overflow-wrap:anywhere;}.ap-grid .ap-desc{display:none;}.ap-grid .ap-more{display:none;}
+.ap-wrap.wide{max-width:1120px;}
+.ap-logo{overflow:hidden;background:#fff;border:1px solid rgba(118,34,11,.16);}.ap-logo img{width:100%;height:100%;object-fit:contain;}
+.ap-card{cursor:pointer;box-sizing:border-box;overflow:hidden;}
+.ap-title,.ap-org,.ap-meta{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;}.ap-title{-webkit-line-clamp:2;}
+.ap-chips{flex-wrap:nowrap;overflow:hidden;}.ap-chip{white-space:nowrap;}
+.ap-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+.ap-main{display:flex;flex-direction:column;min-height:0;}.ap-foot{margin-top:auto;}
+.ap-list .ap-card{height:232px;}
+.ap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px;}
+.ap-grid .ap-card{flex-direction:column;height:360px;margin:0;min-width:0;}.ap-grid .ap-main{flex:1;width:100%;}.ap-grid .ap-desc{-webkit-line-clamp:3;}
+.ap-grid .ap-logo,.ap-single .ap-logo{width:72px;height:72px;font-size:30px;}
+.ap-single{max-width:430px;margin:0 auto;}
+.ap-single .ap-card{flex-direction:column;align-items:center;text-align:center;height:540px;padding:24px 20px;margin:0;border-radius:24px;box-shadow:0 10px 28px rgba(118,34,11,.14);touch-action:pan-y;user-select:none;}
+.ap-single .ap-main{flex:1;width:100%;}.ap-single .ap-title{font-size:21px;}.ap-single .ap-chips{justify-content:center;flex-wrap:wrap;}.ap-single .ap-desc{-webkit-line-clamp:8;text-align:left;}.ap-single .ap-ago{flex-basis:100%;}.ap-single .ap-foot{justify-content:center;}
+.ap-deck{display:flex;justify-content:center;align-items:center;gap:14px;margin:14px 0 0;}.ap-deck button{min-height:48px;min-width:110px;justify-content:center;}
+.ap-add{margin:26px auto 8px;max-width:430px;text-align:center;border:2px dashed var(--brand-rose,#ce8491);border-radius:20px;padding:18px;background:#fff;}
+.ap-bar{display:flex;gap:6px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:0 0 12px;}.ap-bar>span{display:flex;gap:6px;flex-wrap:wrap;}
+.ap-pend{border:2px solid #e6c36a;background:#fff8e5;border-radius:16px;padding:10px 14px;margin:0 0 14px;}
 .ap-k-volunteer{background:#e6f4ea;color:#1e6a3a;}.ap-k-internship{background:#eaf0fb;color:#1f4f9a;}.ap-k-job{background:#f1eafa;color:#5b3a8a;}
 .ap-desc{font-size:14px;line-height:1.5;margin-top:10px;white-space:normal;overflow-wrap:anywhere;}
 .ap-desc.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;}
@@ -11284,57 +11301,135 @@ async function applyLoad(force){
   state.applyLoading = false; if(state.tab === 'apply') render();
 }
 const applyAgo = ts => { const d = Math.floor((Date.now() - ts) / 86400000); return d <= 0 ? 'Posted today' : d === 1 ? 'Posted yesterday' : d < 30 ? 'Posted ' + d + ' days ago' : 'Posted ' + Math.floor(d / 30) + ' mo ago'; };
+function applyLogoHtml(x){
+  const ch = escapeCm((x.org || x.title || '?').trim().charAt(0).toUpperCase());
+  return `<div class="ap-logo">${x.logo ? `<img src="${escapeCm(x.logo)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.textContent='${ch.replace(/[^A-Za-z0-9]/g, '')}'">` : ch}</div>`;
+}
 function applyCardHtml(x){
   const [ic, lab] = APPLY_KINDS[applyKind(x)], type = APPLY_TYPES[applyType(x)], today = new Date().toLocaleDateString('en-CA'), closed = x.deadline && x.deadline < today, adm = state.cmAdminLoggedIn === true;
-  const hue = [...(x.org || x.title)].reduce((n, c) => n + c.charCodeAt(0), 0) % 360, long = (x.desc || '').length > 220;
-  return `<div class="ap-card${closed ? ' ap-closed' : ''}" data-id="${escapeCm(x.id)}">
-    <div class="ap-logo" style="background:hsl(${hue},55%,88%);color:hsl(${hue},45%,30%);">${escapeCm((x.org || x.title).trim().charAt(0).toUpperCase())}</div>
-    <div class="ap-main"><div class="ap-title">${escapeCm(x.title)}</div><div class="ap-org">${escapeCm(x.org || '')}</div><div class="ap-meta">${[x.location, x.mode].filter(Boolean).map(escapeCm).join(' · ')}</div>
-      <div class="ap-chips"><span class="ap-chip ap-k-${applyKind(x)}">${ic} ${lab}</span>${type ? `<span class="ap-chip">${type}</span>` : ''}${x.pay ? `<span class="ap-chip">💵 ${escapeCm(x.pay)}</span>` : ''}${x.deadline ? `<span class="ap-chip" style="${closed ? '' : 'background:#fff1e0;color:#a85500;'}">${closed ? '⛔ Closed' : '⏰ Apply by ' + escapeCm(ideaLongDate(x.deadline))}</span>` : ''}</div>
-      ${x.desc ? `<div class="ap-desc${long ? ' clamp' : ''}">${escapeCm(x.desc).replace(/\n/g, '<br>')}</div>${long ? '<button type="button" class="ap-more">Show more</button>' : ''}` : ''}
+  return `<div class="ap-card${closed ? ' ap-closed' : ''}" data-id="${escapeCm(x.id)}">${applyLogoHtml(x)}
+    <div class="ap-main"><div class="ap-title">${escapeCm(x.title)}</div><div class="ap-org">${escapeCm(x.org || '')}</div><div class="ap-meta">${[x.location, x.mode].filter(Boolean).map(escapeCm).join(' · ') || '&nbsp;'}</div>
+      <div class="ap-chips"><span class="ap-chip ap-k-${applyKind(x)}">${ic} ${lab}</span>${type ? `<span class="ap-chip">${type}</span>` : ''}${x.deadline ? `<span class="ap-chip" style="${closed ? '' : 'background:#fff1e0;color:#a85500;'}">${closed ? '⛔ Closed' : '⏰ ' + escapeCm(ideaLongDate(x.deadline))}</span>` : ''}${x.pay ? `<span class="ap-chip">💵 ${escapeCm(x.pay)}</span>` : ''}</div>
+      ${x.desc ? `<div class="ap-desc">${escapeCm(x.desc).replace(/\n/g, '<br>')}</div>` : ''}
       <div class="ap-foot"><span class="ap-ago">${applyAgo(x.posted)}</span>${x.link && !closed ? `<a class="ap-btn" href="${escapeCm(x.link)}" target="_blank" rel="noopener noreferrer">Apply ↗</a>` : ''}${adm ? `<button type="button" class="fb-mini ap-edit" data-id="${escapeCm(x.id)}">✏️ Edit</button>` : ''}</div></div></div>`;
 }
-const applyView = () => { try { return localStorage.getItem('apView') === 'grid' ? 'grid' : 'list'; } catch { return 'list'; } };
+function applyDetails(x){
+  const closed = x.deadline && x.deadline < new Date().toLocaleDateString('en-CA'), type = APPLY_TYPES[applyType(x)];
+  ideaPopup(`<div style="display:flex;gap:12px;align-items:center;margin:4px 0 10px;">${applyLogoHtml(x)}<div style="min-width:0;"><h3 style="margin:0;">${escapeCm(x.title)}</h3><b>${escapeCm(x.org || '')}</b></div></div>
+    <p style="margin:0 0 8px;color:#776867;">${[x.location, x.mode, type, x.pay, x.deadline ? 'Apply by ' + ideaLongDate(x.deadline) : ''].filter(Boolean).map(escapeCm).join(' · ')}</p>
+    <div style="line-height:1.55;overflow-wrap:anywhere;margin-bottom:12px;">${escapeCm(x.desc || '').replace(/\n/g, '<br>')}</div>${x.link && !closed ? `<a class="ap-btn" href="${escapeCm(x.link)}" target="_blank" rel="noopener noreferrer">Apply ↗</a>` : ''}`);
+}
+const applyView = () => { try { const v = localStorage.getItem('apView2'); return ['grid', 'list'].includes(v) ? v : 'single'; } catch { return 'single'; } };
+function applyShown(){
+  const f = state.applyF || 'all', t = state.applyT || '', q = (state.applyQ || '').trim().toLowerCase(), sort = state.applySort || 'new', today = new Date().toLocaleDateString('en-CA');
+  return (state.applyItems || []).filter(x => (f === 'all' || applyKind(x) === f) && (!t || applyType(x) === t) && (!q || [x.title, x.org, x.location, x.desc].join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => ((a.deadline && a.deadline < today) - (b.deadline && b.deadline < today)) || (sort === 'old' ? a.posted - b.posted : sort === 'due' ? String(a.deadline || '9999').localeCompare(String(b.deadline || '9999')) || b.posted - a.posted : b.posted - a.posted));
+}
+/* postings sent in by people, waiting for the main admin */
+async function apSugLoad(){
+  if(state.apSugLoading) return; state.apSugLoading = true;
+  try { const r = await fetch('/api/admin/apply-suggestions', { credentials:'include', cache:'no-store' }); const gone = new Set(state.apSugGone || []); state.apSugs = r.ok ? ((await r.json()).suggestions || []).filter(x => !gone.has(x.id)) : []; } catch { state.apSugs = []; }
+  state.apSugLoading = false; if(state.tab === 'apply' || state.tab === 'admin') render();
+}
+function apSugHtml(){
+  if(state.cmAdminLoggedIn !== true) return '';
+  if(!state.apSugs){ apSugLoad(); return ''; }
+  if(!state.apSugs.length) return '';
+  return `<div class="ap-pend"><b>📥 Postings waiting (${state.apSugs.length})</b>${state.apSugs.map(x => `<div class="ap-sug-row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid #0001;">${applyLogoHtml(x)}<span style="flex:1;min-width:150px;"><b>${escapeCm(x.title)}</b><br><small>${escapeCm(x.org)}</small></span><span style="display:flex;gap:6px;"><button type="button" class="club-guide-btn ap-ok" data-id="${escapeCm(x.id)}" style="background:#d9f0d8;padding:8px 12px;">✅ Approve</button><button type="button" class="club-guide-btn ap-rev" data-id="${escapeCm(x.id)}" style="background:var(--brand-blush);padding:8px 12px;">👀 Review</button><button type="button" class="club-guide-btn ap-no" data-id="${escapeCm(x.id)}" style="background:#f9dcdc;padding:8px 12px;">❌ Reject</button></span></div>`).join('')}</div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('.ap-ok, .ap-no, .ap-rev'); if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const x = (state.apSugs || []).find(s => s.id === b.dataset.id); if(!x) return;
+  if(b.classList.contains('ap-rev')){ applyEditor(x, 'review'); return; }
+  const yes = b.classList.contains('ap-ok');
+  if(!yes && !confirm('Reject “' + x.title + '”?')) return;
+  const row = b.closest('.ap-sug-row'); row.style.display = 'none';
+  try {
+    const r = await fetch('/api/admin/apply-suggestions/' + encodeURIComponent(x.id), { method:'POST', credentials:'include', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ action: yes ? 'approve' : 'reject' }) });
+    if(!r.ok) throw new Error(((await r.json().catch(() => ({}))).error) || 'Something went wrong');
+    state.apSugGone = (state.apSugGone || []).concat(x.id); state.apSugs = state.apSugs.filter(s => s.id !== x.id);
+    admToastLite(yes ? '✅ Approved' : 'Rejected'); if(yes) await applyLoad(true); if(!state.apSugs.length) render();
+  } catch(err){ row.style.display = 'flex'; alert(err.message); }
+}, true);
 function applyPageHtml(){
   applyLoad();
-  const items = (state.applyItems || []).slice(), f = state.applyF || 'all', t = state.applyT || '', q = (state.applyQ || '').trim().toLowerCase(), today = new Date().toLocaleDateString('en-CA'), adm = state.cmAdminLoggedIn === true;
-  const shown = items.filter(x => (f === 'all' || applyKind(x) === f) && (!t || applyType(x) === t) && (!q || [x.title, x.org, x.location, x.desc].join(' ').toLowerCase().includes(q)))
-    .sort((a, b) => ((a.deadline && a.deadline < today) - (b.deadline && b.deadline < today)) || b.posted - a.posted);
+  const items = state.applyItems || [], f = state.applyF || 'all', t = state.applyT || '', view = applyView(), sort = state.applySort || 'new', shown = applyShown();
   const chip = (k, l) => `<button type="button" class="filter-chip ap-f${f === k ? ' active' : ''}" data-f="${k}" style="min-height:40px;">${l}</button>`;
-  return `<div class="ap-wrap"><button type="button" class="back-btn" onclick="goToTab('home')">← Back</button><h3 class="clubs-popular-title">💼 APPLY!</h3>
+  const sel = 'min-height:40px;font:inherit;cursor:pointer;';
+  let body;
+  if(!state.applyItems) body = '<p class="av-msg">Loading…</p>';
+  else if(!shown.length) body = `<p class="av-msg">${items.length ? 'Nothing matches.' : 'No postings yet — check back soon 💛'}</p>`;
+  else if(view === 'single'){
+    const i = state.apI = Math.min(Math.max(state.apI || 0, 0), shown.length - 1);
+    body = `<div class="ap-single">${applyCardHtml(shown[i])}<div class="ap-deck"><button type="button" class="club-guide-btn ap-step" data-d="-1"${i ? '' : ' disabled'}>‹ Back</button><small>${i + 1} of ${shown.length}</small><button type="button" class="club-guide-btn ap-step" data-d="1"${i < shown.length - 1 ? '' : ' disabled'}>Next ›</button></div><p style="text-align:center;font-size:12px;color:#776867;margin:6px 0 0;">Swipe left for the next one, right to open it</p></div>`;
+  } else body = `<div class="ap-${view}">${shown.map(applyCardHtml).join('')}</div>`;
+  return `<div class="ap-wrap${view === 'grid' ? ' wide' : ''}"><button type="button" class="back-btn" onclick="goToTab('home')">← Back</button><h3 class="clubs-popular-title">💼 APPLY!</h3>
     <p class="ap-intro">Someone has to make a resource for all the value-aligned opportunities, no?</p><p class="ap-dua">May Allah put barakah in your fruitful journey 🤲</p>
-    ${adm ? '<button type="button" class="club-guide-btn" id="apAdd" style="width:100%;min-height:48px;text-align:center;justify-content:center;background:var(--brand-rose);color:#fff;margin:0 0 10px;">➕ Add a posting</button>' : ''}
+    ${apSugHtml()}
     <input id="apSearch" type="search" value="${escapeCm(state.applyQ || '')}" placeholder="🔍 Search title, organization or city…" autocomplete="off" class="ap-search">
-    <div class="ap-chipsrow">${chip('all', 'All ' + items.length)}${chip('job', '💼 Jobs')}${chip('volunteer', '🙋 Volunteer')}<select id="apType" aria-label="Type" class="filter-chip${t ? ' active' : ''}" style="min-height:40px;font:inherit;cursor:pointer;"><option value="">Any type</option>${Object.entries(APPLY_TYPES).map(([k, l]) => `<option value="${k}"${t === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-    <div style="display:flex;gap:6px;justify-content:flex-end;margin:0 0 8px;">${[['list','☰ Single'],['grid','▦ Grid']].map(([k,l]) => `<button type="button" class="filter-chip ap-view${applyView()===k?' active':''}" data-v="${k}">${l}</button>`).join('')}</div>
-    <div id="apList" class="${applyView()==='grid'?'ap-grid':''}">${!state.applyItems ? '<p class="av-msg">Loading…</p>' : shown.map(applyCardHtml).join('') || `<p class="av-msg">${items.length ? 'Nothing matches.' : 'No postings yet — check back soon 💛'}</p>`}</div></div>`;
+    <div class="ap-chipsrow">${chip('all', 'All ' + items.length)}${chip('job', '💼 Jobs')}${chip('volunteer', '🙋 Volunteer')}<select id="apType" aria-label="Type" class="filter-chip${t ? ' active' : ''}" style="${sel}"><option value="">Any type</option>${Object.entries(APPLY_TYPES).map(([k, l]) => `<option value="${k}"${t === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="ap-bar"><span><select id="apSort" aria-label="Sort" class="filter-chip" style="${sel}">${[['new', 'Newest posted'], ['old', 'Oldest posted'], ['due', 'Closing soon']].map(([k, l]) => `<option value="${k}"${sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select></span><span>${[['single', '🃏 Single'], ['grid', '▦ Grid'], ['list', '☰ List']].map(([k, l]) => `<button type="button" class="filter-chip ap-view${view === k ? ' active' : ''}" data-v="${k}" style="min-height:40px;">${l}</button>`).join('')}</span></div>
+    <div id="apList">${body}</div>
+    <div class="ap-add"><b>Know a value-aligned opportunity?</b><p style="margin:4px 0 10px;font-size:14px;color:#776867;">Share it with the sisters.</p><button type="button" class="club-guide-btn" id="apAdd" style="min-height:48px;justify-content:center;background:var(--brand-rose);color:#fff;padding:10px 26px;">➕ Add a posting</button></div></div>`;
 }
-function applyEditor(x){
-  const nw = !x, v = x || { kind:'job', mode:'', posted: Date.now() }, inp = 'width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;margin-bottom:6px;', lab = t => `<label style="display:block;font-size:12px;font-weight:700;color:#776867;margin:4px 0 2px;">${t}</label>`;
-  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">${nw ? '➕ Add a posting' : '✏️ Edit posting'}</h3>
+function applyLogoShrink(file){
+  return new Promise((ok, no) => { const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const c = document.createElement('canvas'), S = 200, k = Math.min(S / img.width, S / img.height); c.width = c.height = S; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.drawImage(img, (S - img.width * k) / 2, (S - img.height * k) / 2, img.width * k, img.height * k); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .85)); };
+    img.onerror = () => { URL.revokeObjectURL(u); no(new Error('That file is not a picture')); }; img.src = u; });
+}
+function applyEditor(x, mode){
+  const admin = state.cmAdminLoggedIn === true, sugg = !admin && !x, review = mode === 'review', nw = !x, v = x || { kind:'job', mode:'', posted: Date.now() }, inp = 'width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;margin-bottom:6px;', lab = t => `<label style="display:block;font-size:12px;font-weight:700;color:#776867;margin:4px 0 2px;">${t}</label>`;
+  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">${review ? '👀 Review posting' : nw ? '➕ Add a posting' : '✏️ Edit posting'}</h3>${sugg ? '<p class="ideas-hint" style="text-align:left;margin:0 0 6px;">We check it, then it goes up.</p>' : ''}
     ${lab('Type')}<select id="apK" style="${inp}"><option value="job">💼 Job</option><option value="volunteer">🙋 Volunteer</option></select>
     ${lab('Job type')}<select id="apJ" style="${inp}"><option value="">—</option>${Object.entries(APPLY_TYPES).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
     ${lab('Title')}<input id="apT" style="${inp}" value="${escapeCm(v.title || '')}">${lab('Organization')}<input id="apO" style="${inp}" value="${escapeCm(v.org || '')}">
+    ${lab('Company logo (required)')}<div style="display:flex;gap:10px;align-items:center;margin-bottom:6px;"><img id="apLogoPrev" src="${escapeCm(v.logo || '')}" alt="" style="width:56px;height:56px;object-fit:contain;border:1px solid #ddd;border-radius:10px;background:#fff;${v.logo ? '' : 'display:none;'}"><input id="apLogo" type="file" accept="image/*" style="font:inherit;min-width:0;"></div>
     ${lab('City / location')}<input id="apL" style="${inp}" value="${escapeCm(v.location || '')}"><div style="display:flex;gap:8px;"><div style="flex:1;">${lab('Where')}<select id="apM" style="${inp}"><option value="">—</option><option>In person</option><option>Hybrid</option><option>Remote</option></select></div><div style="flex:1;">${lab('Pay (optional)')}<input id="apP" style="${inp}" value="${escapeCm(v.pay || '')}" placeholder="$22/hr"></div></div>
     ${lab('Apply by (optional)')}<input id="apD" type="date" style="${inp}" value="${escapeCm(v.deadline || '')}">${lab('Apply link (their website or the Instagram post)')}<input id="apLink" type="url" style="${inp}" value="${escapeCm(v.link || '')}" placeholder="https://…">
     ${lab('Description — paste the caption')}<textarea id="apDesc" rows="6" style="${inp}">${escapeCm(v.desc || '')}</textarea><div id="apMsg" style="color:#b3261e;font-size:13px;min-height:16px;"></div>
-    <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn" id="apSave" style="flex:1;text-align:center;justify-content:center;background:var(--brand-rose);color:#fff;">Save</button>${nw ? '' : '<button type="button" class="club-guide-btn" id="apDel" style="background:#fdecea;">🗑 Delete</button>'}</div>`);
+    <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn" id="apSave" style="flex:1;text-align:center;justify-content:center;background:var(--brand-rose);color:#fff;">${review ? '✅ Approve' : sugg ? 'Send it in' : 'Save'}</button>${nw || review ? '' : '<button type="button" class="club-guide-btn" id="apDel" style="background:#fdecea;">🗑 Delete</button>'}</div>`);
   wrap.querySelector('#apK').value = applyKind(v); wrap.querySelector('#apJ').value = applyType(v); wrap.querySelector('#apM').value = v.mode || '';
   const put = async list => { const r = await fetch('/api/admin/apply', { method:'PUT', credentials:'include', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ items: list }) }), j = await r.json().catch(() => ({})); if(!r.ok) throw new Error(j.error || 'Could not save'); state.applyItems = j.items; };
-  wrap.querySelector('#apSave').addEventListener('click', async () => { const g = i => wrap.querySelector(i).value.trim(), title = g('#apT'); if(!title){ wrap.querySelector('#apMsg').textContent = 'Add a title'; return; }
-    const item = { id: v.id, kind: g('#apK'), jobType: g('#apJ'), title, org: g('#apO'), location: g('#apL'), mode: g('#apM'), pay: g('#apP'), deadline: g('#apD'), link: g('#apLink'), desc: g('#apDesc'), posted: v.posted || Date.now() };
-    const list = (state.applyItems || []).filter(q => q.id !== v.id); list.push(item);
-    try { await put(list); close(); render(); } catch(e){ wrap.querySelector('#apMsg').textContent = e.message; } });
+  let logo = v.logo || '';
+  wrap.querySelector('#apLogo').addEventListener('change', async e => { const file = e.target.files[0]; if(!file) return; try { logo = await applyLogoShrink(file); const p = wrap.querySelector('#apLogoPrev'); p.src = logo; p.style.display = ''; } catch(err){ wrap.querySelector('#apMsg').textContent = err.message; } });
+  wrap.querySelector('#apSave').addEventListener('click', async ev => {
+    const btn = ev.currentTarget, g = i => wrap.querySelector(i).value.trim(), say = m => { wrap.querySelector('#apMsg').textContent = m; };
+    const item = { id: v.id, kind: g('#apK'), jobType: g('#apJ'), title: g('#apT'), org: g('#apO'), location: g('#apL'), mode: g('#apM'), pay: g('#apP'), deadline: g('#apD'), link: g('#apLink'), desc: g('#apDesc'), logo, posted: v.posted || Date.now() };
+    if(!logo){ const same = (state.applyItems || []).find(q => q.logo && (q.org || '').toLowerCase() === item.org.toLowerCase()); if(same) item.logo = same.logo; }
+    if(!item.title) return say('Add a title'); if(!item.org) return say('Add the company or organization'); if(!item.logo) return say('Add the company logo'); if(sugg && !item.link) return say('Add a link to apply');
+    btn.disabled = true;
+    try {
+      if(sugg || review){
+        const r = await fetch(review ? '/api/admin/apply-suggestions/' + encodeURIComponent(v.id) : '/api/apply/suggest', { method:'POST', credentials:'include', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(review ? { action:'approve', item } : item) }), j = await r.json().catch(() => ({}));
+        if(!r.ok) throw new Error(j.error || 'Could not send');
+        close();
+        if(review){ state.apSugGone = (state.apSugGone || []).concat(v.id); state.apSugs = (state.apSugs || []).filter(q => q.id !== v.id); await applyLoad(true); render(); admToastLite('✅ Approved'); }
+        else ideaPopup('<h3 style="margin:0 0 6px;">JazakAllah khair 💛</h3><p>We got it. It goes up once it’s approved.</p>');
+      } else { const list = (state.applyItems || []).filter(q => q.id !== v.id); list.push(item); await put(list); close(); render(); }
+    } catch(e){ btn.disabled = false; say(e.message); } });
   const del = wrap.querySelector('#apDel'); if(del) del.addEventListener('click', async () => { if(!confirm('Delete this posting?')) return; try { await put((state.applyItems || []).filter(q => q.id !== v.id)); close(); render(); } catch(e){ wrap.querySelector('#apMsg').textContent = e.message; } });
 }
 function wireApplyPage(){
+  const find = id => (state.applyItems || []).find(x => x.id === id), reset = () => { state.apI = 0; render(); };
   const a = document.getElementById('apAdd'); if(a) a.addEventListener('click', () => applyEditor(null));
-  document.querySelectorAll('.ap-edit').forEach(b => b.addEventListener('click', () => applyEditor((state.applyItems || []).find(x => x.id === b.dataset.id))));
-  document.querySelectorAll('.ap-more').forEach(b => b.addEventListener('click', () => { const d = b.previousElementSibling; d.classList.toggle('clamp'); b.textContent = d.classList.contains('clamp') ? 'Show more' : 'Show less'; }));
-  document.querySelectorAll('.ap-view').forEach(b => b.addEventListener('click', () => { try { localStorage.setItem('apView', b.dataset.v); } catch {} render(); }));
-  document.querySelectorAll('.ap-f').forEach(b => b.addEventListener('click', () => { state.applyF = b.dataset.f; render(); }));
-  { const ty = document.getElementById('apType'); if(ty) ty.addEventListener('change', () => { state.applyT = ty.value; render(); }); }
-  const q = document.getElementById('apSearch'); if(q) q.addEventListener('input', () => { state.applyQ = q.value; const pos = q.selectionStart; render(); const n = document.getElementById('apSearch'); if(n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } });
+  document.querySelectorAll('.ap-edit').forEach(b => b.addEventListener('click', () => applyEditor(find(b.dataset.id))));
+  document.querySelectorAll('.ap-view').forEach(b => b.addEventListener('click', () => { try { localStorage.setItem('apView2', b.dataset.v); } catch {} render(); }));
+  document.querySelectorAll('.ap-f').forEach(b => b.addEventListener('click', () => { state.applyF = b.dataset.f; reset(); }));
+  { const ty = document.getElementById('apType'); if(ty) ty.addEventListener('change', () => { state.applyT = ty.value; reset(); }); }
+  { const so = document.getElementById('apSort'); if(so) so.addEventListener('change', () => { state.applySort = so.value; reset(); }); }
+  const step = d => { const n = applyShown().length; const i = Math.min(Math.max((state.apI || 0) + d, 0), n - 1); if(i !== state.apI){ state.apI = i; render(); } };
+  document.querySelectorAll('.ap-step').forEach(b => b.addEventListener('click', () => step(Number(b.dataset.d))));
+  document.querySelectorAll('#apList .ap-card').forEach(c => {
+    let x0 = null, dx = 0, swiped = false;
+    c.addEventListener('click', e => { if(swiped || e.target.closest('a,button')) return; const x = find(c.dataset.id); if(x) applyDetails(x); });
+    if(!c.closest('.ap-single')) return;
+    c.addEventListener('pointerdown', e => { if(e.target.closest('a,button')) return; x0 = e.clientX; dx = 0; swiped = false; c.style.transition = 'none'; try { c.setPointerCapture(e.pointerId); } catch {} });
+    c.addEventListener('pointermove', e => { if(x0 === null) return; dx = e.clientX - x0; if(Math.abs(dx) > 8) swiped = true; c.style.transform = `translateX(${dx}px) rotate(${dx / 25}deg)`; });
+    const end = () => { if(x0 === null) return; x0 = null; c.style.transition = 'transform .2s'; c.style.transform = ''; if(dx < -80) step(1); else if(dx > 80){ const x = find(c.dataset.id); if(x) applyDetails(x); } };
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', () => { dx = 0; end(); });
+  });
+  const q = document.getElementById('apSearch'); if(q) q.addEventListener('input', () => { state.applyQ = q.value; state.apI = 0; const pos = q.selectionStart; render(); const n = document.getElementById('apSearch'); if(n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } });
 }
 function wireWeekPage(){
   const el = document.getElementById('directory-view');
@@ -12894,7 +12989,7 @@ function adminClubs(){
 function adminUiOn(){ return state.cmAdminLoggedIn === true || !!state.cmLead; }
 // Everything loaded for the admin screens: forget it on logout so a member who logs in next on this phone never inherits admin data or a half-loaded admin view.
 function admForgetData(){
-  ['admNeeds','cmAdminJoinRequests','cmAdminEventSugs','cmAdminResSugs','cmLeads','stepsAdmin','evFormCfg','admFeat','clubCal','clubCalTbd'].forEach(k => { state[k] = null; });
+  ['admNeeds','cmAdminJoinRequests','cmAdminEventSugs','cmAdminResSugs','apSugs','cmLeads','stepsAdmin','evFormCfg','admFeat','clubCal','clubCalTbd'].forEach(k => { state[k] = null; });
   state.clubCalIsAdminData = false; state.admNeedsLoading = false; state.stepsAdminLoading = false;
   try { location.hash = location.hash.replace(/^#\/admin.*$/, '#/'); } catch {}
 }
@@ -13906,14 +14001,14 @@ document.addEventListener('toggle', e => {
   if(d && d.classList && d.classList.contains('adm-sec')) (state.admOpen = state.admOpen || {})[d.dataset.sec] = d.open;
 }, true);
 // ONE notifications section: join requests + submitted events + submitted resources together.
-function admSubCount(){ return (state.cmAdminEventSugs || []).length + (state.cmAdminResSugs || []).length; } // submitted events / resources waiting for approval
+function admSubCount(){ return (state.cmAdminEventSugs || []).length + (state.cmAdminResSugs || []).length + (state.apSugs || []).length; } // submitted events / resources waiting for approval
 function admJoinCount(){ return (state.cmAdminJoinRequests || []).length; } // people asking to join a club
 function admInboxCount(){
-  return (state.cmAdminJoinRequests || []).length + (state.cmAdminEventSugs || []).length + (state.cmAdminResSugs || []).length;
+  return (state.cmAdminJoinRequests || []).length + admSubCount();
 }
 function inboxAdminHtml(lead, mode){ // mode 'subs' = submitted events/resources only, 'joins' = club requests only, else both
   const n = mode === 'subs' ? admSubCount() : mode === 'joins' ? admJoinCount() : admInboxCount();
-  const body = [mode !== 'subs' && (state.cmAdminJoinRequests || []).length ? joinRequestsAdminHtml() : '', (!lead && mode !== 'joins' && (state.cmAdminEventSugs || []).length) ? eventSuggestionsAdminHtml() : '', (!lead && mode !== 'joins' && (state.cmAdminResSugs || []).length) ? resourceSuggestionsAdminHtml() : ''].join('');
+  const body = [mode !== 'subs' && (state.cmAdminJoinRequests || []).length ? joinRequestsAdminHtml() : '', (!lead && mode !== 'joins' && (state.cmAdminEventSugs || []).length) ? eventSuggestionsAdminHtml() : '', (!lead && mode !== 'joins' && (state.cmAdminResSugs || []).length) ? resourceSuggestionsAdminHtml() : '', (!lead && mode !== 'joins') ? apSugHtml() : ''].join('');
   const refresh = `<button type="button" class="club-guide-btn" id="inboxRefresh" style="padding:6px 14px;font-size:12px;margin:0 0 8px;">↻ Check for new</button><span style="display:block;font-size:11px;color:#776867;line-height:1.4;margin:0 0 8px;">Refreshes when you open this page — you also get one email per person, a few minutes after they send it.</span>`;
   return admSec('inbox', `${mode === 'subs' ? '📥 Submissions' : mode === 'joins' ? '🙋 Club requests' : '🔔 Notifications'}${n ? `<span class="adm-badge">${n}</span>` : ''}`, refresh + (n ? body : '<p class="av-msg" style="margin:0;">Nothing waiting — you\'re all caught up. 🎉</p>'), n > 0, 'flat');
 }

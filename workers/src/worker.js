@@ -584,6 +584,28 @@ const adminQFlush = async (env, nowMs = Date.now()) => {
   }
   return sent;
 };
+// APPLY! postings. Every posting carries a company logo: its own, or the one already known for that organization.
+const APPLY_ORG_LOGOS = { "isna canada": "https://isnacanada.com/favicon.ico", "human appeal canada / ris": "https://humanappeal.ca/apple-touch-icon.png", "ym sisters mississauga": "https://ymsisters.com/wp-content/uploads/2024/08/site-logo.png", "safina wellness": "https://assets.vagaro.com/business/iylusvovznzvsfz6aa7shg/Websitebuilder/20260830044147.jpg" };
+const applyLogoOk = (v) => { const t = String(v || ""); return (/^https:\/\/[^\s"'<>]{8,400}$/.test(t) || (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(t) && t.length <= 120000)) ? t : ""; };
+const applyClean = (x) => {
+  const cl = (v, n) => String(v || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, n), url = (v) => { const t = String(v || "").trim().slice(0, 500); return /^https?:\/\//i.test(t) ? t : ""; };
+  return { id: /^[a-z0-9]{6,20}$/.test(String(x && x.id)) && x.id !== "undefined" ? String(x.id) : Math.random().toString(36).slice(2, 10),
+    kind: x && x.kind === "volunteer" ? "volunteer" : "job", // internship/co-op is a job TYPE, not its own kind (old "internship" postings become that)
+    jobType: ["full", "part", "contract", "intern"].includes(x && x.jobType) ? x.jobType : x && x.kind === "internship" ? "intern" : "",
+    title: cl(x && x.title, 120), org: cl(x && x.org, 100), location: cl(x && x.location, 100),
+    mode: ["In person", "Hybrid", "Remote"].includes(x && x.mode) ? x.mode : "", pay: cl(x && x.pay, 80), deadline: /^\d{4}-\d{2}-\d{2}$/.test(String(x && x.deadline)) ? x.deadline : "",
+    desc: cl(x && x.desc, 3000), link: url(x && x.link), logo: applyLogoOk(x && x.logo), posted: Number(x && x.posted) > 0 ? Number(x.posted) : Date.now() };
+};
+const applyRead = async (env) => {
+  let list = []; try { list = JSON.parse((await env.SITE_DATA.get("apply:list")) || "[]") || []; } catch {}
+  const seen = new Set(), org = (x) => String(x.org || "").trim().toLowerCase(), known = { ...APPLY_ORG_LOGOS };
+  list.forEach((x) => { if (x.logo && org(x)) known[org(x)] = x.logo; });
+  return list.map((x, i) => { // some old postings were saved with no id of their own, so editing one would have replaced them all
+    let id = String(x.id || ""); if (!id || id === "undefined" || seen.has(id)) id = `p${i}${Number(x.posted || 0).toString(36)}`; seen.add(id);
+    return { ...x, id, logo: x.logo || known[org(x)] || "" };
+  });
+};
+
 const notifyAdminOfSuggestion = async (env, ctx, kind, sug) => {
   if (!env.RESEND_API_KEY || !env.ADMIN_NOTIFY_EMAIL) return;
   const isEvent = kind === "event";
@@ -3732,10 +3754,28 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       u.bday = md; u.bdayShow = !!md && !!b.show; await writeUser(env, u); _pulseMemo = { at: 0, data: null };
       return jsonResponse({ ok: true, bday: u.bday, show: u.bdayShow }, 200, corsHeaders);
     }
-    if (path === "/api/apply" && request.method === "GET") { // APPLY!: value-aligned jobs, volunteer roles and internships (public)
-      let list = []; try { list = JSON.parse((await env.SITE_DATA.get("apply:list")) || "[]") || []; } catch {}
-      return jsonResponse({ items: list }, 200, { ...corsHeaders, "Cache-Control": "public, max-age=60" });
+    if (path === "/api/apply" && request.method === "GET") { // APPLY!: value-aligned jobs and volunteer roles (public)
+      return jsonResponse({ items: await applyRead(env) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
+    if (path === "/api/apply/suggest" && request.method === "POST") { // anyone can send a posting in; it waits for approval
+      let b = {}; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+      const item = applyClean({ ...b, id: "", posted: Date.now() });
+      const orgKey = item.org.toLowerCase(), knownLogo = APPLY_ORG_LOGOS[orgKey] || ((await applyRead(env)).find((x) => x.org.toLowerCase() === orgKey) || {}).logo || "";
+      if (!item.logo) item.logo = knownLogo;
+      if (item.title.length < 3) return jsonResponse({ error: "Add the title of the role" }, 400, corsHeaders);
+      if (item.org.length < 2) return jsonResponse({ error: "Add the company or organization" }, 400, corsHeaders);
+      if (!item.link) return jsonResponse({ error: "Add a link to apply (https://…)" }, 400, corsHeaders);
+      if (!item.logo) return jsonResponse({ error: "Add the company logo" }, 400, corsHeaders);
+      const rateKey = `aprate:${request.headers.get("CF-Connecting-IP") || "unknown"}:${Math.floor(Date.now() / 3600000)}`, used = Number(await env.SITE_DATA.get(rateKey) || 0);
+      if (used >= 5) return jsonResponse({ error: "Too many submissions, please try again later" }, 429, corsHeaders);
+      if ((await env.SITE_DATA.list({ prefix: "apsug:", limit: 101 })).keys.length > 100) return jsonResponse({ error: "The submission box is full right now, please try again later" }, 503, corsHeaders);
+      await env.SITE_DATA.put(rateKey, String(used + 1), { expirationTtl: 3700 });
+      await env.SITE_DATA.put(`apsug:${item.id}`, JSON.stringify(item));
+      if (env.RESEND_API_KEY && env.ADMIN_NOTIFY_EMAIL) sendAdminEmail(env, ctx, `Posting submitted: ${item.title} (${item.org})`, emailShell(env, { emoji: "💼", title: "New posting submitted", preheader: `${item.title} · ${item.org}`,
+        body: emailTable(emailRow("Role", escapeHtml(item.title)) + emailRow("Organization", escapeHtml(item.org)) + emailRow("Link", `<a href="${escapeHtml(item.link)}">${escapeHtml(item.link)}</a>`)), footer: "Approve or reject it on the Postings page while logged in as admin." }));
+      return jsonResponse({ ok: true }, 200, corsHeaders);
+    }
+
     if (path === "/api/spotlight" && request.method === "GET") {
       let sp = null; try { sp = JSON.parse((await env.SITE_DATA.get("spotlight")) || "null"); } catch {}
       return jsonResponse(sp && sp.on && sp.name ? { on: true, name: sp.name, fact: sp.fact || "", club: sp.club || "", img: sp.img || "", week: sp.week || "" } : { on: false }, 200, { ...corsHeaders, "Cache-Control": "public, max-age=120" });
@@ -6368,15 +6408,30 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (path === "/api/admin/apply" && request.method === "PUT") {
       if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
       let b = {}; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const cl = (v, n) => String(v || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, n), url = (v) => { const t = String(v || "").trim().slice(0, 500); return /^https?:\/\//i.test(t) ? t : ""; };
-      const items = (Array.isArray(b.items) ? b.items : []).slice(0, 300).map((x) => ({
-        id: /^[a-z0-9]{6,20}$/.test(String(x && x.id)) ? String(x.id) : Math.random().toString(36).slice(2, 10),
-        kind: x && x.kind === "volunteer" ? "volunteer" : "job", // internship/co-op is a job TYPE, not its own kind (old "internship" postings become that)
-        jobType: ["full", "part", "contract", "intern"].includes(x && x.jobType) ? x.jobType : x && x.kind === "internship" ? "intern" : "", title: cl(x && x.title, 120), org: cl(x && x.org, 100), location: cl(x && x.location, 100),
-        mode: ["In person", "Hybrid", "Remote"].includes(x && x.mode) ? x.mode : "", pay: cl(x && x.pay, 80), deadline: /^\d{4}-\d{2}-\d{2}$/.test(String(x && x.deadline)) ? x.deadline : "",
-        desc: cl(x && x.desc, 3000), link: url(x && x.link), posted: Number(x && x.posted) > 0 ? Number(x.posted) : Date.now() })).filter((x) => x.title);
+      const items = (Array.isArray(b.items) ? b.items : []).slice(0, 300).map(applyClean).filter((x) => x.title);
       await env.SITE_DATA.put("apply:list", JSON.stringify(items));
       return jsonResponse({ ok: true, items }, 200, corsHeaders);
+    }
+    const apSugMatch = path.match(/^\/api\/admin\/apply-suggestions(?:\/([a-z0-9]+))?$/);
+    if (apSugMatch) {
+      if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
+      if (request.method === "GET") {
+        const keys = (await env.SITE_DATA.list({ prefix: "apsug:", limit: 100 })).keys, out = [];
+        for (const k of keys) { try { const v = JSON.parse(await env.SITE_DATA.get(k.name)); if (v) out.push(v); } catch {} }
+        return jsonResponse({ suggestions: out.sort((a, b) => a.posted - b.posted) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      }
+      if (request.method === "POST" && apSugMatch[1]) {
+        const key = `apsug:${apSugMatch[1]}`, raw = await env.SITE_DATA.get(key);
+        if (!raw) return jsonResponse({ ok: true }, 200, corsHeaders); // already handled
+        let b = {}; try { b = await request.json(); } catch {}
+        if (b.action === "approve") {
+          const item = applyClean({ ...JSON.parse(raw), ...(b.item || {}), id: apSugMatch[1], posted: Date.now() });
+          const list = (await applyRead(env)).filter((x) => x.id !== item.id); list.push(item);
+          await env.SITE_DATA.put("apply:list", JSON.stringify(list));
+        } else if (b.action !== "reject") return jsonResponse({ error: "Unknown action" }, 400, corsHeaders);
+        await env.SITE_DATA.delete(key);
+        return jsonResponse({ ok: true }, 200, corsHeaders);
+      }
     }
     if (path === "/api/admin/spotlight" && (request.method === "GET" || request.method === "PUT")) {
       if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
