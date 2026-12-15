@@ -1141,6 +1141,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
 .ap-meta{font-size:13px;color:#776867;margin-top:1px;}
 .ap-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
 .ap-chip{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:#f3efe9;}
+.ap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:start;}.ap-grid .ap-card{flex-direction:column;margin:0;min-width:0;}.ap-grid .ap-main{min-width:0;width:100%;overflow-wrap:anywhere;}.ap-grid .ap-desc{display:none;}.ap-grid .ap-more{display:none;}
 .ap-k-volunteer{background:#e6f4ea;color:#1e6a3a;}.ap-k-internship{background:#eaf0fb;color:#1f4f9a;}.ap-k-job{background:#f1eafa;color:#5b3a8a;}
 .ap-desc{font-size:14px;line-height:1.5;margin-top:10px;white-space:normal;overflow-wrap:anywhere;}
 .ap-desc.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;}
@@ -1561,6 +1562,7 @@ small{ font-size:12px; }
   <a class="tab-btn" data-tab="trophy" href="#/leaderboards" aria-label="Leaderboards"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5.5H5v1.5a3 3 0 0 0 3 3M16 5.5h3v1.5a3 3 0 0 1-3 3M12 13v4M8.5 20h7M10 17h4"/></svg><span class="tl">Leaderboards</span></a>
   <a class="tab-btn dt-only" data-tab="clubs" href="#/clubs" aria-label="4DS Clubs"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.3"/><path d="M2.8 20c0-3.5 2.8-6 6.2-6s6.2 2.5 6.2 6z"/><path d="M15.6 5.4a3.2 3.2 0 0 1 0 6.2M17 14.4c2.5.5 4.2 2.6 4.2 5.6h-3"/></svg><span class="tl">4DS Clubs</span></a>
   <a class="tab-btn dt-only" data-tab="resources" href="#/resources" aria-label="Directory"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg><span class="tl"><span class="the">The </span>Directory</span></a>
+  <a class="tab-btn" data-tab="apply" href="#/apply" aria-label="Postings"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 7.5V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.5M3 13h18M12 11.8v2.4"/></svg><span class="tl">Postings</span></a>
   <div class="top-search-wrap" id="globalSearchShell" style="display:none;">
     <div class="top-search-shell">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M16 16L21 21"></path></svg>
@@ -11292,6 +11294,7 @@ function applyCardHtml(x){
       ${x.desc ? `<div class="ap-desc${long ? ' clamp' : ''}">${escapeCm(x.desc).replace(/\n/g, '<br>')}</div>${long ? '<button type="button" class="ap-more">Show more</button>' : ''}` : ''}
       <div class="ap-foot"><span class="ap-ago">${applyAgo(x.posted)}</span>${x.link && !closed ? `<a class="ap-btn" href="${escapeCm(x.link)}" target="_blank" rel="noopener noreferrer">Apply ↗</a>` : ''}${adm ? `<button type="button" class="fb-mini ap-edit" data-id="${escapeCm(x.id)}">✏️ Edit</button>` : ''}</div></div></div>`;
 }
+const applyView = () => { try { return localStorage.getItem('apView') === 'grid' ? 'grid' : 'list'; } catch { return 'list'; } };
 function applyPageHtml(){
   applyLoad();
   const items = (state.applyItems || []).slice(), f = state.applyF || 'all', t = state.applyT || '', q = (state.applyQ || '').trim().toLowerCase(), today = new Date().toLocaleDateString('en-CA'), adm = state.cmAdminLoggedIn === true;
@@ -11303,7 +11306,8 @@ function applyPageHtml(){
     ${adm ? '<button type="button" class="club-guide-btn" id="apAdd" style="width:100%;min-height:48px;text-align:center;justify-content:center;background:var(--brand-rose);color:#fff;margin:0 0 10px;">➕ Add a posting</button>' : ''}
     <input id="apSearch" type="search" value="${escapeCm(state.applyQ || '')}" placeholder="🔍 Search title, organization or city…" autocomplete="off" class="ap-search">
     <div class="ap-chipsrow">${chip('all', 'All ' + items.length)}${chip('job', '💼 Jobs')}${chip('volunteer', '🙋 Volunteer')}<select id="apType" aria-label="Type" class="filter-chip${t ? ' active' : ''}" style="min-height:40px;font:inherit;cursor:pointer;"><option value="">Any type</option>${Object.entries(APPLY_TYPES).map(([k, l]) => `<option value="${k}"${t === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-    <div id="apList">${!state.applyItems ? '<p class="av-msg">Loading…</p>' : shown.map(applyCardHtml).join('') || `<p class="av-msg">${items.length ? 'Nothing matches.' : 'No postings yet — check back soon 💛'}</p>`}</div></div>`;
+    <div style="display:flex;gap:6px;justify-content:flex-end;margin:0 0 8px;">${[['list','☰ Single'],['grid','▦ Grid']].map(([k,l]) => `<button type="button" class="filter-chip ap-view${applyView()===k?' active':''}" data-v="${k}">${l}</button>`).join('')}</div>
+    <div id="apList" class="${applyView()==='grid'?'ap-grid':''}">${!state.applyItems ? '<p class="av-msg">Loading…</p>' : shown.map(applyCardHtml).join('') || `<p class="av-msg">${items.length ? 'Nothing matches.' : 'No postings yet — check back soon 💛'}</p>`}</div></div>`;
 }
 function applyEditor(x){
   const nw = !x, v = x || { kind:'job', mode:'', posted: Date.now() }, inp = 'width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;margin-bottom:6px;', lab = t => `<label style="display:block;font-size:12px;font-weight:700;color:#776867;margin:4px 0 2px;">${t}</label>`;
@@ -11327,6 +11331,7 @@ function wireApplyPage(){
   const a = document.getElementById('apAdd'); if(a) a.addEventListener('click', () => applyEditor(null));
   document.querySelectorAll('.ap-edit').forEach(b => b.addEventListener('click', () => applyEditor((state.applyItems || []).find(x => x.id === b.dataset.id))));
   document.querySelectorAll('.ap-more').forEach(b => b.addEventListener('click', () => { const d = b.previousElementSibling; d.classList.toggle('clamp'); b.textContent = d.classList.contains('clamp') ? 'Show more' : 'Show less'; }));
+  document.querySelectorAll('.ap-view').forEach(b => b.addEventListener('click', () => { try { localStorage.setItem('apView', b.dataset.v); } catch {} render(); }));
   document.querySelectorAll('.ap-f').forEach(b => b.addEventListener('click', () => { state.applyF = b.dataset.f; render(); }));
   { const ty = document.getElementById('apType'); if(ty) ty.addEventListener('change', () => { state.applyT = ty.value; render(); }); }
   const q = document.getElementById('apSearch'); if(q) q.addEventListener('input', () => { state.applyQ = q.value; const pos = q.selectionStart; render(); const n = document.getElementById('apSearch'); if(n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } });
