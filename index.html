@@ -1154,9 +1154,9 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
 .ap-grid .ap-logo,.ap-single .ap-logo{width:72px;height:72px;font-size:30px;}
 .ap-single{max-width:430px;margin:0 auto;}
 .ap-single .ap-card{flex-direction:column;align-items:center;text-align:center;height:540px;padding:24px 20px;margin:0;border-radius:24px;box-shadow:0 10px 28px rgba(118,34,11,.14);touch-action:pan-y;user-select:none;}
-.ap-single .ap-main{flex:1;width:100%;}.ap-single .ap-title{font-size:21px;}.ap-single .ap-chips{justify-content:center;flex-wrap:wrap;}.ap-single .ap-desc{-webkit-line-clamp:8;text-align:left;}.ap-single .ap-ago{flex-basis:100%;}.ap-single .ap-foot{justify-content:center;}
+.ap-single .ap-main{flex:1;width:100%;}.ap-single .ap-title{font-size:21px;}.ap-single .ap-chips{justify-content:center;flex-wrap:wrap;}.ap-single .ap-desc{-webkit-line-clamp:8;}.ap-single .ap-title,.ap-single .ap-org,.ap-single .ap-meta,.ap-single .ap-desc,.ap-grid .ap-card{text-align:center;}.ap-single .ap-desc{margin-top:16px;line-height:1.65;}.ap-grid .ap-card{align-items:center;}.ap-grid .ap-chips,.ap-grid .ap-foot{justify-content:center;}.ap-grid .ap-ago{flex-basis:100%;}.ap-single .ap-ago{flex-basis:100%;}.ap-single .ap-foot{justify-content:center;}
 .ap-deck{display:flex;justify-content:center;align-items:center;gap:14px;margin:14px 0 0;}.ap-deck button{min-height:48px;min-width:110px;justify-content:center;}
-.ap-add{margin:26px auto 8px;max-width:430px;text-align:center;border:2px dashed var(--brand-rose,#ce8491);border-radius:20px;padding:18px;background:#fff;}
+.ap-add{text-align:center;margin:14px 0 4px;font-size:13px;color:#776867;}.ap-add button{border:none;background:none;padding:6px 2px;min-height:0;font:inherit;font-weight:700;text-decoration:underline;color:inherit;cursor:pointer;box-shadow:none;}
 .ap-bar{display:flex;gap:6px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:0 0 12px;}.ap-bar>span{display:flex;gap:6px;flex-wrap:wrap;}
 .ap-pend{border:2px solid #e6c36a;background:#fff8e5;border-radius:16px;padding:10px 14px;margin:0 0 14px;}
 .ap-k-volunteer{background:#e6f4ea;color:#1e6a3a;}.ap-k-internship{background:#eaf0fb;color:#1f4f9a;}.ap-k-job{background:#f1eafa;color:#5b3a8a;}
@@ -11301,23 +11301,26 @@ async function applyLoad(force){
   state.applyLoading = false; if(state.tab === 'apply') render();
 }
 const applyAgo = ts => { const d = Math.floor((Date.now() - ts) / 86400000); return d <= 0 ? 'Posted today' : d === 1 ? 'Posted yesterday' : d < 30 ? 'Posted ' + d + ' days ago' : 'Posted ' + Math.floor(d / 30) + ' mo ago'; };
+/* LOGO RULE: never show a logo smaller than 128px (it looks pixelated) — a crisp letter tile is shown instead. Uploads under 200px are refused. */
+const APPLY_LOGO_MIN = 128;
 function applyLogoHtml(x){
-  const ch = escapeCm((x.org || x.title || '?').trim().charAt(0).toUpperCase());
-  return `<div class="ap-logo"${/ymsisters\.com\/.*site-logo/.test(x.logo || '') ? ' style="background:#2b2b2b;"' : ''}>${x.logo ? `<img src="${escapeCm(x.logo)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.textContent='${ch.replace(/[^A-Za-z0-9]/g, '')}'">` : ch}</div>`;
+  const ch = escapeCm((x.org || x.title || '?').trim().charAt(0).toUpperCase()), safe = ch.replace(/[^A-Za-z0-9]/g, '');
+  const wide = /ymsisters\.com\/.*site-logo/.test(x.logo || ''); // the round mark sits at the left of this wide picture
+  return `<div class="ap-logo">${x.logo ? `<img src="${escapeCm(x.logo)}" alt="" referrerpolicy="no-referrer"${wide ? ' style="object-fit:cover;object-position:left center;"' : ''} onload="if(Math.max(this.naturalWidth,this.naturalHeight)<${APPLY_LOGO_MIN})this.parentNode.textContent='${safe}'" onerror="this.parentNode.textContent='${safe}'">` : ch}</div>`;
 }
 function applyCardHtml(x){
   const [ic, lab] = APPLY_KINDS[applyKind(x)], type = APPLY_TYPES[applyType(x)], today = new Date().toLocaleDateString('en-CA'), closed = x.deadline && x.deadline < today, adm = state.cmAdminLoggedIn === true;
   return `<div class="ap-card${closed ? ' ap-closed' : ''}" data-id="${escapeCm(x.id)}">${applyLogoHtml(x)}
     <div class="ap-main"><div class="ap-title">${escapeCm(x.title)}</div><div class="ap-org">${escapeCm(x.org || '')}</div><div class="ap-meta">${[x.location, x.mode].filter(Boolean).map(escapeCm).join(' · ') || '&nbsp;'}</div>
       <div class="ap-chips"><span class="ap-chip ap-k-${applyKind(x)}">${ic} ${lab}</span>${type ? `<span class="ap-chip">${type}</span>` : ''}${x.deadline ? `<span class="ap-chip" style="${closed ? '' : 'background:#fff1e0;color:#a85500;'}">${closed ? '⛔ Closed' : '⏰ ' + escapeCm(ideaLongDate(x.deadline))}</span>` : ''}${x.pay ? `<span class="ap-chip">💵 ${escapeCm(x.pay)}</span>` : ''}</div>
-      ${x.desc ? `<div class="ap-desc">${escapeCm(x.desc).replace(/\n/g, '<br>')}</div>` : ''}
+      ${x.desc ? `<div class="ap-desc">${escapeCm(x.desc.replace(/\s+/g, ' ').trim())}</div>` : ''}
       <div class="ap-foot"><span class="ap-ago">${applyAgo(x.posted)}</span>${x.link && !closed ? `<a class="ap-btn" href="${escapeCm(x.link)}" target="_blank" rel="noopener noreferrer">Apply ↗</a>` : ''}${adm ? `<button type="button" class="fb-mini ap-edit" data-id="${escapeCm(x.id)}">✏️ Edit</button>` : ''}</div></div></div>`;
 }
 function applyDetails(x){
   const closed = x.deadline && x.deadline < new Date().toLocaleDateString('en-CA'), type = APPLY_TYPES[applyType(x)];
-  ideaPopup(`<div style="display:flex;gap:12px;align-items:center;margin:4px 0 10px;">${applyLogoHtml(x)}<div style="min-width:0;"><h3 style="margin:0;">${escapeCm(x.title)}</h3><b>${escapeCm(x.org || '')}</b></div></div>
+  ideaPopup(`<div style="text-align:center;"><div style="display:flex;flex-direction:column;gap:8px;align-items:center;margin:4px 0 10px;">${applyLogoHtml(x)}<div style="min-width:0;"><h3 style="margin:0;">${escapeCm(x.title)}</h3><b>${escapeCm(x.org || '')}</b></div></div>
     <p style="margin:0 0 8px;color:#776867;">${[x.location, x.mode, type, x.pay, x.deadline ? 'Apply by ' + ideaLongDate(x.deadline) : ''].filter(Boolean).map(escapeCm).join(' · ')}</p>
-    <div style="line-height:1.55;overflow-wrap:anywhere;margin-bottom:12px;">${escapeCm(x.desc || '').replace(/\n/g, '<br>')}</div>${x.link && !closed ? `<a class="ap-btn" href="${escapeCm(x.link)}" target="_blank" rel="noopener noreferrer">Apply ↗</a>` : ''}`);
+    <div style="line-height:1.65;overflow-wrap:anywhere;margin:0 auto 14px;max-width:34em;">${escapeCm((x.desc || '').trim()).replace(/\n{3,}/g, '\n\n').replace(/\n/g, '<br>')}</div>${x.link && !closed ? `<a class="ap-btn" href="${escapeCm(x.link)}" target="_blank" rel="noopener noreferrer">Apply ↗</a>` : ''}</div>`);
 }
 const applyView = () => state.apView || 'list'; // the page always opens in list view; a switch lasts only until the app is closed
 function applyShown(){
@@ -11371,11 +11374,11 @@ function applyPageHtml(){
     <div class="ap-chipsrow">${chip('all', 'All ' + items.length)}${chip('job', '💼 Jobs')}${chip('volunteer', '🙋 Volunteer')}<select id="apType" aria-label="Type" class="filter-chip${t ? ' active' : ''}" style="${sel}"><option value="">Any type</option>${Object.entries(APPLY_TYPES).map(([k, l]) => `<option value="${k}"${t === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="ap-bar"><span><select id="apSort" aria-label="Sort" class="filter-chip" style="${sel}">${[['new', 'Newest posted'], ['old', 'Oldest posted'], ['due', 'Closing soon']].map(([k, l]) => `<option value="${k}"${sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select></span><span>${[['list', '☰ List'], ['single', '🃏 Single'], ['grid', '▦ Grid']].map(([k, l]) => `<button type="button" class="filter-chip ap-view${view === k ? ' active' : ''}" data-v="${k}" style="min-height:40px;">${l}</button>`).join('')}</span></div>
     <div id="apList">${body}</div>
-    <div class="ap-add"><b>Know a value-aligned opportunity?</b><p style="margin:4px 0 10px;font-size:14px;color:#776867;">Share it with the sisters.</p><button type="button" class="club-guide-btn" id="apAdd" style="min-height:48px;justify-content:center;background:var(--brand-rose);color:#fff;padding:10px 26px;">➕ Add a posting</button></div></div>`;
+    <div class="ap-add">Know an opportunity? <button type="button" id="apAdd">Add a posting</button></div></div>`;
 }
 function applyLogoShrink(file){
   return new Promise((ok, no) => { const img = new Image(), u = URL.createObjectURL(file);
-    img.onload = () => { const c = document.createElement('canvas'), S = 200, k = Math.min(S / img.width, S / img.height); c.width = c.height = S; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.drawImage(img, (S - img.width * k) / 2, (S - img.height * k) / 2, img.width * k, img.height * k); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .85)); };
+    img.onload = () => { if(Math.max(img.width, img.height) < 200){ URL.revokeObjectURL(u); return no(new Error('That picture is too small and would look blurry. Use one at least 200 pixels wide')); } const c = document.createElement('canvas'), S = 320, k = Math.min(S / img.width, S / img.height); c.width = c.height = S; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.drawImage(img, (S - img.width * k) / 2, (S - img.height * k) / 2, img.width * k, img.height * k); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .9)); };
     img.onerror = () => { URL.revokeObjectURL(u); no(new Error('That file is not a picture')); }; img.src = u; });
 }
 function applyEditor(x, mode){

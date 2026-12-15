@@ -585,7 +585,9 @@ const adminQFlush = async (env, nowMs = Date.now()) => {
   return sent;
 };
 // APPLY! postings. Every posting carries a company logo: its own, or the one already known for that organization.
-const APPLY_ORG_LOGOS = { "isna canada": "https://www.google.com/s2/favicons?domain=isnacanada.com&sz=128", "human appeal canada / ris": "https://www.google.com/s2/favicons?domain=humanappeal.ca&sz=128", "ym sisters mississauga": "https://ymsisters.com/wp-content/uploads/2024/08/site-logo.png", "safina wellness": "https://assets.vagaro.com/business/iylusvovznzvsfz6aa7shg/Websitebuilder/20260830044147.jpg" };
+const APPLY_ORG_LOGOS = { "isna canada": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://isnacanada.com&size=256", "human appeal canada / ris": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://humanappeal.ca&size=256", "ym sisters mississauga": "https://ymsisters.com/wp-content/uploads/2024/08/site-logo.png", "safina wellness": "https://assets.vagaro.com/business/iylusvovznzvsfz6aa7shg/Compressed/248234402_420843_$2026_02_11_07_42_30_4569.png" };
+// logos we used before that were too small and looked pixelated: never keep them, even if they were saved onto a posting
+const APPLY_LOW_RES = /20260830044147\.jpg|google\.com\/s2\/favicons|\/favicon\.ico/;
 const applyLogoOk = (v) => { const t = String(v || ""); return (/^https:\/\/[^\s"'<>]{8,400}$/.test(t) || (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(t) && t.length <= 120000)) ? t : ""; };
 const applyClean = (x) => {
   const cl = (v, n) => String(v || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, n), url = (v) => { const t = String(v || "").trim().slice(0, 500); return /^https?:\/\//i.test(t) ? t : ""; };
@@ -599,7 +601,7 @@ const applyClean = (x) => {
 const applyRead = async (env) => {
   let list = []; try { list = JSON.parse((await env.SITE_DATA.get("apply:list")) || "[]") || []; } catch {}
   const seen = new Set(), org = (x) => String(x.org || "").trim().toLowerCase(), known = { ...APPLY_ORG_LOGOS };
-  list.forEach((x) => { if (x.logo && org(x)) known[org(x)] = x.logo; });
+  list.forEach((x) => { if (APPLY_LOW_RES.test(x.logo || "")) delete x.logo; if (x.logo && org(x)) known[org(x)] = x.logo; });
   return list.map((x, i) => { // some old postings were saved with no id of their own, so editing one would have replaced them all
     let id = String(x.id || ""); if (!id || id === "undefined" || seen.has(id)) id = `p${i}${Number(x.posted || 0).toString(36)}`; seen.add(id);
     return { ...x, id, logo: x.logo || known[org(x)] || "" };
