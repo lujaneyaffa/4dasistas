@@ -10580,7 +10580,7 @@ function homeCustomize(){
 function homeIsSignedIn(){ return !!getCmSession() || state.cmAdminLoggedIn === true || !!state.cmLead; }
 function homeGridHtml(){
   const pal = [['#f2d8d7', '#76220b'], ['#d6e8f7', '#4c6a82'], ['#ffefb7', '#a8851f'], ['#e2ddf4', '#6b5aa8'], ['#deebd1', '#4a7a3a'], ['#fbf0ee', '#8a4a63'], ['#f8efdb', '#8a6a2f'], ['#e1eaf1', '#4c6a82']];
-  const items = [['events', '📅', 'Calendar'], ['week', '🗓️', 'This week'], ['clubs', '🏛️', 'Clubs'], ['resources', '📖', 'Directory'], ['travel', '✈️', 'Travel'], ['apply', '💼', 'APPLY!'], ['trophy', '🏆', 'Leaderboards'], ...(stepsOn() || state.cmAdminLoggedIn === true ? [['steps', '👟', 'Steps']] : []), ['submit', '➕', 'Contribute']];
+  const items = [['events', '📅', 'Calendar'], ['clubs', '🏛️', 'Clubs'], ['resources', '📖', 'Directory'], ['travel', '✈️', 'Travel'], ['apply', '💼', 'APPLY!'], ['badminton', '🏸', 'Badminton'], ...(stepsOn() || state.cmAdminLoggedIn === true ? [['steps', '👟', 'Steps']] : []), ['submit', '➕', 'Contribute']];
   const bubbles = items.map(([k, ic, l], i) => {
     const [bg, fg] = pal[i % pal.length], dx = [12, -10, 9, -12, 10][i % 5], dy = [-14, 12, -10, 13, -12][i % 5];
     const attr = k === 'submit' ? 'data-contribute="1"' : k === 'badminton' ? 'data-href="/badminton"' : k === 'steps' ? 'data-href="#/steps"' : `data-hometab="${k}"`;
