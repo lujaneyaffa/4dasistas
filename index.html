@@ -1142,13 +1142,13 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
 .ap-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
 .ap-chip{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:#f3efe9;}
 .ap-wrap.wide{max-width:1120px;}
-.ap-logo{overflow:hidden;background:#fff;border:1px solid rgba(118,34,11,.16);}.ap-logo img{width:100%;height:100%;object-fit:contain;}
+.ap-logo{position:relative;overflow:hidden;background:#fff;border:1px solid rgba(118,34,11,.16);}.ap-logo img{width:100%;height:100%;object-fit:contain;}
 .ap-card{cursor:pointer;box-sizing:border-box;overflow:hidden;}
 .ap-title,.ap-org,.ap-meta{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;}.ap-title{-webkit-line-clamp:2;}
 .ap-chips{flex-wrap:nowrap;overflow:hidden;}.ap-chip{white-space:nowrap;}
 .ap-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
 .ap-main{display:flex;flex-direction:column;min-height:0;}.ap-foot{margin-top:auto;}
-.ap-list .ap-card{height:232px;}
+.ap-list .ap-card{height:232px;position:relative;text-align:center;}.ap-list .ap-logo{position:absolute;left:12px;top:12px;}.ap-list .ap-main{width:100%;}.ap-list .ap-title,.ap-list .ap-org,.ap-list .ap-meta{padding:0 58px;}.ap-list .ap-chips,.ap-list .ap-foot{justify-content:center;}
 .ap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px;}
 .ap-grid .ap-card{flex-direction:column;height:360px;margin:0;min-width:0;}.ap-grid .ap-main{flex:1;width:100%;}.ap-grid .ap-desc{-webkit-line-clamp:3;}
 .ap-grid .ap-logo,.ap-single .ap-logo{width:72px;height:72px;font-size:30px;}
@@ -11306,7 +11306,7 @@ const APPLY_LOGO_MIN = 128;
 function applyLogoHtml(x){
   const ch = escapeCm((x.org || x.title || '?').trim().charAt(0).toUpperCase()), safe = ch.replace(/[^A-Za-z0-9]/g, '');
   const wide = /ymsisters\.com\/.*site-logo/.test(x.logo || ''); // the round mark sits at the left of this wide picture
-  return `<div class="ap-logo">${x.logo ? `<img src="${escapeCm(x.logo)}" alt="" referrerpolicy="no-referrer"${wide ? ' style="object-fit:cover;object-position:left center;"' : ''} onload="if(Math.max(this.naturalWidth,this.naturalHeight)<${APPLY_LOGO_MIN})this.parentNode.textContent='${safe}'" onerror="this.parentNode.textContent='${safe}'">` : ch}</div>`;
+  return `<div class="ap-logo">${x.logo ? `<img src="${escapeCm(x.logo)}" alt="" referrerpolicy="no-referrer"${wide ? ' style="position:absolute;width:315%;height:auto;max-width:none;left:0;top:-39%;"' : ''} onload="if(Math.max(this.naturalWidth,this.naturalHeight)<${APPLY_LOGO_MIN})this.parentNode.textContent='${safe}'" onerror="this.parentNode.textContent='${safe}'">` : ch}</div>`;
 }
 function applyCardHtml(x){
   const [ic, lab] = APPLY_KINDS[applyKind(x)], type = APPLY_TYPES[applyType(x)], today = new Date().toLocaleDateString('en-CA'), closed = x.deadline && x.deadline < today, adm = state.cmAdminLoggedIn === true;
