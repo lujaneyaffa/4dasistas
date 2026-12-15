@@ -473,6 +473,22 @@
       "section": "trips"
     },
     {
+      "title": "Oceandunes Escapes: Women-Only Oman Trip",
+      "section": "trips",
+      "eventDate": "2027-01-27",
+      "date": "Wednesday, January 27, 2027",
+      "location": "Oman",
+      "virtual": false,
+      "link": "https://instagram.com/oceandunes.escapes",
+      "desc": "Women-only trip to Oman: mountain villages, canyoning in wadis, and the dunes. Comment \"OMAN\" on their Instagram post for the itinerary.",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "Oceandunes Escapes",
+      "endDate": "2027-02-06",
+      "id": "oceandunes-escapes-women-only-oman-trip"
+    },
+    {
       "id": "onepath-japan-2026",
       "title": "OnePath Japan",
       "tag": "Trip",

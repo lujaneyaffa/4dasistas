@@ -1225,6 +1225,24 @@
       "section": "activities"
     },
     {
+      "title": "Wild & Well",
+      "section": "activities",
+      "eventDate": "2027-01-02",
+      "date": "Saturday, January 2, 2027",
+      "location": "The Venue Sports & Recreation Centre",
+      "virtual": false,
+      "link": "https://linktr.ee/PickleandPourCO",
+      "desc": "Wild & Well — A Women’s Wellness Social\n\nStart the new year a little wild, a little well! Join Pickle & Pour Co. in Mississauga for a women-only experience featuring yoga, pickleball, paddle bedazzling and specialty matcha. Get creative, stay active, make new girlfriends and take home your own customized paddle!\n\nWhat to bring: A yoga mat if possible, a water bottle and your favorite animal-print activewear (encouraged, not required).\n\nTickets: $55 early bird | $65 regular admission.\n\nAll skill levels are welcome. Come solo or bring a friend! 🤎",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "PickleandPourCO",
+      "time": "13:00",
+      "endTime": "15:30",
+      "id": "wild-well",
+      "tag": "Wild & Well"
+    },
+    {
       "section": "activities",
       "title": "Winter Retreat",
       "audienceType": [
