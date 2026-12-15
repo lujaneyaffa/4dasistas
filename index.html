@@ -11319,7 +11319,7 @@ function applyDetails(x){
     <p style="margin:0 0 8px;color:#776867;">${[x.location, x.mode, type, x.pay, x.deadline ? 'Apply by ' + ideaLongDate(x.deadline) : ''].filter(Boolean).map(escapeCm).join(' · ')}</p>
     <div style="line-height:1.55;overflow-wrap:anywhere;margin-bottom:12px;">${escapeCm(x.desc || '').replace(/\n/g, '<br>')}</div>${x.link && !closed ? `<a class="ap-btn" href="${escapeCm(x.link)}" target="_blank" rel="noopener noreferrer">Apply ↗</a>` : ''}`);
 }
-const applyView = () => { try { const v = localStorage.getItem('apView2'); return ['grid', 'list'].includes(v) ? v : 'single'; } catch { return 'single'; } };
+const applyView = () => state.apView || 'list'; // the page always opens in list view; a switch lasts only until the app is closed
 function applyShown(){
   const f = state.applyF || 'all', t = state.applyT || '', q = (state.applyQ || '').trim().toLowerCase(), sort = state.applySort || 'new', today = new Date().toLocaleDateString('en-CA');
   return (state.applyItems || []).filter(x => (f === 'all' || applyKind(x) === f) && (!t || applyType(x) === t) && (!q || [x.title, x.org, x.location, x.desc].join(' ').toLowerCase().includes(q)))
@@ -11369,7 +11369,7 @@ function applyPageHtml(){
     ${apSugHtml()}
     <input id="apSearch" type="search" value="${escapeCm(state.applyQ || '')}" placeholder="🔍 Search title, organization or city…" autocomplete="off" class="ap-search">
     <div class="ap-chipsrow">${chip('all', 'All ' + items.length)}${chip('job', '💼 Jobs')}${chip('volunteer', '🙋 Volunteer')}<select id="apType" aria-label="Type" class="filter-chip${t ? ' active' : ''}" style="${sel}"><option value="">Any type</option>${Object.entries(APPLY_TYPES).map(([k, l]) => `<option value="${k}"${t === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-    <div class="ap-bar"><span><select id="apSort" aria-label="Sort" class="filter-chip" style="${sel}">${[['new', 'Newest posted'], ['old', 'Oldest posted'], ['due', 'Closing soon']].map(([k, l]) => `<option value="${k}"${sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select></span><span>${[['single', '🃏 Single'], ['grid', '▦ Grid'], ['list', '☰ List']].map(([k, l]) => `<button type="button" class="filter-chip ap-view${view === k ? ' active' : ''}" data-v="${k}" style="min-height:40px;">${l}</button>`).join('')}</span></div>
+    <div class="ap-bar"><span><select id="apSort" aria-label="Sort" class="filter-chip" style="${sel}">${[['new', 'Newest posted'], ['old', 'Oldest posted'], ['due', 'Closing soon']].map(([k, l]) => `<option value="${k}"${sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select></span><span>${[['list', '☰ List'], ['single', '🃏 Single'], ['grid', '▦ Grid']].map(([k, l]) => `<button type="button" class="filter-chip ap-view${view === k ? ' active' : ''}" data-v="${k}" style="min-height:40px;">${l}</button>`).join('')}</span></div>
     <div id="apList">${body}</div>
     <div class="ap-add"><b>Know a value-aligned opportunity?</b><p style="margin:4px 0 10px;font-size:14px;color:#776867;">Share it with the sisters.</p><button type="button" class="club-guide-btn" id="apAdd" style="min-height:48px;justify-content:center;background:var(--brand-rose);color:#fff;padding:10px 26px;">➕ Add a posting</button></div></div>`;
 }
@@ -11414,7 +11414,7 @@ function wireApplyPage(){
   const find = id => (state.applyItems || []).find(x => x.id === id), reset = () => { state.apI = 0; render(); };
   const a = document.getElementById('apAdd'); if(a) a.addEventListener('click', () => applyEditor(null));
   document.querySelectorAll('.ap-edit').forEach(b => b.addEventListener('click', () => applyEditor(find(b.dataset.id))));
-  document.querySelectorAll('.ap-view').forEach(b => b.addEventListener('click', () => { try { localStorage.setItem('apView2', b.dataset.v); } catch {} render(); }));
+  document.querySelectorAll('.ap-view').forEach(b => b.addEventListener('click', () => { state.apView = b.dataset.v; render(); }));
   document.querySelectorAll('.ap-f').forEach(b => b.addEventListener('click', () => { state.applyF = b.dataset.f; reset(); }));
   { const ty = document.getElementById('apType'); if(ty) ty.addEventListener('change', () => { state.applyT = ty.value; reset(); }); }
   { const so = document.getElementById('apSort'); if(so) so.addEventListener('change', () => { state.applySort = so.value; reset(); }); }
