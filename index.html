@@ -11270,8 +11270,12 @@ function weekPageHtml(){
     <div class="pf-card">${rows}</div></div>`;
 }
 
-/* ---------- 💼 APPLY! — value-aligned jobs, volunteer roles and internships (LinkedIn-style list) ---------- */
-const APPLY_KINDS = { job:['💼', 'Job'], volunteer:['🙋', 'Volunteer'], internship:['🎓', 'Internship'] };
+/* ---------- 💼 APPLY! — value-aligned jobs and volunteer roles (LinkedIn-style list); internships/co-ops are a job type ---------- */
+const APPLY_KINDS = { job:['💼', 'Job'], volunteer:['🙋', 'Volunteer'] };
+const APPLY_TYPES = { full:'Full-time', part:'Part-time', contract:'Contract', intern:'Internship/Co-op' };
+// older postings: "internship" used to be its own kind, and some only say the type in their title
+const applyKind = x => x.kind === 'volunteer' ? 'volunteer' : 'job';
+const applyType = x => { if(x.jobType) return x.jobType; if(x.kind === 'internship') return 'intern'; const t = x.title || ''; return /\bintern(ship)?\b|\bco-?op\b/i.test(t) ? 'intern' : /part[- ]?time/i.test(t) ? 'part' : /full[- ]?time/i.test(t) ? 'full' : /\bcontract\b/i.test(t) ? 'contract' : ''; };
 async function applyLoad(force){
   if(state.applyLoading || (state.applyItems && !force)) return; state.applyLoading = true;
   try { const r = await fetch('/api/apply', { cache:'no-store' }); state.applyItems = r.ok ? (await r.json()).items || [] : []; } catch { state.applyItems = state.applyItems || []; }
@@ -11279,41 +11283,42 @@ async function applyLoad(force){
 }
 const applyAgo = ts => { const d = Math.floor((Date.now() - ts) / 86400000); return d <= 0 ? 'Posted today' : d === 1 ? 'Posted yesterday' : d < 30 ? 'Posted ' + d + ' days ago' : 'Posted ' + Math.floor(d / 30) + ' mo ago'; };
 function applyCardHtml(x){
-  const [ic, lab] = APPLY_KINDS[x.kind] || APPLY_KINDS.job, today = new Date().toLocaleDateString('en-CA'), closed = x.deadline && x.deadline < today, adm = state.cmAdminLoggedIn === true;
+  const [ic, lab] = APPLY_KINDS[applyKind(x)], type = APPLY_TYPES[applyType(x)], today = new Date().toLocaleDateString('en-CA'), closed = x.deadline && x.deadline < today, adm = state.cmAdminLoggedIn === true;
   const hue = [...(x.org || x.title)].reduce((n, c) => n + c.charCodeAt(0), 0) % 360, long = (x.desc || '').length > 220;
   return `<div class="ap-card${closed ? ' ap-closed' : ''}" data-id="${escapeCm(x.id)}">
     <div class="ap-logo" style="background:hsl(${hue},55%,88%);color:hsl(${hue},45%,30%);">${escapeCm((x.org || x.title).trim().charAt(0).toUpperCase())}</div>
     <div class="ap-main"><div class="ap-title">${escapeCm(x.title)}</div><div class="ap-org">${escapeCm(x.org || '')}</div><div class="ap-meta">${[x.location, x.mode].filter(Boolean).map(escapeCm).join(' · ')}</div>
-      <div class="ap-chips"><span class="ap-chip ap-k-${x.kind}">${ic} ${lab}</span>${x.pay ? `<span class="ap-chip">💵 ${escapeCm(x.pay)}</span>` : ''}${x.deadline ? `<span class="ap-chip" style="${closed ? '' : 'background:#fff1e0;color:#a85500;'}">${closed ? '⛔ Closed' : '⏰ Apply by ' + escapeCm(ideaLongDate(x.deadline))}</span>` : ''}</div>
+      <div class="ap-chips"><span class="ap-chip ap-k-${applyKind(x)}">${ic} ${lab}</span>${type ? `<span class="ap-chip">${type}</span>` : ''}${x.pay ? `<span class="ap-chip">💵 ${escapeCm(x.pay)}</span>` : ''}${x.deadline ? `<span class="ap-chip" style="${closed ? '' : 'background:#fff1e0;color:#a85500;'}">${closed ? '⛔ Closed' : '⏰ Apply by ' + escapeCm(ideaLongDate(x.deadline))}</span>` : ''}</div>
       ${x.desc ? `<div class="ap-desc${long ? ' clamp' : ''}">${escapeCm(x.desc).replace(/\n/g, '<br>')}</div>${long ? '<button type="button" class="ap-more">Show more</button>' : ''}` : ''}
       <div class="ap-foot"><span class="ap-ago">${applyAgo(x.posted)}</span>${x.link && !closed ? `<a class="ap-btn" href="${escapeCm(x.link)}" target="_blank" rel="noopener noreferrer">Apply ↗</a>` : ''}${adm ? `<button type="button" class="fb-mini ap-edit" data-id="${escapeCm(x.id)}">✏️ Edit</button>` : ''}</div></div></div>`;
 }
 function applyPageHtml(){
   applyLoad();
-  const items = (state.applyItems || []).slice(), f = state.applyF || 'all', q = (state.applyQ || '').trim().toLowerCase(), today = new Date().toLocaleDateString('en-CA'), adm = state.cmAdminLoggedIn === true;
-  const shown = items.filter(x => (f === 'all' || x.kind === f) && (!q || [x.title, x.org, x.location, x.desc].join(' ').toLowerCase().includes(q)))
+  const items = (state.applyItems || []).slice(), f = state.applyF || 'all', t = state.applyT || '', q = (state.applyQ || '').trim().toLowerCase(), today = new Date().toLocaleDateString('en-CA'), adm = state.cmAdminLoggedIn === true;
+  const shown = items.filter(x => (f === 'all' || applyKind(x) === f) && (!t || applyType(x) === t) && (!q || [x.title, x.org, x.location, x.desc].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => ((a.deadline && a.deadline < today) - (b.deadline && b.deadline < today)) || b.posted - a.posted);
   const chip = (k, l) => `<button type="button" class="filter-chip ap-f${f === k ? ' active' : ''}" data-f="${k}" style="min-height:40px;">${l}</button>`;
   return `<div class="ap-wrap"><button type="button" class="back-btn" onclick="goToTab('home')">← Back</button><h3 class="clubs-popular-title">💼 APPLY!</h3>
     <p class="ap-intro">Someone has to make a resource for all the value-aligned opportunities, no?</p><p class="ap-dua">May Allah put barakah in your fruitful journey 🤲</p>
     ${adm ? '<button type="button" class="club-guide-btn" id="apAdd" style="width:100%;min-height:48px;text-align:center;justify-content:center;background:var(--brand-rose);color:#fff;margin:0 0 10px;">➕ Add a posting</button>' : ''}
     <input id="apSearch" type="search" value="${escapeCm(state.applyQ || '')}" placeholder="🔍 Search title, organization or city…" autocomplete="off" class="ap-search">
-    <div class="ap-chipsrow">${chip('all', 'All ' + items.length)}${chip('job', '💼 Jobs')}${chip('volunteer', '🙋 Volunteer')}${chip('internship', '🎓 Internships')}</div>
+    <div class="ap-chipsrow">${chip('all', 'All ' + items.length)}${chip('job', '💼 Jobs')}${chip('volunteer', '🙋 Volunteer')}<select id="apType" aria-label="Type" class="filter-chip${t ? ' active' : ''}" style="min-height:40px;font:inherit;cursor:pointer;"><option value="">Any type</option>${Object.entries(APPLY_TYPES).map(([k, l]) => `<option value="${k}"${t === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
     <div id="apList">${!state.applyItems ? '<p class="av-msg">Loading…</p>' : shown.map(applyCardHtml).join('') || `<p class="av-msg">${items.length ? 'Nothing matches.' : 'No postings yet — check back soon 💛'}</p>`}</div></div>`;
 }
 function applyEditor(x){
   const nw = !x, v = x || { kind:'job', mode:'', posted: Date.now() }, inp = 'width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;margin-bottom:6px;', lab = t => `<label style="display:block;font-size:12px;font-weight:700;color:#776867;margin:4px 0 2px;">${t}</label>`;
   const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">${nw ? '➕ Add a posting' : '✏️ Edit posting'}</h3>
-    ${lab('Type')}<select id="apK" style="${inp}"><option value="job">💼 Job</option><option value="volunteer">🙋 Volunteer</option><option value="internship">🎓 Internship</option></select>
+    ${lab('Type')}<select id="apK" style="${inp}"><option value="job">💼 Job</option><option value="volunteer">🙋 Volunteer</option></select>
+    ${lab('Job type')}<select id="apJ" style="${inp}"><option value="">—</option>${Object.entries(APPLY_TYPES).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
     ${lab('Title')}<input id="apT" style="${inp}" value="${escapeCm(v.title || '')}">${lab('Organization')}<input id="apO" style="${inp}" value="${escapeCm(v.org || '')}">
     ${lab('City / location')}<input id="apL" style="${inp}" value="${escapeCm(v.location || '')}"><div style="display:flex;gap:8px;"><div style="flex:1;">${lab('Where')}<select id="apM" style="${inp}"><option value="">—</option><option>In person</option><option>Hybrid</option><option>Remote</option></select></div><div style="flex:1;">${lab('Pay (optional)')}<input id="apP" style="${inp}" value="${escapeCm(v.pay || '')}" placeholder="$22/hr"></div></div>
     ${lab('Apply by (optional)')}<input id="apD" type="date" style="${inp}" value="${escapeCm(v.deadline || '')}">${lab('Apply link (their website or the Instagram post)')}<input id="apLink" type="url" style="${inp}" value="${escapeCm(v.link || '')}" placeholder="https://…">
     ${lab('Description — paste the caption')}<textarea id="apDesc" rows="6" style="${inp}">${escapeCm(v.desc || '')}</textarea><div id="apMsg" style="color:#b3261e;font-size:13px;min-height:16px;"></div>
     <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn" id="apSave" style="flex:1;text-align:center;justify-content:center;background:var(--brand-rose);color:#fff;">Save</button>${nw ? '' : '<button type="button" class="club-guide-btn" id="apDel" style="background:#fdecea;">🗑 Delete</button>'}</div>`);
-  wrap.querySelector('#apK').value = v.kind || 'job'; wrap.querySelector('#apM').value = v.mode || '';
+  wrap.querySelector('#apK').value = applyKind(v); wrap.querySelector('#apJ').value = applyType(v); wrap.querySelector('#apM').value = v.mode || '';
   const put = async list => { const r = await fetch('/api/admin/apply', { method:'PUT', credentials:'include', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ items: list }) }), j = await r.json().catch(() => ({})); if(!r.ok) throw new Error(j.error || 'Could not save'); state.applyItems = j.items; };
   wrap.querySelector('#apSave').addEventListener('click', async () => { const g = i => wrap.querySelector(i).value.trim(), title = g('#apT'); if(!title){ wrap.querySelector('#apMsg').textContent = 'Add a title'; return; }
-    const item = { id: v.id, kind: g('#apK'), title, org: g('#apO'), location: g('#apL'), mode: g('#apM'), pay: g('#apP'), deadline: g('#apD'), link: g('#apLink'), desc: g('#apDesc'), posted: v.posted || Date.now() };
+    const item = { id: v.id, kind: g('#apK'), jobType: g('#apJ'), title, org: g('#apO'), location: g('#apL'), mode: g('#apM'), pay: g('#apP'), deadline: g('#apD'), link: g('#apLink'), desc: g('#apDesc'), posted: v.posted || Date.now() };
     const list = (state.applyItems || []).filter(q => q.id !== v.id); list.push(item);
     try { await put(list); close(); render(); } catch(e){ wrap.querySelector('#apMsg').textContent = e.message; } });
   const del = wrap.querySelector('#apDel'); if(del) del.addEventListener('click', async () => { if(!confirm('Delete this posting?')) return; try { await put((state.applyItems || []).filter(q => q.id !== v.id)); close(); render(); } catch(e){ wrap.querySelector('#apMsg').textContent = e.message; } });
@@ -11323,6 +11328,7 @@ function wireApplyPage(){
   document.querySelectorAll('.ap-edit').forEach(b => b.addEventListener('click', () => applyEditor((state.applyItems || []).find(x => x.id === b.dataset.id))));
   document.querySelectorAll('.ap-more').forEach(b => b.addEventListener('click', () => { const d = b.previousElementSibling; d.classList.toggle('clamp'); b.textContent = d.classList.contains('clamp') ? 'Show more' : 'Show less'; }));
   document.querySelectorAll('.ap-f').forEach(b => b.addEventListener('click', () => { state.applyF = b.dataset.f; render(); }));
+  { const ty = document.getElementById('apType'); if(ty) ty.addEventListener('change', () => { state.applyT = ty.value; render(); }); }
   const q = document.getElementById('apSearch'); if(q) q.addEventListener('input', () => { state.applyQ = q.value; const pos = q.selectionStart; render(); const n = document.getElementById('apSearch'); if(n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } });
 }
 function wireWeekPage(){

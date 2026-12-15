@@ -6371,7 +6371,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const cl = (v, n) => String(v || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, n), url = (v) => { const t = String(v || "").trim().slice(0, 500); return /^https?:\/\//i.test(t) ? t : ""; };
       const items = (Array.isArray(b.items) ? b.items : []).slice(0, 300).map((x) => ({
         id: /^[a-z0-9]{6,20}$/.test(String(x && x.id)) ? String(x.id) : Math.random().toString(36).slice(2, 10),
-        kind: ["job", "volunteer", "internship"].includes(x && x.kind) ? x.kind : "job", title: cl(x && x.title, 120), org: cl(x && x.org, 100), location: cl(x && x.location, 100),
+        kind: x && x.kind === "volunteer" ? "volunteer" : "job", // internship/co-op is a job TYPE, not its own kind (old "internship" postings become that)
+        jobType: ["full", "part", "contract", "intern"].includes(x && x.jobType) ? x.jobType : x && x.kind === "internship" ? "intern" : "", title: cl(x && x.title, 120), org: cl(x && x.org, 100), location: cl(x && x.location, 100),
         mode: ["In person", "Hybrid", "Remote"].includes(x && x.mode) ? x.mode : "", pay: cl(x && x.pay, 80), deadline: /^\d{4}-\d{2}-\d{2}$/.test(String(x && x.deadline)) ? x.deadline : "",
         desc: cl(x && x.desc, 3000), link: url(x && x.link), posted: Number(x && x.posted) > 0 ? Number(x.posted) : Date.now() })).filter((x) => x.title);
       await env.SITE_DATA.put("apply:list", JSON.stringify(items));
