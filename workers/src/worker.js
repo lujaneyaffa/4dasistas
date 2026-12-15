@@ -585,7 +585,7 @@ const adminQFlush = async (env, nowMs = Date.now()) => {
   return sent;
 };
 // APPLY! postings. Every posting carries a company logo: its own, or the one already known for that organization.
-const APPLY_ORG_LOGOS = { "isna canada": "https://isnacanada.com/favicon.ico", "human appeal canada / ris": "https://humanappeal.ca/apple-touch-icon.png", "ym sisters mississauga": "https://ymsisters.com/wp-content/uploads/2024/08/site-logo.png", "safina wellness": "https://assets.vagaro.com/business/iylusvovznzvsfz6aa7shg/Websitebuilder/20260830044147.jpg" };
+const APPLY_ORG_LOGOS = { "isna canada": "https://www.google.com/s2/favicons?domain=isnacanada.com&sz=128", "human appeal canada / ris": "https://www.google.com/s2/favicons?domain=humanappeal.ca&sz=128", "ym sisters mississauga": "https://ymsisters.com/wp-content/uploads/2024/08/site-logo.png", "safina wellness": "https://assets.vagaro.com/business/iylusvovznzvsfz6aa7shg/Websitebuilder/20260830044147.jpg" };
 const applyLogoOk = (v) => { const t = String(v || ""); return (/^https:\/\/[^\s"'<>]{8,400}$/.test(t) || (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(t) && t.length <= 120000)) ? t : ""; };
 const applyClean = (x) => {
   const cl = (v, n) => String(v || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, n), url = (v) => { const t = String(v || "").trim().slice(0, 500); return /^https?:\/\//i.test(t) ? t : ""; };

@@ -11303,7 +11303,7 @@ async function applyLoad(force){
 const applyAgo = ts => { const d = Math.floor((Date.now() - ts) / 86400000); return d <= 0 ? 'Posted today' : d === 1 ? 'Posted yesterday' : d < 30 ? 'Posted ' + d + ' days ago' : 'Posted ' + Math.floor(d / 30) + ' mo ago'; };
 function applyLogoHtml(x){
   const ch = escapeCm((x.org || x.title || '?').trim().charAt(0).toUpperCase());
-  return `<div class="ap-logo">${x.logo ? `<img src="${escapeCm(x.logo)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.textContent='${ch.replace(/[^A-Za-z0-9]/g, '')}'">` : ch}</div>`;
+  return `<div class="ap-logo"${/ymsisters\.com\/.*site-logo/.test(x.logo || '') ? ' style="background:#2b2b2b;"' : ''}>${x.logo ? `<img src="${escapeCm(x.logo)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.textContent='${ch.replace(/[^A-Za-z0-9]/g, '')}'">` : ch}</div>`;
 }
 function applyCardHtml(x){
   const [ic, lab] = APPLY_KINDS[applyKind(x)], type = APPLY_TYPES[applyType(x)], today = new Date().toLocaleDateString('en-CA'), closed = x.deadline && x.deadline < today, adm = state.cmAdminLoggedIn === true;
