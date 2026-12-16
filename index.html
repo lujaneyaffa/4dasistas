@@ -7689,13 +7689,14 @@ async function clubCalMemberCard(box, id){
         try {
           const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/rsvp' + (d.mine ? '' : calInviteQs()), { method: d.mine ? 'DELETE' : 'POST', headers: ideaHeaders() });
           d.mine = r.mine; d.going = r.going; d.waitPos = r.waitPos || 0; if(d.capacity && !d.countHidden) d.spotsLeft = Math.max(0, d.capacity - r.going); state.myTodo = null; paint(); admToastLite(r.mine ? (r.mine === 'going' ? "✓ You're going!" : r.mine === 'waitlist' ? "⏳ It's full — you're on the waitlist" : '⏳ Request sent — an admin will approve it') : 'RSVP cancelled');
+          if(r.mine) prompt(true);
         } catch(err){ e.target.disabled = false; top.querySelector('.calRsvpMsg').textContent = err.message; }
       });
     };
     paint();
     // Already signed up (or just did): offer the four things people want to do next.
-    const prompt = () => {
-      if(state.tab !== 'eventform' || !d.mine || calIsPast(d.endDate || d.date)) return;
+    const prompt = justNow => {
+      if((!justNow && state.tab !== 'eventform') || !d.mine || calIsPast(d.endDate || d.date)) return;
       calRegisteredPrompt({ title: d.title, heading: d.mine === 'waitlist' ? '⏳ You’re on the waitlist' : d.mine === 'pending' ? '⏳ Request sent' : '✅ You’re registered',
         onChange: d.form ? () => { const f = formBox.querySelector('.calFormSend'); (formBox.querySelector('.calFormSend') ? formBox : box).scrollIntoView({ behavior:'smooth', block:'start' }); if(f) admToastLite('Change your answers, then tap Update'); } : null,
         onCancel: () => calCancelFlow(d, id, () => { paint(); syncCancel(); admToastLite('Registration cancelled'); }),
