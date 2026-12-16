@@ -7131,6 +7131,9 @@ async function refreshClubCalItems(){
 // 📝 A guest (signed up without an account) opens the private link from their confirmation email: they see their answers and can change them.
 async function calGuestEditInit(){
   const qp = new URLSearchParams(location.search), id = qp.get('reg'), g = qp.get('g'), t = qp.get('t'); if(!id || !g || !t) return;
+  return calGuestEdit(id, g, t);
+}
+async function calGuestEdit(id, g, t){
   const api = '/api/club-calendar/' + encodeURIComponent(id) + '/mine';
   const { wrap, close } = ideaPopup('<p class="av-msg">Loading your registration…</p>');
   let d; try { const r = await fetch(api + '?g=' + encodeURIComponent(g) + '&t=' + encodeURIComponent(t), { cache:'no-store' }); d = await r.json(); if(!r.ok) throw new Error(d.error || 'Something went wrong'); }
@@ -7153,6 +7156,40 @@ async function calGuestEditInit(){
   draw('');
 }
 setTimeout(calGuestEditInit, 1200);
+/* ---- "You're registered" prompt: change answers · contact organizer · cancel · register someone else ---- */
+const calRegs = () => { try { return JSON.parse(localStorage.getItem('evRegs') || '{}') || {}; } catch { return {}; } };
+function calRegSave(evId, list){ try { const all = calRegs(); if(list.length) all[evId] = list; else delete all[evId]; localStorage.setItem('evRegs', JSON.stringify(all)); } catch {} }
+function calRegisteredPrompt(o){
+  document.querySelectorAll('.cal-reg-pop').forEach(x => x.remove());
+  const msg = `Salam, I want to ask about the event ${o.title}`, wa = `https://wa.me/u/${ORGANISER_WA_USERNAME}?text=${waEnc(msg)}`;
+  const btn = 'width:100%;min-height:50px;text-align:center;justify-content:center;box-sizing:border-box;';
+  const pop = ideaPopup(`<h3 style="margin:0 0 4px;text-align:center;">${escapeCm(o.heading || '✅ You’re registered')}</h3><p style="margin:0 0 12px;text-align:center;font-weight:700;">${escapeCm(o.title)}${o.name ? '<br><small style="font-weight:400;">' + escapeCm(o.name) + '</small>' : ''}</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${o.onChange ? `<button type="button" class="club-guide-btn crChange" style="${btn}">✏️ Change my answers</button>` : ''}
+      <a class="club-guide-btn crWa" href="${escapeCm(wa)}" target="_blank" rel="noopener" style="${btn}display:flex;align-items:center;text-decoration:none;background:#25a244;border-color:#1c7a33;color:#fff;">💬 Contact the organizer</a>
+      ${o.onCancel ? `<button type="button" class="club-guide-btn crCancel" style="${btn}background:#fdecea;border-color:#b3261e;color:#b3261e;">❌ Cancel my registration</button>` : ''}
+      ${o.onOther ? `<button type="button" class="club-guide-btn crOther" style="${btn}">👭 Register someone else</button>` : ''}
+    </div>`);
+  pop.wrap.classList.add('cal-reg-pop');
+  [['.crChange', o.onChange], ['.crCancel', o.onCancel], ['.crOther', o.onOther]].forEach(([sel, fn]) => { const b = pop.wrap.querySelector(sel); if(b) b.addEventListener('click', () => { pop.close(); fn(); }); });
+  return pop;
+}
+// Someone without an account, on the device they signed up from.
+async function calGuestPrompt(box, id, d){
+  const list = calRegs()[d.id] || []; if(!list.length || calIsPast(d.endDate || d.date)) return;
+  const mine = list[0], api = '/api/club-calendar/' + encodeURIComponent(id) + '/mine';
+  try { const r = await fetch(api + '?g=' + encodeURIComponent(mine.g) + '&t=' + encodeURIComponent(mine.t), { cache:'no-store' });
+    if(r.status === 404 || r.status === 403){ calRegSave(d.id, list.slice(1)); return calGuestPrompt(box, id, d); } if(!r.ok) return; } catch { return; }
+  calRegisteredPrompt({ title: d.title, name: mine.name,
+    onChange: () => calGuestEdit(id, mine.g, mine.t),
+    onCancel: async () => {
+      if(!confirm('Cancel ' + (mine.name || 'your') + '’s registration for “' + d.title + '”?')) return;
+      try { const r = await fetch(api, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ g: mine.g, t: mine.t, action:'cancel' }) }); if(!r.ok) throw new Error(((await r.json().catch(() => ({}))).error) || 'Could not cancel');
+        calRegSave(d.id, (calRegs()[d.id] || []).filter(x => x.g !== mine.g)); admToastLite('Registration cancelled'); clubCalPublicCard(box, id);
+      } catch(err){ alert(err.message); }
+    },
+    onOther: () => clubCalPublicCard(box, id, { other:true }) });
+}
 // 👥 Who attended a PAST event (public): first names only; tap a name for the date they joined + their clubs.
 // 📸 Photos from the day: approved photos people added + an "Add your photos" button for those who went. Also a small 🚩 Report link.
 async function calAlbumInto(container, id, date){
@@ -7443,10 +7480,11 @@ function calCornerLogin(id){ // not signed in on an event page: Log in / Sign up
   b.querySelector('.ccL').addEventListener('click', () => go(false));
   const watch = setInterval(() => { if(state.tab !== 'eventform' || getCmSession()){ b.remove(); clearInterval(watch); } }, 700);
 }
-async function clubCalPublicCard(box, id){
-  if(state.tab === 'eventform') calCornerLogin(id);
+async function clubCalPublicCard(box, id, opt){
+  const other = !!(opt && opt.other), qs = () => { const q = calInviteQs(); return other ? q + (q ? '&' : '?') + 'other=1' : q; };
+  if(state.tab === 'eventform' && !other) calCornerLogin(id);
   try {
-    const d = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + calInviteQs()); calUpgradeUrl(d); calInviteGate(d);
+    const d = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + qs()); calUpgradeUrl(d); calInviteGate(d);
     const inp = 'class="fb-in"';
     if(!d.form){ // no sign-up form: the same page, with Log in / Sign up to RSVP
       const past = calIsPast(d.endDate || d.date);
@@ -7482,7 +7520,7 @@ async function clubCalPublicCard(box, id){
           <div class="fb-q"><label>Confirm your PIN <span class="req">*</span></label><input ${inp} data-base="pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div>
           <div class="fb-q"><label>Which clubs are you interested in? <small style="font-weight:400;color:#776867;">(optional)</small></label><div class="pfClubs" style="display:flex;flex-wrap:wrap;gap:8px;">${clubsData.map(c => `<label style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:2px solid var(--brand-brown);background:#fff;font-size:14px;"><input type="checkbox" class="pfClub" value="${escapeCm(c.id)}" style="width:18px;height:18px;"> ${escapeCm(c.title)}</label>`).join('')}</div></div>
           <div class="fb-q"><label>Anything you'd like us to know? <small style="font-weight:400;color:#776867;">(optional)</small></label><textarea ${inp} data-base="why" rows="2" maxlength="600"></textarea></div></div></div>
-      <div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 4px;">2 · 📝 Sign up</h3>${d.form.intro ? `<div style="margin:0 0 10px;">${richHtml(d.form.intro)}</div>` : ''}
+      <div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 4px;">2 · 📝 Sign up${other ? ' someone else' : ''}</h3>${d.form.intro ? `<div style="margin:0 0 10px;">${richHtml(d.form.intro)}</div>` : ''}
         ${calFormFieldsHtml(d.form, {}, false)}
         ${calAddonsHtml(d.form, [])}
         ${calPayInFormHtml(d.form, calCardOk(d))}
@@ -7547,7 +7585,7 @@ async function clubCalPublicCard(box, id){
       const paidClaim = calPayClaimed(box), payHow = calPayHow(box);
       e.target.disabled = true; m.style.color = '#776867'; m.textContent = 'Sending…';
       try {
-        const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/form' + calInviteQs(), { method:'POST', body: JSON.stringify(quick ? { name: base('name'), contact: base('phone'), email: base('email').trim(), answers: calFormCollect(box, d.form), addons: calAddonIds(box), paidClaim } : { name: base('name'), phone: base('phone'), email: base('email').trim(), pin: base('pin'), ref: refCode(), why: base('why'), interests: [...box.querySelectorAll('.pfClub:checked')].map(c => c.value), answers: calFormCollect(box, d.form), addons: calAddonIds(box), paidClaim }) });
+        const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/form' + qs(), { method:'POST', body: JSON.stringify(quick ? { name: base('name'), contact: base('phone'), email: base('email').trim(), answers: calFormCollect(box, d.form), addons: calAddonIds(box), paidClaim } : { name: base('name'), phone: base('phone'), email: base('email').trim(), pin: base('pin'), ref: refCode(), why: base('why'), interests: [...box.querySelectorAll('.pfClub:checked')].map(c => c.value), answers: calFormCollect(box, d.form), addons: calAddonIds(box), paidClaim }) });
         if(r && r.token){ setCmSession(r); renderNavAuth(); }
         d.myAnswers = calFormCollect(box, d.form);
         box.innerHTML = calSignedUpHtml(d, r, chosenAddons, quick) + `<div class="efLinkEnd">${calLinkRowHtml('', calFormUrl(d.slug || d.id), '🔗 Share this page:')}</div>`; wireCalCopy(box);
@@ -7555,9 +7593,12 @@ async function clubCalPublicCard(box, id){
           const openCard = async () => { const j = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/checkout', r.payId ? { method:'POST', body: JSON.stringify({ payId: r.payId, payTok: r.payTok }) } : { method:'POST', headers: ideaHeaders() }); if(j && j.clientSecret) await calOpenStripe(j, id, d, box, openCard); };
           try { await openCard(); }
           catch(err){ admToastLite('Payment: ' + err.message); }
-        }
-      } catch(err){ e.target.disabled = false; m.style.color = '#c00'; m.textContent = err.message; }
+          if(r.regId) calRegSave(d.id, (calRegs()[d.id] || []).concat({ g: r.regId, t: r.regTok, name: base('name').trim() }));
+        } else if(r.regId){ calRegSave(d.id, (calRegs()[d.id] || []).concat({ g: r.regId, t: r.regTok, name: base('name').trim() })); calGuestPrompt(box, id, d); }
+        else if(r.token) openEventFormPage(id); // made an account: the signed-in page shows the same prompt
+      } catch(err){ e.target.disabled = false; m.style.color = '#c00'; m.textContent = err.message; if(/already registered/i.test(err.message)) calRegisteredPrompt({ title: d.title, heading: 'You’re already registered', onOther: () => clubCalPublicCard(box, id, { other:true }) }); }
     });
+    if(!other) calGuestPrompt(box, id, d);
   } catch(err){
     if(/log in|sign up/i.test(err.message)){
       // No form on this event: details + RSVP are for members only.
@@ -7652,6 +7693,15 @@ async function clubCalMemberCard(box, id){
       });
     };
     paint();
+    // Already signed up (or just did): offer the four things people want to do next.
+    const prompt = () => {
+      if(state.tab !== 'eventform' || !d.mine || calIsPast(d.endDate || d.date)) return;
+      calRegisteredPrompt({ title: d.title, heading: d.mine === 'waitlist' ? '⏳ You’re on the waitlist' : d.mine === 'pending' ? '⏳ Request sent' : '✅ You’re registered',
+        onChange: d.form ? () => { const f = formBox.querySelector('.calFormSend'); (formBox.querySelector('.calFormSend') ? formBox : box).scrollIntoView({ behavior:'smooth', block:'start' }); if(f) admToastLite('Change your answers, then tap Update'); } : null,
+        onCancel: () => calCancelFlow(d, id, () => { paint(); syncCancel(); admToastLite('Registration cancelled'); }),
+        onOther: d.form ? () => clubCalPublicCard(box, id, { other:true }) : null });
+    };
+    if(!d.form) prompt();
     if(d.form){
       const meName = (getCmSession() || {}).name || '';
       const me = (await calMyContact()) || { name: meName, email:'', phone:'-' }; const missing = calMissingHtml(me, d.form);
@@ -7665,7 +7715,7 @@ async function clubCalMemberCard(box, id){
       const cxBtn = formBox.querySelector('.calCancelReg'), sendBtn = formBox.querySelector('.calFormSend');
       syncCancel = () => { const past = calIsPast(d.endDate || d.date); const pf = formBox.querySelector('.calPayInForm'); if(pf) pf.hidden = !!(d.mine || d.paid || d.claimedPaid); cxBtn.hidden = !(d.mine && !past); sendBtn.textContent = d.closed && !d.mine ? '🔒 Sign-ups closed' : d.mine ? 'Update my answers' : d.myAnswers ? 'Register again' : 'Submit & RSVP'; calSyncSendLabel(formBox); };
       cxBtn.addEventListener('click', () => calCancelFlow(d, id, () => { paint(); syncCancel(); admToastLite('Registration cancelled'); }));
-      syncCancel();
+      syncCancel(); prompt();
       wireCalAddons(formBox, d.form); calMountLocations(formBox);
       formBox.addEventListener('click', async ev2 => { // "I've sent my payment"
         const sb = ev2.target.closest('.calStripeBtn');
@@ -7678,7 +7728,7 @@ async function clubCalMemberCard(box, id){
         const m = formBox.querySelector('.calFormMsg'); { const pe = calPayCheck(formBox, d.form); if(pe){ m.style.color = '#c00'; m.textContent = pe; return; } }
         const got = calMissingRead(formBox, formBox, d.form, me, !d.mine); if(got.error){ m.style.color = '#c00'; m.textContent = got.error; got.el.focus(); return; }
         const paidClaim = calPayClaimed(formBox), payHow = calPayHow(formBox); e.target.disabled = true; m.style.color = '#776867'; m.textContent = 'Saving…';
-        try { const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/form' + calInviteQs(), { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ answers: calFormCollect(formBox, d.form), addons: calAddonIds(formBox), paidClaim, email: got.email, phone: got.phone }) }); d.myAnswers = r.answers; d.myAddons = r.addons || []; d.mine = r.mine; if(r.claimedPaid) d.claimedPaid = true; d.going = r.going; d.waitPos = r.waitPos || 0; if(d.capacity && !d.countHidden) d.spotsLeft = Math.max(0, d.capacity - r.going); m.style.color = '#2a7a4a'; m.textContent = r.mine === 'pending' ? '✓ Sent — an admin will approve your spot.' : r.mine === 'waitlist' ? "⏳ It's full — you're on the waitlist. We'll move you up if a spot opens." : "✓ You're signed up — thank you!"; e.target.textContent = 'Update my answers'; const pb = formBox.querySelector('.calPayBox'); paint(); if(pb && d.form.payment){ const nb = formBox.querySelector('.calPayBox'); if(nb) nb.innerHTML = calPayBoxHtml(d); if(r.mine === 'going' && !d.paid && (!calCardOk(d) || payHow === 'card')) setTimeout(() => { const sb2 = formBox.querySelector('.calStripeBtn'); if(sb2 && !sb2.disabled) sb2.click(); }, 500); } /* paying is part of signing up: the card form opens right after they submit */ }
+        try { const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/form' + calInviteQs(), { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ answers: calFormCollect(formBox, d.form), addons: calAddonIds(formBox), paidClaim, email: got.email, phone: got.phone }) }); d.myAnswers = r.answers; d.myAddons = r.addons || []; d.mine = r.mine; if(r.claimedPaid) d.claimedPaid = true; d.going = r.going; d.waitPos = r.waitPos || 0; if(d.capacity && !d.countHidden) d.spotsLeft = Math.max(0, d.capacity - r.going); m.style.color = '#2a7a4a'; m.textContent = r.mine === 'pending' ? '✓ Sent — an admin will approve your spot.' : r.mine === 'waitlist' ? "⏳ It's full — you're on the waitlist. We'll move you up if a spot opens." : "✓ You're signed up — thank you!"; e.target.textContent = 'Update my answers'; const pb = formBox.querySelector('.calPayBox'); paint(); if(pb && d.form.payment){ const nb = formBox.querySelector('.calPayBox'); if(nb) nb.innerHTML = calPayBoxHtml(d); if(r.mine === 'going' && !d.paid && (!calCardOk(d) || payHow === 'card')) setTimeout(() => { const sb2 = formBox.querySelector('.calStripeBtn'); if(sb2 && !sb2.disabled) sb2.click(); }, 500); } /* paying is part of signing up: the card form opens right after they submit */ if(payHow !== 'card') prompt(); }
         catch(err){ m.style.color = '#c00'; m.textContent = err.message; }
         e.target.disabled = false;
       });

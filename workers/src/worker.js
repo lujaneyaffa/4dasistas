@@ -3353,12 +3353,14 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         return jsonResponse({ events }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
       }
       if (calMatch[1]) {
-        const who = await ideaWho();
+        const signedIn = await ideaWho();
         const all = await readClubCal(env); if (calEnsureSlugs(all)) ctx.waitUntil(calBackfillSlugs(env));
         const ev = calFind(all, calMatch[1]);
         if (!ev) return jsonResponse({ error: "Event not found" }, 404, corsHeaders);
         // Invite-only events: signing up needs the secret invite link (people already on the list, and the main admin, are fine)
-        const invOk = !ev.inviteOnly || (who && who.id === "admin") || url.searchParams.get("invite") === (await calInviteCode(env, ev)) || !!(who && (ev.rsvps || []).some((r) => r.id === who.id));
+        const invOk = !ev.inviteOnly || (signedIn && signedIn.id === "admin") || url.searchParams.get("invite") === (await calInviteCode(env, ev)) || !!(signedIn && (ev.rsvps || []).some((r) => r.id === signedIn.id));
+        // ?other=1 = "register someone else": handled like a visitor, so it never overwrites the signed-in person's own sign-up. The private /mine link works whoever is signed in.
+        const who = url.searchParams.get("other") === "1" || calMatch[2] === "/mine" ? null : signedIn;
         if (!invOk && M === "POST" && (calMatch[2] === "/form" || calMatch[2] === "/rsvp")) return jsonResponse({ error: "This event is invite only — ask the organizers for your invite link." }, 403, corsHeaders);
         if (!who || !(who.id.startsWith("m:") || (who.id === "admin" && M === "GET" && !calMatch[2]))) { // (the main admin without a member login fills forms like anyone else)
           // A PUBLICIZED event (publicForm): anyone can open its form straight away and submit it with just a name — no account needed.
@@ -3373,6 +3375,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             if (M === "GET") return jsonResponse({ ok: true, name: ge.name, status: gr.status, answers: ge.answers || {}, form: await calFormWithLeft(env, ev), event: { title: ev.title, date: ev.date, time: ev.time || "" }, past: (ev.endDate || ev.date) < new Date().toISOString().slice(0, 10) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
             if (!ideaRateOk(ideaIp)) return jsonResponse({ error: "Slow down a little — try again in a minute" }, 429, corsHeaders);
             if ((ev.endDate || ev.date) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
+            if (rb.action === "cancel") {
+              await calNoteCancel(env, ctx, ev, gid, gr); await calDropRsvp(env, ev.id, gid); ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, gid));
+              return jsonResponse({ ok: true, cancelled: true }, 200, corsHeaders);
+            }
             const gchk = checkCalAnswers(ev.form, rb.answers); if (gchk.error) return jsonResponse({ error: gchk.error }, 400, corsHeaders);
             { const ce = (await calCapsPre(env, ev, gid, gchk.answers)) || (await calClaimPicks(env, ev, gid, gchk.answers)); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
             const gTot = calPriced(ev.form) ? calAddonSelection(ev.form, ge.addons, gchk.answers).total : null;
@@ -3421,12 +3427,13 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               if (Object.keys(map).length >= 1500) return jsonResponse({ error: "This form is full" }, 400, corsHeaders);
               const gid = `g:${crypto.randomUUID().slice(0, 10)}`;
               { const ce = await calClaimPicks(env, ev, gid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
+              if ((ev.rsvps || []).some((r) => r.guest && map[r.id] && String(map[r.id].name || "").toLowerCase() === nm.toLowerCase() && String(map[r.id].email || "").toLowerCase() === gEmail.toLowerCase())) return jsonResponse({ error: "You're already registered for this event — use the link in your confirmation email to change or cancel it." }, 409, corsHeaders);
               { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); await calFormPut(env, ev.id, gid, { name: nm, contact, email: gEmail, answers: chk.answers, at: Date.now(), guest: true, ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
               const stG = await calSpotStatus(env, ev, gid);
               await calAddRsvp(env, ev.id, { id: gid, name: nm, email: gEmail, status: stG, at: Date.now(), guest: true, viaForm: true, ...(fb.paidClaim === true && ev.form.payment ? { claimedPaid: Date.now() } : {}) }); // shows in the attendee list too
               notifyAdminOfFormSignup(env, ctx, ev, { name: nm, contact: contact + (gEmail ? " · " + gEmail : "") }, chk.answers, calAddonSelection(ev.form, fb && fb.addons, chk.answers), fb);
               { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { gid, answers: chk.answers, name: nm, email: gEmail, status: stG, total: sel.total, addons: ((ev.form.payment || {}).addons || []).filter((a) => sel.ids.includes(a.id)).map((a) => a.label) }); }
-              return jsonResponse({ ok: true, eventStatus: stG, ...(ev.form.payment && stG === "going" ? { payId: gid, payTok: await calGuestPayTok(env, ev.id, gid) } : {}), ...(ev.placePrivate && stG === "going" ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}) }, 200, corsHeaders);
+              return jsonResponse({ ok: true, regId: gid, regTok: await calGuestPayTok(env, ev.id, gid), eventStatus: stG, ...(ev.form.payment && stG === "going" ? { payId: gid, payTok: await calGuestPayTok(env, ev.id, gid) } : {}), ...(ev.placePrivate && stG === "going" ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}) }, 200, corsHeaders);
             }
             if (calMatch[2] === "/checkout" && M === "POST") { // a guest (no account) paying right after signing up
               if (!stripeOn(env)) return jsonResponse({ error: "Card payments aren't switched on yet" }, 503, corsHeaders);
