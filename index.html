@@ -13126,7 +13126,7 @@ async function cmAdminLoadAllMembers(){
   loadWaTemplates();
   await cmAdminLoadJoinRequests();
   if(state.cmAdminLoggedIn !== true) return; // club leads only see their own clubs' people + requests
-  await cmAdminLoadEventSuggestions();
+  await Promise.all([cmAdminLoadEventSuggestions(), apSugLoad()]); // job postings waiting are loaded with the other submissions
   await cmAdminLoadResourceSuggestions();
   await cmAdminLoadLeads();
 }
@@ -14824,7 +14824,8 @@ async function admNotifPoll(){
   if(state.cmAdminLoggedIn !== true) return;
   admNotif.lastPoll = Date.now();
   const get = async u => { try { const r = await fetch(u, { credentials:'include' }); return r.ok ? await r.json() : null; } catch { return null; } };
-  const [j, e, rs] = await Promise.all([get('/api/admin/join-requests'), get('/api/admin/event-suggestions'), get('/api/admin/resource-suggestions')]);
+  const [j, e, rs, ap] = await Promise.all([get('/api/admin/join-requests'), get('/api/admin/event-suggestions'), get('/api/admin/resource-suggestions'), get('/api/admin/apply-suggestions')]);
+  if(ap){ const gone = new Set(state.apSugGone || []), list = (ap.suggestions || []).filter(x => !gone.has(x.id)), was = (state.apSugs || []).map(x => x.id).join(); state.apSugs = list; if(was !== list.map(x => x.id).join() && state.tab === 'admin') setTimeout(render, 0); } // job / volunteer postings count as submissions
   if(!j && !e && !rs){ admNotif.failed = true; if(state.tab === 'admin') render(); return; }
   admNotif.failed = false; admNotif.done = true;
   const items = [];
@@ -15594,7 +15595,7 @@ function admGroupTilesHtml(lead, cur){
   const tile = (id, icon, title, hint, badge) => `<button type="button" class="adm-tile${cur === id ? ' on' : ''}" data-group="${id}" aria-pressed="${cur === id}"><span class="adm-tile-ic">${icon}</span><span class="adm-tile-t">${title}</span><span class="adm-tile-h">${hint}</span>${badge ? `<span class="adm-badge adm-tile-b">${badge}</span>` : ''}</button>`;
   const n = state.admNeeds || {};
   return `<nav class="adm-tiles" aria-label="Admin sections">
-    ${lead ? '' : tile('todo', '📥', 'Submissions', 'Events &amp; resources sent in to approve', admSubCount())}
+    ${lead ? '' : tile('todo', '📥', 'Submissions', 'Events, resources &amp; job postings to approve', admSubCount())}
     ${tile('events', '🗓️', '4DS Calendar', lead ? 'Sign-ups · forms · answers' : 'Hosted events · calendar · sign-ups · payments', (n.pendingRsvps || 0))}
     ${lead ? '' : tile('calendar', '📅', 'Public Calendar', 'Add &amp; edit public events', '')}
     ${lead ? '' : tile('resources', '📖', 'Resources', 'Businesses · genres', (state.cmAdminResSugs || []).length || '')}
@@ -16866,7 +16867,7 @@ function wireClubAdminPanel(){
   const reloadProfiles = document.getElementById('admReloadProfiles');
   if(reloadProfiles) reloadProfiles.addEventListener('click', async () => { reloadProfiles.disabled = true; reloadProfiles.textContent = 'Loading…'; await cmAdminLoadAllMembers(); render(); });
   const inboxRefresh = document.getElementById('inboxRefresh');
-  if(inboxRefresh) inboxRefresh.addEventListener('click', async () => { inboxRefresh.disabled = true; inboxRefresh.textContent = 'Checking…'; await cmAdminLoadAllMembers(); render(); });
+  if(inboxRefresh) inboxRefresh.addEventListener('click', async () => { inboxRefresh.disabled = true; inboxRefresh.textContent = 'Checking…'; await Promise.all([cmAdminLoadAllMembers(), apSugLoad()]); render(); });
   document.querySelectorAll('.adm-sort').forEach(b => b.addEventListener('click', () => { if((state.cmAdminMemberSort || 'alpha') === b.dataset.sort) state.cmAdminMemberDir = state.cmAdminMemberDir === 'rev' ? 'fwd' : 'rev'; else { state.cmAdminMemberSort = b.dataset.sort; state.cmAdminMemberDir = 'fwd'; } render(); }));
   const memberSearch = document.getElementById('admMemberSearch');
   if(memberSearch && !memberSearch.dataset.wired){
