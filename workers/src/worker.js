@@ -2828,7 +2828,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           const r = await usernameForPhone(env, bmDigits(rawU), ctx);
           if (r === "ambiguous") return jsonResponse({ error: "More than one account uses that number — please log in with your username" }, 400, corsHeaders);
           if (r) username = r;
-        } }
+        }
+        const em = rawU.includes("@") ? okEmail(rawU) : "";
+        if (em) { const same = (await listAllUsers(env)).filter((u) => okEmail(u.email) === em); if (same.length === 1) username = same[0].username; else if (same.length > 1) return jsonResponse({ error: "More than one account uses that email — please log in with your username" }, 400, corsHeaders); }
+      }
       if (!username || !pin) return jsonResponse({ error: "Username (or phone number) and PIN are required" }, 400, corsHeaders);
 
       // Usernames are now predictable (firstname.initial), and PINs are only 4 digits - without a
