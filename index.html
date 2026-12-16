@@ -1157,7 +1157,11 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
 .ap-single .ap-main{flex:1;width:100%;}.ap-single .ap-title{font-size:21px;}.ap-single .ap-chips{justify-content:center;flex-wrap:wrap;}.ap-single .ap-desc{-webkit-line-clamp:8;}.ap-single .ap-title,.ap-single .ap-org,.ap-single .ap-meta,.ap-single .ap-desc,.ap-grid .ap-card{text-align:center;}.ap-single .ap-desc{margin-top:16px;line-height:1.65;}.ap-grid .ap-card{align-items:center;}.ap-grid .ap-chips,.ap-grid .ap-foot{justify-content:center;}.ap-grid .ap-ago{flex-basis:100%;}.ap-single .ap-ago{flex-basis:100%;}.ap-single .ap-foot{justify-content:center;}
 .ap-deck{display:flex;justify-content:center;align-items:center;gap:14px;margin:14px 0 0;}.ap-deck button{min-height:48px;min-width:110px;justify-content:center;}
 .ap-add{text-align:center;margin:14px 0 4px;font-size:13px;color:#776867;}.ap-add button{border:none;background:none;padding:6px 2px;min-height:0;font:inherit;font-weight:700;text-decoration:underline;color:inherit;cursor:pointer;box-shadow:none;}
-.ap-bar{display:flex;gap:6px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:0 0 12px;}.ap-bar>span{display:flex;gap:6px;flex-wrap:wrap;}
+.ap-filters{display:flex;gap:6px;align-items:center;margin:0 0 12px;flex-wrap:nowrap;}
+.ap-filters select{flex:1 1 0;min-width:0;max-width:170px;height:38px;margin:0;font:inherit;font-size:13px;font-weight:700;padding:0 6px;text-align:center;text-align-last:center;text-overflow:ellipsis;cursor:pointer;-webkit-appearance:none;appearance:none;}
+.ap-views{display:flex;flex:none;margin-left:auto;border:2px solid rgba(118,34,11,.2);border-radius:999px;overflow:hidden;background:#fff;}
+.ap-views button{border:none;background:none;width:34px;height:34px;min-width:0;min-height:0;padding:0;margin:0;border-radius:0;box-shadow:none;font-size:15px;cursor:pointer;color:#76220b;}
+.ap-views button.active{background:#76220b;color:#fff;}
 .ap-pend{border:2px solid #e6c36a;background:#fff8e5;border-radius:16px;padding:10px 14px;margin:0 0 14px;}
 .ap-k-volunteer{background:#e6f4ea;color:#1e6a3a;}.ap-k-internship{background:#eaf0fb;color:#1f4f9a;}.ap-k-job{background:#f1eafa;color:#5b3a8a;}
 .ap-desc{font-size:14px;line-height:1.5;margin-top:10px;white-space:normal;overflow-wrap:anywhere;}
@@ -11358,8 +11362,6 @@ document.addEventListener('click', async e => {
 function applyPageHtml(){
   applyLoad();
   const items = state.applyItems || [], f = state.applyF || 'all', t = state.applyT || '', view = applyView(), sort = state.applySort || 'new', shown = applyShown();
-  const chip = (k, l) => `<button type="button" class="filter-chip ap-f${f === k ? ' active' : ''}" data-f="${k}" style="min-height:40px;">${l}</button>`;
-  const sel = 'min-height:40px;font:inherit;cursor:pointer;';
   let body;
   if(!state.applyItems) body = '<p class="av-msg">Loading…</p>';
   else if(!shown.length) body = `<p class="av-msg">${items.length ? 'Nothing matches.' : 'No postings yet — check back soon 💛'}</p>`;
@@ -11371,8 +11373,12 @@ function applyPageHtml(){
     <p class="ap-intro">Someone has to make a resource for all the value-aligned opportunities, no?</p><p class="ap-dua">May Allah put barakah in your fruitful journey 🤲</p>
     ${apSugHtml()}
     <input id="apSearch" type="search" value="${escapeCm(state.applyQ || '')}" placeholder="🔍 Search title, organization or city…" autocomplete="off" class="ap-search">
-    <div class="ap-chipsrow">${chip('all', 'All ' + items.length)}${chip('job', '💼 Jobs')}${chip('volunteer', '🙋 Volunteer')}<select id="apType" aria-label="Type" class="filter-chip${t ? ' active' : ''}" style="${sel}"><option value="">Any type</option>${Object.entries(APPLY_TYPES).map(([k, l]) => `<option value="${k}"${t === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-    <div class="ap-bar"><span><select id="apSort" aria-label="Sort" class="filter-chip" style="${sel}">${[['new', 'Newest posted'], ['old', 'Oldest posted'], ['due', 'Closing soon']].map(([k, l]) => `<option value="${k}"${sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select></span><span>${[['list', '☰ List'], ['single', '🃏 Single'], ['grid', '▦ Grid']].map(([k, l]) => `<button type="button" class="filter-chip ap-view${view === k ? ' active' : ''}" data-v="${k}" style="min-height:40px;">${l}</button>`).join('')}</span></div>
+    <div class="ap-filters">
+      <select id="apKindF" aria-label="Show" class="filter-chip${f !== 'all' ? ' active' : ''}">${[['all', 'All'], ['job', 'Jobs'], ['volunteer', 'Volunteer']].map(([k, l]) => `<option value="${k}"${f === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="apType" aria-label="Type" class="filter-chip${t ? ' active' : ''}"><option value="">Any type</option>${Object.entries(APPLY_TYPES).map(([k, l]) => `<option value="${k}"${t === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="apSort" aria-label="Sort" class="filter-chip">${[['new', 'Newest'], ['old', 'Oldest'], ['due', 'Closing']].map(([k, l]) => `<option value="${k}"${sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <span class="ap-views">${[['list', '☰', 'List'], ['single', '🃏', 'Single'], ['grid', '▦', 'Grid']].map(([k, ic, l]) => `<button type="button" class="ap-view${view === k ? ' active' : ''}" data-v="${k}" aria-label="${l} view" title="${l}">${ic}</button>`).join('')}</span>
+    </div>
     <div id="apList">${body}</div>
     <div class="ap-add">Know an opportunity? <button type="button" id="apAdd">Add a posting</button></div></div>`;
 }
@@ -11418,7 +11424,7 @@ function wireApplyPage(){
   const a = document.getElementById('apAdd'); if(a) a.addEventListener('click', () => applyEditor(null));
   document.querySelectorAll('.ap-edit').forEach(b => b.addEventListener('click', () => applyEditor(find(b.dataset.id))));
   document.querySelectorAll('.ap-view').forEach(b => b.addEventListener('click', () => { state.apView = b.dataset.v; render(); }));
-  document.querySelectorAll('.ap-f').forEach(b => b.addEventListener('click', () => { state.applyF = b.dataset.f; reset(); }));
+  { const kf = document.getElementById('apKindF'); if(kf) kf.addEventListener('change', () => { state.applyF = kf.value; reset(); }); }
   { const ty = document.getElementById('apType'); if(ty) ty.addEventListener('change', () => { state.applyT = ty.value; reset(); }); }
   { const so = document.getElementById('apSort'); if(so) so.addEventListener('change', () => { state.applySort = so.value; reset(); }); }
   const step = d => { const n = applyShown().length; const i = Math.min(Math.max((state.apI || 0) + d, 0), n - 1); if(i !== state.apI){ state.apI = i; render(); } };
