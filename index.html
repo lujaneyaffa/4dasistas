@@ -7846,7 +7846,9 @@ function clubCalManage(ev){
     const op = wrap.querySelector('#calOpenPage'); if(op) op.addEventListener('click', () => { close(); openEventFormPage(ev.id); });
     const fe = wrap.querySelector('#calFormEdit');
     if(fe) fe.addEventListener('click', () => { close(); calPageEditor(ev, { mode:'admin', jump:'pgS4' }); }); // the form is edited on the event's one editing page
-    const rb = wrap.querySelector('#calRespBtn'); if(rb) rb.addEventListener('click', () => clubCalShowResponses(ev, wrap.querySelector('#calRespBox')));
+    const rb = wrap.querySelector('#calRespBtn'); if(rb) rb.addEventListener('click', () => { // their own window on top, so ✕ goes back to the attendees
+      const rp = ideaPopup(`<h3 style="margin:0 0 8px;">📝 Answers</h3><div class="calRespBox"></div>`); rp.wrap.querySelector('.mem-pop-card').classList.add('adm-wide'); clubCalShowResponses(ev, rp.wrap.querySelector('.calRespBox'));
+    });
     wrap.querySelector('#calEditBtn').addEventListener('click', () => { close(); clubCalForm(ev); });
     { const mb = wrap.querySelector('#calMsgAll'); if(mb) mb.addEventListener('click', () => calMessageAll(ev)); }
     wrap.querySelector('#calDelBtn').addEventListener('click', async () => {
