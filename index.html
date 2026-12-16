@@ -11375,7 +11375,7 @@ function applyPageHtml(){
     <input id="apSearch" type="search" value="${escapeCm(state.applyQ || '')}" placeholder="🔍 Search title, organization or city…" autocomplete="off" class="ap-search">
     <div class="ap-filters">
       <select id="apKindF" aria-label="Show" class="filter-chip${f !== 'all' ? ' active' : ''}">${[['all', 'All'], ['job', 'Jobs'], ['volunteer', 'Volunteer']].map(([k, l]) => `<option value="${k}"${f === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
-      <select id="apType" aria-label="Type" class="filter-chip${t ? ' active' : ''}"><option value="">Any type</option>${Object.entries(APPLY_TYPES).map(([k, l]) => `<option value="${k}"${t === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="apType" aria-label="Type" class="filter-chip${t ? ' active' : ''}"><option value="">Type</option>${Object.entries(APPLY_TYPES).map(([k, l]) => `<option value="${k}"${t === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
       <select id="apSort" aria-label="Sort" class="filter-chip">${[['new', 'Newest'], ['old', 'Oldest'], ['due', 'Closing']].map(([k, l]) => `<option value="${k}"${sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
       <span class="ap-views">${[['list', '☰', 'List'], ['single', '🃏', 'Single'], ['grid', '▦', 'Grid']].map(([k, ic, l]) => `<button type="button" class="ap-view${view === k ? ' active' : ''}" data-v="${k}" aria-label="${l} view" title="${l}">${ic}</button>`).join('')}</span>
     </div>
