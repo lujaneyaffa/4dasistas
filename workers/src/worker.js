@@ -489,7 +489,7 @@ const buildBackup = async (env) => {
     if (evRaw) { clubEvents[c] = evRaw; try { for (const ev of JSON.parse(evRaw)) { const r = await env.SITE_DATA.get(clubEventResponsesKey(c, ev.id)); if (r) clubEventResponses[`${c}:${ev.id}`] = r; } } catch {} }
   }
   const calForms = {};
-  await safe("club calendar forms", async () => { for (const e of await readClubCal(env)) if (e.form) { const r = await env.SITE_DATA.get(calFormKey(e.id)); if (r) calForms[e.id] = r; } });
+  await safe("club calendar forms", async () => { for (const e of await readClubCal(env)) if (e.form) { const r = await docGet(env, calFormKey(e.id)); if (r) calForms[e.id] = r; } });
   const squads = {};
   for (const sid of Object.keys(SQUAD_TITLES)) squads[sid] = { members: await safe(`squad ${sid}`, () => readSquadMemberIds(env, sid), []), link: (await safe(`squadlink ${sid}`, () => env.SITE_DATA.get(squadLinkKey(sid)), "")) || "" };
   const steps = { daily: [], pledges: [] }; // steps challenge (D1): last 120 days of daily totals + every pledge
@@ -1097,7 +1097,7 @@ const eraseUserEverywhere = async (env, user) => {
   try { // club events: RSVPs, interest and their form answers
     const cal = await readClubCal(env); let changed = false;
     for (const e of cal) { const n = (e.rsvps || []).length, i = (e.interest || []).length; e.rsvps = (e.rsvps || []).filter((r) => r.id !== userId); if (e.interest) e.interest = e.interest.filter((x) => x.id !== userId); if (e.rsvps.length !== n || (e.interest || []).length !== i) changed = true;
-      if (e.form) { const raw = await env.SITE_DATA.get(calFormKey(e.id)); if (raw) { const m = JSON.parse(raw); if (m[userId]) { delete m[userId]; await env.SITE_DATA.put(calFormKey(e.id), JSON.stringify(m)); } } } }
+      if (e.form) { const m = await readForm(env, e.id); if (m[userId]) { delete m[userId]; await writeForm(env, e.id, m); } } }
     if (changed) await writeClubCal(env, cal);
   } catch {}
   if (env.DB) { try { await verEnsure(env); await env.DB.prepare("DELETE FROM id_checks WHERE user_id = ?").bind(userId).run(); } catch {} }
@@ -1202,7 +1202,7 @@ const bmNewEvent = (all, l, date, extra) => { const ev = { id: crypto.randomUUID
 const bmSyncCalendar = async (env, before, after) => {
   const today = bmToronto(), all = await readClubCal(env), out = { added: 0, updated: 0, removed: 0, kept: [] };
   const isBm = (e) => calClubs(e).includes(BM_BADMINTON_CLUB), drop = new Set();
-  const busy = async (e) => (e.rsvps || []).length > 0 || !!(await env.SITE_DATA.get(calFormKey(e.id)));
+  const busy = async (e) => (e.rsvps || []).length > 0 || !!(await docGet(env, calFormKey(e.id)));
   const remove = async (e) => { if (await busy(e)) { out.kept.push(e.date); return; } drop.add(e.id); out.removed++; };
   const future = (l) => (l && !l.finished ? bmLeagueDates(l).filter((d) => d >= today) : []);
   for (const l of after) {
@@ -1626,8 +1626,78 @@ const featResolve = async (env, doc, today, save) => {
   if (save && JSON.stringify(rot) !== before) await env.SITE_DATA.put(FEAT_KEY, JSON.stringify({ pins: doc.pins, rot }));
   return out;
 };
-const readClubCal = async (env) => { try { const r = await env.SITE_DATA.get(CLUBCAL_KEY); const a = r ? JSON.parse(r) : []; return Array.isArray(a) ? a : []; } catch { return []; } };
-const writeClubCal = (env, a) => env.SITE_DATA.put(CLUBCAL_KEY, JSON.stringify(a));
+/* ==== SIGN-UP STORE ====
+   Events (with their attendee lists) and sign-up answers live in D1, which always returns the latest copy.
+   KV could hand back an old copy for up to a minute, so one sign-up could silently wipe the one before it.
+   Every save is also a 3-way merge: it only changes the people THIS request changed, never drops anyone added meanwhile.
+   RULE: only read/write these through readClubCal / writeClubCal / readForm / writeForm. */
+let _docReady = null;
+const docReady = (env) => _docReady || (_docReady = env.DB.prepare("CREATE TABLE IF NOT EXISTS kvdoc (k TEXT NOT NULL, i INTEGER NOT NULL, v TEXT NOT NULL, PRIMARY KEY (k, i))").run().catch((e) => { _docReady = null; throw e; }));
+const docRows = async (env, key) => ((await env.DB.prepare("SELECT v FROM kvdoc WHERE k = ? ORDER BY i").bind(key).all()).results || []);
+const docStore = async (env, key, raw) => { // chunked (D1 caps one value at ~2 MB) and written as one transaction
+  const st = [env.DB.prepare("DELETE FROM kvdoc WHERE k = ?").bind(key)];
+  for (let i = 0, n = 0; i < raw.length; n++) { let end = Math.min(i + 400000, raw.length); const c = raw.charCodeAt(end - 1); if (end < raw.length && c >= 0xd800 && c <= 0xdbff) end--; st.push(env.DB.prepare("INSERT INTO kvdoc (k, i, v) VALUES (?, ?, ?)").bind(key, n, raw.slice(i, end))); i = end; }
+  await env.DB.batch(st);
+};
+const docGet = async (env, key) => {
+  if (!env.DB) return env.SITE_DATA.get(key);
+  await docReady(env);
+  const rows = await docRows(env, key);
+  if (rows.length) return rows.map((r) => r.v).join("") || null; // an empty row means "deleted"
+  const old = await env.SITE_DATA.get(key); // first time: bring the existing copy across
+  if (old) await docStore(env, key, old);
+  return old;
+};
+const docPut = async (env, key, raw) => {
+  if (env.DB) { await docReady(env); await docStore(env, key, raw); }
+  await env.SITE_DATA.put(key, raw).catch((e) => { if (!env.DB) throw e; console.log("doc mirror", String(e && e.message)); }); // KV copy kept for backups
+};
+const docDel = async (env, key) => {
+  if (env.DB) { await docReady(env); await env.DB.batch([env.DB.prepare("DELETE FROM kvdoc WHERE k = ?").bind(key), env.DB.prepare("INSERT INTO kvdoc (k, i, v) VALUES (?, 0, '')").bind(key)]); }
+  await env.SITE_DATA.delete(key).catch(() => {});
+};
+const snapOf = (entries) => new Map(entries.map(([id, v]) => [id, JSON.stringify(v)]));
+// base = what this request read, mine = what it wants to save, theirs = what's stored right now. All [id, value] pairs.
+const merge3 = (base, mine, theirs) => { // result keeps sign-up order (matters for waitlists), newest at the end
+  const want = new Map(mine), have = new Set(theirs.map((p) => p[0])), out = [];
+  const same = (id) => base.has(id) && JSON.stringify(want.get(id)) === base.get(id); // this request didn't touch them
+  for (const [id, t] of theirs) {
+    if (want.has(id)) out.push([id, same(id) ? t : want.get(id)]);
+    else if (!base.has(id)) out.push([id, t]); // added while we were working (otherwise: removed by this request)
+  }
+  for (const [id, v] of mine) if (!have.has(id) && !same(id)) out.push([id, v]); // new from this request (untouched + gone = removed by someone else)
+  return out;
+};
+const _calSnap = new WeakMap(), _formSnap = new WeakMap();
+const rsvpPairs = (ev) => ((ev && ev.rsvps) || []).map((r) => [r.id, r]);
+const readForm = async (env, evId) => {
+  let map = {}; try { map = JSON.parse((await docGet(env, calFormKey(evId))) || "{}") || {}; } catch (e) { if (!(e instanceof SyntaxError)) throw e; }
+  _formSnap.set(map, snapOf(Object.entries(map)));
+  return map;
+};
+const writeForm = (env, evId, map) => calWithLock(env, "doc:" + calFormKey(evId), async () => {
+  const base = _formSnap.get(map) || new Map(); // no snapshot (the read failed) = only ever add, never wipe
+  let cur = {}; try { cur = JSON.parse((await docGet(env, calFormKey(evId))) || "{}") || {}; } catch (e) { if (!(e instanceof SyntaxError)) throw e; }
+  const merged = Object.fromEntries(merge3(base, Object.entries(map), Object.entries(cur)));
+  for (const k of Object.keys(map)) delete map[k];
+  Object.assign(map, merged);
+  await docPut(env, calFormKey(evId), JSON.stringify(map));
+  _formSnap.set(map, snapOf(Object.entries(map)));
+});
+const readClubCal = async (env) => {
+  const raw = await docGet(env, CLUBCAL_KEY); // a failed read throws: saving on top of an empty list would erase everything
+  let a = []; try { a = raw ? JSON.parse(raw) : []; } catch { a = []; }
+  if (!Array.isArray(a)) a = [];
+  for (const ev of a) _calSnap.set(ev, snapOf(rsvpPairs(ev)));
+  return a;
+};
+const writeClubCal = (env, a) => calWithLock(env, "doc:" + CLUBCAL_KEY, async () => {
+  let cur = []; try { cur = JSON.parse((await docGet(env, CLUBCAL_KEY)) || "[]") || []; } catch (e) { if (!(e instanceof SyntaxError)) throw e; }
+  const byId = new Map(cur.map((e) => [e.id, e]));
+  for (const ev of a) { const base = _calSnap.get(ev), now = byId.get(ev.id); if (base && now) ev.rsvps = merge3(base, rsvpPairs(ev), rsvpPairs(now)).map((p) => p[1]); }
+  await docPut(env, CLUBCAL_KEY, JSON.stringify(a));
+  for (const ev of a) _calSnap.set(ev, snapOf(rsvpPairs(ev)));
+});
 const cleanCalText = (v, n) => String(v || "").replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 // A collab event belongs to several clubs: `clubIds` (clubId = the first, kept for older data).
 const calClubs = (e) => (Array.isArray(e.clubIds) && e.clubIds.length ? e.clubIds : [e.clubId]).filter(Boolean);
@@ -1865,7 +1935,7 @@ const calPaidNotify = (env, ctx, ev, r, quiet) => ctx.waitUntil((async () => {
   if (!String(r.id).startsWith("g:")) { try { await sendPushToUser(env, r.id, { title, body: text, url: `/#/form/${ev.slug || ev.id}`, cat: "events" }); } catch {} }
   try {
     if (!env.RESEND_API_KEY) return;
-    const entry = (JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[r.id]) || {};
+    const entry = ((await readForm(env, ev.id))[r.id]) || {};
     let email = okEmail(r.email) || okEmail(entry.email);
     if (!email && !String(r.id).startsWith("g:")) { const u = await readUser(env, r.id); email = okEmail(u && u.email); }
     if (!email) email = okEmail(entry.contact);
@@ -1940,7 +2010,7 @@ const calCapsUsed = (form, map, exceptPid) => {
 };
 const calCapsPre = async (env, ev, pid, answers) => {
   const form = ev && ev.form; if (!form || !(form.fields || []).some((f) => f.caps)) return "";
-  let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+  let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
   const used = calCapsUsed(form, map, pid);
   for (const f of form.fields) {
     if (!f.caps) continue; const v = answers && answers[f.id], arr = Array.isArray(v) ? v : (v ? [v] : []);
@@ -1954,7 +2024,7 @@ const calClaimPicks = async (env, ev, pid, answers) => {
   const fields = ((ev.form && ev.form.fields) || []).filter((f) => f.unique); if (!fields.length || !env.DB) return "";
   if (!_picksReady) _picksReady = env.DB.prepare("CREATE TABLE IF NOT EXISTS cal_picks (ev TEXT NOT NULL, fid TEXT NOT NULL, opt TEXT NOT NULL, pid TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (ev, fid, opt))").run().catch((e) => { _picksReady = null; throw e; });
   await _picksReady;
-  let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+  let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
   const picksOf = (ent, fid) => { const v = ent && !ent.cancelledAt && ent.answers && ent.answers[fid]; return Array.isArray(v) ? v : v ? [v] : []; };
   const mine = [], added = [];
   for (const f of fields) {
@@ -1985,7 +2055,7 @@ const calMovePicks = async (env, evId, from, to) => { try { await env.DB.prepare
 const calFormWithLeft = async (env, ev) => {
   const form = calWithComment(ev && ev.form); if (!form) return null;
   if (!(form.fields || []).some((f) => f.caps)) return form;
-  let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+  let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
   const used = calCapsUsed(form, map, "");
   return { ...form, fields: form.fields.map((f) => f.caps ? { ...f, _left: Object.fromEntries(Object.keys(f.caps).map((o) => [o, Math.max(0, f.caps[o] - (used[f.id][o] || 0))])) } : f) };
 };
@@ -2108,23 +2178,23 @@ const calMigrateAnswers = (env, evId, oldForm, newForm) => calWithLock(env, "cal
     if (Object.keys(m).length) maps[nf.id] = m;
   }
   if (!Object.keys(maps).length) return 0;
-  let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(evId))) || "{}") || {}; } catch {}
+  let map = {}; try { map = (await readForm(env, evId)) || {}; } catch {}
   let n = 0;
   for (const ent of Object.values(map)) for (const [fid, m] of Object.entries(maps)) {
     const v = ent && ent.answers && ent.answers[fid]; if (v === undefined) continue;
     if (Array.isArray(v)) { const nv = [...new Set(v.map((x) => m[x] || x))]; if (nv.join("|") !== v.join("|")) { ent.answers[fid] = nv; n++; } }
     else if (m[v]) { ent.answers[fid] = m[v]; n++; }
   }
-  if (n) await env.SITE_DATA.put(calFormKey(evId), JSON.stringify(map));
+  if (n) await writeForm(env, evId, map);
   return n;
 });
 const calFormPut = (env, evId, pid, entry) => calWithLock(env, "calform:" + evId, () => calFormPutRaw(env, evId, pid, entry));
 const calFormPutRaw = async (env, evId, pid, entry) => {
   for (let i = 0; i < 5; i++) {
     try {
-      let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(evId))) || "{}") || {}; } catch {}
-      map[pid] = entry; await env.SITE_DATA.put(calFormKey(evId), JSON.stringify(map));
-      let chk = {}; try { chk = JSON.parse((await env.SITE_DATA.get(calFormKey(evId))) || "{}") || {}; } catch {}
+      let map = {}; try { map = (await readForm(env, evId)) || {}; } catch {}
+      map[pid] = entry; await writeForm(env, evId, map);
+      let chk = {}; try { chk = (await readForm(env, evId)) || {}; } catch {}
       if (chk[pid]) return chk;
     } catch (e) { console.log("calFormPut retry", String(e && e.message)); }
     await sleepMs(350 * (i + 1));
@@ -2148,9 +2218,9 @@ const readAdminNotes = async (env) => { try { const a = JSON.parse((await env.SI
 const calNoteCancel = async (env, ctx, ev, uid, prev) => {
   try {
     if (!prev) return; // wasn't signed up: nothing was cancelled
-    let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+    let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
     const name = String((map[uid] && map[uid].name) || prev.name || "Someone");
-    if (map[uid]) { map[uid].cancelledAt = Date.now(); await env.SITE_DATA.put(calFormKey(ev.id), JSON.stringify(map)); }
+    if (map[uid]) { map[uid].cancelledAt = Date.now(); await writeForm(env, ev.id, map); }
     const notes = await readAdminNotes(env);
     notes.unshift({ id: crypto.randomUUID(), at: Date.now(), kind: "cancel", evId: ev.id, evTitle: ev.title || "", evDate: ev.date || "", name, was: prev.status || "going" });
     await env.SITE_DATA.put(ADMIN_NOTES_KEY, JSON.stringify(notes.slice(0, 100)));
@@ -2184,7 +2254,7 @@ const emailQRun = async (env, ctx) => {
     const due = q.filter((x) => x.status === "scheduled" && x.sendAt && x.sendAt <= now);
     if (!due.length) continue;
     due.forEach((x) => { x.status = "sending"; }); await env.SITE_DATA.put(emailQKey(evId), JSON.stringify(q)); // claim first, so a second cron run can't send it twice
-    const ev = events.find((e) => e.id === evId); let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(evId))) || "{}") || {}; } catch {}
+    const ev = events.find((e) => e.id === evId); let map = {}; try { map = (await readForm(env, evId)) || {}; } catch {}
     for (const x of due) {
       let sent = 0, skipped = 0;
       if (ev) for (const uid of (x.userIds || []).slice(0, 300)) { const r = await sendEventEmailOne(env, ctx, ev, map, String(uid), x).catch(() => ({ error: "failed" })); if (r.ok) sent++; else skipped++; }
@@ -3297,7 +3367,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             let rb = {}; if (M === "POST") { try { rb = await request.json(); } catch { rb = {}; } }
             const gid = String((M === "GET" ? url.searchParams.get("g") : rb.g) || ""), tok = String((M === "GET" ? url.searchParams.get("t") : rb.t) || "");
             if (!/^g:[\w-]{4,20}$/.test(gid) || !sameSig(tok, await calGuestPayTok(env, ev.id, gid))) return jsonResponse({ error: "This link isn't valid — use the link from your confirmation email." }, 403, corsHeaders);
-            let gmap = {}; try { gmap = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+            let gmap = {}; try { gmap = (await readForm(env, ev.id)) || {}; } catch {}
             const ge = gmap[gid], gr = (ev.rsvps || []).find((x) => x.id === gid);
             if (!ge || !gr) return jsonResponse({ error: "We couldn't find your registration — it may have been cancelled. Please sign up again." }, 404, corsHeaders);
             if (M === "GET") return jsonResponse({ ok: true, name: ge.name, status: gr.status, answers: ge.answers || {}, form: await calFormWithLeft(env, ev), event: { title: ev.title, date: ev.date, time: ev.time || "" }, past: (ev.endDate || ev.date) < new Date().toISOString().slice(0, 10) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
@@ -3347,7 +3417,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               const chk = checkCalAnswers(ev.form, fb && fb.answers);
               if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
               { const ce = await calCapsPre(env, ev, "", chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
-              let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+              let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
               if (Object.keys(map).length >= 1500) return jsonResponse({ error: "This form is full" }, 400, corsHeaders);
               const gid = `g:${crypto.randomUUID().slice(0, 10)}`;
               { const ce = await calClaimPicks(env, ev, gid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
@@ -3364,7 +3434,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               const gid = String((pb && pb.payId) || ""); if (!/^g:[\w-]{4,20}$/.test(gid) || !sameSig(String(pb.payTok || ""), await calGuestPayTok(env, ev.id, gid))) return jsonResponse({ error: "Sign up for the event first" }, 403, corsHeaders);
               const r = (ev.rsvps || []).find((x) => x.id === gid); if (!r) return jsonResponse({ error: "Sign up for the event first" }, 403, corsHeaders);
               if (r.paid) return jsonResponse({ error: "You're already marked as paid" }, 400, corsHeaders);
-              const total = Number(((JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[gid]) || {}).total);
+              const total = Number((((await readForm(env, ev.id))[gid]) || {}).total);
               if (!Number.isFinite(total) || total < 0.5 || total > 5000) return jsonResponse({ error: "There's no card amount for this event — use the payment details above" }, 400, corsHeaders);
               const cs = await calStripeSession(env, ev, gid, r.name || "Guest", total);
               if (!cs) return jsonResponse({ error: "Couldn't open the card form — please try again" }, 502, corsHeaders);
@@ -3380,7 +3450,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (!calMatch[2] && M === "GET") {
           return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubId: ev.clubId, clubIds: calClubs(ev), clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], signup: ev.signup || "", ...calRsvpOut(ev),
             going: calPublicCap(ev).countHidden ? null : calGoingN(ev), mine: mine ? mine.status : null, inClub,
-            publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", ...calPublicCap(ev), waitPos: mine && mine.status === "waitlist" ? calWaitPos(ev, uid) : 0, claimedPaid: !!(mine && mine.claimedPaid), paid: !!(mine && mine.paid), volunteer: !!(mine && mine.volunteer), cardPay: stripeOn(env), myAddons: ev.form && uid ? ((JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[uid] || {}).addons || []) : [], myAnswers: ev.form && uid ? ((JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[uid] || {}).answers || null) : null }, who.id === "admin" || !!(mine && mine.status === "going")), 200, corsHeaders);
+            publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", ...calPublicCap(ev), waitPos: mine && mine.status === "waitlist" ? calWaitPos(ev, uid) : 0, claimedPaid: !!(mine && mine.claimedPaid), paid: !!(mine && mine.paid), volunteer: !!(mine && mine.volunteer), cardPay: stripeOn(env), myAddons: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).addons || []) : [], myAnswers: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).answers || null) : null }, who.id === "admin" || !!(mine && mine.status === "going")), 200, corsHeaders);
         }
         if (calMatch[2] === "/form" && M === "POST") {
           if (!uid) return jsonResponse({ error: "Sign in as a member to fill the form" }, 403, corsHeaders);
@@ -3393,7 +3463,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           const chk = checkCalAnswers(ev.form, calMeFill(ev.form, fb && fb.answers, { name: who.name, email: okEmail(fb && fb.email) || okEmail(meU && meU.email), phone: newPhone || (meU && meU.phone) }));
           if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
           { const ce = await calCapsPre(env, ev, uid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
-          let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+          let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
           const wasIn = (ev.rsvps || []).find((r) => r.id === uid);
           if (!wasIn && calClosed(ev)) return jsonResponse({ error: "Sign-ups for this event are closed" }, 400, corsHeaders);
           if (!wasIn && (ev.endDate || ev.date) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
@@ -3420,7 +3490,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (!uid || !mine || mine.status !== "going") return jsonResponse({ error: "Sign up for the event first" }, 403, corsHeaders);
           if (mine.paid) return jsonResponse({ error: "You're already marked as paid" }, 400, corsHeaders);
           if (!ev.form || !ev.form.payment) return jsonResponse({ error: "This event has no payment" }, 400, corsHeaders);
-          const total = Number(((JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}")[uid]) || {}).total);
+          const total = Number((((await readForm(env, ev.id))[uid]) || {}).total);
           if (!Number.isFinite(total) || total < 0.5 || total > 5000) return jsonResponse({ error: "There's no card amount for this event — use the payment details above" }, 400, corsHeaders);
           const origin = env.SITE_ORIGIN || "https://4dasistas.ca", back = `${origin}/?paid=1#/form/${ev.slug || ev.id}`;
           // Embedded checkout: the card form (with Apple Pay / Google Pay) opens right inside the app instead of sending people to a Stripe web page.
@@ -6458,7 +6528,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (adminCalRespMatch && request.method === "GET") {
       const ev = (await readClubCal(env)).find((e) => e.id === adminCalRespMatch[1]);
       if (!ev || (leadCtx && !(Array.isArray(ev.formLeads) && ev.formLeads.includes(leadCtx.username)))) return jsonResponse({ error: leadCtx && ev ? "Ask the main admin to give you access to this event's form" : "Event not found" }, leadCtx && ev ? 403 : 404, corsHeaders);
-      let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+      let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
       return jsonResponse({ form: calWithComment(ev.form) || null, responses: Object.keys(map).map((uid) => ({ userId: uid, name: map[uid].name, contact: map[uid].contact || "", guest: !!map[uid].guest, paid: !!((ev.rsvps || []).find((x) => x.id === uid) || {}).paid, volunteer: !!((ev.rsvps || []).find((x) => x.id === uid) || {}).volunteer, claimedPaid: !!((ev.rsvps || []).find((x) => x.id === uid) || {}).claimedPaid, status: ((ev.rsvps || []).find((x) => x.id === uid) || {}).status || (map[uid].cancelledAt ? "cancelled" : ""), cancelledAt: map[uid].cancelledAt || 0, addons: map[uid].addons || [], total: map[uid].total ?? null, answers: map[uid].answers, at: map[uid].at })).concat((ev.rsvps || []).filter((x) => !map[x.id]).map((x) => ({ userId: x.id, name: x.name, contact: "", guest: !!x.guest, noForm: true, paid: !!x.paid, volunteer: !!x.volunteer, claimedPaid: !!x.claimedPaid, status: x.status, cancelledAt: 0, addons: [], total: null, answers: {}, at: x.at }))).sort((a, b) => a.at - b.at) }, 200, corsHeaders);
     }
     const adminCalEditAnsMatch = path.match(/^\/api\/admin\/club-cal\/([^/]+)\/edit-answers\/?$/);
@@ -6466,7 +6536,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const ev = (await readClubCal(env)).find((e) => e.id === adminCalEditAnsMatch[1]);
       if (!ev || !ev.form || (leadCtx && !(Array.isArray(ev.formLeads) && ev.formLeads.includes(leadCtx.username)))) return jsonResponse({ error: "Event not found" }, 404, corsHeaders);
       let b = {}; try { b = await request.json(); } catch {}
-      let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+      let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
       const uid = String(b.userId || ""), ent = map[uid]; if (!ent) return jsonResponse({ error: "That sign-up wasn't found" }, 404, corsHeaders);
       ent.answers = ent.answers || {};
       for (const [fid, val] of Object.entries(b.answers && typeof b.answers === "object" ? b.answers : {})) {
@@ -6474,7 +6544,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (f.type === "choice") { if (f.options.includes(String(val))) ent.answers[fid] = String(val); else if (val === "" || val == null) delete ent.answers[fid]; }
         else { const arr = (Array.isArray(val) ? val : []).map(String).filter((o) => f.options.includes(o)); if (arr.length) ent.answers[fid] = arr; else delete ent.answers[fid]; }
       }
-      await env.SITE_DATA.put(calFormKey(ev.id), JSON.stringify(map));
+      await writeForm(env, ev.id, map);
       return jsonResponse({ ok: true, answers: ent.answers }, 200, corsHeaders);
     }
     if (path === "/api/admin/club-cal/sync-rallies" && request.method === "POST") { // make the calendar's "ISNA Rallies" events follow the Thursday leaderboard schedule
@@ -6507,7 +6577,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!ev || (leadCtx && !(Array.isArray(ev.formLeads) && ev.formLeads.includes(leadCtx.username)) && !calClubs(ev).some((c) => leadCtx.clubs.includes(c)))) return jsonResponse({ error: "Event not found" }, 404, corsHeaders);
       let b = {}; try { b = await request.json(); } catch {}
       const uid = String(b.userId || ""), r = (ev.rsvps || []).find((x) => x.id === uid);
-      let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+      let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
       const ent = map[uid];
       if (!r && !ent) return jsonResponse({ error: "That sign-up wasn't found" }, 404, corsHeaders);
       const name = String((ent && ent.name) || (r && r.name) || "there");
@@ -6515,7 +6585,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!email && !uid.startsWith("g:")) { const u = await readUser(env, uid); email = okEmail(u && u.email); }
       const reason = String(b.reason || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 500);
       if (r) ev.rsvps = ev.rsvps.filter((x) => x.id !== uid);
-      if (ent) { map[uid].cancelledAt = Date.now(); map[uid].cancelledBy = "admin"; await env.SITE_DATA.put(calFormKey(ev.id), JSON.stringify(map)); } // kept (marked Cancelled), not erased, so the attendee list still counts and shows them
+      if (ent) { map[uid].cancelledAt = Date.now(); map[uid].cancelledBy = "admin"; await writeForm(env, ev.id, map); } // kept (marked Cancelled), not erased, so the attendee list still counts and shows them
       await writeClubCal(env, all);
       ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, uid));
       let emailed = false;
@@ -6535,10 +6605,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const f = ev.form.fields.find((x) => x.id === b.fieldId && (x.type === "choice" || x.type === "multi")); if (!f) return jsonResponse({ error: "Question not found" }, 404, corsHeaders);
       const from = String(b.from || ""), to = String(b.to || ""); if (!from || !(f.options || []).includes(to)) return jsonResponse({ error: "Pick one of the current options" }, 400, corsHeaders);
       const n = await calWithLock(env, "calform:" + ev.id, async () => {
-        let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+        let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
         let c = 0;
         for (const ent of Object.values(map)) { const v = ent && ent.answers && ent.answers[f.id]; if (Array.isArray(v) ? v.includes(from) : v === from) { ent.answers[f.id] = Array.isArray(v) ? [...new Set(v.map((x) => x === from ? to : x))] : to; c++; } }
-        if (c) await env.SITE_DATA.put(calFormKey(ev.id), JSON.stringify(map));
+        if (c) await writeForm(env, ev.id, map);
         return c;
       });
       return jsonResponse({ ok: true, moved: n }, 200, corsHeaders);
@@ -6577,7 +6647,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       let b = {}; try { b = await request.json(); } catch {}
       const people = (Array.isArray(b.people) ? b.people : []).slice(0, 60);
       const added = await calWithLock(env, "calform:" + ev.id, async () => {
-        let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+        let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
         let n = 0;
         for (const p of people) {
           const name = sanitizePersonName(p && p.name); if (!name) continue;
@@ -6587,7 +6657,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (!uid && Object.values(map).some((x) => x && x.cancelledAt && String(x.name || "").toLowerCase() === name.toLowerCase())) continue; // already recorded
           map[key] = { name, answers: {}, at: Number(p.at) || Date.now(), cancelledAt: Number(p.at) || Date.now(), cancelledBy: "admin" }; n++;
         }
-        if (n) await env.SITE_DATA.put(calFormKey(ev.id), JSON.stringify(map));
+        if (n) await writeForm(env, ev.id, map);
         return n;
       });
       return jsonResponse({ ok: true, added }, 200, corsHeaders);
@@ -6597,7 +6667,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const ev = (await readClubCal(env)).find((e) => e.id === adminCalResendMatch[1]);
       if (!ev || (leadCtx && !(Array.isArray(ev.formLeads) && ev.formLeads.includes(leadCtx.username)))) return jsonResponse({ error: "Event not found" }, 404, corsHeaders);
       let b = {}; try { b = await request.json(); } catch {}
-      let map = {}; try { map = JSON.parse((await env.SITE_DATA.get(calFormKey(ev.id))) || "{}") || {}; } catch {}
+      let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
       const uid = String(b.userId || ""), ent = map[uid], r = (ev.rsvps || []).find((x) => x.id === uid);
       if (!ent || !r) return jsonResponse({ error: "That sign-up wasn't found" }, 404, corsHeaders);
       let email = okEmail(ent.email) || okEmail(ent.contact);
@@ -6687,7 +6757,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (calCap(ev) !== capBefore) ctx.waitUntil((async () => { await calSyncSpots(env, ev); await calPromote(env, ctx, ev.id); })()); // limit changed: rebuild the claims, and let waitlisted people in if there's room now
         return jsonResponse({ ok: true, event: view(ev) }, 200, corsHeaders);
       }
-      if (!adminCalMatch[2] && M === "DELETE") { await writeClubCal(env, all.filter((e) => e.id !== ev.id)); await env.SITE_DATA.delete(calFormKey(ev.id)).catch(() => {}); await env.SITE_DATA.delete(`calhist:${ev.id}`).catch(() => {}); ctx.waitUntil(calSyncSpots(env, { id: ev.id, capacity: 0 }).catch(() => {})); return jsonResponse({ ok: true }, 200, corsHeaders); }
+      if (!adminCalMatch[2] && M === "DELETE") { await writeClubCal(env, all.filter((e) => e.id !== ev.id)); await docDel(env, calFormKey(ev.id)).catch(() => {}); await env.SITE_DATA.delete(`calhist:${ev.id}`).catch(() => {}); ctx.waitUntil(calSyncSpots(env, { id: ev.id, capacity: 0 }).catch(() => {})); return jsonResponse({ ok: true }, 200, corsHeaders); }
       if (adminCalMatch[4] === "edit-link" && M === "POST") { // make / replace / turn off the secret "anyone with this link can edit the page" link
         if (!canForm(ev)) return jsonResponse({ error: "Ask the main admin to give you access to this event's form" }, 403, corsHeaders);
         if (body.action === "off") delete ev.editToken; else ev.editToken = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("");
