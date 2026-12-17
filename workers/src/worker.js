@@ -4408,6 +4408,13 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       }
       return jsonResponse(out, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
+    if (path === "/api/me/leader" && request.method === "GET") { // what this member leads, for the "Club leader" button
+      const meId = await memberIdFromRequest();
+      if (!meId) return jsonResponse({ steps: false, clubs: [] }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      const lead = await readClubLeaders(env), roster = await readClubRoster(env);
+      const clubs = Object.keys(lead).filter((cid) => lead[cid] === meId).map((cid) => ({ id: cid, title: ((roster.find((c) => c.id === cid)) || {}).title || cid }));
+      return jsonResponse({ steps: (await readStepLeaders(env)).includes(meId), clubs }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+    }
     if (path === "/api/me/steps/leader" && request.method === "GET") { // sign-ups, for the people the admin made Steps leaders (works even while the challenge is hidden)
       const meId = await memberIdFromRequest();
       if (!meId) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);

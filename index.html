@@ -3760,38 +3760,78 @@ function stepsSyncCardHtml(){
     ${li(1, 'Open <b>StepUp</b> (you need to be an admin of our group).')}${li(2, 'Go to <b>Settings → Manage Groups → Export Group Report</b>.')}${li(3, 'Pick the dates: <b>the first day of the challenge to today</b>, then save the file.')}${li(4, 'Back here, tap <b>📥 Update leaderboard</b> and choose the file. You can also paste names and steps. Check the list, then save.')}
     ${state.stepsLeaderPage ? '' : '<a class="club-guide-btn" href="#/steps/leader" style="display:flex;justify-content:center;margin-top:8px;text-decoration:none;min-height:48px;align-items:center;background:var(--brand-rose);color:#fff;">📥 Upload the numbers &amp; see sign-ups</a>'}</div>`;
 }
-function stepsTitleCardHtml(r){
+function stepsTitleCardHtml(r, noText){
   const f = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' });
-  return `<div class="panel-card" style="max-width:560px;margin:0 auto 12px;padding:16px;text-align:center;"><p style="margin:0;font-weight:800;font-size:20px;">${escapeCm(r.title)}</p><p class="ideas-hint" style="margin:2px 0 0;">${escapeCm(f(r.start))} → ${escapeCm(f(r.end))}</p>${r.description ? `<p style="margin:8px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap;">${escapeCm(r.description)}</p>` : ''}${r.charity ? `<p style="margin:8px 0 0;">💛 For <strong>${escapeCm(r.charity)}</strong></p>` : ''}${r.pot ? stepsPotHtml(r.pot, false) : ''}</div>`;
+  return `<div class="panel-card" style="max-width:560px;margin:0 auto 12px;padding:16px;text-align:center;"><p style="margin:0;font-weight:800;font-size:20px;">${escapeCm(r.title)}</p><p class="ideas-hint" style="margin:2px 0 0;">${escapeCm(f(r.start))} → ${escapeCm(f(r.end))}</p>${r.description && !noText ? `<p style="margin:8px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap;">${escapeCm(r.description)}</p>` : ''}${r.charity ? `<p style="margin:8px 0 0;">💛 For <strong>${escapeCm(r.charity)}</strong></p>` : ''}${r.pot ? stepsPotHtml(r.pot, false) : ''}</div>`;
 }
 function stepsStepUpPageHtml(signupOnly){
   const head = `<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title">👟 ${signupOnly ? 'STEPS SIGN-UP' : 'STEPS CHALLENGE'}</h3>`;
   const d = state.stepsData; if(!d){ stepsLoad(); return `${head}<p class="av-msg" style="text-align:center;">Loading…</p>`; }
   const r = d.round; if(!r) return `${head}<div class="panel-card" style="max-width:560px;margin:0 auto;padding:16px;text-align:center;"><p style="margin:0;">${d.hidden ? 'Sign-ups aren’t open right now 💛' : 'The next challenge is coming soon 💛'}</p></div>`;
-  return head + stepsTitleCardHtml(r) + (!signupOnly && (r.board || []).length ? stepsWhoHtml(false) : '') + (signupOnly ? stepsSignupBlockHtml(r, d) + (r.tracker === 'stepup' && (r.board || []).length ? '<p style="text-align:center;margin:12px 0 0;"><a href="#/steps" class="av-link">🏆 See the leaderboard</a></p>' : '') : `<div style="max-width:560px;margin:0 auto;">${stepsGlowBoardHtml(r)}</div>${stepsSignupBlockHtml(r, d)}`) + (getCmSession() ? '' : '<p style="text-align:center;margin:14px 0 0;"><button type="button" class="club-guide-btn stepsMemberLogin" style="min-height:48px;justify-content:center;">🔑 Log in (members and Steps leaders)</button><br><button type="button" class="av-link" id="stepsAdminLogin" style="font-size:12px;margin-top:10px;">Admin login</button></p>');
+  return head + stepsTitleCardHtml(r, !signupOnly) + (!signupOnly && (r.board || []).length ? stepsWhoHtml(false) : '') + (signupOnly ? stepsSignupBlockHtml(r, d) + (r.tracker === 'stepup' && (r.board || []).length ? '<p style="text-align:center;margin:12px 0 0;"><a href="#/steps" class="av-link">🏆 See the leaderboard</a></p>' : '') : `<div style="max-width:560px;margin:0 auto;">${stepsGlowBoardHtml(r)}</div>`) + (getCmSession() ? '' : '<p style="text-align:center;margin:14px 0 0;"><button type="button" class="club-guide-btn stepsMemberLogin" style="min-height:48px;justify-content:center;">🔑 Log in (members and Steps leaders)</button><br><button type="button" class="av-link" id="stepsAdminLogin" style="font-size:12px;margin-top:10px;">Admin login</button></p>');
 }
 // 📥 Bring a StepUp export over: upload the file or paste the list; you see it before anything is saved.
+// Reads a StepUp group report (pasted, CSV, or an Excel sheet turned into tab-separated text) and works out which column is the NAME and which holds the STEPS.
+const stepsNum = v => { const t = String(v == null ? '' : v).replace(/[\s,']/g, '').replace(/steps?$/i, ''); return /^\d+(\.\d+)?$/.test(t) ? Math.round(Number(t)) : NaN; };
+function stepsFromTable(tbl){
+  tbl = (tbl || []).map(r => (r || []).map(c => String(c == null ? '' : c).trim())).filter(r => r.some(Boolean));
+  if(tbl.length < 2) return [];
+  const isNameH = h => /name|member|user|participant|walker/i.test(h) && !/group|team|user ?id|username/i.test(h);
+  let hi = tbl.slice(0, 12).findIndex(r => r.some(isNameH) || r.some(h => /steps?/i.test(h)));
+  const head = hi >= 0 ? tbl[hi].map(h => h.toLowerCase()) : [], data = tbl.slice(hi >= 0 ? hi + 1 : 0).filter(r => r.some(Boolean));
+  const width = Math.max(...tbl.map(r => r.length));
+  const col = i => data.map(r => r[i] || '');
+  const numRatio = i => { const v = col(i).filter(Boolean); return v.length ? v.filter(x => Number.isFinite(stepsNum(x))).length / v.length : 0; };
+  let ni = head.findIndex(isNameH);
+  if(ni < 0){ for(let i = 0; i < width; i++) if(col(i).some(Boolean) && numRatio(i) < 0.3){ ni = i; break; } }
+  if(ni < 0) return [];
+  const skip = /rank|position|place|^#$|^no\.?$|^id$|age|goal|dist|km|mile|calor|avg|average|rate|%|time|minute|streak|day count|days$/i;
+  const looksRank = i => { const v = col(i).map(stepsNum).filter(Number.isFinite).sort((a, b) => a - b); return v.length > 2 && v.every((x, k) => x === k + 1); };
+  const cand = []; for(let i = 0; i < width; i++){ if(i === ni || numRatio(i) < 0.6) continue; if(skip.test(head[i] || '') || looksRank(i)) continue; cand.push(i); }
+  let cols = [], why = '';
+  let t = head.findIndex((h, i) => i !== ni && /total/.test(h) && !/avg|average|dist|km|mile|calor/.test(h));
+  if(t >= 0 && numRatio(t) >= 0.5){ cols = [t]; why = tbl[hi][t]; }
+  else { const s = head.findIndex((h, i) => i !== ni && /^steps?$|steps?\b/.test(h) && !/avg|average|daily|goal|per/.test(h)); if(s >= 0 && numRatio(s) >= 0.5){ cols = [s]; why = tbl[hi][s]; } }
+  if(!cols.length && cand.length){
+    const dated = cand.filter(i => /\d{1,2}[-\/. ]\d{1,2}|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\b(mon|tue|wed|thu|fri|sat|sun)/i.test(head[i] || ''));
+    if(dated.length >= 2){ cols = dated; why = 'all the days added up'; }
+    else { const sums = cand.map(i => col(i).map(stepsNum).filter(Number.isFinite).reduce((a, b) => a + b, 0)); const k = sums.indexOf(Math.max(...sums)); cols = [cand[k]]; why = tbl[hi >= 0 ? hi : 0][cols[0]] || 'column ' + (cols[0] + 1); }
+  }
+  if(!cols.length) return [];
+  const sum = new Map();
+  for(const r of data){ const name = String(r[ni] || '').replace(/^["']|["']$/g, '').trim(); if(!name || /^(total|name|member|average|grand total)$/i.test(name)) continue; let n = 0, any = false; for(const c of cols){ const x = stepsNum(r[c]); if(Number.isFinite(x)){ n += x; any = true; } } if(any) sum.set(name, (sum.get(name) || 0) + n); }
+  const out = [...sum].map(([name, steps]) => ({ name, steps })).sort((a, b) => b.steps - a.steps); out.col = why; return out;
+}
 function parseStepRows(text){
   const lines = String(text || '').replace(/\r/g, '').split('\n').map(x => x.trim()).filter(Boolean); if(!lines.length) return [];
   const split = (line, sep) => { const out = []; let cur = '', q = false; for(let i = 0; i < line.length; i++){ const c = line[i]; if(c === '"'){ if(q && line[i + 1] === '"'){ cur += '"'; i++; } else q = !q; } else if(c === sep && !q){ out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(x => x.trim()); };
-  const num = v => { const t = String(v || '').replace(/[\s,']/g, '').replace(/steps?$/i, ''); return /^\d+(\.0+)?$/.test(t) ? Math.round(Number(t)) : NaN; };
+  for(const sep of ['\t', ',', ';']){ if(!lines[0].includes(sep)) continue; const out = stepsFromTable(lines.map(l => split(l, sep))); if(out.length) return out; }
   const sum = new Map(), add = (name, n) => { const k = String(name || '').replace(/^["']|["']$/g, '').trim(); if(k && Number.isFinite(n) && !/^(total|name|member|average)$/i.test(k)) sum.set(k, (sum.get(k) || 0) + n); };
-  for(const sep of ['\t', ',', ';']){
-    const head = split(lines[0], sep).map(x => x.toLowerCase());
-    const ni = head.findIndex(x => /name|member|user|participant/.test(x) && !/group|team/.test(x));
-    let si = head.findIndex(x => /total.*step|^steps?$/.test(x)); if(si < 0) si = head.findIndex(x => /step/.test(x) && !/avg|average|daily|goal/.test(x));
-    if(head.length > 1 && ni >= 0 && si >= 0 && ni !== si){ for(const l of lines.slice(1)){ const c = split(l, sep); add(c[ni], num(c[si])); } if(sum.size) return [...sum].map(([name, steps]) => ({ name, steps })).sort((a, b) => b.steps - a.steps); }
-  }
-  for(const l of lines){ const m = l.match(/^(?:#?\d{1,3}[.)]\s*)?(.*?[^\d\s,;:|])["']?[\s,;:|–—-]+["']?(\d{1,3}(?:[ ,]\d{3})+|\d+)["']?\s*(?:steps?)?$/i); if(m) add(m[1], num(m[2])); }
+  for(const l of lines){ const m = l.match(/^(?:#?\d{1,3}[.)]\s*)?(.*?[^\d\s,;:|])["']?[\s,;:|–—-]+["']?(\d{1,3}(?:[ ,]\d{3})+|\d+)["']?\s*(?:steps?)?$/i); if(m) add(m[1], stepsNum(m[2])); }
   return [...sum].map(([name, steps]) => ({ name, steps })).sort((a, b) => b.steps - a.steps);
+}
+// An Excel file (.xlsx) is a zip of XML: read its first sheet into rows of cells, entirely in the browser.
+async function stepsReadXlsx(file){
+  const buf = await file.arrayBuffer(), dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+  let e = -1; for(let i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--){ if(dv.getUint32(i, true) === 0x06054b50){ e = i; break; } }
+  if(e < 0) throw new Error('That doesn’t look like an Excel (.xlsx) file.');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files = {};
+  for(let k = 0; k < n; k++){ if(dv.getUint32(p, true) !== 0x02014b50) break; const meth = dv.getUint16(p + 10, true), cs = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true), name = dec.decode(u8.subarray(p + 46, p + 46 + nl)); files[name] = { meth, cs, lo }; p += 46 + nl + xl + cl; }
+  const get = async name => { const f = files[name]; if(!f) return ''; const ds = f.lo + 30 + dv.getUint16(f.lo + 26, true) + dv.getUint16(f.lo + 28, true), raw = u8.subarray(ds, ds + f.cs); if(f.meth === 0) return dec.decode(raw); const st = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')); return dec.decode(await new Response(st).arrayBuffer()); };
+  const shared = []; { const x = await get('xl/sharedStrings.xml'); if(x){ const d = new DOMParser().parseFromString(x, 'application/xml'); d.querySelectorAll('si').forEach(si => shared.push([...si.querySelectorAll('t')].map(t => t.textContent).join(''))); } }
+  const sheetName = Object.keys(files).filter(k => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((a, b) => parseInt(a.match(/\d+/)[0]) - parseInt(b.match(/\d+/)[0]))[0];
+  if(!sheetName) throw new Error('I couldn’t find a sheet in that Excel file.');
+  const doc = new DOMParser().parseFromString(await get(sheetName), 'application/xml'), rows = [];
+  doc.querySelectorAll('row').forEach(r => { const line = []; r.querySelectorAll('c').forEach(c => { const ref = (c.getAttribute('r') || '').match(/^([A-Z]+)/); let ci = 0; if(ref) for(const ch of ref[1]) ci = ci * 26 + ch.charCodeAt(0) - 64; ci = ci ? ci - 1 : line.length; const t = c.getAttribute('t'), v = c.querySelector('v'); let val = v ? v.textContent : ''; if(t === 's') val = shared[Number(val)] || ''; else if(t === 'inlineStr') val = [...c.querySelectorAll('t')].map(x => x.textContent).join(''); line[ci] = val; }); rows.push(Array.from(line, x => x == null ? '' : x)); });
+  return rows;
 }
 function openStepImport(round, asLeader){
   const had = asLeader ? (round.board || {}).count || 0 : ((round.imported || {}).rows || []).length;
-  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">📥 Update the leaderboard from StepUp</h3><p class="ideas-hint" style="text-align:left;margin:0 0 8px;"><b>1.</b> In StepUp: Manage Groups → Export Reports (from the challenge’s first day to today).<br><b>2.</b> Tap “Choose file” below and pick that file — or paste the names and steps, one person per line.<br><b>3.</b> Check the list, then tap Save. This <b>replaces</b> the current leaderboard${had ? ' (' + had + ' people)' : ''}. People outside 4DS see first names and last initials.</p><input type="file" id="siFile" accept=".csv,.tsv,.txt,text/csv,text/plain" style="margin-bottom:8px;max-width:100%;"><textarea id="siText" rows="6" placeholder="Aya Sample, 12450&#10;Noor Example, 9800" style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;"></textarea><div id="siPrev" style="max-height:32vh;overflow:auto;margin:8px 0;font-size:14px;"></div><button type="button" class="club-guide-btn" id="siSave" disabled style="width:100%;min-height:48px;text-align:center;justify-content:center;">Save leaderboard</button>`);
+  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">📥 Update the leaderboard from StepUp</h3><p class="ideas-hint" style="text-align:left;margin:0 0 8px;"><b>1.</b> In StepUp: Manage Groups → Export Reports (from the challenge’s first day to today).<br><b>2.</b> Tap “Choose file” below and pick that file — or paste the names and steps, one person per line.<br><b>3.</b> Check the list, then tap Save. This <b>replaces</b> the current leaderboard${had ? ' (' + had + ' people)' : ''}. People outside 4DS see first names and last initials.</p><input type="file" id="siFile" accept=".csv,.tsv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="margin-bottom:8px;max-width:100%;"><textarea id="siText" rows="6" placeholder="Aya Sample, 12450&#10;Noor Example, 9800" style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;"></textarea><div id="siPrev" style="max-height:32vh;overflow:auto;margin:8px 0;font-size:14px;"></div><button type="button" class="club-guide-btn" id="siSave" disabled style="width:100%;min-height:48px;text-align:center;justify-content:center;">Save leaderboard</button>`);
   const ta = wrap.querySelector('#siText'), prev = wrap.querySelector('#siPrev'), save = wrap.querySelector('#siSave'); let rows = [];
-  const paint = () => { rows = parseStepRows(ta.value); save.disabled = !rows.length; save.textContent = rows.length ? 'Save leaderboard (' + rows.length + ' people)' : 'Save leaderboard'; prev.innerHTML = !ta.value.trim() ? '' : rows.length ? '<b>Check this before saving:</b>' + rows.slice(0, 100).map((x, i) => `<div style="display:flex;gap:8px;padding:4px 0;border-top:1px solid rgba(0,0,0,.08);"><span style="width:26px;">${i + 1}</span><span style="flex:1;">${escapeCm(x.name)}</span><b>${stepsFmt(x.steps)}</b></div>`).join('') : '<span style="color:#b3261e;">I couldn’t find names with step numbers in that.</span>'; };
+  const paint = () => { rows = parseStepRows(ta.value); save.disabled = !rows.length; save.textContent = rows.length ? 'Save leaderboard (' + rows.length + ' people)' : 'Save leaderboard'; prev.innerHTML = !ta.value.trim() ? '' : rows.length ? '<b>Check this before saving:</b>' + (rows.col ? '<div style="font-size:12.5px;color:#776867;">Steps are read from: ' + escapeCm(rows.col) + '</div>' : '') + rows.slice(0, 100).map((x, i) => `<div style="display:flex;gap:8px;padding:4px 0;border-top:1px solid rgba(0,0,0,.08);"><span style="width:26px;">${i + 1}</span><span style="flex:1;">${escapeCm(x.name)}</span><b>${stepsFmt(x.steps)}</b></div>`).join('') : '<span style="color:#b3261e;">I couldn’t find names with step numbers in that.</span>'; };
   ta.addEventListener('input', paint);
-  wrap.querySelector('#siFile').addEventListener('change', async e => { const f = e.target.files[0]; if(!f) return; if(f.size > 2000000){ prev.textContent = 'That file is too big.'; return; } ta.value = await f.text(); paint(); });
+  wrap.querySelector('#siFile').addEventListener('change', async e => { const f = e.target.files[0]; if(!f) return; if(f.size > 2000000){ prev.textContent = 'That file is too big.'; return; } try { if(/\.xlsx$/i.test(f.name)){ const t = await stepsReadXlsx(f); ta.value = t.map(r => r.map(c => String(c).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n'); } else if(/\.xls$/i.test(f.name)){ prev.textContent = 'That is an old Excel file. Open it and use Save As → .xlsx or .csv, then choose it again.'; return; } else ta.value = await f.text(); } catch(err){ prev.innerHTML = '<span style="color:#b3261e;">' + escapeCm(err.message || 'I couldn’t read that file.') + '</span>'; return; } paint(); });
   save.addEventListener('click', async () => { save.disabled = true; try { if(asLeader && had && rows.length < had / 2 && !confirm('This list has ' + rows.length + ' people but the current one has ' + had + '. Replace it anyway?')){ save.disabled = false; return; } const r = asLeader ? await cmApiRaw('/api/me/steps/board', { method:'PUT', headers: Object.assign({ 'Content-Type':'application/json' }, ideaHeaders()), body: JSON.stringify({ roundId: round.id, rows }) }) : await leadApi('PUT', '/api/admin/steps-board', { roundId: round.id, rows }); close(); state.stepsAdmin = null; state.stepsData = null; state.stepsLeader = null; render(); admToastLite('🏆 Leaderboard updated (' + r.saved + ')'); } catch(err){ save.disabled = false; alert(err.message); } });
 }
 function stepsPageHtml(){
@@ -18091,6 +18131,29 @@ function wizardizeSignup(){
     if(cur < groups.length - 1){ cur++; show(); } });
   show();
 }
+// 👑 "Club leader" button (top right) for anyone the organizer made a Steps leader or a club's leader: one tap to everything they can edit.
+function leaderPillSync(){
+  const side = document.getElementById('pwrSide'); if(!side) return;
+  let pill = document.getElementById('leadPill');
+  if(!getCmSession()){ state.myLead = null; state.myLeadTried = false; if(pill) pill.remove(); return; }
+  if(!state.myLeadTried){ state.myLeadTried = true; cmApiRaw('/api/me/leader', { headers: ideaHeaders(), cache:'no-store' }).then(d => { state.myLead = d; leaderPillSync(); }).catch(() => { state.myLeadTried = false; state.myLeadRetry = Date.now() + 60000; }); return; }
+  const L = state.myLead, on = !!(L && (L.steps || (L.clubs || []).length));
+  if(!on){ if(pill) pill.remove(); return; }
+  if(pill) return;
+  pill = document.createElement('button'); pill.type = 'button'; pill.id = 'leadPill'; pill.textContent = '👑 Club leader';
+  pill.style.cssText = 'border:none;border-radius:999px;padding:9px 14px;background:var(--brand-rose,#ce8491);color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);white-space:nowrap;';
+  pill.addEventListener('click', openLeaderHub); side.insertBefore(pill, side.firstChild);
+}
+function openLeaderHub(){
+  const L = state.myLead || {}, tile = (id, ic, t, sub) => `<button type="button" class="fb-card" id="${id}" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left;cursor:pointer;font:inherit;margin:0 0 8px;"><span style="font-size:26px;">${ic}</span><span style="flex:1;"><b>${t}</b><small style="display:block;color:#776867;">${sub}</small></span><span>›</span></button>`;
+  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 4px;">👑 Club leader</h3><p class="ideas-hint" style="text-align:left;margin:0 0 10px;">Everything you can manage:</p>`
+    + (L.steps ? tile('lhSteps', '👟', 'Steps challenge', 'Upload the numbers, see who signed up') : '')
+    + (L.clubs || []).map((c, i) => tile('lhClub' + i, '🏛️', escapeCm(c.title), 'Club admin: events, members, sign-ups')).join(''));
+  const s = wrap.querySelector('#lhSteps'); if(s) s.addEventListener('click', () => { close(); location.hash = '#/steps/leader'; });
+  (L.clubs || []).forEach((c, i) => { const b = wrap.querySelector('#lhClub' + i); if(b) b.addEventListener('click', () => { close(); if(state.cmLead || state.cmAdminLoggedIn === true) goToTab('admin'); else goLogin(true); }); });
+  if((L.clubs || []).length) wrap.querySelector('.mem-pop-card').insertAdjacentHTML('beforeend', '<p class="ideas-hint" style="text-align:left;margin:6px 0 0;">Club admin asks for the club admin username and password the organizer gave you.</p>');
+}
+setInterval(() => { try { if(state.myLeadRetry && Date.now() < state.myLeadRetry) return; leaderPillSync(); } catch {} }, 2000);
 // Home (signed in): today's steps against the goal, at a glance
 function homeStepsCardHtml(){
   if(!getCmSession()) return '';
