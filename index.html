@@ -17057,6 +17057,7 @@ function render(){
   }
 }
 function renderInner(){
+  if(state.tab === 'bmschedule'){ bmkMount(); return; } // the venue kiosk takes over the whole screen
   { const sh = document.getElementById('globalSearchShell'), nv = document.getElementById('tabs'); if(sh && nv && sh.parentElement !== nv){ nv.appendChild(sh); sh.classList.remove('in-home'); } } // put the search bar back in the tab bar BEFORE the page content is rebuilt (placeSearchBar moves it into Home again at the end)
   document.body.classList.toggle('on-home', state.tab === 'home');
   document.body.classList.toggle('form-standalone', state.tab === 'eventform' || state.tab === 'eventedit'); // an event's page is a clean standalone page (no app header / tabs / back button) so it can be shared publicly
@@ -17141,7 +17142,7 @@ const LAST_TAB_STORAGE_KEY = 'lastAppState';
 // instead of the old #tab=events&cat=all&view=list&... query-string look. The full
 // state (filters, view mode, etc.) still round-trips through localStorage below —
 // only what's actually shown in the URL bar has been simplified.
-const TAB_SLUGS = { apply:'apply', week:'this-week', submit:'submit', trophy:'leaderboards', admin:'admin', events:'calendar', clubs:'clubs', stay:'stay', steps:'steps', badminton:'badminton', resources:'resources', travel:'travel', rules:'about', homescreen:'add-to-homescreen', subscribe:'subscribe', submitevent:'submit-event', submitresource:'add-resource' };
+const TAB_SLUGS = { apply:'apply', week:'this-week', submit:'submit', trophy:'leaderboards', bmschedule:'badminton-schedule', admin:'admin', events:'calendar', clubs:'clubs', stay:'stay', steps:'steps', badminton:'badminton', resources:'resources', travel:'travel', rules:'about', homescreen:'add-to-homescreen', subscribe:'subscribe', submitevent:'submit-event', submitresource:'add-resource' };
 const SLUG_TO_TAB = Object.fromEntries(Object.entries(TAB_SLUGS).map(([tab, slug]) => [slug, tab]));
 /* Every page and sub-page has its own shareable link (all hash-based, so they work with the static host):
      #/calendar  #/calendar/sports  #/calendar/sports/badminton  #/calendar/activities/Mississauga
@@ -17189,6 +17190,7 @@ function currentSlugParts(){
 }
 
 function applySlugParts(parts){
+  parts = parts.map(p => String(p).split('?')[0]); // a ?query on a link (like the kiosk's ?at=) is not part of the page name
   // #/4ds-calendar: the calendar with ONLY 4DS-hosted events (club colours), without the other calendar tabs.
   if(parts[0] === '4ds-calendar'){ applySlugParts(['calendar', 'clubs'].concat(parts.slice(1))); state.cal4dsOnly = true; return; }
   state.cal4dsOnly = false;
@@ -18170,6 +18172,154 @@ function homeStepsCardHtml(){
   return `<button type="button" class="nt-row" data-gosteps="1" style="margin:0 0 12px;display:block;"><div style="display:flex;justify-content:space-between;align-items:baseline;"><b>👟 Today</b><span style="font-size:22px;font-weight:800;color:#76220b;">${stepsFmt(m.today)}</span></div><div style="height:8px;border-radius:99px;background:#f2d8d7;overflow:hidden;margin:6px 0 4px;"><div style="height:100%;width:${pct}%;background:#ce8491;"></div></div><small style="color:#5b4d4b;">${pct}% of ${stepsFmt(goal)} · tap for your week</small></button>`;
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-gosteps]'); if(g) location.hash = g.dataset.gosteps === 'leader' ? '#/steps/leader' : '#/steps'; });
+
+/* ======================================================================
+   🏸 Badminton championship KIOSK  (#/badminton-schedule)
+   Runs full-screen on the venue TV with nobody touching it. Everything is derived from the real clock
+   (America/Toronto) every second, so it never goes stale. Test any moment with  #/badminton-schedule?at=2026-12-30T19:25
+   ====================================================================== */
+const BMK = {
+  start: 19 * 60, slot: 20, play: 15, games: 6, court: 12,
+  A: ['Raisa R.', 'Saher Khimani', 'Fatima Patel', 'Zainab Al-Rawi'],
+  B: ['Dheman A.', 'Afaf Naseem', 'Haniya Kashif', 'Zohaa Zafar'],
+  org: 'Lujane',
+  nights: [
+    { date: '2026-12-23', wk: 1, guest: 'Sannah A.',    outA: ['Fatima', 'Zainab'], outB: ['Haniya', 'Zohaa'] },
+    { date: '2026-12-30', wk: 2, guest: 'Sannah A.',    outA: ['Raisa', 'Saher'],   outB: ['Dheman', 'Afaf'] },
+    { date: '2027-01-06', wk: 3, guest: 'Sannah A.',    outA: ['Raisa', 'Fatima'],  outB: ['Dheman', 'Haniya'] },
+    { date: '2027-01-13', wk: 4, guest: 'Alishba Adil', outA: ['Saher', 'Zainab'],  outB: ['Afaf', 'Zohaa'] },
+    { date: '2027-01-20', wk: 5, guest: 'Alishba Adil', outA: ['Raisa', 'Zainab'],  outB: ['Dheman', 'Zohaa'] },
+    { date: '2027-01-27', wk: 6, guest: 'Alishba Adil', outA: ['Saher', 'Fatima'],  outB: ['Afaf', 'Haniya'] },
+    { date: '2027-02-03', wk: 7, guest: '',             outA: ['Zainab'],           outB: ['Zohaa'], trophy: true }
+  ],
+  // one colour per player (background / text), the same everywhere on the page
+  col: { 'Raisa R.': ['#f9c9d4', '#7a1f3d'], 'Saher Khimani': ['#ffe2b8', '#7a4300'], 'Fatima Patel': ['#d9efc4', '#2f5d12'], 'Zainab Al-Rawi': ['#c9e6f7', '#0f4c75'],
+         'Dheman A.': ['#e4d4f6', '#4b2a7a'], 'Afaf Naseem': ['#c5f0e4', '#0d5c49'], 'Haniya Kashif': ['#fbd5c4', '#8a2f0d'], 'Zohaa Zafar': ['#fff2a8', '#6b5a00'] }
+};
+function bmkNight(n){
+  const full = nm => BMK.A.concat(BMK.B).find(p => p.toLowerCase().startsWith(nm.toLowerCase())) || nm;
+  const outA = n.outA.map(full), outB = n.outB.map(full);
+  const extra = [BMK.org].concat(n.guest ? [n.guest] : []);
+  const g = (label, tag, players, rest) => ({ label, tag, players, rest: rest || [] });
+  return [
+    g('Game 1', 'Squad A', BMK.A.slice()), g('Game 2', 'Squad B', BMK.B.slice()),
+    g('Game 3', 'Squad A', BMK.A.slice()), g('Game 4', 'Squad B', BMK.B.slice()),
+    g('Game 5', 'Bonus · Squad A', BMK.A.filter(p => !outA.includes(p)).concat(extra), outA),
+    g('Game 6', 'Bonus · Squad B', BMK.B.filter(p => !outB.includes(p)).concat(extra), outB)
+  ];
+}
+function bmkClock(){ // "now" in Toronto (or the ?at= test moment)
+  const m = /[?&]at=(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/.exec(location.hash) || window._bmkTest;
+  if(m){ window._bmkTest = m; }
+  if(m) return { date: m[1], min: +m[2] * 60 + +m[3], sec: 0, test: true };
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { date: p.year + '-' + p.month + '-' + p.day, min: (+p.hour % 24) * 60 + +p.minute, sec: +p.second };
+}
+const bmkDays = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+const bmkT = m => { const h = Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + ':' + String(mm).padStart(2, '0'); };
+const bmkDate = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-CA', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+function bmkState(){
+  const c = bmkClock(), now = c.min + c.sec / 60, end = BMK.start + BMK.games * BMK.slot;
+  const tonight = BMK.nights.find(n => n.date === c.date), nextNight = BMK.nights.find(n => n.date > c.date);
+  if(tonight && now < end){
+    if(now < BMK.start) return { phase: 'before', night: tonight, cur: -1, next: 0, left: (BMK.start - now) * 60, c };
+    const i = Math.min(BMK.games - 1, Math.floor((now - BMK.start) / BMK.slot)), into = now - (BMK.start + i * BMK.slot);
+    return { phase: 'live', night: tonight, cur: i, next: i + 1 < BMK.games ? i + 1 : -1, playing: into < BMK.play, left: (BMK.start + (i + 1) * BMK.slot - now) * 60, c };
+  }
+  if(tonight && !nextNight) return { phase: 'done', c, night: tonight };
+  if(tonight) return { phase: 'wrap', c, night: tonight, up: nextNight };
+  return nextNight ? { phase: 'off', c, up: nextNight } : { phase: 'done', c };
+}
+function bmkChip(name){
+  if(name === BMK.org) return `<span class="bmk-p bmk-org">⭐ ${name}<i>ORGANIZER</i></span>`;
+  const col = BMK.col[name];
+  if(!col) return `<span class="bmk-p bmk-guest">${escapeCm(name)}<i>GUEST</i></span>`;
+  return `<span class="bmk-p" style="background:${col[0]};color:${col[1]};border-color:${col[1]}">${escapeCm(name)}</span>`;
+}
+function bmkHtml(s){
+  const hdr = `<div class="bmk-h"><div class="bmk-brand"><b>4DS</b><span>🏸 Championship</span></div><div class="bmk-mid">Court ${BMK.court} · Wednesdays 7–9 pm</div><div class="bmk-clock"><b id="bmkClock"></b><small id="bmkDay"></small></div></div>`;
+  let body;
+  if(s.phase === 'before' || s.phase === 'live'){
+    const games = bmkNight(s.night), n = s.night;
+    const cards = games.map((g, i) => {
+      const st = i === s.cur ? 'cur' : i === s.next ? 'next' : (s.cur >= 0 && i < s.cur) ? 'past' : '';
+      const pill = st === 'cur' ? (s.playing ? '🔴 NOW PLAYING' : '🔴 NOW · CHANGEOVER') : st === 'next' ? '⏭ UP NEXT' : st === 'past' ? '✓ DONE' : '';
+      return `<div class="bmk-g ${st}"><div class="bmk-gt"><b>${bmkT(BMK.start + i * BMK.slot)}</b><span>${g.label}</span><em>${g.tag}</em></div>${pill ? `<div class="bmk-pill">${pill}</div>` : ''}<div class="bmk-ps">${g.players.map(bmkChip).join('')}</div>${g.rest.length ? `<div class="bmk-rest">Resting: ${g.rest.map(x => x.split(' ')[0]).join(', ')}</div>` : ''}</div>`;
+    }).join('');
+    let status;
+    if(s.phase === 'before') status = `<span class="bmk-l">First game</span><b>${games[0].tag}</b><span class="bmk-sub">starts at 7:00</span><div class="bmk-cd"><small>starts in</small><b id="bmkCd"></b></div>`;
+    else status = `<span class="bmk-l">${s.playing ? 'On court now' : 'Changeover'}</span><b>${games[s.cur].label} · ${games[s.cur].tag}</b><span class="bmk-sub">${s.next >= 0 ? 'Next: ' + games[s.next].label + ' at ' + bmkT(BMK.start + s.next * BMK.slot) : 'Last game of the night'}</span><div class="bmk-cd"><small>${s.next >= 0 ? 'next game in' : 'night ends in'}</small><b id="bmkCd"></b></div>`;
+    body = `<div class="bmk-st">${status}<div class="bmk-wk">${n.trophy ? '🏆 TROPHY NIGHT' : 'Week ' + n.wk + ' of 7'}${n.guest ? ' · Guest: ' + escapeCm(n.guest) : ''}</div></div><div class="bmk-grid">${cards}</div><div class="bmk-bar"><i id="bmkBar"></i></div>`;
+  } else {
+    const msg = s.phase === 'wrap' ? ['That’s a wrap! 🎉', 'Thanks for playing tonight'] : s.phase === 'done' ? ['Championship complete 🏆', 'Thank you for a wonderful season'] : ['Next championship night', ''];
+    const up = s.up;
+    body = `<div class="bmk-off"><h1>${msg[0]}</h1>${msg[1] ? `<p>${msg[1]}</p>` : ''}${up ? `<div class="bmk-next"><small>${s.phase === 'wrap' ? 'See you next' : ''}</small><b>${bmkDate(up.date)}</b><span>7:00 – 9:00 pm · Court ${BMK.court}${up.trophy ? ' · 🏆 Trophy night' : ''}</span><div class="bmk-cd"><small id="bmkIn"></small></div></div>` : ''}</div>`;
+  }
+  return hdr + body;
+}
+const BMK_CSS = `
+#bmKiosk{position:fixed;inset:0;z-index:2147483200;background:var(--brand-cream,#fef7f4);color:var(--brand-brown,#76220b);font-family:'Outfit','Inter',sans-serif;display:flex;flex-direction:column;padding:1.3vw 2vw;box-sizing:border-box;overflow:hidden;cursor:none;user-select:none;}
+#bmKiosk *{box-sizing:border-box;}
+.bmk-h{display:flex;align-items:center;justify-content:space-between;gap:2vw;margin-bottom:.9vw;}
+.bmk-brand{display:flex;align-items:center;gap:1.2vw;}.bmk-brand b{font-size:3vw;font-weight:900;color:var(--brand-rose,#ce8491);letter-spacing:-.02em;line-height:1;}.bmk-brand span{font-size:2vw;font-weight:800;}
+.bmk-mid{font-size:1.9vw;font-weight:700;color:#776867;text-align:center;}
+.bmk-clock{text-align:right;line-height:1.05;}.bmk-clock b{display:block;font-size:3.3vw;font-weight:900;font-variant-numeric:tabular-nums;}.bmk-clock small{font-size:1.4vw;font-weight:700;color:#776867;}
+.bmk-st{display:flex;align-items:center;gap:1.6vw;background:var(--brand-brown,#76220b);color:#fff;border-radius:1.4vw;padding:.7vw 1.8vw;margin-bottom:1.1vw;}
+.bmk-st .bmk-l{font-size:1.25vw;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--brand-blush,#f2d8d7);}
+.bmk-st>b{font-size:2.6vw;font-weight:900;white-space:nowrap;}.bmk-sub{font-size:1.6vw;font-weight:600;color:#ffe9e2;}
+.bmk-cd{margin-left:auto;text-align:right;line-height:1;}.bmk-cd small{display:block;font-size:1.3vw;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--brand-blush,#f2d8d7);margin-bottom:.2vw;}.bmk-cd b{font-size:4vw;font-weight:900;font-variant-numeric:tabular-nums;color:#ffd770;}
+.bmk-wk{font-size:1.3vw;font-weight:700;color:var(--brand-blush,#f2d8d7);text-align:right;line-height:1.2;max-width:16vw;}
+.bmk-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:1.5vw 1.1vw;}
+.bmk-g{background:#fff;border:.35vw solid #e8cfcc;border-radius:1.5vw;padding:1.3vw 1.1vw .9vw;display:flex;flex-direction:column;gap:.6vw;position:relative;min-height:0;}
+.bmk-gt{display:flex;align-items:baseline;gap:.9vw;flex-wrap:wrap;}.bmk-gt b{font-size:3.2vw;font-weight:900;line-height:1;}.bmk-gt span{font-size:2.1vw;font-weight:800;}.bmk-gt em{font-style:normal;font-size:1.25vw;font-weight:800;color:var(--brand-rose,#ce8491);text-transform:uppercase;letter-spacing:.05em;margin-left:auto;}
+.bmk-ps{display:grid;grid-template-columns:1fr 1fr;gap:.7vw;}
+.bmk-p{display:flex;align-items:center;justify-content:center;text-align:center;gap:.5vw;font-size:1.72vw;font-weight:800;padding:.5vw .3vw;white-space:nowrap;border-radius:99px;border:.2vw solid;line-height:1.2;min-width:0;}
+.bmk-p i{font-style:normal;font-size:.95vw;font-weight:900;letter-spacing:.12em;display:block;}
+.bmk-org,.bmk-guest{flex-direction:column;gap:0;border-radius:1.2vw;padding:.15vw .5vw;}
+.bmk-org{background:#ddb862;color:#4a2a00;border-color:#8a6a00;box-shadow:0 0 0 .2vw #fff,0 0 0 .4vw #ddb862;}
+.bmk-guest{background:#fff;color:#373d3b;border:.2vw dashed #373d3b;}
+.bmk-rest{margin-top:auto;font-size:1.4vw;font-weight:600;color:#776867;}
+.bmk-pill{position:absolute;top:0;right:1vw;transform:translateY(-50%);font-size:1.15vw;font-weight:900;letter-spacing:.08em;padding:.35vw 1.1vw;border-radius:99px;}
+.bmk-g.cur{border-color:#d4262f;background:#fff5f4;box-shadow:0 0 0 .5vw rgba(212,38,47,.18),0 0 2.4vw rgba(212,38,47,.35);animation:bmkPulse 2s ease-in-out infinite;}
+.bmk-g.cur .bmk-pill{background:#d4262f;color:#fff;}.bmk-g.cur .bmk-gt b{color:#d4262f;}
+.bmk-g.next{border-color:#e0a300;background:#fffbea;border-style:dashed;}.bmk-g.next .bmk-pill{background:#ddb862;color:#4a2a00;}
+.bmk-g.past{opacity:.45;}.bmk-g.past .bmk-pill{background:#e6e0de;color:#776867;}
+@keyframes bmkPulse{50%{box-shadow:0 0 0 .8vw rgba(212,38,47,.1),0 0 3.4vw rgba(212,38,47,.5);}}
+.bmk-bar{height:.7vw;border-radius:99px;background:var(--brand-blush,#f2d8d7);margin-top:1.1vw;overflow:hidden;}.bmk-bar i{display:block;height:100%;width:0;background:var(--brand-rose,#ce8491);transition:width 1s linear;}
+.bmk-off{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:1.4vw;}
+.bmk-off h1{font-size:6vw;margin:0;font-weight:900;}.bmk-off p{font-size:2.4vw;margin:0;color:#776867;font-weight:600;}
+.bmk-next{background:#fff;border:.35vw solid var(--brand-rose,#ce8491);border-radius:2vw;padding:2.4vw 4vw;display:flex;flex-direction:column;gap:.8vw;align-items:center;}
+.bmk-next b{font-size:5.4vw;font-weight:900;line-height:1.05;}.bmk-next span{font-size:2.2vw;font-weight:700;color:#776867;}.bmk-next small{font-size:1.8vw;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--brand-rose,#ce8491);}
+.bmk-next .bmk-cd{margin:0;text-align:center;}.bmk-next .bmk-cd small{font-size:2vw;color:var(--brand-brown,#76220b);}
+@media (max-aspect-ratio:1/1){.bmk-grid{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr);}.bmk-p{font-size:3vw;}.bmk-gt b{font-size:5vw;}.bmk-gt span{font-size:3vw;}.bmk-gt em,.bmk-rest{font-size:2.2vw;}.bmk-st>b{font-size:4.4vw;}.bmk-cd b{font-size:7vw;}.bmk-clock b{font-size:6vw;}.bmk-brand b{font-size:5vw;}.bmk-brand span{font-size:3vw;}.bmk-mid{display:none;}.bmk-pill{font-size:2vw;}.bmk-sub,.bmk-st .bmk-l,.bmk-wk{font-size:2.2vw;}}
+@media (prefers-reduced-motion:reduce){.bmk-g.cur{animation:none;}}`;
+const bmkDur = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+let _bmk = { el: null, sig: '', timer: 0, at: 0, lock: null };
+function bmkMount(){
+  if(_bmk.el) return; window._bmkTest = null; bmkClock();
+  const st = document.createElement('style'); st.id = 'bmKioskCss'; st.textContent = BMK_CSS; document.head.appendChild(st);
+  const el = document.createElement('div'); el.id = 'bmKiosk'; document.body.appendChild(el); _bmk.el = el; _bmk.sig = ''; document.body.style.overflow = 'hidden';
+  try { if(navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { _bmk.lock = l; }).catch(() => {}); } catch {}
+  _bmk.timer = setInterval(bmkTick, 1000); bmkTick();
+}
+function bmkUnmount(){
+  clearInterval(_bmk.timer); if(_bmk.el) _bmk.el.remove(); const s = document.getElementById('bmKioskCss'); if(s) s.remove();
+  try { if(_bmk.lock) _bmk.lock.release(); } catch {} _bmk = { el: null, sig: '', timer: 0, at: 0, lock: null }; document.body.style.overflow = '';
+}
+function bmkTick(){
+  try {
+    if(state.tab !== 'bmschedule'){ bmkUnmount(); return; }
+    const s = bmkState(), sig = [s.phase, s.cur, s.next, !!s.playing, s.night && s.night.date, s.up && s.up.date].join('|');
+    if(sig !== _bmk.sig || Date.now() - _bmk.at > 30000){ _bmk.el.innerHTML = bmkHtml(s); _bmk.sig = sig; _bmk.at = Date.now(); }
+    const c = s.c, $ = id => document.getElementById(id);
+    if($('bmkClock')) $('bmkClock').textContent = bmkT(c.min) + ':' + String(c.sec).padStart(2, '0') + ' ' + (c.min >= 720 ? 'PM' : 'AM');
+    if($('bmkDay')) $('bmkDay').textContent = bmkDate(c.date);
+    if($('bmkCd')) $('bmkCd').textContent = bmkDur(s.left);
+    if($('bmkBar') && s.phase === 'live'){ $('bmkBar').style.width = Math.max(0, Math.min(100, 100 - s.left / (BMK.slot * 60) * 100)) + '%'; }
+    if($('bmkIn') && s.up){ const n = bmkDays(c.date, s.up.date); $('bmkIn').textContent = n === 1 ? 'tomorrow' : 'in ' + n + ' days'; }
+    if(c.test) _bmk.el.title = 'test moment';
+  } catch(e){ /* never let one bad tick stop the screen */ }
+}
 </script>
 
 </body>
