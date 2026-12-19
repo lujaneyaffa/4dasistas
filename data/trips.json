@@ -63,6 +63,22 @@
       "id": "al-andalus-retreat"
     },
     {
+      "title": "Al Qu'aa Girls' Desert Trip",
+      "section": "trips",
+      "eventDate": "2027-01-09",
+      "date": "Saturday, January 9, 2027",
+      "location": "Al Qu'aa Desert, United Arab Emirates",
+      "virtual": false,
+      "link": "https://www.instagram.com/oceandunes.escapes/",
+      "desc": "Overnight desert trip: sandboarding, stargazing, BBQ.",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "oceandunes.escapes",
+      "endDate": "2027-01-10",
+      "id": "al-quaa-girls-desert-trip"
+    },
+    {
       "section": "trips",
       "title": "Barbados Treat",
       "audienceType": [

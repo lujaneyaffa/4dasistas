@@ -752,6 +752,25 @@
       "tag": "Masked Ball"
     },
     {
+      "title": "Masquerade Evening",
+      "section": "functions",
+      "eventDate": "2026-12-29",
+      "date": "Tuesday, December 29, 2026",
+      "location": "6615 Kitimat Rd, Unit 31, Mississauga, ON",
+      "virtual": false,
+      "link": "https://www.instagram.com/ym.s_brampton/",
+      "desc": "Sisters-only masquerade event, ages 14-25, hijab-off/private space.",
+      "audienceType": [
+        "Women Only",
+        "Muslim Youth"
+      ],
+      "organizedBy": "ym.s_brampton x ym.s_mississauga",
+      "time": "15:00",
+      "endTime": "18:00",
+      "id": "masquerade-evening",
+      "tag": "Masquerade Evening"
+    },
+    {
       "section": "functions",
       "title": "Matcha & Majlis",
       "audienceType": [

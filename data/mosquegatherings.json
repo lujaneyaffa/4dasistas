@@ -407,6 +407,22 @@
       "section": "mosqueprograms"
     },
     {
+      "title": "Hidayah's Qiyam — \"Shukr\"",
+      "section": "mosqueprograms",
+      "eventDate": "2026-12-18",
+      "date": "Friday, December 18, 2026",
+      "location": "ICCO Mosque, 2560 Dunwin Dr, Mississauga, ON",
+      "virtual": false,
+      "link": "https://www.instagram.com/icco_mac/",
+      "desc": "$5, registration mandatory. Brothers and Sisters, 17+.",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "organizedBy": "ICCO MAC",
+      "time": "19:30",
+      "id": "hidayahs-qiyam-shukr"
+    },
+    {
       "section": "mosqueprograms",
       "title": "HMC's Halaqah & Hot Chocolate",
       "audienceType": [
@@ -751,6 +767,23 @@
       "alsoSportKeys": [],
       "alsoShowIn": [],
       "id": "marriage-workshop"
+    },
+    {
+      "title": "Mental Health for Seniors Workshop",
+      "section": "mosqueprograms",
+      "eventDate": "2026-12-21",
+      "date": "Monday, December 21, 2026",
+      "location": "Meadowvale Islamic Centre, 6508 Winston Churchill Blvd, Mississauga, ON",
+      "virtual": false,
+      "link": "https://www.instagram.com/nisa.foundation/",
+      "desc": "Free, lunch provided. Funded by Govt of Canada New Horizons for Seniors Program. Registration via WhatsApp to Muhammad Asif, 416-564-6458.",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "organizedBy": "NISA Foundation x Meadowvale Islamic Centre",
+      "time": "14:00",
+      "endTime": "16:00",
+      "id": "mental-health-for-seniors-workshop"
     },
     {
       "id": "mental-khalil-navigating-divorce-support-group",
@@ -1230,6 +1263,23 @@
       "alsoSportKeys": [],
       "alsoShowIn": [],
       "id": "rebelling-against-oppression"
+    },
+    {
+      "title": "Recentre: The Value of Time",
+      "section": "mosqueprograms",
+      "eventDate": "2026-12-18",
+      "date": "Friday, December 18, 2026",
+      "location": "Islamic Foundation of Toronto Cafeteria, 441 Nugget Ave, Scarborough, ON",
+      "virtual": false,
+      "link": "https://linktr.ee/iftyouth",
+      "desc": "Weekly Friday programming (this session is the final one of 2026). Ages 16+.",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "organizedBy": "ift.youth",
+      "time": "20:30",
+      "endTime": "21:30",
+      "id": "recentre-the-value-of-time"
     },
     {
       "section": "mosqueprograms",

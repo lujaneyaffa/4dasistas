@@ -137,6 +137,24 @@
       "calDate": "2026-08-18"
     },
     {
+      "title": "ESA x LAT Skating Event",
+      "section": "activities",
+      "eventDate": "2026-12-23",
+      "date": "Wednesday, December 23, 2026",
+      "location": "Celebration Square Skating Rink, Mississauga, ON",
+      "virtual": false,
+      "link": "https://www.instagram.com/tmuesa/",
+      "desc": "Free event, hot cocoa and donuts provided.",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "organizedBy": "tmuesa",
+      "time": "18:30",
+      "endTime": "21:30",
+      "id": "esa-x-lat-skating-event",
+      "tag": "ESA x LAT Skating Event"
+    },
+    {
       "section": "activities",
       "title": "Fall in Full Colour",
       "audienceType": [
@@ -740,6 +758,23 @@
       "tag": "Paint & Potluck"
     },
     {
+      "title": "Pottery Paint Night",
+      "section": "activities",
+      "eventDate": "2027-01-10",
+      "date": "Sunday, January 10, 2027",
+      "location": "Crock A Doodle, Mississauga, ON",
+      "virtual": false,
+      "link": "https://www.projectramadan.com/",
+      "desc": "Hosted by Project Ramadan, a Muslim Welfare Karachi project.",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "organizedBy": "Project Ramadan (Muslim Welfare Karachi)",
+      "time": "17:30",
+      "id": "pottery-paint-night",
+      "tag": "Pottery Paint Night"
+    },
+    {
       "section": "activities",
       "title": "Ride & Heal",
       "audienceType": [
@@ -957,6 +992,24 @@
       "tag": "Sisters Sip & Paint"
     },
     {
+      "title": "Skate & Connect (Sisters)",
+      "section": "activities",
+      "eventDate": "2026-12-20",
+      "date": "Sunday, December 20, 2026",
+      "location": "Nathan Phillips Square, Toronto, ON",
+      "virtual": false,
+      "link": "https://www.instagram.com/torontometmsa/",
+      "desc": "Sisters-only skating session. 20% off Qishr Hot Cocoa.",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "torontometmsa",
+      "time": "13:00",
+      "endTime": "15:00",
+      "id": "skate-connect-sisters",
+      "tag": "Skate & Connect (Sisters)"
+    },
+    {
       "section": "activities",
       "title": "Ski Day",
       "audienceType": [],
@@ -1019,6 +1072,24 @@
       "alsoShowIn": [],
       "id": "style-your-hijab-workshop",
       "tag": "Style Your Hijab Workshop"
+    },
+    {
+      "title": "Sugar & Sprinkles — Cookie Decorating",
+      "section": "activities",
+      "eventDate": "2026-12-30",
+      "date": "Wednesday, December 30, 2026",
+      "location": "IPC Jame Masjid, Mississauga, ON",
+      "virtual": false,
+      "link": "https://forms.gle/u8R5pdCeeGK23EkS8",
+      "desc": "Girls ages 9–16. $5 registration fee.",
+      "audienceType": [
+        "Muslim Youth"
+      ],
+      "organizedBy": "IPC Ontario",
+      "time": "14:00",
+      "endTime": "17:00",
+      "id": "sugar-sprinkles-cookie-decorating",
+      "tag": "Sugar & Sprinkles — Cookie Decorating"
     },
     {
       "section": "activities",
@@ -1225,6 +1296,25 @@
       "section": "activities"
     },
     {
+      "title": "Vision with Intention",
+      "section": "activities",
+      "eventDate": "2026-12-19",
+      "date": "Saturday, December 19, 2026",
+      "location": "4161 Sladeview Crescent, Unit 16, Mississauga, ON",
+      "virtual": false,
+      "link": "https://www.instagram.com/p/DhEWIDStEtv/",
+      "desc": "Dua Intention Board gathering. $25 entry (includes drink + supplies). Workshop led by @inkandinscription, hosted at Sitti Social Enterprise.",
+      "audienceType": [
+        "Women Only",
+        "Muslim Women"
+      ],
+      "organizedBy": "daraabayas (hosted at Sitti Social Enterprise)",
+      "time": "13:00",
+      "endTime": "17:00",
+      "id": "vision-with-intention",
+      "tag": "Vision with Intention"
+    },
+    {
       "title": "Wild & Well",
       "section": "activities",
       "eventDate": "2027-01-02",
@@ -1276,6 +1366,24 @@
       ],
       "id": "winter-retreat",
       "tag": "Winter Retreat"
+    },
+    {
+      "title": "Youth Hike (ages 18–35)",
+      "section": "activities",
+      "eventDate": "2026-12-20",
+      "date": "Sunday, December 20, 2026",
+      "location": "Riverwood Conservatory, Mississauga, ON",
+      "virtual": false,
+      "link": "https://isnacanada.com/youth-hike",
+      "desc": "~3KM beginner/intermediate loop.",
+      "audienceType": [
+        "Muslim Youth"
+      ],
+      "organizedBy": "ISNA Canada",
+      "time": "13:00",
+      "endTime": "15:00",
+      "id": "youth-hike-ages-18-35",
+      "tag": "Youth Hike (ages 18–35)"
     },
     {
       "section": "activities",
