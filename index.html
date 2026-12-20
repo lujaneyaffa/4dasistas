@@ -18355,6 +18355,7 @@ const bmkDays = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(
 const bmkT = m => { const h = Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + ':' + String(mm).padStart(2, '0'); };
 const bmkDate = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-CA', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
 function bmkState(){
+  const c0 = bmkClock(); if(_bmk.view != null && Date.now() - _bmk.viewAt < 90000) return { phase: 'browse', night: BMK.nights[_bmk.view], cur: -1, next: -1, c: c0, idx: _bmk.view }; _bmk.view = null;
   const c = bmkClock(), now = c.min + c.sec / 60, end = BMK.start + BMK.games * BMK.slot;
   const tonight = BMK.nights.find(n => n.date === c.date), nextNight = BMK.nights.find(n => n.date > c.date);
   if(tonight && now < end){
@@ -18375,7 +18376,7 @@ function bmkChip(name){
 function bmkHtml(s){
   const hdr = `<div class="bmk-h"><div class="bmk-brand"><b>4DS</b><span>🏸 Championship</span></div><div class="bmk-mid">Court ${BMK.court} · Wednesdays 7–9 pm</div><div class="bmk-clock"><b id="bmkClock"></b><small id="bmkDay"></small></div></div>`;
   let body;
-  if(s.phase === 'before' || s.phase === 'live'){
+  if(s.phase === 'before' || s.phase === 'live' || s.phase === 'browse'){
     const games = bmkNight(s.night), n = s.night;
     const cards = games.map((g, i) => {
       const st = i === s.cur ? 'cur' : i === s.next ? 'next' : (s.cur >= 0 && i < s.cur) ? 'past' : '';
@@ -18383,7 +18384,8 @@ function bmkHtml(s){
       return `<div class="bmk-g ${st}"><div class="bmk-gt"><b>${bmkT(BMK.start + i * BMK.slot)}</b><span>${g.label}</span><em>${g.tag}</em></div>${pill ? `<div class="bmk-pill">${pill}</div>` : ''}<div class="bmk-ps">${g.players.map(bmkChip).join('')}</div>${g.rest.length ? `<div class="bmk-rest">Resting: ${g.rest.map(x => x.split(' ')[0]).join(', ')}</div>` : ''}</div>`;
     }).join('');
     let status;
-    if(s.phase === 'before') status = `<span class="bmk-l">First game</span><b>${games[0].tag}</b><span class="bmk-sub">starts at 7:00</span><div class="bmk-cd"><small>starts in</small><b id="bmkCd"></b></div>`;
+    if(s.phase === 'browse'){ const d = s.c.date, rel = n.date < d ? 'Played' : n.date > d ? 'Coming up' : 'Tonight'; status = `<span class="bmk-l">${rel}</span><b>${bmkDate(n.date)}</b><span class="bmk-sub">7:00 – 9:00 pm${n.trophy ? ' · 🏆 Trophy night' : ''}</span><button type="button" class="bmk-live" data-live="1">● Back to live</button>`; }
+    else if(s.phase === 'before') status = `<span class="bmk-l">First game</span><b>${games[0].tag}</b><span class="bmk-sub">starts at 7:00</span><div class="bmk-cd"><small>starts in</small><b id="bmkCd"></b></div>`;
     else status = `<span class="bmk-l">${s.playing ? 'On court now' : 'Changeover'}</span><b>${games[s.cur].label} · ${games[s.cur].tag}</b><span class="bmk-sub">${s.next >= 0 ? 'Next: ' + games[s.next].label + ' at ' + bmkT(BMK.start + s.next * BMK.slot) : 'Last game of the night'}</span><div class="bmk-cd"><small>${s.next >= 0 ? 'next game in' : 'night ends in'}</small><b id="bmkCd"></b></div>`;
     body = `<div class="bmk-st">${status}<div class="bmk-wk">${n.trophy ? '🏆 TROPHY NIGHT' : 'Week ' + n.wk + ' of 7'}${n.guest ? ' · Guest: ' + escapeCm(n.guest) : ''}</div></div><div class="bmk-grid">${cards}</div><div class="bmk-bar"><i id="bmkBar"></i></div>`;
   } else {
@@ -18391,20 +18393,21 @@ function bmkHtml(s){
     const up = s.up;
     body = `<div class="bmk-off"><h1>${msg[0]}</h1>${msg[1] ? `<p>${msg[1]}</p>` : ''}${up ? `<div class="bmk-next"><small>${s.phase === 'wrap' ? 'See you next' : ''}</small><b>${bmkDate(up.date)}</b><span>7:00 – 9:00 pm · Court ${BMK.court}${up.trophy ? ' · 🏆 Trophy night' : ''}</span><div class="bmk-cd"><small id="bmkIn"></small></div></div>` : ''}</div>`;
   }
-  return hdr + body;
+  return hdr + body + '<button type="button" class="bmk-nav l" data-d="-1" aria-label="Earlier night">‹</button><button type="button" class="bmk-nav r" data-d="1" aria-label="Later night">›</button>';
 }
 const BMK_CSS = `
-#bmKiosk{position:fixed;inset:0;z-index:2147483200;background:var(--brand-cream,#fef7f4);color:var(--brand-brown,#76220b);font-family:'Outfit','Inter',sans-serif;display:flex;flex-direction:column;padding:1.3vw 2vw;box-sizing:border-box;overflow:hidden;cursor:none;user-select:none;}
+#bmKiosk{position:fixed;inset:0;z-index:2147483200;background:var(--brand-cream,#fef7f4);color:var(--brand-brown,#76220b);font-family:'Outfit','Inter',sans-serif;display:flex;flex-direction:column;padding:1.3vw 3.4vw;box-sizing:border-box;overflow:hidden;cursor:none;user-select:none;}
 #bmKiosk *{box-sizing:border-box;}
 .bmk-h{display:flex;align-items:center;justify-content:space-between;gap:2vw;margin-bottom:.9vw;}
 .bmk-brand{display:flex;align-items:center;gap:1.2vw;}.bmk-brand b{font-size:3vw;font-weight:900;color:var(--brand-rose,#ce8491);letter-spacing:-.02em;line-height:1;}.bmk-brand span{font-size:2vw;font-weight:800;}
 .bmk-mid{font-size:1.9vw;font-weight:700;color:#776867;text-align:center;}
 .bmk-clock{text-align:right;line-height:1.05;}.bmk-clock b{display:block;font-size:3.3vw;font-weight:900;font-variant-numeric:tabular-nums;}.bmk-clock small{font-size:1.4vw;font-weight:700;color:#776867;}
 .bmk-st{display:flex;align-items:center;gap:1.6vw;background:var(--brand-brown,#76220b);color:#fff;border-radius:1.4vw;padding:.7vw 1.8vw;margin-bottom:1.1vw;}
-.bmk-st .bmk-l{font-size:1.25vw;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--brand-blush,#f2d8d7);}
+.bmk-st .bmk-l{white-space:nowrap;font-size:1.25vw;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--brand-blush,#f2d8d7);}
 .bmk-st>b{font-size:2.6vw;font-weight:900;white-space:nowrap;}.bmk-sub{font-size:1.6vw;font-weight:600;color:#ffe9e2;}
 .bmk-cd{margin-left:auto;text-align:right;line-height:1;}.bmk-cd small{display:block;font-size:1.3vw;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--brand-blush,#f2d8d7);margin-bottom:.2vw;}.bmk-cd b{font-size:4vw;font-weight:900;font-variant-numeric:tabular-nums;color:#ffd770;}
 .bmk-wk{font-size:1.3vw;font-weight:700;color:var(--brand-blush,#f2d8d7);text-align:right;line-height:1.2;max-width:16vw;}
+.bmk-nav{position:absolute;top:50%;transform:translateY(-50%);width:2.8vw;height:8vw;border:none;border-radius:1vw;background:rgba(118,34,11,.16);color:#76220b;font-size:3.6vw;font-weight:900;line-height:1;cursor:pointer;z-index:3;font-family:inherit;padding:0}.bmk-nav:hover{background:rgba(118,34,11,.3)}.bmk-nav.l{left:.3vw}.bmk-nav.r{right:.3vw}.bmk-live{white-space:nowrap;margin-left:auto;font:inherit;font-size:1.6vw;font-weight:800;padding:.6vw 1.6vw;border-radius:99px;border:none;background:#ffd770;color:#4a2a00;cursor:pointer}#bmKiosk button{cursor:pointer}
 .bmk-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:1.5vw 1.1vw;}
 .bmk-g{background:#fff;border:.35vw solid #e8cfcc;border-radius:1.5vw;padding:1.3vw 1.1vw .9vw;display:flex;flex-direction:column;gap:.6vw;position:relative;min-height:0;}
 .bmk-gt{display:flex;align-items:baseline;gap:.9vw;flex-wrap:wrap;}.bmk-gt b{font-size:3.2vw;font-weight:900;line-height:1;}.bmk-gt span{font-size:2.1vw;font-weight:800;}.bmk-gt em{font-style:normal;font-size:1.25vw;font-weight:800;color:var(--brand-rose,#ce8491);text-transform:uppercase;letter-spacing:.05em;margin-left:auto;}
@@ -18430,22 +18433,30 @@ const BMK_CSS = `
 @media (max-aspect-ratio:1/1){.bmk-grid{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr);}.bmk-p{font-size:3vw;}.bmk-gt b{font-size:5vw;}.bmk-gt span{font-size:3vw;}.bmk-gt em,.bmk-rest{font-size:2.2vw;}.bmk-st>b{font-size:4.4vw;}.bmk-cd b{font-size:7vw;}.bmk-clock b{font-size:6vw;}.bmk-brand b{font-size:5vw;}.bmk-brand span{font-size:3vw;}.bmk-mid{display:none;}.bmk-pill{font-size:2vw;}.bmk-sub,.bmk-st .bmk-l,.bmk-wk{font-size:2.2vw;}}
 @media (prefers-reduced-motion:reduce){.bmk-g.cur{animation:none;}}`;
 const bmkDur = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-let _bmk = { el: null, sig: '', timer: 0, at: 0, lock: null };
+let _bmk = { el: null, sig: '', timer: 0, at: 0, lock: null, view: null, viewAt: 0 };
+function bmkNav(d){
+  const t = bmkClock().date; let i = _bmk.view;
+  if(i == null){ i = BMK.nights.findIndex(n => n.date === t); if(i < 0) i = BMK.nights.findIndex(n => n.date > t); if(i < 0) i = BMK.nights.length - 1; }
+  _bmk.view = Math.max(0, Math.min(BMK.nights.length - 1, i + d)); _bmk.viewAt = Date.now(); _bmk.sig = ''; bmkTick();
+}
+function bmkKey(e){ if(!_bmk.el) return; if(e.key === 'ArrowLeft') bmkNav(-1); else if(e.key === 'ArrowRight') bmkNav(1); else if(e.key === 'Escape'){ _bmk.view = null; _bmk.sig = ''; bmkTick(); } }
 function bmkMount(){
   if(_bmk.el) return; window._bmkTest = null; bmkClock();
   const st = document.createElement('style'); st.id = 'bmKioskCss'; st.textContent = BMK_CSS; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'bmKiosk'; document.body.appendChild(el); _bmk.el = el; _bmk.sig = ''; document.body.style.overflow = 'hidden';
   try { if(navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { _bmk.lock = l; }).catch(() => {}); } catch {}
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; if(b.dataset.d) bmkNav(+b.dataset.d); else if(b.dataset.live){ _bmk.view = null; _bmk.sig = ''; bmkTick(); } });
+  document.addEventListener('keydown', bmkKey);
   _bmk.timer = setInterval(bmkTick, 1000); bmkTick();
 }
 function bmkUnmount(){
-  clearInterval(_bmk.timer); if(_bmk.el) _bmk.el.remove(); const s = document.getElementById('bmKioskCss'); if(s) s.remove();
-  try { if(_bmk.lock) _bmk.lock.release(); } catch {} _bmk = { el: null, sig: '', timer: 0, at: 0, lock: null }; document.body.style.overflow = '';
+  clearInterval(_bmk.timer); document.removeEventListener('keydown', bmkKey); if(_bmk.el) _bmk.el.remove(); const s = document.getElementById('bmKioskCss'); if(s) s.remove();
+  try { if(_bmk.lock) _bmk.lock.release(); } catch {} _bmk = { el: null, sig: '', timer: 0, at: 0, lock: null, view: null, viewAt: 0 }; document.body.style.overflow = '';
 }
 function bmkTick(){
   try {
     if(state.tab !== 'bmschedule'){ bmkUnmount(); return; }
-    const s = bmkState(), sig = [s.phase, s.cur, s.next, !!s.playing, s.night && s.night.date, s.up && s.up.date].join('|');
+    const s = bmkState(), sig = [s.phase, s.cur, s.next, !!s.playing, s.night && s.night.date, s.up && s.up.date, s.c.date].join('|');
     if(sig !== _bmk.sig || Date.now() - _bmk.at > 30000){ _bmk.el.innerHTML = bmkHtml(s); _bmk.sig = sig; _bmk.at = Date.now(); }
     const c = s.c, $ = id => document.getElementById(id);
     if($('bmkClock')) $('bmkClock').textContent = bmkT(c.min) + ':' + String(c.sec).padStart(2, '0') + ' ' + (c.min >= 720 ? 'PM' : 'AM');
