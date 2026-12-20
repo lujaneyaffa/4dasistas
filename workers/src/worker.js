@@ -5182,6 +5182,13 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         else if (meUser) role = "member";
         else if (await bmKioskOk(env, kioskKey)) role = "kiosk";
         const staff = role === "owner" || role === "coach";
+        if (path === "/api/bm/champ-games" && request.method === "GET") { // finished games of one tournament, with player names (for the TV schedule's player pop-up)
+          const lid = String(new URL(request.url).searchParams.get("league") || "tn-mx4z7lb5").replace(/[^a-z0-9-]/gi, "").slice(0, 60);
+          const names = new Map(); for (const r of (await env.DB.prepare("SELECT id, data FROM bm_players").all()).results || []) { try { names.set(r.id, String(JSON.parse(r.data).name || "").trim()); } catch {} }
+          const games = []; for (const r of (await env.DB.prepare("SELECT data FROM bm_games WHERE json_extract(data, '$.league') = ?").bind(lid).all()).results || []) { try { const x = JSON.parse(r.data); games.push({ t: x.played_at, w: (x.winners || []).map((i) => names.get(i) || "?"), l: (x.losers || []).map((i) => names.get(i) || "?"), ws: x.winner_score, ls: x.loser_score }); } catch {} }
+          games.sort((a, b) => String(a.t).localeCompare(String(b.t)));
+          return jsonResponse({ games }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+        }
         if (path === "/api/bm/schedule" && request.method === "GET") {
           let all = {}; try { all = JSON.parse((await env.SITE_DATA.get("bm:schedule")) || "{}") || {}; } catch { all = {}; }
           return jsonResponse({ nights: all }, 200, { ...corsHeaders, "Cache-Control": "no-store" });

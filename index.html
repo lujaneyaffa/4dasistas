@@ -18330,7 +18330,8 @@ const BMK = {
   ],
   // one colour per player (background / text), the same everywhere on the page
   col: { 'Raisa R.': ['#f9c9d4', '#7a1f3d'], 'Saher Khimani': ['#ffe2b8', '#7a4300'], 'Fatima Patel': ['#d9efc4', '#2f5d12'], 'Zainab Al-Rawi': ['#c9e6f7', '#0f4c75'],
-         'Dheman A.': ['#e4d4f6', '#4b2a7a'], 'Afaf Naseem': ['#c5f0e4', '#0d5c49'], 'Haniya Kashif': ['#fbd5c4', '#8a2f0d'], 'Zohaa Zafar': ['#fff2a8', '#6b5a00'] }
+         'Dheman A.': ['#e4d4f6', '#4b2a7a'], 'Afaf Naseem': ['#c5f0e4', '#0d5c49'], 'Haniya Kashif': ['#fbd5c4', '#8a2f0d'], 'Zohaa Zafar': ['#fff2a8', '#6b5a00'],
+         'Lujane': ['#f3dca0', '#5c3c00'], 'Sannah A.': ['#d7e3ff', '#27407a'], 'Alishba Adil': ['#ffd9e8', '#8a1f55'] }
 };
 const bmkRoster = n => BMK.A.concat(BMK.B, [BMK.org], n.guest ? [n.guest] : []);
 function bmkNight(n){
@@ -18339,7 +18340,7 @@ function bmkNight(n){
   const extra = [BMK.org].concat(n.guest ? [n.guest] : []);
   const base = [['Game 1', 'Squad A', BMK.A.slice()], ['Game 2', 'Squad B', BMK.B.slice()], ['Game 3', 'Squad A', BMK.A.slice()], ['Game 4', 'Squad B', BMK.B.slice()],
     ['Game 5', 'Bonus · Squad A', BMK.A.filter(p => !outA.includes(p)).concat(extra)], ['Game 6', 'Bonus · Squad B', BMK.B.filter(p => !outB.includes(p)).concat(extra)]];
-  const ov = _bmk.over && _bmk.over[n.date], roster = bmkRoster(n);
+  const ov = (_bmk.draft && _bmk.draft[n.date]) || (_bmk.over && _bmk.over[n.date]), roster = bmkRoster(n);
   return base.map((g, i) => { const pl = ov && Array.isArray(ov[i]) ? ov[i] : g[2]; return { label: g[0], tag: g[1], players: pl, rest: roster.filter(x => !pl.includes(x)) }; });
 }
 function bmkClock(){ // "now" in Toronto (or the ?at= test moment)
@@ -18366,11 +18367,23 @@ function bmkState(){
   return nextNight ? { phase: 'off', c, up: nextNight } : { phase: 'done', c };
 }
 function bmkChip(name){
-  const dn = ` data-nm="${escapeCm(name)}"`;
-  if(name === BMK.org) return `<span class="bmk-p bmk-org"${dn}>⭐ ${name}<i>ORGANIZER</i></span>`;
-  const col = BMK.col[name];
-  if(!col) return `<span class="bmk-p bmk-guest"${dn}>${escapeCm(name)}<i>GUEST</i></span>`;
-  return `<span class="bmk-p"${dn} style="background:${col[0]};color:${col[1]};border-color:${col[1]}">${escapeCm(name)}</span>`;
+  const col = BMK.col[name] || ['#eee', '#373d3b'];
+  return `<span class="bmk-p" data-nm="${escapeCm(name)}" style="background:${col[0]};color:${col[1]};border-color:${col[1]}">${escapeCm(name)}</span>`;
+}
+const bmkF = n => String(n || '').trim().split(/\s+/)[0].toLowerCase();
+function bmkPlayerPanel(){
+  const nm = _bmk.player, f = bmkF(nm), now = bmkClock(), col = BMK.col[nm] || ['#eee', '#373d3b'];
+  const fmt = (d, o) => new Date(d).toLocaleString('en-CA', Object.assign({ timeZone: 'America/Toronto' }, o));
+  const up = []; BMK.nights.forEach(n => { if(n.date < now.date) return; bmkNight(n).forEach((g, i) => { if(!g.players.includes(nm)) return; const st = BMK.start + i * BMK.slot; if(n.date === now.date && st + BMK.slot <= now.min) return; up.push({ n, g, i, st }); }); });
+  const upH = up.length ? up.map(u => `<div class="bmk-pg"><b>${bmkDate(u.n.date)} · ${bmkT(u.st)} ${u.st >= 720 ? 'PM' : 'AM'}</b><span>Game ${u.i + 1} · ${u.g.tag}</span><small>With ${u.g.players.filter(x => x !== nm).map(x => escapeCm(x.split(' ')[0])).join(', ')}</small></div>`).join('') : '<p class="bmk-pn">No more games scheduled.</p>';
+  let past = '<p class="bmk-pn">Loading…</p>', rec = '';
+  if(_bmk.pdata){
+    const gs = _bmk.pdata.filter(g => g.w.concat(g.l).some(x => bmkF(x) === f)).reverse(); let W = 0, L = 0;
+    past = gs.length ? gs.map(g => { const win = g.w.some(x => bmkF(x) === f), mine = win ? g.w : g.l, opp = win ? g.l : g.w, pt = mine.filter(x => bmkF(x) !== f); win ? W++ : L++;
+      return `<div class="bmk-pg ${win ? 'w' : 'l'}"><b>${win ? '✅ Won' : '❌ Lost'} ${win ? g.ws : g.ls}–${win ? g.ls : g.ws}</b><span>${escapeCm(fmt(g.t, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span><small>${pt.length ? 'Partner: ' + pt.map(escapeCm).join(', ') + ' · ' : ''}vs ${opp.map(escapeCm).join(' & ')}</small></div>`; }).join('') : '<p class="bmk-pn">No games played yet.</p>';
+    rec = `<div class="bmk-rec"><b>${W}</b> won · <b>${L}</b> lost</div>`;
+  }
+  return `<div class="bmk-facts bmk-pp"><button type="button" class="bmk-fx" data-pclose="1" aria-label="Close">✕</button><h2><span class="bmk-p" style="background:${col[0]};color:${col[1]};border-color:${col[1]}">${escapeCm(nm)}</span></h2>${rec}<div class="bmk-cols"><div><h3>📋 Games played</h3>${past}</div><div><h3>🗓️ Coming up</h3>${upH}</div></div></div>`;
 }
 function bmkHtml(s){
   const hdr = `<div class="bmk-h"><div class="bmk-brand"><b>4DS</b><span>🏸 Championship</span></div><div class="bmk-mid">Court ${BMK.court} · Wednesdays 7–9 pm</div><div class="bmk-clock"><b id="bmkClock"></b><small id="bmkDay"></small></div></div>`;
@@ -18386,13 +18399,13 @@ function bmkHtml(s){
     if(s.phase === 'browse'){ const d = s.c.date, rel = n.date < d ? 'Played' : n.date > d ? 'Coming up' : 'Tonight'; status = `<span class="bmk-l">${rel}</span><b>${bmkDate(n.date)}</b><span class="bmk-sub">7:00 – 9:00 pm${n.trophy ? ' · 🏆 Trophy night' : ''}</span><button type="button" class="bmk-live" data-live="1">● Back to live</button>`; }
     else if(s.phase === 'before') status = `<span class="bmk-l">First game</span><b>${games[0].tag}</b><span class="bmk-sub">starts at 7:00</span><div class="bmk-cd"><small>starts in</small><b id="bmkCd"></b></div>`;
     else status = `<span class="bmk-l">${s.playing ? 'On court now' : 'Changeover'}</span><b>${games[s.cur].label} · ${games[s.cur].tag}</b><span class="bmk-sub">${s.next >= 0 ? 'Next: ' + games[s.next].label + ' at ' + bmkT(BMK.start + s.next * BMK.slot) : 'Last game of the night'}</span><div class="bmk-cd"><small>${s.next >= 0 ? 'next game in' : 'night ends in'}</small><b id="bmkCd"></b></div>`;
-    body = `<div class="bmk-st">${status}<div class="bmk-wk">${n.trophy ? '🏆 TROPHY NIGHT' : 'Week ' + n.wk + ' of 7'}${n.guest ? ' · Guest: ' + escapeCm(n.guest) : ''}</div></div><div class="bmk-grid">${cards}</div>${_bmk.edit ? `<div class="bmk-tray" data-tray="1"><b>✏️ Drag a name onto another name to swap · onto a game to add · back here to remove</b>${bmkRoster(n).map(bmkChip).join('')}<button type="button" class="bmk-live" data-reset="1">↺ Reset night</button></div>` : '<div class="bmk-bar"><i id="bmkBar"></i></div>'}`;
+    body = `<div class="bmk-st">${status}<div class="bmk-wk">${n.trophy ? '🏆 TROPHY NIGHT' : 'Week ' + n.wk + ' of 7'}</div></div><div class="bmk-grid">${cards}</div>${_bmk.edit ? `<div class="bmk-tray" data-tray="1"><b>${_bmk.msg ? _bmk.msg : _bmk.draft[n.date] ? '● Unsaved changes — press Save' : '✏️ Drag a name onto another name to swap · onto a game to add · back here to remove'}</b>${bmkRoster(n).map(bmkChip).join('')}<span class="bmk-acts"><button type="button" class="bmk-live bmk-sec" data-undo="1"${_bmk.undo.length ? '' : ' disabled'}>↩ Undo</button><button type="button" class="bmk-live" data-save="1"${_bmk.draft[n.date] ? '' : ' disabled'}>💾 Save</button><button type="button" class="bmk-live bmk-sec" data-reset="1">↺ Reset night</button></span></div>` : '<div class="bmk-bar"><i id="bmkBar"></i></div>'}`;
   } else {
     const msg = s.phase === 'wrap' ? ['That’s a wrap! 🎉', 'Thanks for playing tonight'] : s.phase === 'done' ? ['Championship complete 🏆', 'Thank you for a wonderful season'] : ['Next championship night', ''];
     const up = s.up;
     body = `<div class="bmk-off"><h1>${msg[0]}</h1>${msg[1] ? `<p>${msg[1]}</p>` : ''}${up ? `<div class="bmk-next"><small>${s.phase === 'wrap' ? 'See you next' : ''}</small><b>${bmkDate(up.date)}</b><span>7:00 – 9:00 pm · Court ${BMK.court}${up.trophy ? ' · 🏆 Trophy night' : ''}</span><div class="bmk-cd"><small id="bmkIn"></small></div></div>` : ''}</div>`;
   }
-  return hdr + body + '<button type="button" class="bmk-nav l" data-d="-1" aria-label="Earlier night">‹</button><button type="button" class="bmk-nav r" data-d="1" aria-label="Later night">›</button><button type="button" class="bmk-edge f" data-facts="1" aria-label="Tournament info" title="Tournament info">ℹ️</button>' + (_bmk.admin && ['before', 'live', 'browse'].includes(s.phase) ? `<button type="button" class="bmk-edge e${_bmk.edit ? ' on' : ''}" data-edit="1" aria-label="Edit names" title="Edit names">✏️</button>` : '') + (_bmk.facts ? BMK_FACTS : '');
+  return hdr + body + '<button type="button" class="bmk-nav l" data-d="-1" aria-label="Earlier night">‹</button><button type="button" class="bmk-nav r" data-d="1" aria-label="Later night">›</button><button type="button" class="bmk-edge f" data-facts="1" aria-label="Tournament info" title="Tournament info">ℹ️</button>' + (_bmk.admin && ['before', 'live', 'browse'].includes(s.phase) ? `<button type="button" class="bmk-edge e${_bmk.edit ? ' on' : ''}" data-edit="1" aria-label="Edit names" title="Edit names">✏️</button>` : '') + (_bmk.facts ? BMK_FACTS : '') + (_bmk.player ? bmkPlayerPanel() : '');
 }
 const BMK_FACTS = `<div class="bmk-facts"><button type="button" class="bmk-fx" data-facts="1" aria-label="Close">✕</button><h2>CHAMPIONSHIP | Dec'26-Feb'27</h2><p class="m">📅 Wednesdays · ⏰ 7–9 PM</p><p>🏸 Games are played 2v2 (doubles), but every player is ranked individually. Partners rotate throughout the season, and your points follow you, not your team — so every win, every game played, and every smash counts toward your own spot on the leaderboard.</p><p class="fin"><b>🏁 Final date: Wednesday, February 3</b><br>The ultimate standing will be revealed that night 🏆</p><div class="box"><b>🥇 Win points + attendance</b><br>2 points for a win, 3 points for winning by 10 or more, and 1 point for showing up (once a night). A loss gets 0.</div></div>`;
 const BMK_CSS = `
@@ -18400,7 +18413,8 @@ const BMK_CSS = `
 #bmKiosk.bmk-idle,#bmKiosk.bmk-idle *{cursor:none !important;}
 .bmk-edge{position:absolute;width:2.8vw;height:3.6vw;border:none;border-radius:1vw;background:rgba(118,34,11,.16);font-size:1.6vw;cursor:pointer;z-index:4;padding:0}.bmk-edge:hover,.bmk-edge.on{background:#ddb862}.bmk-edge.f{left:.3vw;top:17%}.bmk-edge.e{right:.3vw;top:17%}
 .bmk-facts{position:absolute;left:0;top:0;bottom:0;width:42vw;background:#fff;z-index:6;padding:2.4vw 2.6vw;box-shadow:.6vw 0 3vw rgba(0,0,0,.25);overflow:auto;border-right:.4vw solid var(--brand-rose,#ce8491)}.bmk-facts h2{font-size:2.6vw;margin:0 0 .8vw;font-weight:900}.bmk-facts p{font-size:1.75vw;line-height:1.45;margin:0 0 1.2vw;color:#5b4b49;font-weight:600}.bmk-facts p.m{font-size:1.9vw;color:#776867;font-weight:800}.bmk-facts p.fin{color:var(--brand-brown,#76220b)}.bmk-facts .box{border:.25vw solid var(--brand-rose,#ce8491);border-radius:1.2vw;padding:1.2vw 1.4vw;font-size:1.65vw;line-height:1.45;color:#5b4b49;font-weight:600}.bmk-facts .box b{color:var(--brand-brown,#76220b)}.bmk-fx{position:absolute;right:1.2vw;top:1.2vw;width:3.4vw;height:3.4vw;border:none;border-radius:50%;background:#f2d8d7;font-size:1.6vw;font-weight:900;cursor:pointer;color:#76220b}
-.bmk-tray{display:flex;flex-wrap:wrap;align-items:center;gap:.6vw;margin-top:1vw;padding:.8vw 1vw;border:.25vw dashed var(--brand-rose,#ce8491);border-radius:1.2vw;background:#fff}.bmk-tray>b{flex-basis:100%;font-size:1.05vw;color:#776867}.bmk-tray .bmk-p{font-size:1.1vw;padding:.15vw .5vw;border-width:.15vw}.bmk-tray{margin-top:.6vw;padding:.5vw .8vw;gap:.4vw}#bmKiosk.bmk-editing .bmk-rest{display:none}.bmk-tray .bmk-live{font-size:1.2vw;padding:.4vw 1.2vw}
+.bmk-pp{left:auto;right:0;border-right:none;border-left:.4vw solid var(--brand-rose,#ce8491);box-shadow:-.6vw 0 3vw rgba(0,0,0,.25);width:44vw}.bmk-pp{width:68vw;overflow:hidden;display:flex;flex-direction:column}.bmk-cols{display:grid;grid-template-columns:1fr 1fr;gap:1.6vw;flex:1;min-height:0}.bmk-cols>div{overflow:auto;min-height:0;padding-right:.4vw}.bmk-pp h2{margin:0 0 .8vw}.bmk-pp h2 .bmk-p{display:inline-flex;font-size:2.4vw;padding:.4vw 1.6vw}.bmk-pp h3{font-size:1.7vw;margin:1.4vw 0 .6vw;color:#776867}.bmk-rec{font-size:1.9vw;font-weight:700;color:#5b4b49}.bmk-pg{border:.2vw solid #e8cfcc;border-radius:1vw;padding:.6vw 1vw;margin-bottom:.6vw;display:flex;flex-wrap:wrap;gap:.1vw 1vw;align-items:baseline}.bmk-pg.w{border-color:#9bd3a7;background:#f4fbf5}.bmk-pg.l{border-color:#e6b4b4;background:#fdf5f5}.bmk-pg b{font-size:1.7vw}.bmk-pg span{font-size:1.45vw;color:#776867;font-weight:700}.bmk-pg small{flex-basis:100%;font-size:1.4vw;font-weight:600;color:#5b4b49}.bmk-pn{font-size:1.5vw;color:#776867;margin:0 0 1vw}.bmk-p[data-nm]{cursor:pointer}
+.bmk-tray{display:flex;flex-wrap:wrap;align-items:center;gap:.6vw;margin-top:1vw;padding:.8vw 1vw;border:.25vw dashed var(--brand-rose,#ce8491);border-radius:1.2vw;background:#fff}.bmk-tray>b{flex-basis:100%;font-size:1.05vw;color:#776867}.bmk-tray .bmk-p{font-size:1.1vw;padding:.15vw .5vw;border-width:.15vw}.bmk-tray{margin-top:.6vw;padding:.5vw .8vw;gap:.4vw}#bmKiosk.bmk-editing .bmk-rest{display:none}.bmk-tray .bmk-live{font-size:1.2vw;padding:.4vw 1.2vw;margin-left:0}.bmk-acts{margin-left:auto;display:flex;gap:.6vw}.bmk-live.bmk-sec{background:#f2d8d7;color:#76220b}.bmk-live:disabled{opacity:.35;cursor:default}
 #bmKiosk.bmk-editing .bmk-p[data-nm]{cursor:grab;touch-action:none;outline:.15vw dashed rgba(118,34,11,.35)}.bmk-ghost{position:fixed;pointer-events:none;z-index:2147483300;transform:translate(-50%,-50%) scale(1.12);box-shadow:0 1vw 2vw rgba(0,0,0,.3);opacity:.95}.bmk-dropt{outline:.3vw solid #3dbd7d !important}
 #bmKiosk *{box-sizing:border-box;}
 .bmk-h{display:flex;align-items:center;justify-content:space-between;gap:2vw;margin-bottom:.9vw;}
@@ -18438,7 +18452,7 @@ const BMK_CSS = `
 @media (max-aspect-ratio:1/1){.bmk-grid{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr);}.bmk-p{font-size:3vw;}.bmk-gt b{font-size:5vw;}.bmk-gt span{font-size:3vw;}.bmk-gt em,.bmk-rest{font-size:2.2vw;}.bmk-st>b{font-size:4.4vw;}.bmk-cd b{font-size:7vw;}.bmk-clock b{font-size:6vw;}.bmk-brand b{font-size:5vw;}.bmk-brand span{font-size:3vw;}.bmk-mid{display:none;}.bmk-pill{font-size:2vw;}.bmk-sub,.bmk-st .bmk-l,.bmk-wk{font-size:2.2vw;}}
 @media (prefers-reduced-motion:reduce){.bmk-g.cur{animation:none;}}`;
 const bmkDur = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-let _bmk = { el: null, sig: '', timer: 0, at: 0, lock: null, view: null, viewAt: 0, over: {}, overSig: '', ovAt: 0, admin: false, edit: false, facts: false, factsAt: 0, drag: null };
+let _bmk = { el: null, sig: '', timer: 0, at: 0, lock: null, view: null, viewAt: 0, over: {}, overSig: '', ovAt: 0, admin: false, edit: false, facts: false, factsAt: 0, drag: null, draft: {}, undo: [], msg: '', msgAt: 0, player: '', playerAt: 0, pdata: null };
 function bmkNav(d){
   const t = bmkClock().date, N = BMK.nights.length; let base, between = false;
   const tn = BMK.nights.findIndex(n => n.date === t);
@@ -18453,6 +18467,9 @@ function bmkSave(date, games){
   if(!date) return; if(games) _bmk.over[date] = games; else delete _bmk.over[date]; _bmk.overSig = JSON.stringify(_bmk.over); _bmk.sig = ''; bmkTick();
   fetch('/api/admin/badminton/schedule', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, games }) }).then(r => { if(!r.ok) throw 0; }).catch(() => { alert('Could not save. Log in as the main admin on this device first.'); _bmk.overSig = 'x'; bmkLoadOver(); });
 }
+function bmkStage(date, games){ _bmk.undo.push({ date, prev: _bmk.draft[date] || null }); _bmk.draft[date] = games; _bmk.msg = ''; _bmk.sig = ''; bmkTick(); }
+function bmkUndo(){ const u = _bmk.undo.pop(); if(!u) return; if(u.prev) _bmk.draft[u.date] = u.prev; else delete _bmk.draft[u.date]; _bmk.msg = ''; _bmk.sig = ''; bmkTick(); }
+function bmkCommit(){ const d = _bmk.shown, g = _bmk.draft[d]; if(!g) return; delete _bmk.draft[d]; _bmk.undo = []; _bmk.msg = '✓ Saved'; _bmk.msgAt = Date.now(); bmkSave(d, g); }
 function bmkDown(e){ if(!_bmk.edit) return; const c = e.target.closest('.bmk-p[data-nm]'); if(!c) return; const g = c.closest('.bmk-g'); _bmk.drag = { nm: c.dataset.nm, g: g ? +g.dataset.g : -1, x: e.clientX, y: e.clientY, el: c, ghost: null }; e.preventDefault(); }
 function bmkMove(e){ const d = _bmk.drag; if(!d) return;
   if(!d.ghost){ if(Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return; const gh = d.el.cloneNode(true); gh.className += ' bmk-ghost'; _bmk.el.appendChild(gh); d.ghost = gh; d.el.style.opacity = '.3'; }
@@ -18469,14 +18486,14 @@ function bmkUp(e){ const d = _bmk.drag; if(!d) return; _bmk.drag = null; _bmk.si
     else if(!arr.includes(d.nm)){ if(from){ const si = from.indexOf(d.nm); if(si > -1 && !from.includes(chip.dataset.nm)){ from[si] = chip.dataset.nm; } else rm(); } arr[ti] = d.nm; changed = true; } }
   else if(tray && d.g >= 0){ rm(); changed = true; }
   else if(card && !chip){ const tg = +card.dataset.g; if(tg !== d.g && !games[tg].includes(d.nm) && games[tg].length < 6){ rm(); games[tg].push(d.nm); changed = true; } }
-  if(changed) bmkSave(_bmk.shown, games); else bmkTick(); }
+  if(changed) bmkStage(_bmk.shown, games); else bmkTick(); }
 function bmkKey(e){ if(!_bmk.el) return; if(e.key === 'ArrowLeft') bmkNav(-1); else if(e.key === 'ArrowRight') bmkNav(1); else if(e.key === 'Escape'){ _bmk.view = null; _bmk.sig = ''; bmkTick(); } }
 function bmkMount(){
   if(_bmk.el) return; window._bmkTest = null; bmkClock();
   const st = document.createElement('style'); st.id = 'bmKioskCss'; st.textContent = BMK_CSS; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'bmKiosk'; document.body.appendChild(el); _bmk.el = el; _bmk.sig = ''; document.body.style.overflow = 'hidden';
   try { if(navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { _bmk.lock = l; }).catch(() => {}); } catch {}
-  el.addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; if(b.dataset.d) bmkNav(+b.dataset.d); else if(b.dataset.facts){ _bmk.facts = !_bmk.facts; _bmk.factsAt = Date.now(); _bmk.sig = ''; bmkTick(); } else if(b.dataset.edit){ _bmk.edit = !_bmk.edit; _bmk.viewAt = Date.now(); _bmk.sig = ''; bmkTick(); } else if(b.dataset.reset){ if(confirm('Put this night back to the original plan?')) bmkSave(_bmk.shown, null); } else if(b.dataset.live){ _bmk.view = null; _bmk.sig = ''; bmkTick(); } });
+  el.addEventListener('click', e => { const chip = e.target.closest('.bmk-p[data-nm]'); if(chip && !_bmk.edit && !e.target.closest('.bmk-facts')){ _bmk.player = chip.dataset.nm; _bmk.playerAt = Date.now(); _bmk.pdata = null; _bmk.facts = false; _bmk.sig = ''; bmkTick(); fetch('/api/bm/champ-games', { cache: 'no-store' }).then(r => r.json()).then(j => { _bmk.pdata = (j && j.games) || []; _bmk.sig = ''; }).catch(() => { _bmk.pdata = []; _bmk.sig = ''; }); return; } const b = e.target.closest('button'); if(!b) return; if(b.dataset.pclose){ _bmk.player = ''; _bmk.sig = ''; bmkTick(); return; } if(b.dataset.d) bmkNav(+b.dataset.d); else if(b.dataset.facts){ _bmk.facts = !_bmk.facts; _bmk.factsAt = Date.now(); _bmk.sig = ''; bmkTick(); } else if(b.dataset.edit){ if(_bmk.edit && Object.keys(_bmk.draft).length && !confirm('Leave without saving your changes?')) return; if(_bmk.edit){ _bmk.draft = {}; _bmk.undo = []; } _bmk.edit = !_bmk.edit; _bmk.viewAt = Date.now(); _bmk.sig = ''; bmkTick(); } else if(b.dataset.undo) bmkUndo(); else if(b.dataset.save) bmkCommit(); else if(b.dataset.reset){ if(confirm('Put this night back to the original plan?')){ delete _bmk.draft[_bmk.shown]; _bmk.undo = []; bmkSave(_bmk.shown, null); } } else if(b.dataset.live){ _bmk.view = null; _bmk.sig = ''; bmkTick(); } });
   document.addEventListener('keydown', bmkKey); document.addEventListener('pointermove', bmkMove); document.addEventListener('pointerup', bmkUp); document.addEventListener('pointercancel', bmkUp);
   el.addEventListener('pointerdown', bmkDown); el.addEventListener('pointermove', bmkWake);
   fetch('/api/admin/session', { credentials: 'include' }).then(r => r.json()).then(j => { _bmk.admin = !!(j && j.loggedIn); _bmk.sig = ''; }).catch(() => {}); bmkLoadOver();
@@ -18484,13 +18501,14 @@ function bmkMount(){
 }
 function bmkUnmount(){
   clearInterval(_bmk.timer); document.removeEventListener('keydown', bmkKey); document.removeEventListener('pointermove', bmkMove); document.removeEventListener('pointerup', bmkUp); document.removeEventListener('pointercancel', bmkUp); if(_bmk.el) _bmk.el.remove(); const s = document.getElementById('bmKioskCss'); if(s) s.remove();
-  try { if(_bmk.lock) _bmk.lock.release(); } catch {} _bmk = { el: null, sig: '', timer: 0, at: 0, lock: null, view: null, viewAt: 0, over: {}, overSig: '', ovAt: 0, admin: false, edit: false, facts: false, factsAt: 0, drag: null }; document.body.style.overflow = '';
+  try { if(_bmk.lock) _bmk.lock.release(); } catch {} _bmk = { el: null, sig: '', timer: 0, at: 0, lock: null, view: null, viewAt: 0, over: {}, overSig: '', ovAt: 0, admin: false, edit: false, facts: false, factsAt: 0, drag: null, draft: {}, undo: [], msg: '', msgAt: 0, player: '', playerAt: 0, pdata: null }; document.body.style.overflow = '';
 }
 function bmkTick(){
   try {
     if(state.tab !== 'bmschedule'){ bmkUnmount(); return; }
-    const s = bmkState(), sig = [s.phase, s.cur, s.next, !!s.playing, s.night && s.night.date, s.up && s.up.date, s.c.date, _bmk.edit, _bmk.facts, _bmk.admin, _bmk.overSig].join('|');
-    _bmk.shown = s.night ? s.night.date : null; if(_bmk.edit || _bmk.facts) _bmk.viewAt = Math.max(_bmk.viewAt, Date.now() - 30000); if(_bmk.facts && Date.now() - _bmk.factsAt > 60000){ _bmk.facts = false; _bmk.sig = ''; }
+    const s = bmkState(), sig = [s.phase, s.cur, s.next, !!s.playing, s.night && s.night.date, s.up && s.up.date, s.c.date, _bmk.edit, _bmk.facts, _bmk.admin, _bmk.overSig, _bmk.undo.length, _bmk.msg, _bmk.player, !!_bmk.pdata, JSON.stringify(_bmk.draft)].join('|');
+    if(_bmk.msg && Date.now() - _bmk.msgAt > 3000){ _bmk.msg = ''; _bmk.sig = ''; }
+    _bmk.shown = s.night ? s.night.date : null; if(_bmk.edit || _bmk.facts || _bmk.player) _bmk.viewAt = Math.max(_bmk.viewAt, Date.now() - 30000); if(_bmk.facts && Date.now() - _bmk.factsAt > 60000){ _bmk.facts = false; _bmk.sig = ''; } if(_bmk.player && Date.now() - _bmk.playerAt > 90000){ _bmk.player = ''; _bmk.sig = ''; }
     if(Date.now() - _bmk.ovAt > 20000 && !_bmk.drag) bmkLoadOver();
     _bmk.el.classList.toggle('bmk-editing', !!_bmk.edit);
     if((sig !== _bmk.sig || Date.now() - _bmk.at > 30000) && !_bmk.drag){ _bmk.el.innerHTML = bmkHtml(s); _bmk.sig = sig; _bmk.at = Date.now(); }
