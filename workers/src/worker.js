@@ -5009,6 +5009,19 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         const left = (await env.DB.prepare("SELECT COUNT(*) AS n FROM bm_players WHERE json_extract(data, '$.avatar_url') LIKE 'https://%supabase.co/%' AND json_extract(data, '$._cf') IS NULL").first()).n;
         return jsonResponse({ coachSet: !!(await env.SITE_DATA.get("bm:coachpw")), kioskSet: !!(await env.SITE_DATA.get("bm:kioskkey")), photosToCopy: left, counts: { players: await t("players"), games: await t("games"), attendance: await t("attendance"), past_points: await t("past_points"), session_rsvps: await t("session_rsvps"), tournament_interest: await t("tournament_interest") } }, 200, corsHeaders);
       }
+      // TV schedule: the main admin can move names around for one night (late, no-show...). Everyone's TV reads it.
+      if (path === "/api/admin/badminton/schedule" && request.method === "PUT") {
+        let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+        const date = String((b && b.date) || ""); if (!/^\d{4}-\d\d-\d\d$/.test(date)) return jsonResponse({ error: "Bad date" }, 400, corsHeaders);
+        let all = {}; try { all = JSON.parse((await env.SITE_DATA.get("bm:schedule")) || "{}") || {}; } catch { all = {}; }
+        if (b.games === null) delete all[date];
+        else {
+          if (!Array.isArray(b.games) || b.games.length !== 6) return jsonResponse({ error: "Need 6 games" }, 400, corsHeaders);
+          all[date] = b.games.map((g) => (Array.isArray(g) ? g : []).slice(0, 6).map((x) => String(x || "").replace(/[\x00-\x1f\x7f<>]/g, " ").trim().slice(0, 40)).filter(Boolean));
+        }
+        await env.SITE_DATA.put("bm:schedule", JSON.stringify(all));
+        return jsonResponse({ ok: true, nights: all }, 200, corsHeaders);
+      }
       if (path === "/api/admin/badminton/leagues" && request.method === "PUT") {
         let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
         const cl = (v, n) => String(v || "").replace(/[\x00-\x1f\x7f<>]/g, " ").trim().slice(0, n);
@@ -5169,6 +5182,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         else if (meUser) role = "member";
         else if (await bmKioskOk(env, kioskKey)) role = "kiosk";
         const staff = role === "owner" || role === "coach";
+        if (path === "/api/bm/schedule" && request.method === "GET") {
+          let all = {}; try { all = JSON.parse((await env.SITE_DATA.get("bm:schedule")) || "{}") || {}; } catch { all = {}; }
+          return jsonResponse({ nights: all }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+        }
         if (path === "/api/bm/leagues" && request.method === "GET") {
           const list = await bmReadLeagues(env);
           if (!list.some((l) => l.id === "main")) list.unshift({ id: "main", name: "Ladies Badminton" });
