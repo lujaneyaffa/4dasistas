@@ -3606,18 +3606,15 @@ function admHideRequestRows(attrs){
   document.querySelectorAll('button' + q).forEach(b => { const row = b.closest('div'); if(row) row.style.display = 'none'; });
 }
 
-/* ---- 👟 Steps challenge: biweekly rounds; steps come from Google Health (any phone) or Health Connect inside the Android app (no manual entry); pledges are per 1,000 steps and paid to the charity directly. ---- */
+/* ---- 👟 Steps challenge: biweekly rounds; steps are counted in the StepUp app and uploaded by a leader (no phone health sync); pledges are per 1,000 steps and paid to the charity directly. ---- */
 // Hidden until the main admin publishes it (Admin → Steps). Every steps reply says whether it's published; remembered so the site never flashes it.
 const stepsOn = () => { try { return localStorage.getItem('stepsShown') === '1'; } catch { return false; } };
 function stepsNoteShown(d){ if(!d || typeof d.shown !== 'boolean' || d.shown === stepsOn()) return; try { localStorage.setItem('stepsShown', d.shown ? '1' : '0'); if(!d.shown){ localStorage.removeItem('lbStepsCache'); localStorage.removeItem('lbStepsCacheM'); } } catch { return; } if(!d.shown) state.lbSteps = null; if(['home','clubs','trophy','profile','steps'].includes(state.tab)) setTimeout(render, 0); }
 setTimeout(() => { fetch('/api/steps/public', { cache:'no-store' }).then(r => r.json()).then(stepsNoteShown).catch(() => {}); }, 300);
-const stepsAndroidApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform() && Capacitor.getPlatform && Capacitor.getPlatform() === 'android');
-const stepsIsNativeApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
 async function stepsLoad(){
   if(state.stepsLoading) return; state.stepsLoading = true;
   try {
     const sess = getCmSession();
-    if(sess && stepsAndroidApp()) { try { await stepsNativeSync(); } catch {} } // fresh totals every time the page opens
     state.stepsData = sess ? await cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }) : await cmApiRaw('/api/steps/public');
     if(sess && state.stepsHist) delete state.stepsHist[''];
     stepsNoteShown(state.stepsData); stepsPayPrep(state.stepsData.round); state.stepsData._member = !!sess; state.stepsErr = ''; state.stepsLeader = null;
@@ -3637,7 +3634,7 @@ function stepsHistHtml(h){
   if(!h){ return '<p class="ideas-hint" style="margin:0;text-align:center;">Loading your last 7 days…</p>'; }
   if(h.error) return `<p class="ideas-hint" style="margin:0;text-align:center;">${escapeCm(h.error)}</p>`;
   const max = Math.max(1000, ...h.days.map(d => d.steps)), total = h.days.reduce((a, d) => a + d.steps, 0), today = h.days[h.days.length - 1].day;
-  const src = h.source === 'googlehealth' ? '🟢 Google Health' : h.source === 'google' ? '🤖 Health Connect' : '';
+  const src = '';
   return `<p style="margin:0 0 6px;font-weight:800;font-size:14px;">Last 7 days <span style="font-weight:600;color:#776867;">· ${stepsFmt(total)} steps${src ? ' · ' + src : ''}</span></p>
     <div style="display:flex;align-items:flex-end;gap:6px;height:120px;">${h.days.map(d => { const pct = Math.round(d.steps / max * 100); const lab = new Date(d.day + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short' }); return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;"><span style="font-size:10px;color:#776867;">${d.steps >= 1000 ? (Math.round(d.steps / 100) / 10) + 'k' : d.steps}</span><div style="width:100%;max-width:30px;height:${Math.max(3, pct)}%;border-radius:8px 8px 3px 3px;background:${d.day === today ? 'var(--brand-brown,#76220b)' : 'var(--brand-rose,#ce8491)'};"></div><span style="font-size:11px;font-weight:${d.day === today ? 800 : 600};">${d.day === today ? 'Today' : lab}</span></div>`; }).join('')}</div>`;
 }
@@ -3983,29 +3980,6 @@ function stepsPageHtml(){
   return `${tabs}<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title">👟 STEPS CHALLENGE · ADMIN</h3><div style="max-width:720px;margin:0 auto;">${stepsAdminHtml()}</div>`;
 }
 const stepsAgo = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + (m === 1 ? ' minute ago' : ' minutes ago') : m < 1440 ? Math.floor(m / 60) + (m < 120 ? ' hour ago' : ' hours ago') : Math.floor(m / 1440) + (m < 2880 ? ' day ago' : ' days ago'); };
-// One answer to "are this person's steps arriving?" — ok = numbers came in during the last 24 hours and nothing has failed since.
-function stepsHealthOf(x){
-  const src = x.source || '', last = x.lastSync || 0, d = x.diag, failed = !!(d && !d.ok && d.at > last), msg = failed ? d.msg : '';
-  if(src && last && !failed && Date.now() - last < 86400000) return { ok:true, label:'✅ Synced ' + stepsAgo(last), fix:'' };
-  let fix;
-  if(!src) fix = 'Pick where your steps come from.';
-  else if(/update the 4DS app/i.test(msg)) fix = 'Update the 4DS app on your phone, then open it and tap Sync now.';
-  else if(src === 'googlehealth') fix = 'Tap Connect Google Health. Google is in test mode, so it only works for people the organizer added as testers, and it may ask you to reconnect every week.';
-  else fix = 'Open Health Connect → App permissions → 4DS → allow Steps, then tap Sync now in the 4DS app.';
-  return { ok:false, label: !src ? '⚠️ Not connected yet' : last && !failed ? '⚠️ Last synced ' + stepsAgo(last) : '⚠️ Not syncing', fix: !failed && last && src !== 'googlehealth' ? 'Open the 4DS app and tap Sync now.' : fix };
-}
-function stepsConnectCard(r, m, native){
-  if(r.status === 'finished' && !r.finalizing) return '';
-  const hs = stepsHealthOf(m), src = m.source || '', goog = src === 'googlehealth';
-  const row = (n, done, title, sub) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;"><span style="flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;background:${done ? '#2a7a4a' : '#f2d8d7'};color:${done ? '#fff' : '#76220b'};">${done ? '✓' : n}</span><span style="flex:1;min-width:0;"><b style="font-size:14px;">${title}</b>${sub && !done ? `<small style="display:block;color:#776867;line-height:1.45;">${sub}</small>` : ''}</span></div>`;
-  const badge = `<div role="status" style="padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.45;background:${hs.ok ? '#e6f4ea' : '#fdecea'};color:${hs.ok ? '#1f5c37' : '#76220b'};"><b>${escapeCm(hs.label)}</b>${hs.fix ? `<div style="margin-top:2px;">${escapeCm(hs.fix)}</div>` : ''}</div>`;
-  if(hs.ok) return `<div style="margin:0 0 12px;">${badge}</div>`;
-  return `<div style="margin:0 0 12px;text-align:left;border:2px solid #f2d8d7;border-radius:16px;padding:10px 12px;"><p style="margin:0 0 2px;font-weight:800;">🔗 Connect my steps</p>
-    ${row(1, native || goog || !!m.lastSync, 'Open the 4DS app on your phone', 'Steps can’t come through a web browser. If you don’t have the app, ask the organizer.')}
-    ${row(2, !!src, 'Choose where your steps come from', 'Use the buttons below.')}
-    ${row(3, false, 'Allow “Steps”, then tap Sync now', '')}
-    <div style="margin-top:6px;">${badge}</div></div>`;
-}
 function stepsCountdownText(r){
   const now = Date.now(), start = new Date(r.start + 'T00:00:00').getTime(), end = new Date(r.end + 'T23:59:59').getTime(), to = now < start ? start : end;
   if(now > end) return '';
@@ -4068,19 +4042,13 @@ function stepsPublicPageHtml(){
   }
   const m = d.mine || {};
   const synced = m.lastSync ? new Date(m.lastSync).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
-  const native = stepsIsNativeApp(), plat = native && window.Capacitor.getPlatform ? Capacitor.getPlatform() : '';
-  const src = m.source || '', srcBtn = (k, l) => `<button type="button" class="steps-src filter-chip${src === k ? ' active' : ''}" data-src="${k}" style="min-height:44px;flex:1;">${l}</button>`;
+  const src = '';
   const fillLater = m.joined && r.form && !m.formDone && r.status !== 'finished' ? '<button type="button" class="club-guide-btn" id="stepsFillForm" style="width:100%;min-height:46px;margin-bottom:10px;">📝 Fill in the sign-up form</button>' : '';
   const joinBox = m.joined ? fillLater + `<p style="margin:0 0 8px;color:#2a7a4a;font-weight:700;">✅ You're in this challenge${r.status !== 'finished' ? ` <button type="button" id="stepsLeave" style="border:none;background:none;text-decoration:underline;cursor:pointer;color:#776867;font-weight:400;">Leave</button>` : ''}</p>`
     : r.status === 'finished' ? '' : r.form && r.form.rsvpBy && new Date().toLocaleDateString('en-CA', { timeZone:'America/Toronto' }) > r.form.rsvpBy ? '<p style="margin:0 0 8px;color:#776867;">⏳ Sign-ups have closed.</p>' : r.capacity && r.participants >= r.capacity ? '<p style="margin:0 0 8px;color:#776867;">This challenge is full.</p>' : r.mode === 'invite' ? `<p style="margin:0 0 8px;color:#776867;">🔒 This challenge is invite-only — ask an admin to add you.</p>`
     : `<button type="button" class="club-guide-btn" id="stepsJoin" style="width:100%;min-height:48px;margin-bottom:10px;background:var(--brand-rose);color:#fff;">🙋 ${r.form ? 'Sign up for this challenge' : 'Join this challenge'}</button>`;
   const wk = state.stepsHist && state.stepsHist[''], wkTotal = wk && wk.days ? wk.days.reduce((a, x) => a + x.steps, 0) : null, goal = m.goal || 10000, gp = Math.min(100, Math.round((m.today || 0) / goal * 100));
-  const srcLabel = src === 'googlehealth' ? '🟢 Google Health' : src === 'google' ? '🤖 Health Connect' : '';
-  const chooser = `<div style="display:flex;gap:8px;flex-wrap:wrap;">${srcBtn('googlehealth', '🟢 Google Health')}${/android/i.test(plat) ? srcBtn('google', '🤖 Health Connect') : ''}</div>
-    <p class="ideas-hint" style="margin:8px 0 0;text-align:left;">Pick ONE — only that source counts, so steps are never doubled or mixed. <strong>Health Connect</strong> = what your Android phone records. <strong>Google Health</strong> = Fitbit, Pixel Watch or your Google account (works on an iPhone too).</p>
-    ${src === 'googlehealth' ? `<button type="button" id="stepsFitbit" class="adm-need-refresh" style="border:none;background:none;text-decoration:underline;cursor:pointer;padding:6px 0;">${m.ghConnected ? 'Reconnect Google Health' : 'Connect Google Health'}</button>` : ''}
-    ${native && src === 'google' && !/android/i.test(plat) ? `<p class="ideas-hint" style="margin:6px 0 0;color:#a8505f;">⚠️ Health Connect only exists on an Android phone — pick Google Health on this phone.</p>` : ''}`;
-  html += `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;"><p style="margin:0 0 8px;font-weight:800;">Your steps</p>${joinBox}${stepsPayBoxHtml(r, m)}${m.joined ? stepsConnectCard(r, m, native) : ''}
+  html += `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;"><p style="margin:0 0 8px;font-weight:800;">Your steps</p>${joinBox}${stepsPayBoxHtml(r, m)}
     <div style="display:flex;gap:8px;align-items:flex-end;text-align:center;">
       <div style="flex:1;"><div style="font-size:18px;font-weight:800;">${wkTotal === null ? '…' : stepsFmt(wkTotal)}</div><small style="color:#776867;">past 7 days</small></div>
       <div style="flex:1.4;"><div style="font-size:40px;font-weight:800;line-height:1;letter-spacing:-.02em;color:var(--brand-brown,#76220b);">${stepsFmt(m.today)}</div><small style="color:#776867;">today</small>
@@ -4088,21 +4056,14 @@ function stepsPublicPageHtml(){
       <div style="flex:1;"><div style="font-size:18px;font-weight:800;">${stepsFmt(goal)}</div><small style="color:#776867;">goal</small></div>
     </div>
     <p style="margin:10px 0 0;text-align:center;font-size:13px;color:#373d3b;">This round: <strong>${stepsFmt(m.round)}</strong> steps${m.rank ? ' · rank <strong>#' + m.rank + '</strong>' : ''}</p>
-    <p style="margin:6px 0 0;text-align:center;font-size:12px;color:#776867;">${srcLabel ? srcLabel + ' · ' : ''}${synced ? 'Last synced ' + escapeCm(synced) : 'Not synced yet'}${src ? ` · <button type="button" id="stepsSyncBtn" style="border:none;background:none;text-decoration:underline;cursor:pointer;color:#76220b;font-weight:700;">🔄 Sync now</button>` : ''}</p>
-    ${!m.joined && m.diag && !m.diag.ok ? `<div style="margin:8px 0 0;padding:10px 12px;border-radius:14px;background:#fdecea;color:#76220b;font-size:13px;line-height:1.45;">⚠️ ${escapeCm(m.diag.msg)}</div>` : ''}
-    ${src === 'googlehealth' && m.ghConnected === false ? '<button type="button" class="club-guide-btn" id="stepsReconnect" style="width:100%;min-height:46px;margin-top:8px;background:var(--brand-rose);color:#fff;">🟢 Connect Google Health</button>' : ''}
     <div id="stepsHistMine" style="margin-top:14px;">${stepsHistBlockHtml()}</div>
-    ${src ? `<details class="steps-settings" style="margin-top:14px;border-top:1px solid rgba(0,0,0,.08);padding-top:10px;"${state.stepsSettingsOpen ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;">⚙️ Challenge settings</summary>
-      <p style="margin:10px 0 6px;font-weight:700;font-size:13px;">Where your steps come from</p>${chooser}
-      <p style="margin:12px 0 6px;font-weight:700;font-size:13px;">Your daily goal</p>
-      <div style="display:flex;gap:6px;"><input id="stepsGoalIn" type="number" inputmode="numeric" min="500" max="60000" step="500" value="${goal}" style="flex:1;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);"><button type="button" class="club-guide-btn" id="stepsGoalSave" style="min-height:44px;">Save</button></div>
-    </details>` : `<p style="margin:14px 0 6px;font-weight:700;font-size:14px;">Where do your steps come from?</p>${chooser}`}</div>`;
+</div>`;
   const mine = (d.pledges || []).find(p => p.mine);
   html += `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;"><p style="margin:0 0 6px;font-weight:800;">💛 Your pledge</p>
     ${mine ? `<p style="margin:0 0 8px;">You pledged <strong>${stepsMoney(mine.per1000)}</strong> per 1,000 steps${mine.cap ? ` (up to ${stepsMoney(mine.cap)})` : ''}. <button type="button" id="stepsPledgeDel" style="border:none;background:none;text-decoration:underline;cursor:pointer;">Remove</button></p>` : ''}
     ${r.status === 'finished' ? '<p class="ideas-hint" style="margin:0;">This round has finished.</p>' : `<div style="display:flex;gap:6px;flex-wrap:wrap;"><input id="stepsPer" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="$ per 1,000 steps" style="flex:1;min-width:130px;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:16px;"><input id="stepsCap" type="number" inputmode="decimal" min="1" step="1" placeholder="Max $ (optional)" style="flex:1;min-width:130px;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:16px;"></div><div id="stepsMsg" style="font-size:13px;color:#c00;min-height:16px;margin:4px 0;"></div><button type="button" class="club-guide-btn" id="stepsPledge" style="min-height:44px;">${mine ? 'Update my pledge' : 'Pledge'}</button>`}</div>`;
   const lb = d.leaderboard || [];
-  html += `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;"><p style="margin:0 0 6px;font-weight:800;">🏆 Leaderboard</p>${lb.length ? lb.map((x, i) => `<div class="steps-lbrow" data-u="${escapeCm(x.me ? '' : (x.u || ''))}" role="button" tabindex="0" style="display:flex;gap:8px;padding:7px 0;cursor:pointer;border-top:1px solid rgba(0,0,0,.08);${x.me ? 'font-weight:800;background:#fef7f4;' : ''}"><span style="width:28px;">${i + 1}</span><span style="flex:1;">${escapeCm(x.name)}${x.me ? ' (you)' : ''}</span><span>${stepsFmt(x.steps)} ›</span></div>`).join('') : '<p class="av-msg" style="margin:0;">No steps yet — connect your Health app and take the first step! 👟</p>'}${lb.length ? '<p class="ideas-hint" style="margin:6px 0 0;text-align:center;">Tap anyone to see their last 7 days</p>' : ''}</div>`;
+  html += `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;"><p style="margin:0 0 6px;font-weight:800;">🏆 Leaderboard</p>${lb.length ? lb.map((x, i) => `<div class="steps-lbrow" data-u="${escapeCm(x.me ? '' : (x.u || ''))}" role="button" tabindex="0" style="display:flex;gap:8px;padding:7px 0;cursor:pointer;border-top:1px solid rgba(0,0,0,.08);${x.me ? 'font-weight:800;background:#fef7f4;' : ''}"><span style="width:28px;">${i + 1}</span><span style="flex:1;">${escapeCm(x.name)}${x.me ? ' (you)' : ''}</span><span>${stepsFmt(x.steps)} ›</span></div>`).join('') : '<p class="av-msg" style="margin:0;">No steps yet — take the first step! 👟</p>'}${lb.length ? '<p class="ideas-hint" style="margin:6px 0 0;text-align:center;">Tap anyone to see their last 7 days</p>' : ''}</div>`;
   if((d.previous || []).length) html += `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;"><p style="margin:0 0 6px;font-weight:800;">Past rounds</p>${d.previous.map(p => `<div style="padding:6px 0;border-top:1px solid rgba(0,0,0,.08);font-size:14px;"><strong>${escapeCm(p.title)}</strong> · ${stepsFmt(p.steps)} steps · ${stepsMoney(p.raised)}${p.charity ? ' → ' + escapeCm(p.charity) : ''}</div>`).join('')}</div>`;
   return html;
 }
@@ -4131,19 +4092,14 @@ function wireStepsPage(){
   document.querySelectorAll('.stepsMemberLogin').forEach(b => b.addEventListener('click', () => goLogin(false)));
   const pc = document.getElementById('stepsPayCard'); if(pc) pc.addEventListener('click', async () => { pc.disabled = true; try { await stepsCardPay(); } catch(e){ alert(e.message); } pc.disabled = false; });
   clearInterval(state.stepsCdTimer); state.stepsCdTimer = setInterval(() => { const el = document.getElementById('stepsCd'), r = state.stepsData && state.stepsData.round; if(!el || !r){ clearInterval(state.stepsCdTimer); return; } el.innerHTML = stepsCountdownText(r); }, 30000);
-  document.querySelectorAll('.steps-src').forEach(b => b.addEventListener('click', async () => { try { const r = await cmApiRaw('/api/me/steps/source', { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ source: b.dataset.src }) }); if(state.stepsData && state.stepsData.mine) state.stepsData.mine.source = b.dataset.src; if(b.dataset.src === 'googlehealth'){ if(r && r.needsConnect) stepsFitbitConnect(); else if(r && r.error) alert(r.error); } else await stepsNativeSync(true); state.stepsData = null; state.stepsHist = {}; state.lbSteps = null; render(); } catch(e){ alert(e.message); } }));
-  const sf = document.getElementById('stepsFitbit'); if(sf) sf.addEventListener('click', () => stepsFitbitConnect());
   const reg = document.getElementById('stepsRegister'); if(reg) reg.addEventListener('click', () => goSignup());
   const ff = document.getElementById('stepsFillForm'); if(ff) ff.addEventListener('click', () => openStepsSignup(state.stepsData.round));
   const sj = document.getElementById('stepsJoin'); if(sj) sj.addEventListener('click', async () => { const rr = state.stepsData && state.stepsData.round; if(rr && rr.form){ openStepsSignup(rr); return; } sj.disabled = true; try { await cmApiRaw('/api/me/steps/join', { method:'POST', headers: ideaHeaders() }); state.stepsData = null; render(); admToastLite("✓ You're in!"); } catch(e){ sj.disabled = false; alert(e.message); } });
   const sl = document.getElementById('stepsLeave'); if(sl) sl.addEventListener('click', async () => { if(!confirm('Leave this challenge?')) return; try { await cmApiRaw('/api/me/steps/join', { method:'DELETE', headers: ideaHeaders() }); state.stepsData = null; render(); } catch(e){ alert(e.message); } });
   const lg = document.getElementById('stepsLogin'); if(lg) lg.addEventListener('click', () => goLogin());
-  const rc = document.getElementById('stepsReconnect'); if(rc) rc.addEventListener('click', () => stepsFitbitConnect());
   if(getCmSession() && !(state.stepsHist && state.stepsHist[''])) stepsHistLoad('').then(() => { if(state.tab === 'steps') render(); });
   const det = document.querySelector('.steps-settings'); if(det) det.addEventListener('toggle', () => { state.stepsSettingsOpen = det.open; });
   const gs = document.getElementById('stepsGoalSave'); if(gs) gs.addEventListener('click', async () => { gs.disabled = true; try { const r = await cmApiRaw('/api/me/steps/goal', { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ goal: document.getElementById('stepsGoalIn').value }) }); if(state.stepsData && state.stepsData.mine) state.stepsData.mine.goal = r.goal; admToastLite('🎯 Goal saved'); render(); } catch(e){ gs.disabled = false; alert(e.message); } });
-  const sb = document.getElementById('stepsSyncBtn'); if(sb) sb.addEventListener('click', async () => { sb.textContent = 'Syncing…'; sb.disabled = true; try { const src = (state.stepsData && state.stepsData.mine && state.stepsData.mine.source) || ''; if(src === 'googlehealth') await cmApiRaw('/api/me/steps?sync=1', { headers: ideaHeaders(), cache:'no-store' }); else await stepsNativeSync(true); } catch(e){ alert(e.message || 'Could not sync'); } state.stepsData = null; state.stepsHist = {}; state.lbSteps = null; render(); });
-  const sn = document.getElementById('stepsSyncNow'); if(sn) sn.addEventListener('click', async () => { sn.textContent = 'Syncing…'; await stepsNativeSync(true); state.stepsData = null; render(); });
   const pl = document.getElementById('stepsPledge');
   if(pl) pl.addEventListener('click', async () => {
     const msg = document.getElementById('stepsMsg'); pl.disabled = true;
@@ -4151,76 +4107,6 @@ function wireStepsPage(){
     catch(e){ pl.disabled = false; msg.textContent = e.message; }
   });
   const pd = document.getElementById('stepsPledgeDel'); if(pd) pd.addEventListener('click', async () => { try { await cmApiRaw('/api/me/steps/pledge', { method:'DELETE', headers: ideaHeaders() }); state.stepsData = null; render(); } catch(e){ alert(e.message); } });
-}
-// Native bridge (the 4DS app): reads the last few days' step totals from Health Connect (Android only) through the app's `StepsHealth` plugin and sends them to the
-// server — on open, when the app comes back to the front, and about every hour while it's open. (The plugin itself is added with the native app build.)
-let stepsSyncBusy = false, stepsSyncAt = 0;
-// Fitbit / Google account: sign in on Fitbit's own page (the system browser inside the app), then come back — the server pulls the steps.
-async function stepsFitbitConnect(){
-  try {
-    const d = await cmApiRaw('/api/me/google/start', { method:'POST', headers: ideaHeaders() });
-    const B = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Browser;
-    if(B && B.open){
-      // when the Google sheet is closed (Done), come straight back to fresh numbers — no "open 4DS" step
-      if(!stepsFitbitConnect._l && B.addListener){ stepsFitbitConnect._l = true; B.addListener('browserFinished', () => { state.stepsData = null; state.stepsHist = {}; state.lbSteps = null; if(state.tab === 'steps' || state.tab === 'trophy') render(); }); }
-      await B.open({ url: d.url, presentationStyle: 'popover' });
-    } else window.open(d.url, '_blank', 'noopener');
-  } catch(e){ alert(e.message); }
-}
-// Tell the server what happened on this phone (only when it changes), so "it isn't syncing" is never a mystery — the member and the admin both see why.
-function stepsDiag(ok, msg){ try { if(localStorage.getItem('stepsDiagLast') === (ok ? '1' : '0') + msg) return; localStorage.setItem('stepsDiagLast', (ok ? '1' : '0') + msg); } catch {} cmApiRaw('/api/me/steps/diag', { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ ok, msg }) }).catch(() => {}); }
-async function stepsNativeSync(force){
-  if(!stepsAndroidApp() || stepsSyncBusy || !getCmSession() || (state.stepsData && state.stepsData.mine && state.stepsData.mine.source === 'googlehealth')) return false;
-  if(!force && Date.now() - stepsSyncAt < 2 * 60000) return false;
-  const H = window.Capacitor.Plugins && window.Capacitor.Plugins.Health;
-  if(!H){ stepsDiag(false, 'This version of the app can\'t read Health — update the 4DS app'); if(force) alert('Please update the 4DS app to sync steps.'); return false; }
-  stepsSyncBusy = true;
-  try {
-    const av = await H.isAvailable(); if(av && av.available === false){ stepsDiag(false, 'Health isn\'t available on this phone' + (av.reason ? ': ' + av.reason : '')); if(force) alert('Health data isn\'t available on this phone' + (av.reason ? ': ' + av.reason : '') + '.'); return false; }
-    try { await H.requestAuthorization({ read: ['steps'] }); } catch(e){ stepsDiag(false, 'Permission request failed: ' + (e && e.message ? e.message : e)); }
-    const start = new Date(); start.setDate(start.getDate() - 13); start.setHours(0, 0, 0, 0);
-    const res = await H.queryAggregated({ dataType:'steps', startDate: start.toISOString(), endDate: new Date().toISOString(), bucket:'day', aggregation:'sum' });
-    const source = 'google', ld = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    const samples = ((res && res.samples) || []).map(x => ({ day: ld(new Date(x.startDate)), steps: Math.round(Number(x.value) || 0), source })).filter(x => x.steps >= 0).slice(-15);
-    if(!samples.length){ // iPhones hide "permission denied" — it just looks like no steps at all
-      stepsDiag(false, 'Health Connect returned no steps — allow 4DS to read Steps in Health Connect');
-      if(force) alert('No steps came through from Health Connect. Open Health Connect → App permissions → 4DS and allow Steps, then tap Sync now.');
-      return false;
-    }
-    const pr = await cmApiRaw('/api/me/steps', { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ samples }) });
-    if(pr && pr.needsSource){ if(force) alert('First pick where your steps come from on the Steps page — your steps only ever come from that one place.'); return false; }
-    if(pr && pr.skipped) return false; // this person picked another source (e.g. Google Health) — the phone's numbers are ignored
-    try { localStorage.setItem('stepsDiagLast', ''); } catch {}
-    stepsSyncAt = Date.now(); return true;
-  } catch(e){ stepsDiag(false, 'Could not read steps: ' + (e && e.message ? e.message : e)); if(force) alert('Could not read your steps: ' + (e && e.message ? e.message : e)); return false; } finally { stepsSyncBusy = false; }
-}
-// In the app: when a challenge is running that you can take part in, ask once per round (a native sheet, not buried in a tab).
-async function stepsPromptOnce(){
-  try {
-    if(!stepsAndroidApp() || !getCmSession() || document.getElementById('stepsPrompt')) return;
-    const d = await cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }); const r = d && d.round; stepsNoteShown(d);
-    if(!r || r.status === 'finished' || d.shown === false || r.tracker === 'stepup') return;
-    const key = 'stepsPrompted:' + (r.id || r.title || r.start); let seen = ''; try { seen = localStorage.getItem(key) || ''; } catch {}
-    if(seen) return;
-    const m = d.mine || {}; if(m.joined && m.source) { try { localStorage.setItem(key, '1'); } catch {} return; }
-    const w = document.createElement('div'); w.id = 'stepsPrompt';
-    w.style.cssText = 'position:fixed;inset:0;z-index:29000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));box-sizing:border-box;';
-    w.innerHTML = `<div style="background:#fff;border-radius:22px;padding:22px 20px;width:100%;max-width:420px;text-align:center;"><div style="font-size:40px;">👟</div><h3 style="margin:6px 0;">${escapeCm(r.title || 'Steps challenge')} is on!</h3><p style="margin:0 0 14px;font-size:14px;line-height:1.5;color:#5b4b49;">${m.joined ? 'Connect your phone\'s health data so your steps count automatically.' : 'Join in and connect your phone\'s health data — your steps count automatically.'}</p><button type="button" id="spYes" class="club-guide-btn" style="width:100%;min-height:50px;background:var(--brand-rose);color:#fff;margin-bottom:8px;">${m.joined ? 'Connect health data' : 'Join &amp; connect'}</button><button type="button" id="spNo" style="border:none;background:none;min-height:44px;font:inherit;color:#776867;">Not now</button></div>`;
-    document.body.appendChild(w);
-    const done = () => { try { localStorage.setItem(key, '1'); } catch {} w.remove(); };
-    document.getElementById('spNo').addEventListener('click', done);
-    document.getElementById('spYes').addEventListener('click', async () => {
-      done();
-      try { if(!m.joined && !r.form) await cmApiRaw('/api/me/steps/join', { method:'POST', headers: ideaHeaders() }); } catch {} // with a sign-up form, they fill it in on the steps page
-      await stepsNativeSync(); state.stepsData = null; location.hash = '#/steps'; stepsLoad();
-    });
-  } catch {}
-}
-if(stepsAndroidApp()){
-  setTimeout(() => stepsPromptOnce(), 5000);
-  setTimeout(() => stepsNativeSync(), 3000);
-  setInterval(() => stepsNativeSync(), 10 * 60000);
-  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible'){ stepsNativeSync().then(() => { if(state.tab === 'steps'){ state.stepsData = null; render(); } }); } });
 }
 
 /* ---- Forgot PIN: ask for the phone/email they signed up with -> emailed reset link -> #/reset-pin/<token> ---- */
@@ -10850,7 +10736,7 @@ const PF_PAGES = {
 function pfPageInfoHtml(k){
   const sess = getCmSession() || {}, p = t => `<p style="margin:0 0 8px;">${t}</p>`;
   if(k === 'steps'){ const m = state.lbSteps && state.lbSteps.mine;
-    return p('Join the community step challenge, sync your steps from your phone’s health data and climb the leaderboard.') + (m && m.joined ? p('✅ <b>You’re signed up</b>' + (m.rank ? ' · rank #' + m.rank : '') + (m.lastSync ? ' · ' + stepsFmt(m.today) + ' steps today' : '')) : stepsOn() ? p('You’re not signed up yet — you can do it on the next page.') : p('The next challenge is coming soon 💛')); }
+    return p('Join the community step challenge, your steps are counted in the StepUp app and the leaderboard is updated by the organizers.') + (m && m.joined ? p('✅ <b>You’re signed up</b>' + (m.rank ? ' · rank #' + m.rank : '') + (m.lastSync ? ' · ' + stepsFmt(m.today) + ' steps today' : '')) : stepsOn() ? p('You’re not signed up yet — you can do it on the next page.') : p('The next challenge is coming soon 💛')); }
   if(k === 'clubs'){ const mine = (sess.clubs || []).map(id => clubsData.find(c => c.id === id)).filter(Boolean);
     return p('Browse the clubs, join or leave one, add your availability and vote on ideas.') + (mine.length ? p('You’re in <b>' + mine.length + '</b> club' + (mine.length === 1 ? '' : 's') + ': ' + mine.map(c => escapeCm(c.title)).join(', ') + '.') : p('You’re not in a club yet.')); }
   if(k === 'week') return p('Everything happening this week in the community and in your clubs, day by day.');
@@ -15401,8 +15287,7 @@ function stepsHelpHtml(r){
   if(!all.length) return '';
   const note = today > r.end && today <= day2 ? '<div style="margin-top:10px;padding:8px 10px;border-radius:12px;background:#fff7e0;font-size:13px;"><b>⏳ Final syncing day.</b> Announce the winners tomorrow.</div>' : '';
   if(today > day2) return '';
-  const bad = all.map(x => ({ x, h: stepsHealthOf(x) })).filter(o => !o.h.ok);
-  return note + (bad.length ? `<div style="margin-top:10px;padding:10px;border-radius:12px;background:#fdecea;font-size:13px;"><b>🆘 Needs help syncing (${bad.length} of ${all.length})</b>${bad.map(o => `<div style="border-top:1px solid rgba(0,0,0,.1);padding:5px 0;margin-top:5px;"><b>${escapeCm(o.x.name)}</b> · ${escapeCm(o.h.label)}<div style="color:#776867;">Tell them: ${escapeCm(o.h.fix)}</div></div>`).join('')}</div>` : `<p style="margin:10px 0 0;font-size:13px;font-weight:700;color:#2a7a4a;">✅ All ${all.length} synced in the last 24 hours</p>`);
+  return note;
 }
 // Which round the public sign-up link opens: the one running now, else the next one, else the latest (same rule as the server).
 const stepsToday = () => new Date().toLocaleDateString('en-CA', { timeZone:'America/Toronto' });

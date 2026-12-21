@@ -816,7 +816,7 @@ const verEnsure = async (env) => {
   await _verReady; return true;
 };
 
-// ---- Steps challenge: biweekly rounds, per-person daily steps (synced from Health Connect by the Android app or from Google Health), per-1,000-step pledges for a charity. ----
+// ---- Steps challenge: biweekly rounds, per-person daily steps (leaders upload the StepUp export; no phone health sync), per-1,000-step pledges for a charity. ----
 // Daily rows live in D1 (free plan: 100k writes/day) — an hourly sync per person would blow through KV's 1k writes/day. Rounds are one small KV doc.
 let _stepsReady = null;
 const stepsEnsure = async (env) => {
@@ -835,51 +835,6 @@ const stepsEnsure = async (env) => {
 // The last thing that happened when this person's steps tried to sync (shown to them and to the admin, so a silent failure is never invisible).
 const stepDiag = async (env, userId, ok, msg) => { try { await env.DB.prepare("INSERT INTO step_diag (user_id, at, ok, msg) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET at = excluded.at, ok = excluded.ok, msg = excluded.msg").bind(userId, Date.now(), ok ? 1 : 0, String(msg || "").slice(0, 240)).run(); } catch {} };
 const STEP_ROUNDS_KEY = "steprounds", STEP_MAX_PER_DAY = 60000;
-// ---- Google Health (the cloud account behind Fitbit / Pixel Watch / Google Health app): works on any phone, even an iPhone. OAuth 2.0 + the Google Health API; the owner sets the Worker secrets GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET. ----
-let _ghReady = null;
-const ghEnsure = async (env) => {
-  if (!env.DB || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return false;
-  if (!_ghReady) _ghReady = env.DB.prepare("CREATE TABLE IF NOT EXISTS gh_tokens (user_id TEXT PRIMARY KEY, access TEXT, refresh TEXT, exp INTEGER, at INTEGER)").run().catch((e) => { _ghReady = null; throw e; });
-  await _ghReady;
-  return true;
-};
-const ghRedirect = (env) => `${env.SITE_ORIGIN || "https://4dasistas.ca"}/api/google/callback`;
-const ghToken = async (env, params) => {
-  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, ...params }).toString() });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) throw new Error(j.error_description || j.error || "Google said no");
-  return j;
-};
-// Pull the last few days of steps (whole-day totals) from the Google Health API into steps_daily.
-const ghSync = async (env, userId) => {
-  if (!(await ghEnsure(env)) || !(await stepsEnsure(env))) return 0;
-  let row = await env.DB.prepare("SELECT access, refresh, exp FROM gh_tokens WHERE user_id = ?").bind(userId).first();
-  if (!row) return 0;
-  if (row.exp < Date.now() + 60000) {
-    let j; try { j = await ghToken(env, { grant_type: "refresh_token", refresh_token: row.refresh }); }
-    catch (e) { // Google refused the saved login (expired / revoked — apps in Google's "Testing" mode get 7-day logins): forget it so the member is asked to reconnect
-      await env.DB.prepare("DELETE FROM gh_tokens WHERE user_id = ?").bind(userId).run().catch(() => {});
-      await stepDiag(env, userId, false, "Google Health needs reconnecting (" + String((e && e.message) || e).slice(0, 120) + ")");
-      throw new Error("Google Health needs reconnecting — tap Connect Google Health"); }
-    row = { access: j.access_token, refresh: j.refresh_token || row.refresh, exp: Date.now() + (j.expires_in || 3600) * 1000 };
-    await env.DB.prepare("UPDATE gh_tokens SET access = ?, refresh = ?, exp = ?, at = ? WHERE user_id = ?").bind(row.access, row.refresh, row.exp, Date.now(), userId).run();
-  }
-  const today = new Date(), start = new Date(Date.now() - 14 * 86400000), end = new Date(Date.now() + 86400000);
-  const civ = (d) => ({ date: { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }, time: { hours: 0, minutes: 0, seconds: 0, nanos: 0 } });
-  const r = await fetch("https://health.googleapis.com/v4/users/me/dataTypes/steps/dataPoints:dailyRollUp", { method: "POST", headers: { Authorization: "Bearer " + row.access, "Content-Type": "application/json" }, body: JSON.stringify({ range: { start: civ(start), end: civ(end) }, windowSizeDays: 1, pageSize: 20 }) });
-  if (!r.ok) { await stepDiag(env, userId, false, "Google Health error " + r.status); const bt = (await r.text().catch(() => "")).slice(0, 400); throw new Error("Couldn't read Google Health steps (" + r.status + ") " + bt.replace(/\s+/g, " ").slice(0, 220)); }
-  const j = await r.json(), stmts = [], now = Date.now(), allRounds = await readStepRounds(env), torontoDay = bmToronto();
-  for (const x of j.rollupDataPoints || []) {
-    const c = (x.civilStartTime || {}).date || {}; if (!c.year) continue;
-    const day = `${c.year}-${String(c.month).padStart(2, "0")}-${String(c.day).padStart(2, "0")}`;
-    const s = x.steps || {}; let steps = NaN; for (const k of Object.keys(s)) { const v = Number(s[k]); if (/count|sum|steps/i.test(k) && Number.isFinite(v)) { steps = Math.round(v); break; } }
-    if (isValidDateString(day) && !stepDayFrozen(allRounds, day, torontoDay) && Number.isFinite(steps) && steps >= 0) stmts.push(env.DB.prepare("INSERT INTO steps_daily (user_id, day, steps, source, updated) VALUES (?, ?, ?, 'googlehealth', ?) ON CONFLICT(user_id, day) DO UPDATE SET steps = excluded.steps, source = excluded.source, updated = excluded.updated").bind(userId, day, Math.min(steps, STEP_MAX_PER_DAY), now));
-  }
-  if (stmts.length) await env.DB.batch(stmts);
-  await stepDiag(env, userId, true, stmts.length ? "Synced " + stmts.length + " days from Google Health" : "Google Health had no steps for the last few days");
-  _stepsPublicMemo = { at: 0, data: null }; // the challenge totals at the top must include these numbers right away
-  return stmts.length;
-};
 const readStepRounds = async (env) => { try { const a = JSON.parse((await env.SITE_DATA.get(STEP_ROUNDS_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
 const stepsPublished = async (env) => (await env.SITE_DATA.get("steps:public")) === "1";
 // 👑 Steps leaders: members the main admin picks. They can see who signed up (name, when, payment method and status) — nothing else.
@@ -4193,32 +4148,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!me) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
       if (!(await stepsEnsure(env))) return jsonResponse({ error: "Steps aren't available yet" }, 503, corsHeaders);
       const todayUtc = bmToronto(); // 'today' is the member's Toronto day (the UTC date flips at ~8pm and showed 0)
-      if (request.method === "POST") {
-        // Samples come from the native app reading Health Connect (Android): [{day:'YYYY-MM-DD', steps, source:'google'}] (the whole day's total, re-sent each hour).
-        let body; try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-        const minDay = new Date(Date.now() - 15 * 86400000).toISOString().slice(0, 10), maxDay = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-        const sr1 = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(me.id).first(), chosen = (sr1 && sr1.source) || "";
-        // ONE source per person: the phone's numbers only count when the member picked this phone's Health app — never mixed with another source
-        if (!chosen) return jsonResponse({ ok: false, needsSource: true }, 200, corsHeaders);
-        const sentSrc = Array.isArray(body.samples) && body.samples[0] && body.samples[0].source === "google" ? "google" : "";
-        if (chosen !== sentSrc) return jsonResponse({ ok: true, skipped: chosen }, 200, corsHeaders); // their steps come from Fitbit — the phone's own health data is ignored
-        const stmts = [], now = Date.now(), allRounds = await readStepRounds(env); let frozen = 0;
-        for (const x of (Array.isArray(body.samples) ? body.samples : []).slice(0, 16)) {
-          const steps = Math.round(Number(x && x.steps)), day = String((x && x.day) || ""), src = x && x.source === "google" ? "google" : "";
-          if (!isValidDateString(day) || day < minDay || day > maxDay || !src || !Number.isFinite(steps) || steps < 0) continue;
-          if (stepDayFrozen(allRounds, day, todayUtc)) { frozen++; continue; }
-          stmts.push(env.DB.prepare("INSERT INTO steps_daily (user_id, day, steps, source, updated) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id, day) DO UPDATE SET steps = excluded.steps, source = excluded.source, updated = excluded.updated").bind(me.id, day, Math.min(steps, STEP_MAX_PER_DAY), src, now));
-        }
-        if (!stmts.length) return frozen ? jsonResponse({ ok: true, saved: 0 }, 200, corsHeaders) : jsonResponse({ error: "No valid step data" }, 400, corsHeaders);
-        await env.DB.batch(stmts); _stepsPublicMemo = { at: 0, data: null };
-        await stepDiag(env, me.id, true, "Synced " + stmts.length + " days from " + "Health Connect");
-        return jsonResponse({ ok: true, saved: stmts.length }, 200, corsHeaders);
-      }
-      try { const sr0 = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(me.id).first(); if (sr0 && sr0.source === "googlehealth") { const lu = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(me.id).first(); if (url.searchParams.get("sync") === "1" || !lu || !lu.u || Date.now() - lu.u > 2 * 60000) await ghSync(env, me.id); } } catch (e) { if (url.searchParams.get("sync") === "1") return jsonResponse({ error: String((e && e.message) || e) }, 502, corsHeaders); }
+      if (request.method === "POST") return jsonResponse({ error: "Steps now come from the StepUp app: a leader uploads the standings" }, 410, corsHeaders);
       const shown = await stepsPublished(env), pub = shown || (await isAdminRequest(env, request)) ? await stepsPublicData(env) : { hidden: true, round: null, previous: [] }, round = pub.round;
       const out = { ...pub, shown, leader: (await readStepLeaders(env)).includes(me.id), mine: { round: 0, today: 0, lastSync: 0, rank: null, joined: false, source: "" }, leaderboard: [], pledges: [] };
-      { const sr = await env.DB.prepare("SELECT source, goal FROM step_sources WHERE user_id = ?").bind(me.id).first().catch(() => null); out.mine.source = (sr && sr.source) || ""; out.mine.goal = (sr && sr.goal) || 10000; }
-      try { await ghEnsure(env); out.mine.ghConnected = !!(await env.DB.prepare("SELECT 1 AS x FROM gh_tokens WHERE user_id = ?").bind(me.id).first()); } catch { out.mine.ghConnected = false; }
+      { const sr = await env.DB.prepare("SELECT goal FROM step_sources WHERE user_id = ?").bind(me.id).first().catch(() => null); out.mine.source = ""; out.mine.goal = (sr && sr.goal) || 10000; }
       { const dg = await env.DB.prepare("SELECT at, ok, msg FROM step_diag WHERE user_id = ?").bind(me.id).first().catch(() => null); out.mine.diag = dg ? { at: dg.at, ok: !!dg.ok, msg: dg.msg } : null; }
       const last = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(me.id).first(); out.mine.lastSync = (last && last.u) || 0;
       if (round) {
@@ -4378,34 +4311,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       await env.DB.prepare("UPDATE step_participants SET pay = ? WHERE round_id = ? AND user_id = ?").bind(JSON.stringify(rec), String(b.roundId), String(b.userId)).run();
       return jsonResponse({ ok: true }, 200, corsHeaders);
     }
-    if (path === "/api/me/google/start" && request.method === "POST") {
-      const meId = await memberIdFromRequest();
-      if (!meId) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
-      if (!(await ghEnsure(env))) return jsonResponse({ error: "Google Health isn't switched on yet — the site owner needs to finish setting it up" }, 503, corsHeaders);
-      const ts = Date.now(), sig = (await hmacHex(`google-state:${env.GOOGLE_CLIENT_SECRET}`, `${meId}.${ts}`)).slice(0, 32);
-      const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-      u.search = new URLSearchParams({ response_type: "code", client_id: env.GOOGLE_CLIENT_ID, redirect_uri: ghRedirect(env), scope: "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly", access_type: "offline", prompt: "consent", include_granted_scopes: "true", state: `${meId}.${ts}.${sig}` }).toString();
-      return jsonResponse({ url: u.toString() }, 200, corsHeaders);
-    }
-    if (path === "/api/google/callback" && request.method === "GET") {
-      const page = (msg, ok) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;background:#fef7f4;color:#373d3b;text-align:center;padding:64px 24px"><div style="font-size:54px">${ok ? "✅" : "⚠️"}</div><h2>${msg}</h2><p>${ok ? "All set! Tap <b>Done</b> (top corner) to go back — your steps are already syncing." : "Tap <b>Done</b> (top corner) and try again."}</p><script>setTimeout(function(){try{window.close()}catch(e){}},1200)</script>`, { status: ok ? 200 : 400, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
-      try {
-        if (!(await ghEnsure(env)) || !(await stepsEnsure(env))) return page("Not set up yet", false);
-        const [uid, ts, sig] = String(url.searchParams.get("state") || "").split(".");
-        const want = uid && ts ? (await hmacHex(`google-state:${env.GOOGLE_CLIENT_SECRET}`, `${uid}.${ts}`)).slice(0, 32) : "";
-        if (!url.searchParams.get("code") || !want || !sameSig(sig, want) || Date.now() - Number(ts) > 30 * 60000) return page("That link expired", false);
-        const j = await ghToken(env, { grant_type: "authorization_code", code: url.searchParams.get("code"), redirect_uri: ghRedirect(env) });
-        await env.DB.prepare("INSERT INTO gh_tokens (user_id, access, refresh, exp, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET access = excluded.access, refresh = COALESCE(excluded.refresh, gh_tokens.refresh), exp = excluded.exp, at = excluded.at").bind(uid, j.access_token, j.refresh_token || null, Date.now() + (j.expires_in || 3600) * 1000, Date.now()).run();
-        await env.DB.prepare("INSERT INTO step_sources (user_id, source, at) VALUES (?, 'googlehealth', ?) ON CONFLICT(user_id) DO UPDATE SET source = 'googlehealth', at = excluded.at").bind(uid, Date.now()).run();
-        try { await ghSync(env, uid); } catch {}
-        return page("Google Health connected", true);
-      } catch (e) { return page("Couldn't connect Google Health", false); }
-    }
-    if (path === "/api/me/google/sync" && request.method === "POST") {
-      const meId = await memberIdFromRequest();
-      if (!meId) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
-      try { const n = await ghSync(env, meId); return jsonResponse({ ok: true, days: n }, 200, corsHeaders); } catch (e) { return jsonResponse({ error: e.message }, 502, corsHeaders); }
-    }
     if (path === "/api/me/steps/history" && request.method === "GET") { // last 7 days for me, or for anyone in the current challenge (signed-in members only)
       if (await stepsLocked(env, request)) return jsonResponse({ error: STEPS_HIDDEN_MSG }, 403, corsHeaders);
       const meId = await memberIdFromRequest();
@@ -4456,31 +4361,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!(await stepsEnsure(env))) return jsonResponse({ error: "Steps aren't available yet" }, 503, corsHeaders);
       await env.DB.prepare("INSERT INTO step_sources (user_id, source, at, goal) VALUES (?, '', ?, ?) ON CONFLICT(user_id) DO UPDATE SET goal = excluded.goal").bind(meId, Date.now(), goal).run();
       return jsonResponse({ ok: true, goal }, 200, corsHeaders);
-    }
-    if (path === "/api/me/steps/diag" && request.method === "POST") { // the app reports why a Health read found nothing / failed
-      const meId = await memberIdFromRequest();
-      if (!meId) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
-      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      if (!(await stepsEnsure(env))) return jsonResponse({ error: "Steps aren't available yet" }, 503, corsHeaders);
-      await stepDiag(env, meId, !!b.ok, String(b.msg || "").replace(/[<>]/g, "").slice(0, 240));
-      return jsonResponse({ ok: true }, 200, corsHeaders);
-    }
-    if (path === "/api/me/steps/source" && request.method === "POST") {
-      const meId = await memberIdFromRequest();
-      if (!meId) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
-      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const source = b.source === "google" ? "google" : b.source === "googlehealth" ? "googlehealth" : "";
-      if (!source || !(await stepsEnsure(env))) return jsonResponse({ error: "Choose Google Health or Health Connect" }, 400, corsHeaders);
-      await env.DB.prepare("INSERT INTO step_sources (user_id, source, at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET source = excluded.source, at = excluded.at").bind(meId, source, Date.now()).run();
-      // switching source: the last two weeks from any OTHER source are removed, so a day is never a mix (the new source refills them right away)
-      await env.DB.prepare("DELETE FROM steps_daily WHERE user_id = ? AND source != ? AND day >= ?").bind(meId, source, new Date(Date.now() - 15 * 86400000).toISOString().slice(0, 10)).run();
-      let needsConnect = false, err = "";
-      if (source === "googlehealth") { // already connected → pull the Google numbers right now (they replace whatever the phone sent before)
-        let has = false; try { await ghEnsure(env); has = !!(await env.DB.prepare("SELECT 1 AS x FROM gh_tokens WHERE user_id = ?").bind(meId).first()); } catch {}
-        if (!has) needsConnect = true; else { try { await ghSync(env, meId); } catch (e) { err = String((e && e.message) || e); if (/reconnect/i.test(err)) needsConnect = true; } }
-      }
-      _stepsPublicMemo = { at: 0, data: null };
-      return jsonResponse({ ok: true, source, needsConnect, error: err }, 200, corsHeaders);
     }
     if (path === "/api/me/steps/pledge" && (request.method === "POST" || request.method === "DELETE")) {
       if (await stepsLocked(env, request)) return jsonResponse({ error: STEPS_HIDDEN_MSG }, 403, corsHeaders);
@@ -5901,7 +5781,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       await mv("UPDATE step_pledges SET user_id = ? WHERE user_id = ?", K.id, D.id);
       await mv("UPDATE OR IGNORE device_tokens SET user_id = ? WHERE user_id = ?", K.id, D.id);
       await mv("UPDATE OR IGNORE event_reviews SET user_id = ? WHERE user_id = ?", K.id, D.id);
-      await mv("UPDATE OR IGNORE gh_tokens SET user_id = ? WHERE user_id = ?", K.id, D.id);
       { // badminton: if both accounts had a badminton profile, merge those too (games, attendance, leaderboards), keeping the kept account's one
         try {
           const pk = await env.DB.prepare("SELECT id FROM bm_players WHERE uid = ?").bind(K.id).first(), pd = await env.DB.prepare("SELECT id FROM bm_players WHERE uid = ?").bind(D.id).first();
@@ -5909,7 +5788,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         } catch {}
       }
       await mv("UPDATE bm_players SET uid = ? WHERE uid = ?", K.id, D.id);
-      for (const t of ["steps_daily", "step_participants", "step_sources", "device_tokens", "event_reviews", "gh_tokens", "badge_counts", "member_seen"]) await mv(`DELETE FROM ${t} WHERE user_id = ?`, D.id);
+      for (const t of ["steps_daily", "step_participants", "step_sources", "device_tokens", "event_reviews", "badge_counts", "member_seen"]) await mv(`DELETE FROM ${t} WHERE user_id = ?`, D.id);
       // 6. squads, push, requests, then remove the duplicate
       for (const sid of Object.keys(SQUAD_TITLES)) { const ids = await readSquadMemberIds(env, sid); if (ids.includes(D.id)) await writeSquadMemberIds(env, sid, [...new Set(ids.map((x) => (x === D.id ? K.id : x)))]); await env.SITE_DATA.delete(squadReqKey(sid, D.id)); }
       const reqKeys = await env.SITE_DATA.list({ prefix: "joinreq:" });
@@ -7038,11 +6917,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (controller.cron === "*/5 * * * *") {
       ctx.waitUntil(adminQFlush(env).catch((e) => console.log("admin emails failed", String(e && e.message))));
       if (new Date(controller.scheduledTime || Date.now()).getUTCMinutes() !== 25) return;
-      // hourly: event reminders (a few people per run), then refresh everyone who gets steps from Google Health, so the leaderboard is current even if they don't open the app
+      // hourly: event reminders (a few people per run)
       ctx.waitUntil(calSendReminders(env, ctx).catch((e) => console.log("event reminders failed", String(e && e.message))));
       ctx.waitUntil(emailQRun(env, ctx).catch((e) => console.log("scheduled emails failed", String(e && e.message))));
       ctx.waitUntil((async () => { try { let n = 0; let items = []; try { const rr = await fetchSiteFile(env, "/data/resources.json"); const j = rr && rr.ok ? await rr.json() : {}; items = Array.isArray(j.items) ? j.items : []; } catch {} for (const r of items) { const m = String((r && r.instagram) || "").match(/instagram\.com\/([A-Za-z0-9._]{1,30})/); if (!m) continue; const u = m[1].toLowerCase(); if (await env.SITE_DATA.get(`igok:${u}`)) continue; await igCheck(env, u); if (++n >= 8) break; } } catch {} })()); // keep the "Instagram works" list fresh for the business of the day
-      ctx.waitUntil((async () => { try { if (!(await ghEnsure(env)) || !(await stepsEnsure(env))) return; const rows = (await env.DB.prepare("SELECT g.user_id AS u FROM gh_tokens g JOIN step_sources s ON s.user_id = g.user_id AND s.source = 'googlehealth'").all()).results || []; for (const r of rows.slice(0, 40)) { try { await ghSync(env, r.u); } catch (e) { console.log("gh hourly", String(e && e.message)); } } _stepsPublicMemo = { at: 0, data: null }; } catch (e) { console.log("gh hourly failed", String(e && e.message)); } })());
       return;
     }
     ctx.waitUntil((async () => { try { if (!(await env.SITE_DATA.get("phoneidx:built"))) await rebuildPhoneIndex(env); if (await seenEnsure(env)) await env.DB.prepare("DELETE FROM rate_limits WHERE exp < ?").bind(Date.now()).run(); } catch (e) { console.log("maintenance failed", e && e.message); } })());
