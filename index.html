@@ -2009,7 +2009,6 @@ function mixEvents(sports, gatherings, dayActs, trips, mosqueGatherings){
    STATE
    ============================================================ */
 const today = new Date(); // always the real current date (refreshToday keeps it so while the page stays open)
-const AVAIL_ON = false; // availability is archived for now (all code kept): set to true to bring it back
 function refreshToday(){
   const now = new Date(); if(now.toDateString() === today.toDateString()) return false;
   const wasThisMonth = typeof state === 'object' && state.calYear === today.getFullYear() && state.calMonth === today.getMonth();
@@ -3590,7 +3589,6 @@ function setupFallSignupForm(){
 
     // 3) Signed in — straight to their club and its calendar.
     setCmSession(account);
-    availReset();
     state.availClubId = firstClub.id;
     state.availWelcome = account.username;
     state.myPending = account.pending || [];
@@ -3608,17 +3606,18 @@ function admHideRequestRows(attrs){
   document.querySelectorAll('button' + q).forEach(b => { const row = b.closest('div'); if(row) row.style.display = 'none'; });
 }
 
-/* ---- 👟 Steps challenge: biweekly rounds; steps sync from Apple Health / Health Connect inside the 4DS app (no manual entry); pledges are per 1,000 steps and paid to the charity directly. ---- */
+/* ---- 👟 Steps challenge: biweekly rounds; steps come from Google Health (any phone) or Health Connect inside the Android app (no manual entry); pledges are per 1,000 steps and paid to the charity directly. ---- */
 // Hidden until the main admin publishes it (Admin → Steps). Every steps reply says whether it's published; remembered so the site never flashes it.
 const stepsOn = () => { try { return localStorage.getItem('stepsShown') === '1'; } catch { return false; } };
 function stepsNoteShown(d){ if(!d || typeof d.shown !== 'boolean' || d.shown === stepsOn()) return; try { localStorage.setItem('stepsShown', d.shown ? '1' : '0'); if(!d.shown){ localStorage.removeItem('lbStepsCache'); localStorage.removeItem('lbStepsCacheM'); } } catch { return; } if(!d.shown) state.lbSteps = null; if(['home','clubs','trophy','profile','steps'].includes(state.tab)) setTimeout(render, 0); }
 setTimeout(() => { fetch('/api/steps/public', { cache:'no-store' }).then(r => r.json()).then(stepsNoteShown).catch(() => {}); }, 300);
+const stepsAndroidApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform() && Capacitor.getPlatform && Capacitor.getPlatform() === 'android');
 const stepsIsNativeApp = () => !!(window.Capacitor && typeof Capacitor.isNativePlatform === 'function' && Capacitor.isNativePlatform());
 async function stepsLoad(){
   if(state.stepsLoading) return; state.stepsLoading = true;
   try {
     const sess = getCmSession();
-    if(sess && stepsIsNativeApp()) { try { await stepsNativeSync(); } catch {} } // fresh totals every time the page opens
+    if(sess && stepsAndroidApp()) { try { await stepsNativeSync(); } catch {} } // fresh totals every time the page opens
     state.stepsData = sess ? await cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }) : await cmApiRaw('/api/steps/public');
     if(sess && state.stepsHist) delete state.stepsHist[''];
     stepsNoteShown(state.stepsData); stepsPayPrep(state.stepsData.round); state.stepsData._member = !!sess; state.stepsErr = ''; state.stepsLeader = null;
@@ -3638,7 +3637,7 @@ function stepsHistHtml(h){
   if(!h){ return '<p class="ideas-hint" style="margin:0;text-align:center;">Loading your last 7 days…</p>'; }
   if(h.error) return `<p class="ideas-hint" style="margin:0;text-align:center;">${escapeCm(h.error)}</p>`;
   const max = Math.max(1000, ...h.days.map(d => d.steps)), total = h.days.reduce((a, d) => a + d.steps, 0), today = h.days[h.days.length - 1].day;
-  const src = h.source === 'googlehealth' ? '🟢 Google Health' : h.source === 'apple' ? '🍎 Apple Health' : h.source === 'google' ? '🤖 Health Connect' : '';
+  const src = h.source === 'googlehealth' ? '🟢 Google Health' : h.source === 'google' ? '🤖 Health Connect' : '';
   return `<p style="margin:0 0 6px;font-weight:800;font-size:14px;">Last 7 days <span style="font-weight:600;color:#776867;">· ${stepsFmt(total)} steps${src ? ' · ' + src : ''}</span></p>
     <div style="display:flex;align-items:flex-end;gap:6px;height:120px;">${h.days.map(d => { const pct = Math.round(d.steps / max * 100); const lab = new Date(d.day + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short' }); return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;"><span style="font-size:10px;color:#776867;">${d.steps >= 1000 ? (Math.round(d.steps / 100) / 10) + 'k' : d.steps}</span><div style="width:100%;max-width:30px;height:${Math.max(3, pct)}%;border-radius:8px 8px 3px 3px;background:${d.day === today ? 'var(--brand-brown,#76220b)' : 'var(--brand-rose,#ce8491)'};"></div><span style="font-size:11px;font-weight:${d.day === today ? 800 : 600};">${d.day === today ? 'Today' : lab}</span></div>`; }).join('')}</div>`;
 }
@@ -3989,10 +3988,9 @@ function stepsHealthOf(x){
   const src = x.source || '', last = x.lastSync || 0, d = x.diag, failed = !!(d && !d.ok && d.at > last), msg = failed ? d.msg : '';
   if(src && last && !failed && Date.now() - last < 86400000) return { ok:true, label:'✅ Synced ' + stepsAgo(last), fix:'' };
   let fix;
-  if(!src) fix = 'Pick where your steps come from (Apple Health on an iPhone).';
+  if(!src) fix = 'Pick where your steps come from.';
   else if(/update the 4DS app/i.test(msg)) fix = 'Update the 4DS app on your phone, then open it and tap Sync now.';
   else if(src === 'googlehealth') fix = 'Tap Connect Google Health. Google is in test mode, so it only works for people the organizer added as testers, and it may ask you to reconnect every week.';
-  else if(src === 'apple') fix = 'In the 4DS app, tap Sync now. If nothing arrives: iPhone Settings → Health → Data Access & Devices → 4DS → turn on Steps.';
   else fix = 'Open Health Connect → App permissions → 4DS → allow Steps, then tap Sync now in the 4DS app.';
   return { ok:false, label: !src ? '⚠️ Not connected yet' : last && !failed ? '⚠️ Last synced ' + stepsAgo(last) : '⚠️ Not syncing', fix: !failed && last && src !== 'googlehealth' ? 'Open the 4DS app and tap Sync now.' : fix };
 }
@@ -4004,7 +4002,7 @@ function stepsConnectCard(r, m, native){
   if(hs.ok) return `<div style="margin:0 0 12px;">${badge}</div>`;
   return `<div style="margin:0 0 12px;text-align:left;border:2px solid #f2d8d7;border-radius:16px;padding:10px 12px;"><p style="margin:0 0 2px;font-weight:800;">🔗 Connect my steps</p>
     ${row(1, native || goog || !!m.lastSync, 'Open the 4DS app on your phone', 'Steps can’t come through a web browser. If you don’t have the app, ask the organizer.')}
-    ${row(2, !!src, 'Choose Apple Health (or your step app)', 'Use the buttons below.')}
+    ${row(2, !!src, 'Choose where your steps come from', 'Use the buttons below.')}
     ${row(3, false, 'Allow “Steps”, then tap Sync now', '')}
     <div style="margin-top:6px;">${badge}</div></div>`;
 }
@@ -4077,11 +4075,11 @@ function stepsPublicPageHtml(){
     : r.status === 'finished' ? '' : r.form && r.form.rsvpBy && new Date().toLocaleDateString('en-CA', { timeZone:'America/Toronto' }) > r.form.rsvpBy ? '<p style="margin:0 0 8px;color:#776867;">⏳ Sign-ups have closed.</p>' : r.capacity && r.participants >= r.capacity ? '<p style="margin:0 0 8px;color:#776867;">This challenge is full.</p>' : r.mode === 'invite' ? `<p style="margin:0 0 8px;color:#776867;">🔒 This challenge is invite-only — ask an admin to add you.</p>`
     : `<button type="button" class="club-guide-btn" id="stepsJoin" style="width:100%;min-height:48px;margin-bottom:10px;background:var(--brand-rose);color:#fff;">🙋 ${r.form ? 'Sign up for this challenge' : 'Join this challenge'}</button>`;
   const wk = state.stepsHist && state.stepsHist[''], wkTotal = wk && wk.days ? wk.days.reduce((a, x) => a + x.steps, 0) : null, goal = m.goal || 10000, gp = Math.min(100, Math.round((m.today || 0) / goal * 100));
-  const srcLabel = src === 'googlehealth' ? '🟢 Google Health' : src === 'apple' ? '🍎 Apple Health' : src === 'google' ? '🤖 Health Connect' : '';
-  const chooser = `<div style="display:flex;gap:8px;flex-wrap:wrap;">${srcBtn('apple', '🍎 Apple Health')}${srcBtn('googlehealth', '🟢 Google Health')}${/android/i.test(plat) ? srcBtn('google', '🤖 Health Connect') : ''}</div>
-    <p class="ideas-hint" style="margin:8px 0 0;text-align:left;">Pick ONE — only that source counts, so steps are never doubled or mixed. <strong>Apple Health</strong> = what your iPhone / Apple Watch records. <strong>Google Health</strong> = Fitbit, Pixel Watch or your Google account (works on an iPhone too).</p>
+  const srcLabel = src === 'googlehealth' ? '🟢 Google Health' : src === 'google' ? '🤖 Health Connect' : '';
+  const chooser = `<div style="display:flex;gap:8px;flex-wrap:wrap;">${srcBtn('googlehealth', '🟢 Google Health')}${/android/i.test(plat) ? srcBtn('google', '🤖 Health Connect') : ''}</div>
+    <p class="ideas-hint" style="margin:8px 0 0;text-align:left;">Pick ONE — only that source counts, so steps are never doubled or mixed. <strong>Health Connect</strong> = what your Android phone records. <strong>Google Health</strong> = Fitbit, Pixel Watch or your Google account (works on an iPhone too).</p>
     ${src === 'googlehealth' ? `<button type="button" id="stepsFitbit" class="adm-need-refresh" style="border:none;background:none;text-decoration:underline;cursor:pointer;padding:6px 0;">${m.ghConnected ? 'Reconnect Google Health' : 'Connect Google Health'}</button>` : ''}
-    ${native && ((src === 'apple' && !/ios/i.test(plat)) || (src === 'google' && /ios/i.test(plat))) ? `<p class="ideas-hint" style="margin:6px 0 0;color:#a8505f;">⚠️ ${src === 'apple' ? 'Apple Health only exists on an iPhone' : 'Health Connect only exists on an Android phone'} — pick the one that matches this phone.</p>` : ''}`;
+    ${native && src === 'google' && !/android/i.test(plat) ? `<p class="ideas-hint" style="margin:6px 0 0;color:#a8505f;">⚠️ Health Connect only exists on an Android phone — pick Google Health on this phone.</p>` : ''}`;
   html += `<div class="panel-card" style="${wrap}padding:14px;margin-top:12px;"><p style="margin:0 0 8px;font-weight:800;">Your steps</p>${joinBox}${stepsPayBoxHtml(r, m)}${m.joined ? stepsConnectCard(r, m, native) : ''}
     <div style="display:flex;gap:8px;align-items:flex-end;text-align:center;">
       <div style="flex:1;"><div style="font-size:18px;font-weight:800;">${wkTotal === null ? '…' : stepsFmt(wkTotal)}</div><small style="color:#776867;">past 7 days</small></div>
@@ -4091,7 +4089,7 @@ function stepsPublicPageHtml(){
     </div>
     <p style="margin:10px 0 0;text-align:center;font-size:13px;color:#373d3b;">This round: <strong>${stepsFmt(m.round)}</strong> steps${m.rank ? ' · rank <strong>#' + m.rank + '</strong>' : ''}</p>
     <p style="margin:6px 0 0;text-align:center;font-size:12px;color:#776867;">${srcLabel ? srcLabel + ' · ' : ''}${synced ? 'Last synced ' + escapeCm(synced) : 'Not synced yet'}${src ? ` · <button type="button" id="stepsSyncBtn" style="border:none;background:none;text-decoration:underline;cursor:pointer;color:#76220b;font-weight:700;">🔄 Sync now</button>` : ''}</p>
-    ${!m.joined && m.diag && !m.diag.ok ? `<div style="margin:8px 0 0;padding:10px 12px;border-radius:14px;background:#fdecea;color:#76220b;font-size:13px;line-height:1.45;">⚠️ ${escapeCm(m.diag.msg)}${src === 'apple' && native ? '<br><small>' + escapeCm(STEPS_APPLE_HELP) + '</small>' : ''}</div>` : ''}
+    ${!m.joined && m.diag && !m.diag.ok ? `<div style="margin:8px 0 0;padding:10px 12px;border-radius:14px;background:#fdecea;color:#76220b;font-size:13px;line-height:1.45;">⚠️ ${escapeCm(m.diag.msg)}</div>` : ''}
     ${src === 'googlehealth' && m.ghConnected === false ? '<button type="button" class="club-guide-btn" id="stepsReconnect" style="width:100%;min-height:46px;margin-top:8px;background:var(--brand-rose);color:#fff;">🟢 Connect Google Health</button>' : ''}
     <div id="stepsHistMine" style="margin-top:14px;">${stepsHistBlockHtml()}</div>
     ${src ? `<details class="steps-settings" style="margin-top:14px;border-top:1px solid rgba(0,0,0,.08);padding-top:10px;"${state.stepsSettingsOpen ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;">⚙️ Challenge settings</summary>
@@ -4154,7 +4152,7 @@ function wireStepsPage(){
   });
   const pd = document.getElementById('stepsPledgeDel'); if(pd) pd.addEventListener('click', async () => { try { await cmApiRaw('/api/me/steps/pledge', { method:'DELETE', headers: ideaHeaders() }); state.stepsData = null; render(); } catch(e){ alert(e.message); } });
 }
-// Native bridge (the 4DS app): reads the last few days' step totals from Apple Health / Health Connect through the app's `StepsHealth` plugin and sends them to the
+// Native bridge (the 4DS app): reads the last few days' step totals from Health Connect (Android only) through the app's `StepsHealth` plugin and sends them to the
 // server — on open, when the app comes back to the front, and about every hour while it's open. (The plugin itself is added with the native app build.)
 let stepsSyncBusy = false, stepsSyncAt = 0;
 // Fitbit / Google account: sign in on Fitbit's own page (the system browser inside the app), then come back — the server pulls the steps.
@@ -4171,11 +4169,10 @@ async function stepsFitbitConnect(){
 }
 // Tell the server what happened on this phone (only when it changes), so "it isn't syncing" is never a mystery — the member and the admin both see why.
 function stepsDiag(ok, msg){ try { if(localStorage.getItem('stepsDiagLast') === (ok ? '1' : '0') + msg) return; localStorage.setItem('stepsDiagLast', (ok ? '1' : '0') + msg); } catch {} cmApiRaw('/api/me/steps/diag', { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ ok, msg }) }).catch(() => {}); }
-const STEPS_APPLE_HELP = 'On your iPhone open Settings → Health → Data Access & Devices → 4DS and turn on Steps (or Settings → Privacy & Security → Health → 4DS). Then come back and tap Sync now.';
 async function stepsNativeSync(force){
-  if(!stepsIsNativeApp() || stepsSyncBusy || !getCmSession() || (state.stepsData && state.stepsData.mine && state.stepsData.mine.source === 'googlehealth')) return false;
+  if(!stepsAndroidApp() || stepsSyncBusy || !getCmSession() || (state.stepsData && state.stepsData.mine && state.stepsData.mine.source === 'googlehealth')) return false;
   if(!force && Date.now() - stepsSyncAt < 2 * 60000) return false;
-  const ios = /ios/i.test(Capacitor.getPlatform()), H = window.Capacitor.Plugins && window.Capacitor.Plugins.Health;
+  const H = window.Capacitor.Plugins && window.Capacitor.Plugins.Health;
   if(!H){ stepsDiag(false, 'This version of the app can\'t read Health — update the 4DS app'); if(force) alert('Please update the 4DS app to sync steps.'); return false; }
   stepsSyncBusy = true;
   try {
@@ -4183,11 +4180,11 @@ async function stepsNativeSync(force){
     try { await H.requestAuthorization({ read: ['steps'] }); } catch(e){ stepsDiag(false, 'Permission request failed: ' + (e && e.message ? e.message : e)); }
     const start = new Date(); start.setDate(start.getDate() - 13); start.setHours(0, 0, 0, 0);
     const res = await H.queryAggregated({ dataType:'steps', startDate: start.toISOString(), endDate: new Date().toISOString(), bucket:'day', aggregation:'sum' });
-    const source = ios ? 'apple' : 'google', ld = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const source = 'google', ld = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const samples = ((res && res.samples) || []).map(x => ({ day: ld(new Date(x.startDate)), steps: Math.round(Number(x.value) || 0), source })).filter(x => x.steps >= 0).slice(-15);
     if(!samples.length){ // iPhones hide "permission denied" — it just looks like no steps at all
-      stepsDiag(false, ios ? 'Apple Health returned no steps — Health access for 4DS is probably off' : 'Health Connect returned no steps — allow 4DS to read Steps in Health Connect');
-      if(force) alert(ios ? 'No steps came through from Apple Health.\n\n' + STEPS_APPLE_HELP : 'No steps came through from Health Connect. Open Health Connect → App permissions → 4DS and allow Steps, then tap Sync now.');
+      stepsDiag(false, 'Health Connect returned no steps — allow 4DS to read Steps in Health Connect');
+      if(force) alert('No steps came through from Health Connect. Open Health Connect → App permissions → 4DS and allow Steps, then tap Sync now.');
       return false;
     }
     const pr = await cmApiRaw('/api/me/steps', { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ samples }) });
@@ -4200,7 +4197,7 @@ async function stepsNativeSync(force){
 // In the app: when a challenge is running that you can take part in, ask once per round (a native sheet, not buried in a tab).
 async function stepsPromptOnce(){
   try {
-    if(!stepsIsNativeApp() || !getCmSession() || document.getElementById('stepsPrompt')) return;
+    if(!stepsAndroidApp() || !getCmSession() || document.getElementById('stepsPrompt')) return;
     const d = await cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }); const r = d && d.round; stepsNoteShown(d);
     if(!r || r.status === 'finished' || d.shown === false || r.tracker === 'stepup') return;
     const key = 'stepsPrompted:' + (r.id || r.title || r.start); let seen = ''; try { seen = localStorage.getItem(key) || ''; } catch {}
@@ -4219,7 +4216,7 @@ async function stepsPromptOnce(){
     });
   } catch {}
 }
-if(stepsIsNativeApp()){
+if(stepsAndroidApp()){
   setTimeout(() => stepsPromptOnce(), 5000);
   setTimeout(() => stepsNativeSync(), 3000);
   setInterval(() => stepsNativeSync(), 10 * 60000);
@@ -4334,7 +4331,7 @@ function wireStayPage(){
       const username = document.getElementById('stayUser').value.trim(), pin = document.getElementById('stayPin').value.trim(), err = document.getElementById('stayLoginErr');
       if(!username || !pin){ err.textContent = 'Enter your username and PIN.'; return; }
       lg.disabled = true;
-      try { const data = await cmApiRaw('/api/login', { method:'POST', body: JSON.stringify({ username, pin }) }); setCmSession(data); availReset(); state.cmSessionClubs = data.clubs || []; state.stayInfo = null; state.stayErr = ''; render(); }
+      try { const data = await cmApiRaw('/api/login', { method:'POST', body: JSON.stringify({ username, pin }) }); setCmSession(data); state.cmSessionClubs = data.clubs || []; state.stayInfo = null; state.stayErr = ''; render(); }
       catch(e){ lg.disabled = false; err.textContent = e.message; }
     };
     lg.addEventListener('click', go);
@@ -4501,7 +4498,6 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
         // someone this browser remembers: username is already filled in, so go straight to the PIN
         if(state.clubsLoginPickerOpen && getLastLogin()) setTimeout(() => { const pin = document.getElementById('clubsLoginPin'); if(pin) pin.focus(); }, 60);
       });
-      wireAvailabilityPanel();
       wireClubBubbles();
       calOpenPending();
       const welcomeClose = document.getElementById('avWelcomeClose');
@@ -4543,8 +4539,6 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
             keep.forEach(([id, v]) => { const el = document.getElementById(id); if(el && v){ el.value = v; if(id === 'ideaPriceInput') el.style.display = 'block'; } });
           });
         }
-        wireIdeaAvailGrid();
-        wireEveryoneAvailGrid();
         const sess = getCmSession();
         if(sess && state.meLoadedFor !== sess.token) refreshMe();
         const mineIds = (sess && sess.clubs) || [];
@@ -6738,7 +6732,6 @@ function getCmSession(){
 // log out / log in on the same browser, the next person would see — and could even re-save — the previous
 // person's data (that is exactly how Lujane's schedule ended up on Sannah's account).
 function resetUserScopedState(){
-  state.verifyInfo = null; state.verifyLoading = false;
   try { clearTimeout(iavSaveTimer); } catch {} // (declared further down — try/catch keeps an early call safe)
   Object.assign(state, {
     ideaAvail:null, ideaAvailNo:{}, ideaAvailSubmitted:false, ideaAvailOwner:null, ideaAvailLoadedFor:null, ideaAvailLoading:false, ideaAvailError:'',
@@ -6760,7 +6753,6 @@ function setCmSession(session){
   if(!prev || (session && prev.id !== session.id)) resetUserScopedState(); // a different person signed in on this browser
   localStorage.setItem(cmSessionKey(), JSON.stringify(session));
   if(session && (!prev || prev.id !== session.id)) returnAfterLogin();
-  setTimeout(availNagCheck, 1500); // new availability period not filled in yet? ask once per sign-in
   setTimeout(nativePushInit, 2500);
   rememberLastLogin(session); // per-device only: lets the login page offer "Log in as <this device's last user>"
 }
@@ -6810,15 +6802,7 @@ const AV_PARTS = [['morning','Morning'],['afternoon','Afternoon'],['night','Nigh
 const AV_SHORT = {morning:'Morn', afternoon:'Aft', night:'Night'};
 const AV_RANGES = {morning:'before 12 PM', afternoon:'12 – 5 PM', night:'after 5 PM'};
 const AV_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-let availSaveTimer = null;
 
-function availReset(){
-  clearTimeout(availSaveTimer);
-  Object.assign(state, { availClubId:null, availDays:{}, availLoadedFor:null, availLoading:false, availError:'', availDirty:false, availSaving:false, availResave:false, availEditDate:null, availStatus:'', availWelcome:'', availEditing:false, membersList:null, membersError:'', membersFilter:'all', membersLoading:false });
-  document.body.classList.remove('av-editing');
-  const t = new Date();
-  state.availYear = t.getFullYear(); state.availMonth = t.getMonth();
-}
 function avClubTitle(id){
   const c = clubsData.find(x => x.id === id);
   const t = c ? c.title : id;
@@ -6850,7 +6834,7 @@ function clubsWelcomeNoticeHtml(session){
     ? `<div class="av-welcome"><span>You're in! Your username is <strong>${escapeCm(state.availWelcome)}</strong> — use it with your PIN to log in next time.</span><button type="button" class="av-link" id="avWelcomeClose">Got it</button></div>`
     : '';
   const noticeHtml = state.clubsNotice ? `<div class="av-waitlist" style="background:#fbe9e7;">${escapeCm(state.clubsNotice)}</div>` : '';
-  return welcomeHtml + noticeHtml + verifyCardHtml() + waitHtml;
+  return welcomeHtml + noticeHtml + waitHtml;
 }
 
 // Admin-created profiles all start on PIN 1234 — this prompt is shown right after they sign in until
@@ -6883,115 +6867,6 @@ async function cmChoosePin(){
   } catch(err){ statusEl.textContent = err.message; }
 }
 
-function renderAvailabilityPanel(session){
-  if(!AVAIL_ON) return '';
-  const clubs = session.clubs || [];
-  if(!clubs.length) return `<p style="font-size:13px;">You're not part of any club yet — ask an organizer to add you.</p>`;
-  if(!state.availClubId || !clubs.includes(state.availClubId)) state.availClubId = clubs[0];
-  const clubId = state.availClubId;
-  const waitIds = (session.waitlist || []).filter(id => !clubs.includes(id));
-  const waitNames = waitIds.map(id => `<strong>${escapeCm(avClubTitle(id))}</strong>`);
-  const waitHtml = waitIds.length
-    ? `<div class="av-waitlist"><strong>Saved for later:</strong> ${waitNames.length > 1 ? waitNames.slice(0, -1).join(', ') + ' and ' + waitNames[waitNames.length - 1] : waitNames[0]}. You can join more clubs once you've shown commitment.</div>`
-    : '';
-  const welcomeHtml = state.availWelcome
-    ? `<div class="av-welcome"><span>You're in! Your username is <strong>${escapeCm(state.availWelcome)}</strong> — use it with your PIN to log in next time.</span><button type="button" class="av-link" id="avWelcomeClose">Got it</button></div>`
-    : '';
-  const noticeHtml = state.clubsNotice ? `<div class="av-waitlist" style="background:#fbe9e7;">${escapeCm(state.clubsNotice)}</div>` : '';
-  const heading = welcomeHtml + noticeHtml + verifyCardHtml() + `<div class="av-headrow"><p class="av-heading">You're a member of the <strong>${escapeCm(avClubTitle(clubId))}</strong></p><button type="button" class="av-signout" id="avSignOutBtn">Sign out</button></div>` + waitHtml;
-  const chips = clubs.length > 1
-    ? `<div class="av-clubs" aria-label="Switch club">${clubs.map(id => `<button type="button" class="av-club-chip${id === clubId ? ' active' : ''}" data-avclub="${escapeCm(id)}">${escapeCm(avClubTitle(id))}</button>`).join('')}</div>`
-    : '';
-  if(state.availError && state.availLoadedFor !== clubId) return heading + chips + `<p class="av-msg" style="color:#c00;">${escapeCm(state.availError)}</p>`;
-  if(state.availLoadedFor !== clubId) return heading + chips + `<p class="av-msg">Loading your calendar…</p>`;
-
-  const y = state.availYear, m = state.availMonth, today = avToday();
-  const bounds = avMonthBounds(), idx = avMonthIndex(y, m);
-  const startDay = new Date(y, m, 1).getDay();
-  const daysInMonth = new Date(y, m + 1, 0).getDate();
-  let cells = '';
-  for(let i = 0; i < startDay; i++) cells += `<div class="av-cell av-empty"></div>`;
-  for(let d = 1; d <= daysInMonth; d++){
-    const date = avYmd(y, m, d);
-    const parts = state.availDays[date] || [];
-    const past = date < today;
-    let inner = `<span class="av-num">${d}</span>`;
-    let cls = 'av-cell';
-    if(parts.length){
-      cls += parts.length === 3 ? ' av-full' : ' av-part';
-      inner += `<span class="av-segs">${AV_PARTS.map(([k, label]) => parts.includes(k)
-        ? `<span class="av-seg av-b-${k}">${parts.length === 3 ? '' : `<span class="av-long">${label}</span><span class="av-short">${AV_SHORT[k]}</span>`}</span>`
-        : `<span class="av-seg av-seg-busy"></span>`).join('')}</span>`;
-      if(parts.length === 3) inner += `<span class="av-full-label">Full day</span>`;
-    } else if(!past){ cls += ' av-busy'; }
-    if(date === today) cls += ' av-today';
-    if(state.availEditDate === date) cls += ' av-selected';
-    const aria = `${new Date(date + 'T00:00:00').toLocaleDateString('en-CA', {weekday:'long', month:'long', day:'numeric'})}: ${avSummary(parts)}`;
-    cells += past ? `<div class="${cls} av-past" aria-hidden="true">${inner}</div>` : `<button type="button" class="${cls}" data-avdate="${date}" aria-label="${escapeCm(aria)}">${inner}</button>`;
-  }
-
-  let sheet = '';
-  if(state.availEditDate){
-    const ed = state.availEditDate;
-    const parts = state.availDays[ed] || [];
-    const label = new Date(ed + 'T00:00:00').toLocaleDateString('en-CA', {weekday:'long', month:'long', day:'numeric'});
-    sheet = `<div class="av-sheet" role="dialog" aria-label="Set availability for ${escapeCm(label)}">
-      <div class="av-sheet-title">${escapeCm(label)}</div>
-      <div class="av-sheet-sub">Every day starts as busy — tap the times you're free.</div>
-      <button type="button" class="av-big${parts.length === 3 ? ' on' : ''}" data-avpart="full">Free all day</button>
-      <div class="av-row">
-        ${AV_PARTS.map(([k, l]) => `<button type="button" class="av-opt av-o-${k}${parts.includes(k) ? ' on' : ''}" data-avpart="${k}"><span>${l}</span><small>${AV_RANGES[k]}</small></button>`).join('')}
-      </div>
-      <div class="av-sheet-foot">
-        <button type="button" class="av-clear" data-avpart="clear">I'm busy (clear)</button>
-        <span class="av-status" aria-live="polite">${escapeCm(state.availStatus)}</span>
-        <button type="button" class="av-done" data-avdone="1">Done</button>
-      </div>
-    </div>`;
-  }
-
-  const calendarHtml = `
-    <div class="av-month-head">
-      <button type="button" class="av-nav" id="avPrev" aria-label="Previous month" ${idx <= bounds.min ? 'disabled' : ''}>‹</button>
-      <div class="av-month-title">${AV_MONTHS[m]} ${y}</div>
-      <button type="button" class="av-nav" id="avNext" aria-label="Next month" ${idx >= bounds.max ? 'disabled' : ''}>›</button>
-    </div>
-    <div class="av-weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => `<div>${d}</div>`).join('')}</div>
-    <div class="av-grid">${cells}</div>`;
-  const statusLine = `<div class="av-status-line"><span class="av-status" aria-live="polite">${state.availEditDate ? '' : escapeCm(state.availStatus)}</span>${state.availStatus.startsWith('Couldn') ? ` <button type="button" class="av-link" id="avRetryBtn">Try again</button>` : ''}</div>`;
-
-  // Editing mode: a full-screen overlay showing only the calendar, with an Exit button top-right.
-  if(state.availEditing){
-    return `<div class="av-overlay${state.availEditDate ? ' has-sheet' : ''}">
-      <button type="button" class="av-exit" id="avExitBtn" aria-label="Exit editing mode">✕ Exit</button>
-      <div class="av-overlay-inner">
-        <p class="av-overlay-title">Editing availability<small>${escapeCm(avClubTitle(clubId))}</small></p>
-        ${calendarHtml}
-        ${statusLine}
-      </div>
-      ${sheet}
-    </div>`;
-  }
-
-  return heading + chips + `
-    <div class="av-steps">
-      <div class="av-step"><b>1</b><span>Tap a day</span></div>
-      <div class="av-step"><b>2</b><span>Pick when you're free</span></div>
-      <div class="av-step"><b>3</b><span>It saves by itself</span></div>
-    </div>
-    <div class="av-legend">
-      <span><i class="av-sw av-sw-morning"></i>Morning</span>
-      <span><i class="av-sw av-sw-afternoon"></i>Afternoon</span>
-      <span><i class="av-sw av-sw-night"></i>Night</span>
-      <span><i class="av-sw av-sw-busy"></i>You're Busy</span>
-    </div>
-    <p class="av-default-note">Every day is <strong>You're Busy</strong> unless you tap it and say you're free.</p>
-    ${calendarHtml}
-    <p class="av-note"><strong>Morning</strong> ${AV_RANGES.morning} &nbsp;·&nbsp; <strong>Afternoon</strong> ${AV_RANGES.afternoon} &nbsp;·&nbsp; <strong>Night</strong> ${AV_RANGES.night}</p>
-    ${statusLine}
-    <div style="margin-top:10px;"><button type="button" class="av-link" id="avEventsBtn">Club events &amp; profile →</button></div>
-    ${renderMembersDirectory()}`;
-}
 
 /* ---- Members directory: signed-in members can browse every profile ---- */
 function cmAuthHeaders(){ const sess = getCmSession(); return { 'Content-Type':'application/json', 'Authorization':'Bearer ' + (sess ? sess.token : '') }; }
@@ -7063,15 +6938,12 @@ function wireMembersDirectory(){
 }
 
 async function cmMemberSignOut(){
-  try { if(state.availDirty) await availSave(); } catch {}
-  try { if(state.ideaAvailDirty) await ideaAvailSave(); } catch {} // still under the OLD person's login
   rememberLastLogin(getCmSession());
   { const sess = getCmSession(); if(sess && sess.token) fetch('/api/logout', { method:'POST', headers:{ 'Authorization':'Bearer ' + sess.token } }).catch(() => {}); } // end the session on the server too
   clearCmSession();
   try { localStorage.removeItem('ideaGuest'); } catch {}
   resetUserScopedState();
   { const g = document.getElementById('pushGate'); if(g){ g.remove(); document.body.style.overflow = ''; } }
-  availReset();
   state.clubsLoginPickerOpen = false; state.clubsMyClubsPickerOpen = false;
   state.cmView = 'auth'; state.cmMe = null;
   render();
@@ -7510,25 +7382,7 @@ async function tbdShowInterest(id, on){
     if(!r.ok){ const e = new Error(d.error || 'Something went wrong'); e.needAvail = !!d.needAvail; throw e; }
     ev.mine = on; ev.interested = d.interested; state.myTodo = null; render(); admToastLite(on ? '✓ Interest noted — we\'ll pick a date that works' : 'Interest removed');
   };
-  if(!on || !AVAIL_ON){ try { await send(); } catch(err){ alert(err.message); } return; }
-  if(!state.ideaAvailLoadedFor || state.ideaAvailOwner !== ideaOwnerKey()) await ideaAvailLoad();
-  const filled = iavNext15Dates().some(d => (state.ideaAvail && state.ideaAvail[d]) || (state.ideaAvailNo && state.ideaAvailNo[d]));
-  const { wrap, close } = ideaPopup(filled ? `<h3 style="margin:0 0 6px;">🙋 ${escapeCm(ev.title)}</h3>
-      <p style="margin:0 0 10px;">We'll use everyone's availability to pick the date, so please confirm yours is up to date.</p>
-      <label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;font-weight:600;"><input type="checkbox" id="tbdOk" style="margin-top:3px;"> I've filled in my availability</label>
-      <div id="tbdMsg" style="font-size:13px;color:#c00;min-height:16px;"></div>
-      <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn" id="tbdGo" style="flex:2;text-align:center;background:var(--brand-rose);color:#fff;">Show interest</button><button type="button" class="club-guide-btn" id="tbdX" style="flex:1;text-align:center;background:#fff;">Cancel</button></div>`
-    : `<h3 style="margin:0 0 6px;">📅 Add your availability first</h3>
-      <p style="margin:0 0 10px;">You haven't filled in your availability for the current period yet. Add it, then come back and tap <strong>Show interest</strong> — we use it to choose the date.</p>
-      <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn" id="tbdAv" style="flex:2;text-align:center;background:var(--brand-rose);color:#fff;">Add my availability</button><button type="button" class="club-guide-btn" id="tbdX" style="flex:1;text-align:center;background:#fff;">Later</button></div>`);
-  wrap.querySelector('#tbdX').addEventListener('click', close);
-  const av = wrap.querySelector('#tbdAv'); if(av) av.addEventListener('click', () => { close(); if(location.hash === '#/clubs/availability') location.hash = '#/clubs'; location.hash = '#/clubs/availability'; });
-  const go = wrap.querySelector('#tbdGo');
-  if(go) go.addEventListener('click', async () => {
-    if(!wrap.querySelector('#tbdOk').checked){ wrap.querySelector('#tbdMsg').textContent = 'Tick the box to confirm.'; return; }
-    go.disabled = true;
-    try { await send(); close(); } catch(err){ go.disabled = false; wrap.querySelector('#tbdMsg').textContent = err.message; }
-  });
+  try { await send(); } catch(err){ alert(err.message); }
 }
 // Admin: who is interested in an undated event, plus Edit (set the date there to schedule it).
 function tbdManage(id){
@@ -9803,7 +9657,6 @@ function setClubsPage(page){
   const mine = (getCmSession() && getCmSession().clubs) || [];
   if(page === 'vote') state.ideasStatus = '';
   state.clubsPage = page || ''; if(!page) state.myTodo = null;
-  if(page === 'avail'){ state.eavPeriod = null; state.pubPeriods = null; if(state.eavClub !== 'mine') state.eavClub = 'mine'; everyoneAvailLoad(); }
   if(page === 'cal') state.clubCal = null;
   if(page === 'vote'){ state.publicIdeasAll = null; state.publicIdeasAllError = ''; } // reload fresh, for this member's clubs only
   state.tab = 'clubs';
@@ -9913,7 +9766,6 @@ function openClubIdeas(clubId){
   // Availability is one general record per person shared across every club, not reloaded per
   // club visit - only reset the UI editing mode, never the data itself, here.
   state.iavEditing = false;
-  if(getCmSession()){ state.eavClub = clubId; everyoneAvailLoad(); } // the board shows who's free in THIS club
   render();
   window.scrollTo(0, 0);
 }
@@ -10238,7 +10090,7 @@ function admToastLite(text){
 
 // "You're in!" / "not approved" messages from the admin, shown once and then cleared on the server.
 function showMemberNotices(notices, token){
-  if(!AVAIL_ON){ notices = notices.filter(n => n.type !== 'remind'); if(!notices.length){ fetch('/api/me/notices/ack', { method:'POST', headers:{ 'Authorization':'Bearer ' + token } }).catch(() => {}); return; } }
+  { notices = notices.filter(n => n.type !== 'remind'); if(!notices.length){ fetch('/api/me/notices/ack', { method:'POST', headers:{ 'Authorization':'Bearer ' + token } }).catch(() => {}); return; } }
   const lines = notices.map(n => n.type === 'remind'
     ? `<p style="margin:0 0 10px;font-size:16px;">📅 <strong>Please add your availability.</strong> It only takes a minute and helps us pick times that work for everyone. Anything you leave blank shows as "didn't fill in availability yet".</p><button type="button" class="club-guide-btn" id="noticeAddAvail" style="width:100%;min-height:46px;background:#d9f0d8;text-align:center;margin-bottom:8px;">Add my availability</button>`
     : n.type === 'accepted'
@@ -10420,7 +10272,7 @@ function openSettingsPopup(){
     const denied = Notification.permission === 'denied', on = state.pushRegistered && Notification.permission === 'granted';
     box.innerHTML = `<p style="margin:0 0 8px;">${on ? '✅ Notifications are <strong>on</strong> for this account.' : denied ? '🚫 Notifications are blocked in your browser settings — allow them there, then come back.' : '🔕 Notifications are <strong>off</strong>.'}</p>
       ${denied ? '' : `<button type="button" id="stNotifBtn" style="${pill}">${on ? '🔕 Turn notifications off' : '🔔 Turn notifications on'}</button>`}<div id="stNotifMsg" style="font-size:13px;min-height:18px;margin-top:4px;color:#c00;"></div>`;
-    const CATS = [...(AVAIL_ON ? [['reminders', '⏰ Availability reminders']] : []), ['eventreminders', '🔔 Reminders for events you signed up for'], ['announcements', AVAIL_ON ? '📣 Announcements (new availability period, news)' : '📣 Announcements and news'], ['clubs', '🏛️ Club updates (requests approved or declined)'], ['events', '📅 New club events'], ...(stepsOn() ? [['steps', '👟 Steps challenge updates']] : []), ['badminton', '🏸 Badminton news']];
+    const CATS = [['eventreminders', '🔔 Reminders for events you signed up for'], ['announcements', '📣 Announcements and news'], ['clubs', '🏛️ Club updates (requests approved or declined)'], ['events', '📅 New club events'], ...(stepsOn() ? [['steps', '👟 Steps challenge updates']] : []), ['badminton', '🏸 Badminton news']];
     const offSet = new Set(state.notifOff || []);
     box.insertAdjacentHTML('beforeend', `<p class="ideas-hint" style="text-align:left;margin:12px 0 4px;">Choose what you hear about:</p>${CATS.map(([k, l]) => `<label style="display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px;"><input type="checkbox" class="stCat" data-cat="${k}" ${offSet.has(k) ? '' : 'checked'} style="width:20px;height:20px;"> ${l}</label>`).join('')}<div id="stCatMsg" style="font-size:12px;min-height:16px;color:#2a7a4a;"></div>`);
     box.querySelectorAll('.stCat').forEach(c => c.addEventListener('change', async () => {
@@ -10546,13 +10398,8 @@ function renderMyClubsSectionHtml(){
   }
   if(state.clubsPage === 'cal') return `<button type="button" class="back-btn" data-clubspage="">← Back</button>
     ${clubCalSectionHtml()}`;
-  if(AVAIL_ON && state.clubsPage === 'avail') return `<button type="button" class="back-btn" data-clubspage="">← Back</button>
-    <h3 class="clubs-popular-title">📅 AVAILABILITY</h3>
-    <div class="my-avail-section" style="max-width:640px;margin:8px auto 0;">${ideaAvailSectionHtml(ideaMe())}${everyoneAvailSectionHtml(ideaMe())}</div>`;
   const bigBtn = (page, emoji, label, sub) => `<button type="button" class="club-guide-btn clubs-big-btn" data-clubspage="${page}"><span class="cbb-emoji">${emoji}</span><span class="cbb-label">${label}</span><span class="cbb-sub">${sub}</span></button>`;
   let annBanner = '';
-  { const an = state.availAnnounce; let seen = ''; try { seen = localStorage.getItem('availAnn') || ''; } catch {}
-    if(AVAIL_ON && an && an.id !== seen) annBanner = `<div class="av-waitlist" style="max-width:520px;margin:0 auto 14px;text-align:center;">📣 ${escapeCm(an.text)}${state.availDeadline ? ` <strong>Deadline: ${escapeCm(new Date(state.availDeadline + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' }))}</strong>` : ''} <button type="button" class="club-guide-btn" data-clubspage="avail" data-annid="${escapeCm(an.id)}" style="padding:6px 14px;font-size:13px;margin:6px 4px 0;">Add my availability</button><button type="button" class="av-link" id="availAnnDismiss" data-annid="${escapeCm(an.id)}" style="margin-top:6px;">Dismiss</button></div>`; }
   const stayBanner = state.stayDue ? `<div class="av-waitlist" style="max-width:520px;margin:0 auto 14px;text-align:center;">🪁 Squads are now clubs! <button type="button" class="club-guide-btn" onclick="location.hash='#/stay'" style="margin-top:6px;">Choose which to stay in →</button></div>` : '';
   return `${topRow}${pendingBanner}${stayBanner}${myTodoHtml()}
     <h3 class="clubs-popular-title" style="margin:16px 0 2px;">CLUBS YOU'RE IN</h3>
@@ -10715,11 +10562,9 @@ function renderClubIdeas(el){
       <p class="ideas-sub">${publicView ? 'What this club is thinking of doing. Tap the <strong>i</strong> on a bubble to see the place.' : 'Add an event you\'d love to do. <strong>Tap a bubble to vote</strong> — the more votes, the bigger it grows! Tap the <strong>i</strong> on a bubble to see the place and who voted.'}</p>
       ${whoBlock}
       ${cloud}
-      ${(getCmSession() || publicView) ? '' : ideaAvailSectionHtml(me)}
       ${addForm}
       ${clubMembersPublicHtml(clubId)}
       <div class="ideas-status" id="ideasStatus" aria-live="polite">${escapeCm(state.ideasStatus)}</div>
-      ${everyoneAvailSectionHtml(me, getCmSession() ? clubId : undefined)}
     </div>`;
   wireClubIdeas();
 }
@@ -10730,73 +10575,8 @@ function renderClubIdeas(el){
    Tap or drag across Morning/Afternoon/Evening cells; a per-day button cycles
    Available all day (green) → Busy all day (red) → clear.
    ============================================================ */
-const IAV_PARTS = [['morning','Morning'],['afternoon','Afternoon'],['evening','Evening']];
-const IAV_PART_KEYS = IAV_PARTS.map(([k]) => k);
-const IAV_RANGES = { morning:'before 12 PM', afternoon:'12 – 5 PM', evening:'after 5 PM' };
 
-// The availability PERIOD is a fixed block of dates set by the main admin (Admin page → "Availability period"), the same for
-// members, the "everyone" grid and the admin calendar. Nothing outside it is offered or assumed free; the main admin opens the next
-// block by hand. (Name kept from when this was a rolling 15-day window.) Days that have already passed are skipped.
-let AVAIL_PERIOD = { start:'2026-10-08', end:'2026-10-20' }; // same default as the server until it answers
-async function loadAvailPeriod(){
-  try {
-    const r = await fetch('/api/avail-period', { cache:'no-store' });
-    if(r.ok){ const p = await r.json(); if(p && p.start && p.end){ AVAIL_PERIOD = { start:p.start, end:p.end }; state.availAnnounce = p.announce || null; state.availDeadline = p.deadline || ''; } }
-  } catch {}
-}
-function iavNext15Dates(){
-  const out = [];
-  const todayKey = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
-  const d = new Date(AVAIL_PERIOD.start + 'T12:00:00'), end = new Date(AVAIL_PERIOD.end + 'T12:00:00');
-  for(let i = 0; i < 60 && d <= end; i++){
-    const key = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-    if(key >= todayKey) out.push(key);
-    d.setDate(d.getDate() + 1);
-  }
-  return out;
-}
-// Mornings are Sat/Sun only; weekdays are afternoon + evening.
-function iavIsWeekend(date){ const d = new Date(date + 'T12:00:00').getDay(); return d === 0 || d === 6; }
-function iavPartsFor(date){ return iavIsWeekend(date) ? IAV_PART_KEYS : IAV_PART_KEYS.filter(k => k !== 'morning'); }
-// Every slot is GREEN ('yes' = preferred time), RED ('no' = can't make it) or unset (shown yellow: counts as
-// available, just not preferred). state.ideaAvail[date] = green parts, state.ideaAvailNo[date] = red parts.
-function iavYesOf(date){ const v = state.ideaAvail ? state.ideaAvail[date] : null; return Array.isArray(v) ? v : []; }
-function iavNoOf(date){ return (state.ideaAvailNo && state.ideaAvailNo[date]) || []; }
-function iavSlotState(date, part){ if(iavYesOf(date).includes(part)) return 'yes'; if(iavNoOf(date).includes(part)) return 'no'; return 'unset'; }
-function iavNextState(st){ return st === 'unset' ? 'yes' : st === 'yes' ? 'no' : 'unset'; }
-function iavDayFull(date){ return iavPartsFor(date).every(k => iavSlotState(date, k) === 'yes'); }
-function iavDayBusy(date){ return iavPartsFor(date).every(k => iavSlotState(date, k) === 'no'); }
-function iavPartOn(date, part){ return iavSlotState(date, part) === 'yes'; }
-function iavSetSlot(date, part, st){
-  if(!iavPartsFor(date).includes(part)) return;
-  if(!state.ideaAvail) state.ideaAvail = {};
-  if(!state.ideaAvailNo) state.ideaAvailNo = {};
-  const y = iavYesOf(date).filter(k => k !== part), n = iavNoOf(date).filter(k => k !== part);
-  if(st === 'yes') y.push(part);
-  if(st === 'no') n.push(part);
-  const sorted = arr => IAV_PART_KEYS.filter(k => arr.includes(k));
-  if(y.length) state.ideaAvail[date] = sorted(y); else delete state.ideaAvail[date];
-  if(n.length) state.ideaAvailNo[date] = sorted(n); else delete state.ideaAvailNo[date];
-  state.ideaAvailDirty = true;
-}
-function iavCycleAllDay(date){
-  const st = iavDayFull(date) ? 'no' : iavDayBusy(date) ? 'unset' : 'yes';
-  iavPartsFor(date).forEach(k => iavSetSlot(date, k, st));
-}
-function iavUnsetSlots(){
-  const out = [];
-  iavNext15Dates().forEach(d => iavPartsFor(d).forEach(k => { if(iavSlotState(d, k) === 'unset') out.push({ d, k }); }));
-  return out;
-}
-function iavCellClass(date, key){
-  const st = iavSlotState(date, key);
-  return st === 'yes' ? 'on iav-c-' + key : st === 'no' ? 'iav-busy' : 'iav-unset';
-}
 
-function iavLegendHtml(){
-  const sw = c => `<i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${c};border:1px solid #0003;vertical-align:-1px;margin-right:4px;"></i>`;
-  return `<p class="ideas-hint" style="text-align:left;">${sw('#d9f0d8')}Preferred &nbsp; ${sw('#f9dcdc')}Can't make it &nbsp; ${sw('#fff3cf')}Didn't fill in availability yet</p>`;
-}
 /* ---- 🏠 The signed-in member's own home page: their clubs (always shown) plus extras they can hide. Choices are saved on their account. ---- */
 const HOME_SECTIONS = [['todo', '✨ For you (what needs your attention)'], ['minical', '🗓️ Mini calendar of my clubs'], ['events', '📋 Coming up in my clubs (list)'], ['steps', '👟 Steps challenge'], ['badminton', '🏸 Badminton leaderboard'], ['pulse', '💛 Who’s here today'], ['spotlight', '⭐ Member spotlight'], ['wall', '📸 Photo wall'], ['links', '🔗 Travel · Add to Home Screen · About']];
 function homeHidden(k){
@@ -11313,14 +11093,10 @@ function notificationsPageHtml(){
 // ---- One cute "Notifications" card on Home (signed in): what needs you + events you can join ----
 function notificationsCardHtml(){
   if(!getCmSession()) return '';
-  if(!state.ideaAvailLoadedFor && !state.ideaAvailLoading && !state.ideaAvailError) ideaAvailLoad();
   if(!state.myTodo) myTodoLoad();
   if(!state.clubCal) clubCalLoad();
   const td = state.myTodo || { next:[], unpaid:[], tbd:[] }, fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' });
   const rows = [], row = (ic, html, go, tone) => `<button type="button" class="nt-row ${tone || ''}" data-todogo="${escapeCm(go)}"><span class="nt-ic">${ic}</span><span class="nt-tx">${html}</span><span class="nt-ch">♡</span></button>`;
-  const dates = iavNext15Dates();
-  if(AVAIL_ON && hasVotingClub() && state.ideaAvailLoadedFor && dates.length && !dates.some(d => (state.ideaAvail && state.ideaAvail[d]) || (state.ideaAvailNo && state.ideaAvailNo[d])))
-    rows.push(row('📅', `<b>Add your availability</b><small>${escapeCm(fmt(AVAIL_PERIOD.start))} → ${escapeCm(fmt(AVAIL_PERIOD.end))}</small>`, 'avail', 'pink'));
   (td.unpaid || []).forEach(e => rows.push(row('💳', `<b>Payment due</b><small>${escapeCm(e.title)}${e.amount ? ' · ' + escapeCm(e.amount) : ''}</small>`, 'event:' + e.id, 'peach')));
   (td.tbd || []).forEach(e => rows.push(row('🕒', `<b>${escapeCm(e.title)}</b><small>needs a date — tell us you're interested</small>`, 'tbd', 'lilac')));
   (td.next || []).forEach(e => rows.push(row('🎟️', `<b>${escapeCm(e.title)}</b><small>You're going · ${escapeCm(fmt(e.date))}${e.time ? ' · ' + escapeCm(e.time) : ''}</small>`, 'event:' + e.id, 'mint')));
@@ -11852,12 +11628,8 @@ async function myTodoLoad(){
 }
 function myTodoHtml(){
   if(!getCmSession()) return '';
-  if(!state.ideaAvailLoadedFor && !state.ideaAvailLoading && !state.ideaAvailError) ideaAvailLoad();
   if(!state.myTodo){ myTodoLoad(); return ''; }
   const t = state.myTodo, items = [], fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' });
-  const dates = iavNext15Dates();
-  if(AVAIL_ON && hasVotingClub() && state.ideaAvailLoadedFor && dates.length && !dates.some(d => (state.ideaAvail && state.ideaAvail[d]) || (state.ideaAvailNo && state.ideaAvailNo[d])))
-    items.push(['📅', `<strong>Add your availability</strong> for ${escapeCm(fmt(AVAIL_PERIOD.start))} → ${escapeCm(fmt(AVAIL_PERIOD.end))}`, 'avail']);
   (t.unpaid || []).forEach(e => items.push(['💳', `<strong>Payment due</strong> · ${escapeCm(e.title)}${e.amount ? ' (' + escapeCm(e.amount) + ')' : ''}`, 'event:' + e.id]));
   (t.tbd || []).forEach(e => items.push(['🕒', `<strong>${escapeCm(e.title)}</strong> needs a date — show interest`, 'tbd']));
   (t.next || []).forEach(e => items.push(['🎟️', `<strong>${escapeCm(e.title)}</strong> · ${escapeCm(fmt(e.date))}${e.time ? ' · ' + escapeCm(e.time) : ''}`, 'event:' + e.id]));
@@ -11871,176 +11643,9 @@ document.addEventListener('click', e => {
   else if(go === 'tbd') setClubsPage('cal');
   else if(go.startsWith('event:')) clubCalOpen(go.slice(6));
 });
-// "Are you sure?" shown before availability is submitted: anything left yellow/empty = didn't fill in yet; red is the only way to say "can't".
-function confirmAvailSubmit(unsetCount, onConfirm){
-  const { wrap, close } = ideaPopup(`
-    <div style="font-size:38px;text-align:center;">🗓️</div>
-    <h3 style="margin:4px 0 8px;text-align:center;">Are you sure you want to submit?</h3>
-    <p class="av-msg" style="margin:0 0 8px;line-height:1.55;">${unsetCount ? `You left <strong>${unsetCount} time${unsetCount === 1 ? '' : 's'}</strong> empty (yellow). ` : ''}Anything left <strong style="color:#a8851f;">empty</strong> shows as <strong>“didn't fill in availability yet”</strong> — mark it green if you're free, or red if you can't make it.</p>
-    <p class="av-msg" style="margin:0 0 14px;line-height:1.55;background:#f9dcdc;color:#7a1f1a;border-radius:12px;padding:10px 12px;">🔴 <strong>If you can't make a time, you have to mark it red.</strong> Otherwise people will count on you.</p>
-    <div style="display:flex;flex-direction:column;gap:8px;">
-      <button type="button" class="club-guide-btn" id="avcGo" style="min-height:48px;background:#ce8491;color:#fff;">✓ Yes, submit</button>
-      <button type="button" class="club-guide-btn" id="avcBack" style="min-height:48px;background:#fff;">← Go back and check</button>
-    </div>`);
-  wrap.querySelector('#avcBack').addEventListener('click', close);
-  wrap.querySelector('#avcGo').addEventListener('click', () => { close(); onConfirm(); });
-}
-function iavUnsetReminderHtml(){
-  if(!state.iavUnsetWarned) return '';
-  const un = iavUnsetSlots();
-  if(!un.length) return '';
-  const days = new Set(un.map(x => x.d)).size;
-  const ex = un[0], dt = new Date(ex.d + 'T12:00:00');
-  return `<div style="margin:0 0 10px;padding:12px 14px;border-radius:12px;background:#fff3cf;border:2px solid #e6cf86;color:#6b5210;font-size:14px;line-height:1.5;">⚠️ <strong>You didn't fill ${un.length} slot${un.length === 1 ? '' : 's'}</strong> across ${days} day${days === 1 ? '' : 's'} (e.g. ${escapeCm(dayLabelsShort[dt.getDay()])} ${escapeCm(monthNames[dt.getMonth()].slice(0,3))} ${dt.getDate()} ${escapeCm(ex.k)}). Empty slots count as <strong>available, but not your preferred time</strong>. Fill them in, or tap <strong>Done anyway</strong> to submit as is.</div>`;
-}
-function ideaAvailSectionHtml(me){
-  if(!AVAIL_ON) return '';
-  if(!me) return `<div class="iav-wrap"><h3 class="iav-title">🗓️ Add your availability</h3><p class="av-msg">Enter your name above to add your availability.</p></div>`;
-  let body;
-  if(state.ideaAvailError) body = `<p class="av-msg" style="color:#c00;">${escapeCm(state.ideaAvailError)}</p>`;
-  else if(!state.ideaAvail && state.ideaAvailLoading) body = `<p class="av-msg">Loading your availability…</p>`;
-  else if(state.iavEditing) body = `
-    ${iavUnsetReminderHtml()}
-    <button type="button" class="iav-done-btn" id="iavDoneBtn">✓ Submit my availability</button>
-    <div class="iav-grid-rows" id="iavGridBox">${iavGridRowsHtml(true)}</div>
-    ${iavLegendHtml()}
-    <p class="ideas-hint">Tap a slot to cycle <strong style="color:#2a7a4a;">green</strong> (preferred) → <strong style="color:#b3261e;">red</strong> (can't) → <strong style="color:#a8851f;">yellow</strong> (didn't fill in yet). Swipe across a row to paint it. <strong>Morning</strong> (${IAV_RANGES.morning}), <strong>Afternoon</strong> (${IAV_RANGES.afternoon}) or <strong>Evening</strong> (${IAV_RANGES.evening}). Tap a day's bottom button to set the whole day: green → red → not filled.</p>`;
-  else body = `
-    <button type="button" class="iav-edit-btn" id="iavEditBtn" style="margin:0 0 10px;">✏️ Edit my availability</button>
-    <div class="iav-grid-rows">${iavGridRowsHtml(false)}</div>
-    ${iavLegendHtml()}`;
-  return `<div class="iav-wrap">
-    <h3 class="iav-title">🗓️ Add your availability</h3>
-    <p class="ideas-hint" style="margin-top:-6px;">This is your one general availability — the same everywhere, not a separate one per club.</p>
-    <div class="iav-status" id="iavStatus" aria-live="polite">${escapeCm(state.ideaAvailStatus)}</div>
-    ${body}
-  </div>`;
-}
 
-// editable=true: live, tappable cells (used while state.iavEditing). editable=false: the same grid
-// rendered read-only (plain divs, no click handling) behind a big "Edit" button.
-function iavOneGridHtml(dates, todayStr, editable){
-  let html = '<div class="iav-corner"></div>';
-  html += dates.map(d => {
-    const dt = new Date(d + 'T00:00:00');
-    return `<div class="iav-daylabel${d === todayStr ? ' today' : ''}">${dayLabelsShort[dt.getDay()]}<br>${dt.getDate()}</div>`;
-  }).join('');
-  const tag = editable ? 'button' : 'div';
-  IAV_PARTS.forEach(([key, label]) => {
-    html += `<div class="iav-rowlabel">${label}</div>`;
-    html += dates.map(d => {
-      if(!iavPartsFor(d).includes(key)) return `<div class="iav-cell iav-na" aria-hidden="true"></div>`;
-      const cls = iavCellClass(d, key);
-      const type = editable ? ' type="button"' : '';
-      return `<${tag}${type} class="iav-cell ${cls}${editable ? '' : ' iav-readonly'}" data-date="${d}" data-part="${key}" aria-label="${label}, ${d}, ${({yes:'preferred',no:'not available',unset:'didn\'t fill in availability yet'})[iavSlotState(d,key)]}"></${tag}>`;
-    }).join('');
-  });
-  html += '<div class="iav-rowlabel">All day</div>';
-  html += dates.map(d => {
-    const full = iavDayFull(d), busy = iavDayBusy(d);
-    const mode = full ? 'avail' : busy ? 'busy' : 'none';
-    const label = full ? '✓' : busy ? '✕' : '·';
-    const type = editable ? ' type="button"' : '';
-    return `<${tag}${type} class="iav-allday iav-allday-${mode}${editable ? '' : ' iav-readonly'}" data-alldate="${d}" aria-label="${d} all day: ${full?'available':busy?'busy':'not set'}${editable ? ' — tap to change' : ''}">${label}</${tag}>`;
-  }).join('');
-  return html;
-}
-// Splits the period's dates into rows of at most 5, as evenly as possible (13 days → 5 + 4 + 4, never a short row that leaves
-// empty grid columns), and each row gets exactly as many columns as it has days.
-function iavRowsOf(dates){
-  const n = dates.length; if(!n) return [];
-  const rows = Math.ceil(n / 5), base = Math.floor(n / rows), extra = n % rows, out = [];
-  let i = 0;
-  for(let r = 0; r < rows; r++){ const size = base + (r < extra ? 1 : 0); out.push(dates.slice(i, i + size)); i += size; }
-  return out;
-}
-const iavColsStyle = n => `grid-template-columns:44px repeat(${n}, minmax(0,1fr));`;
-function iavGridRowsHtml(editable){
-  const dates = iavNext15Dates();
-  const todayStr = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
-  return iavRowsOf(dates).map(rowDates => `<div class="iav-grid" style="${iavColsStyle(rowDates.length)}">${iavOneGridHtml(rowDates, todayStr, editable)}</div>`).join('');
-}
-// Kept for the pointer-drag code, which only ever runs while state.iavEditing is true (editable grid).
-function iavGridInnerHtml(){ return iavGridRowsHtml(true); }
-function renderIavGridInner(){
-  const box = document.getElementById('iavGridBox');
-  if(box) box.innerHTML = iavGridInnerHtml();
-}
 
-function iavSetStatus(msg){
-  state.ideaAvailStatus = msg;
-  const st = document.getElementById('iavStatus');
-  if(st) st.textContent = msg;
-}
 let iavSaveTimer = null;
-function ideaAvailScheduleSave(){
-  clearTimeout(iavSaveTimer);
-  iavSetStatus('Saving…');
-  iavSaveTimer = setTimeout(ideaAvailSave, 700);
-}
-// When a member signs in (or opens the app) and hasn't filled in the CURRENT availability period, ask once to do it now.
-async function availNagCheck(){
-  if(!AVAIL_ON) return;
-  try {
-    if(state.availNagShown || !getCmSession() || !hasVotingClub() || state.cmAdminLoggedIn === true || document.querySelector('.avNagPop')) return;
-    if(document.querySelector('.mem-pop')){ if((state.availNagTries = (state.availNagTries || 0) + 1) < 6) setTimeout(availNagCheck, 5000); return; } // one pop-up at a time: wait until the current one is closed
-    if(!iavNext15Dates().length) return; // period is over
-    if(!state.ideaAvailLoadedFor || state.ideaAvailOwner !== ideaOwnerKey()){ await ideaAvailLoad(); if(!state.ideaAvailLoadedFor) return; }
-    if(state.availNagShown || !getCmSession()) return;
-    const filled = iavNext15Dates().some(d => (state.ideaAvail && state.ideaAvail[d]) || (state.ideaAvailNo && state.ideaAvailNo[d]));
-    if(filled) return;
-    state.availNagShown = true;
-    const fmt = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' });
-    const dl = state.availDeadline ? ` Please fill it in by <strong>${escapeCm(new Date(state.availDeadline + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'long', month:'long', day:'numeric' }))}</strong>.` : '';
-    const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">📅 New availability period</h3>
-      <p style="margin:0 0 6px;">A new period is open: <strong>${escapeCm(fmt(AVAIL_PERIOD.start))} → ${escapeCm(fmt(AVAIL_PERIOD.end))}</strong>, and you haven't added your availability yet.${dl}</p>
-      <p class="ideas-hint" style="text-align:left;margin:0 0 10px;">It takes a minute and helps us pick times that work for everyone 💛</p>
-      <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn avNagGo" style="flex:2;text-align:center;background:var(--brand-rose);color:#fff;">Add my availability</button><button type="button" class="club-guide-btn avNagLater" style="flex:1;text-align:center;background:#fff;">Later</button></div>`);
-    wrap.classList.add('avNagPop');
-    wrap.querySelector('.avNagLater').addEventListener('click', close);
-    wrap.querySelector('.avNagGo').addEventListener('click', () => { close(); if(location.hash === '#/clubs/availability') location.hash = '#/clubs'; location.hash = '#/clubs/availability'; });
-  } catch {}
-}
-async function ideaAvailLoad(){
-  if(state.ideaAvailLoading) return;
-  state.ideaAvailLoading = true;
-  state.ideaAvailError = '';
-  try {
-    const data = await cmApiRaw('/api/idea-availability', { headers: ideaHeaders() });
-    state.ideaAvailOwner = ideaOwnerKey();
-    state.ideaAvail = data.days || {};
-    state.ideaAvailNo = data.no || {};
-    state.ideaAvailSubmitted = !!data.submitted;
-    state.ideaAvailLoadedFor = true;
-    state.ideaAvailDirty = false;
-  } catch(err){ state.ideaAvailError = err.message; }
-  state.ideaAvailLoading = false;
-  if(state.tab === 'clubideas' || state.tab === 'clubs') render();
-}
-async function ideaAvailSave(){
-  clearTimeout(iavSaveTimer);
-  if(!state.ideaAvailDirty) return;
-  // Never write one person's grid into someone else's record: only save if the grid on screen was loaded for whoever is signed in now.
-  if(state.ideaAvailOwner !== ideaOwnerKey()){ state.ideaAvailDirty = false; return; }
-  if(state.ideaAvailSaving){ state.ideaAvailResave = true; return; }
-  const snap = () => JSON.stringify({ days: state.ideaAvail || {}, no: state.ideaAvailNo || {} });
-  const snapshot = snap();
-  state.ideaAvailSaving = true;
-  iavSetStatus('Saving…');
-  try {
-    const savedRes = await cmApiRaw('/api/idea-availability', {
-      method:'PUT', headers: ideaHeaders(), body: snapshot
-    });
-    state.ideaAvailSubmitted = true;
-    if(savedRes && savedRes.queued){ state.ideaAvailDirty = false; iavSetStatus('Saved on this phone ✓ — it will sync when you\'re back online'); }
-    else if(snap() === snapshot){ state.ideaAvailDirty = false; iavSetStatus('Saved ✓'); state.eavCache = {}; everyoneAvailLoad(true); }
-    else state.ideaAvailResave = true;
-  } catch(err){
-    iavSetStatus('Couldn’t save (' + err.message + ').');
-  }
-  state.ideaAvailSaving = false;
-  if(state.ideaAvailResave){ state.ideaAvailResave = false; ideaAvailSave(); }
-}
 
 /* ============================================================
    "EVERYONE'S AVAILABILITY" — read-only heatmap of every response on
@@ -12049,290 +11654,8 @@ async function ideaAvailSave(){
    toggle. Laid out 5 days per row (two stacked mini-grids) so it
    reads on an iPhone with no horizontal scrolling.
    ============================================================ */
-function eavTier(count, max){
-  if(!count || max <= 0) return 0;
-  return Math.max(1, Math.min(5, Math.ceil((count / max) * 5)));
-}
-// The dates the 'Everyone's availability' grid covers: the current period, or an older SAVED one the member picked.
-function eavDates(){
-  if(!state.eavPeriod) return iavNext15Dates();
-  const out = [], d = new Date(state.eavPeriod.start + 'T12:00:00'), e = new Date(state.eavPeriod.end + 'T12:00:00');
-  for(let i = 0; i < 60 && d <= e; i++){ out.push(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`); d.setDate(d.getDate() + 1); }
-  return out;
-}
-function eavKey(){ return (state.eavClub || 'mine') + '|' + (state.eavPeriod ? state.eavPeriod.start + '_' + state.eavPeriod.end : ''); }
-async function loadPubPeriods(){
-  if(state.pubPeriodsLoading) return;
-  state.pubPeriodsLoading = true;
-  try { const r = await fetch('/api/avail-periods', { cache:'no-store' }); if(r.ok) state.pubPeriods = (await r.json()).periods || []; } catch {}
-  state.pubPeriodsLoading = false;
-  if(state.tab === 'clubs' || state.tab === 'clubideas') render();
-}
-function eavGridHtml(){
-  const dates = eavDates();
-  const counts = state.ideaAvailAll || {};
-  let max = 0;
-  dates.forEach(d => iavPartsFor(d).forEach(k => { const n = (counts[d] && counts[d][k]) || 0; if(n > max) max = n; }));
-  const todayStr = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
-  return iavRowsOf(dates).map(rowDates => {
-    let html = `<div class="eav-grid" style="${iavColsStyle(rowDates.length)}"><div class="iav-corner"></div>`;
-    html += rowDates.map(d => {
-      const dt = new Date(d + 'T00:00:00');
-      return `<div class="iav-daylabel${d === todayStr ? ' today' : ''}">${dayLabelsShort[dt.getDay()]}<br>${dt.getDate()}</div>`;
-    }).join('');
-    const canSeeNames = !!state.ideaAvailAllPeople; // any signed-in member/admin — not a name-only guest
-    IAV_PARTS.forEach(([key, label]) => {
-      html += `<div class="iav-rowlabel">${label}</div>`;
-      html += rowDates.map(d => {
-        if(!iavPartsFor(d).includes(key)) return `<div class="eav-cell iav-na" aria-hidden="true"></div>`;
-        const n = (counts[d] && counts[d][key]) || 0;
-        const tier = eavTier(n, max);
-        const tapHint = canSeeNames && n > 0 ? ' — tap to see who' : '';
-        return `<div class="eav-cell eav-tier-${tier}${canSeeNames ? ' eav-tappable' : ''}" data-date="${d}" data-part="${key}" aria-label="${label}, ${d}, ${n} ${n === 1 ? 'person' : 'people'} available${tapHint}">${n > 0 ? n : ''}</div>`;
-      }).join('');
-    });
-    html += '</div>';
-    return html;
-  }).join('');
-}
-function eavBestWorstHtml(){
-  const avail = state.ideaAvailAll || {}, pref = state.ideaAvailAllPreferred || {}, no = state.ideaAvailAllUnavailable || {};
-  const get = (m, d, k) => (m[d] && m[d][k]) || 0;
-  const slots = [];
-  eavDates().forEach(d => iavPartsFor(d).forEach(k => {
-    const dt = new Date(d + 'T12:00:00');
-    slots.push({ d, k, a: get(avail, d, k), p: get(pref, d, k), x: get(no, d, k), label: `${dayLabelsShort[dt.getDay()]} ${monthNames[dt.getMonth()].slice(0,3)} ${dt.getDate()} ${k}` });
-  }));
-  if(!slots.length || !state.ideaAvailAllRespondents) return '';
-  // best = most people available, then most who PREFER it; worst = fewest available, then most who can't.
-  // ONE of each — unless several slots are tied exactly, then all the tied ones are listed (capped so it never runs away).
-  const sortDate = (a, b) => a.d.localeCompare(b.d);
-  const bestKey = x => x.a * 1000 + x.p, worstKey = x => x.a * 1000 - x.x;
-  const maxB = Math.max(...slots.map(bestKey)), minW = Math.min(...slots.map(worstKey));
-  const CAP = 6;
-  if(slots.every(x => bestKey(x) === maxB)) return ''; // every slot identical (e.g. nobody has filled much in): nothing meaningful to highlight
-  const bestAll = slots.filter(x => bestKey(x) === maxB).sort(sortDate), worstAll = slots.filter(x => worstKey(x) === minW).sort(sortDate);
-  const more = (all) => all.length > CAP ? ` <span style="opacity:.8">(+${all.length - CAP} more tied)</span>` : '';
-  const best = bestAll.slice(0, CAP), worst = worstAll.slice(0, CAP);
-  // Tied slots share the same numbers, so the dates are listed together and the counts are stated ONCE.
-  const names = list => list.map(x => `<button type="button" class="eav-slot-link" data-date="${x.d}" data-part="${x.k}" style="border:none;background:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit;">${escapeCm(x.label)}</button>`).join(' · ');
-  const fb = (list, all) => `${names(list)}${more(all)} (${list[0].a} available${list[0].p ? `, ${list[0].p} preferred` : ''}${list.length > 1 ? ' each' : ''})`;
-  const fw = (list, all) => `${names(list)}${more(all)} (${list[0].a} available${list[0].x ? `, ${list[0].x} can't` : ''}${list.length > 1 ? ' each' : ''})`;
-  return `<div style="margin:6px 0 10px;padding:12px 14px;border-radius:12px;background:#f2d8d7;color:#76220b;font-size:14px;line-height:1.55;">
-    <div>🌟 <strong>Best timing${best.length > 1 ? 's (tied)' : ''} for everyone:</strong> ${fb(best, bestAll)}</div>
-    <div style="margin-top:6px;">⚠️ <strong>Worst timing${worst.length > 1 ? 's (tied)' : ''} for everyone:</strong> ${fw(worst, worstAll)}</div></div>`;
-}
-function everyoneAvailSectionHtml(me, onlyClubId){
-  if(!AVAIL_ON) return '';
-  if(!me) return '';
-  let body;
-  if(state.ideaAvailAllError) body = `<p class="av-msg" style="color:#c00;">${escapeCm(state.ideaAvailAllError)}</p>`;
-  else if(!state.ideaAvailAll && state.ideaAvailAllLoading) body = `<p class="av-msg">Loading everyone's availability…</p>`;
-  else if(state.ideaAvailAll && !state.ideaAvailAllRespondents) body = `<p class="av-msg">Nobody's added their availability yet — be the first, above!</p>`;
-  else if(!state.ideaAvailAll) body = '';
-  else body = `${eavBestWorstHtml()}${eavGridHtml()}
-    <div class="eav-legend"><span><i class="eav-sw eav-sw-0"></i>Nobody</span><span><i class="eav-sw eav-sw-mid"></i>A few people</span><span><i class="eav-sw eav-sw-max"></i>Most people</span></div>
-    <p class="ideas-hint">${state.ideaAvailAllRespondents} ${state.ideaAvailAllRespondents === 1 ? 'person has' : 'people have'} added their availability so far. Darker green = more people free then. Tap a square to see who prefers it and who hasn't filled in yet.${state.ideaAvailAllPeople ? ' Tap a square to see who by name.' : ''}</p>`;
-  const sessClubs = ((getCmSession() || {}).clubs || []).filter(id => clubsData.some(c => c.id === id) && !isCommunityClub(id));
-  const chips = (sessClubs.length > 1 && !onlyClubId) ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;" aria-label="Which club's availability to view">${[['mine', 'All my clubs']].concat(sessClubs.map(id => [id, (clubsData.find(c => c.id === id) || {}).title || id])).map(([id, title]) => {
-    const col = id === 'mine' ? { bg:'#f2d8d7', fg:'#76220b' } : clubCol(id); const on = (state.eavClub || 'mine') === id;
-    return `<button type="button" class="eav-club-chip" data-club="${escapeCm(id)}" style="min-height:40px;padding:8px 16px;border-radius:999px;border:2px solid ${on ? col.fg : 'transparent'};background:${col.bg};color:${col.fg};font-weight:700;font-size:14px;cursor:pointer;">${escapeCm(title)}</button>`; }).join('')}</div>` : '';
-  const periods = state.pubPeriods || [];
-  if(!state.pubPeriods) loadPubPeriods();
-  const pfm = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' });
-  const periodSel = (!onlyClubId && periods.length > 1) ? `<label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:13px;font-weight:700;">🗂️ Period
-    <select id="eavPeriodSel" style="padding:8px 10px;border-radius:10px;border:2px solid var(--brand-brown);font:inherit;font-size:14px;background:#fff;">${periods.map(h => { const isCur = h.start === AVAIL_PERIOD.start && h.end === AVAIL_PERIOD.end, on = state.eavPeriod ? (state.eavPeriod.start === h.start && state.eavPeriod.end === h.end) : isCur; return `<option value="${h.start}_${h.end}" ${on ? 'selected' : ''}>${pfm(h.start)} → ${pfm(h.end)}${isCur ? ' (current)' : ''}</option>`; }).join('')}</select></label>` : '';
-  return `<div class="iav-wrap">
-    <h3 class="iav-title">🌿 ${onlyClubId ? "Who's free in " + escapeCm(avClubTitle(onlyClubId)) : "Everyone's availability"}</h3>
-    ${periodSel}
-    ${chips}
-    ${body}
-  </div>`;
-}
-// Per-club cache: switching club chips is instant when that club has been loaded (all of a member's clubs are fetched in
-// the background after the first one), and a stale copy is shown at once while a fresh one loads quietly.
-function eavApply(d){
-  state.ideaAvailAll = d.counts; state.ideaAvailAllPreferred = d.preferred; state.ideaAvailAllUnavailable = d.unavailable;
-  state.ideaAvailAllRespondents = d.respondents; state.ideaAvailAllPeople = d.people; state.ideaAvailAllWaiting = d.waiting || []; state.ideaAvailAllLoadedFor = true; state.ideaAvailAllError = '';
-}
-async function everyoneAvailFetch(key){
-  const [club, per] = String(key).split('|'), q = [];
-  if(club && club !== 'mine') q.push('club=' + encodeURIComponent(club));
-  if(per){ const [ps, pe] = per.split('_'); q.push('start=' + ps, 'end=' + pe); }
-  const data = await cmApiRaw('/api/idea-availability/all' + (q.length ? '?' + q.join('&') : ''), { headers: ideaHeaders() });
-  // Any signed-in member (or the site admin) also gets everyone's name, not just the anonymous count (data.people).
-  const d = { counts: data.counts || {}, preferred: data.preferred || {}, unavailable: data.unavailable || {}, respondents: data.respondents || 0, people: data.people || null, waiting: data.waiting || [], at: Date.now() };
-  state.eavCache[key] = d;
-  return d;
-}
-async function everyoneAvailLoad(force){
-  if(!ideaMe()) return;
-  const key = eavKey();
-  const cached = state.eavCache[key];
-  if(cached){
-    eavApply(cached);
-    if(!force && Date.now() - cached.at < 60000){ eavPrefetch(); return; }
-  } else {
-    state.ideaAvailAll = null; state.ideaAvailAllPeople = null; state.ideaAvailAllRespondents = 0; state.ideaAvailAllLoadedFor = null;
-  }
-  if(state.eavInflight[key]) return;
-  state.eavInflight[key] = true;
-  state.ideaAvailAllLoading = !cached; state.ideaAvailAllError = '';
-  try {
-    const d = await everyoneAvailFetch(key);
-    if(eavKey() === key) eavApply(d);
-  } catch(err){ if(!cached && eavKey() === key) state.ideaAvailAllError = err.message; }
-  state.eavInflight[key] = false;
-  if(eavKey() === key) state.ideaAvailAllLoading = false;
-  if(state.tab === 'clubideas' || state.tab === 'clubs') render();
-  eavPrefetch();
-}
-function eavPrefetch(){ /* intentionally empty: prefetching every club multiplied KV reads (free-tier limit). A club loads when tapped, then stays cached. */ }
-// Names for one slot: PREFERRED (green) and AVAILABLE (didn't fill it in — counts as free, just not their preferred
-// time). People who marked it red are left out.
-function eavNamesFor(date, part){
-  const inWindow = eavDates().includes(date);
-  const preferred = [], available = [], unavailable = [];
-  (state.ideaAvailAllPeople || []).forEach(p => {
-    if(((p.no || {})[date] || []).includes(part)){ unavailable.push(p.name); return; }
-    if(((p.days || {})[date] || []).includes(part)) preferred.push(p.name);
-    else if(inWindow) available.push(p.name);
-  });
-  return { preferred, available, unavailable };
-}
 /* popup: who is preferred / also free / can't for one slot */
-function eavShowSlot(date, part){
-  const label = (IAV_PARTS.find(([k]) => k === part) || [null, part])[1];
-  const dt = new Date(date + 'T00:00:00');
-  const { preferred, available, unavailable } = eavNamesFor(date, part);
-  const waiting = state.ideaAvailAllWaiting || [];
-  const chips = list => list.map(n => `<span class="av-club-chip active">${escapeCm(n)}</span>`).join('');
-  const redChips = list => list.map(n => `<span class="av-club-chip active" style="background:#d9534f;border-color:#b3261e;color:#fff;">${escapeCm(n)}</span>`).join('');
-  ideaPopup(`
-    <h3 style="margin:4px 0 8px;">${escapeCm(label)}, ${escapeCm(monthNames[dt.getMonth()])} ${dt.getDate()}</h3>
-    <p class="idea-pop-h">🟢 Preferred (${preferred.length})</p>
-    <div class="idea-pop-names">${preferred.length ? chips(preferred) : '<span class="av-msg">Nobody picked this as preferred.</span>'}</div>
-    <p class="idea-pop-h" style="margin-top:10px;">🟡 Didn't fill in availability yet (${available.length})</p>
-    <div class="idea-pop-names">${available.length ? chips(available) : '<span class="av-msg">Nobody else.</span>'}</div>
-    <p class="idea-pop-h" style="margin-top:10px;">🔴 Not available (${unavailable.length})</p>
-    <div class="idea-pop-names">${unavailable.length ? redChips(unavailable) : '<span class="av-msg">Nobody marked this as unavailable.</span>'}</div>
-    ${waiting.length ? `<p class="idea-pop-h" style="margin-top:14px;">⏳ Haven't voted yet (${waiting.length})</p>
-    <div class="idea-pop-names">${waiting.map(n => `<span class="av-club-chip" style="background:#f3f0ee;border-color:#c9c2bd;color:#6b6460;">${escapeCm(n)}</span>`).join('')}</div>` : ''}
-  `);
-}
-function wireEveryoneAvailGrid(){
-  document.querySelectorAll('.eav-slot-link').forEach(b => b.addEventListener('click', () => { if(state.ideaAvailAllPeople) eavShowSlot(b.dataset.date, b.dataset.part); }));
-  { const ps = document.getElementById('eavPeriodSel'); if(ps) ps.addEventListener('change', () => { const [a, b] = ps.value.split('_'); state.eavPeriod = (a === AVAIL_PERIOD.start && b === AVAIL_PERIOD.end) ? null : { start:a, end:b }; state.ideaAvailAll = null; everyoneAvailLoad(); render(); }); }
-  document.querySelectorAll('.eav-club-chip').forEach(b => b.addEventListener('click', () => { state.eavClub = b.dataset.club; everyoneAvailLoad(); render(); }));
-  if(state.ideaAvailAll === null && !state.ideaAvailAllLoading && !state.ideaAvailAllError) everyoneAvailLoad();
-  if(state.ideaAvailAllPeople){
-    document.querySelectorAll('.eav-cell.eav-tappable').forEach(cell => cell.addEventListener('click', () => eavShowSlot(cell.dataset.date, cell.dataset.part)));
-  }
-}
 
-function iavCellFromPoint(x, y){
-  const el = document.elementFromPoint(x, y);
-  return el && el.closest ? el.closest('.iav-cell') : null;
-}
-let iavDrag = null;
-function wireIdeaAvailGrid(){
-  if(ideaMe() && state.ideaAvail === null && !state.ideaAvailLoadedFor && !state.ideaAvailLoading && !state.ideaAvailError) ideaAvailLoad();
-  const editBtn = document.getElementById('iavEditBtn');
-  if(editBtn) editBtn.addEventListener('click', () => { state.iavEditing = true; state.iavUnsetWarned = false; render(); });
-  const doneBtn = document.getElementById('iavDoneBtn');
-  if(doneBtn) doneBtn.addEventListener('click', () => {
-    // Empty slots are allowed (they count as free, just not preferred) — but always confirm before submitting.
-    confirmAvailSubmit(iavUnsetSlots().length, () => {
-      state.iavUnsetWarned = false;
-      state.iavEditing = false;
-      if(!state.ideaAvailSubmitted) state.ideaAvailDirty = true; // submitting an all-empty grid still registers you as available
-      ideaAvailSave(); state.myTodo = null;
-      render(); admToastLite('✓ Availability submitted — thank you!');
-    });
-  });
-  const box = document.getElementById('iavGridBox');
-  if(!box) return;
-  if(box.dataset.wired) return;
-  box.dataset.wired = '1';
-  // Mouse/pen: press-and-drag paints immediately. Touch: the grid must stay scrollable, so a plain tap toggles a
-  // cell, a vertical swipe scrolls the page (the browser takes over), and a clearly HORIZONTAL swipe paints across
-  // the row. (Before, every cell swallowed touches, which made scrolling the page from the grid impossible.)
-  let iavTouch = null;
-  const iavRefreshDateDom = date => {
-    document.querySelectorAll('#iavGridBox .iav-cell[data-date="' + date + '"]').forEach(c => {
-      if(c.classList.contains('iav-na')) return;
-      const k = c.dataset.part;
-      c.className = 'iav-cell ' + iavCellClass(date, k);
-    });
-  };
-  box.addEventListener('pointerdown', e => {
-    const allday = e.target.closest('.iav-allday');
-    if(allday){
-      iavCycleAllDay(allday.dataset.alldate);
-      renderIavGridInner();
-      ideaAvailScheduleSave();
-      return;
-    }
-    const cell = e.target.closest('.iav-cell');
-    if(!cell || cell.classList.contains('iav-na')) return;
-    if(e.pointerType === 'touch'){
-      iavTouch = { cell, x:e.clientX, y:e.clientY, painting:false, scrolled:false, on:false };
-      return;
-    }
-    e.preventDefault();
-    const st = iavNextState(iavSlotState(cell.dataset.date, cell.dataset.part));
-    iavDrag = { st };
-    iavSetSlot(cell.dataset.date, cell.dataset.part, st);
-    renderIavGridInner();
-    ideaAvailScheduleSave();
-  });
-  window.addEventListener('pointermove', e => {
-    if(iavTouch){
-      const dx = e.clientX - iavTouch.x, dy = e.clientY - iavTouch.y;
-      if(!iavTouch.painting && !iavTouch.scrolled){
-        if(Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3){
-          iavTouch.painting = true;
-          const c0 = iavTouch.cell;
-          iavTouch.st = iavNextState(iavSlotState(c0.dataset.date, c0.dataset.part));
-          iavSetSlot(c0.dataset.date, c0.dataset.part, iavTouch.st);
-          iavRefreshDateDom(c0.dataset.date);
-        } else if(Math.abs(dy) > 10) iavTouch.scrolled = true;
-      }
-      if(iavTouch && iavTouch.painting){
-        const cell = iavCellFromPoint(e.clientX, e.clientY);
-        if(cell && !cell.classList.contains('iav-na') && document.getElementById('iavGridBox') && document.getElementById('iavGridBox').contains(cell)){
-          if(iavSlotState(cell.dataset.date, cell.dataset.part) !== iavTouch.st){ iavSetSlot(cell.dataset.date, cell.dataset.part, iavTouch.st); iavRefreshDateDom(cell.dataset.date); }
-        }
-      }
-      return;
-    }
-    if(!iavDrag) return;
-    const cell = iavCellFromPoint(e.clientX, e.clientY);
-    if(!cell || cell.classList.contains('iav-na') || !document.getElementById('iavGridBox') || !document.getElementById('iavGridBox').contains(cell)) return;
-    if(iavSlotState(cell.dataset.date, cell.dataset.part) === iavDrag.st) return;
-    iavSetSlot(cell.dataset.date, cell.dataset.part, iavDrag.st);
-    renderIavGridInner();
-    ideaAvailScheduleSave();
-  });
-  const endDrag = () => { iavDrag = null; };
-  window.addEventListener('pointerup', e => {
-    if(iavTouch){
-      const t = iavTouch; iavTouch = null;
-      if(t.painting){ renderIavGridInner(); ideaAvailScheduleSave(); }
-      else if(!t.scrolled && Math.abs(e.clientX - t.x) < 10 && Math.abs(e.clientY - t.y) < 10 && document.body.contains(t.cell)){
-        iavSetSlot(t.cell.dataset.date, t.cell.dataset.part, iavNextState(iavSlotState(t.cell.dataset.date, t.cell.dataset.part)));
-        renderIavGridInner();
-        ideaAvailScheduleSave();
-      }
-    }
-    endDrag();
-  });
-  window.addEventListener('pointercancel', () => {
-    // the browser took the gesture over to scroll the page: nothing was meant as a tap
-    if(iavTouch && iavTouch.painting){ renderIavGridInner(); ideaAvailScheduleSave(); }
-    iavTouch = null; endDrag();
-  });
-}
 
 function ideasSetStatus(msg, isErr){
   state.ideasStatus = msg;
@@ -12422,8 +11745,6 @@ function wireClubIdeas(){
   floatIdeaClouds();
   document.querySelectorAll('.pubMember').forEach(b => b.addEventListener('click', () => calPublicProfilePopup({ club: state.ideasClubId }, b.dataset.p, b.dataset.first)));
   if(state.ideas === null && !state.ideasLoading && !state.ideasError) ideasLoad();
-  wireIdeaAvailGrid();
-  wireEveryoneAvailGrid();
   const ideaLogin = document.getElementById('ideaLoginBtn'), ideaSignup = document.getElementById('ideaSignupBtn');
   if(ideaLogin) ideaLogin.addEventListener('click', () => goLogin());
   if(ideaSignup) ideaSignup.addEventListener('click', () => goSignup());
@@ -12642,143 +11963,13 @@ function openIdeaEdit(id){
   wrap.querySelector('#ieDelete').addEventListener('click', () => ideaRemove(id, close));
 }
 
-function availShowStatus(){
-  document.querySelectorAll('.av-status').forEach(el => { el.textContent = state.availStatus; });
-  const retry = document.getElementById('avRetryBtn');
-  if(retry && !state.availStatus.startsWith('Couldn')) retry.remove();
-}
 
-async function availLoad(){
-  const session = getCmSession();
-  const clubId = state.availClubId;
-  if(!session || !clubId || state.availLoading) return;
-  state.availLoading = true;
-  state.availError = '';
-  try {
-    const data = await cmApi(encodeURIComponent(clubId) + '/availability/' + encodeURIComponent(session.id), {
-      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + session.token }
-    });
-    state.availDays = data.days || {};
-    state.availLoadedFor = clubId;
-    state.availDirty = false;
-    state.availStatus = '';
-    state.availEditDate = null;
-  } catch(err){
-    state.availError = /not signed in/i.test(err.message) ? 'Your session expired — please log in again.' : err.message;
-  }
-  state.availLoading = false;
-  if(state.tab === 'clubs') render();
-}
 
-function availScheduleSave(){
-  clearTimeout(availSaveTimer);
-  state.availStatus = 'Saving…';
-  availShowStatus();
-  availSaveTimer = setTimeout(availSave, 700);
-}
 
-async function availSave(){
-  clearTimeout(availSaveTimer);
-  const session = getCmSession();
-  if(!session || !state.availDirty || !state.availLoadedFor) return;
-  if(state.availSaving){ state.availResave = true; return; }
-  const clubId = state.availLoadedFor;
-  const snapshot = JSON.stringify(state.availDays);
-  state.availSaving = true;
-  state.availStatus = 'Saving…';
-  availShowStatus();
-  let failed = false;
-  try {
-    const data = await cmApi(encodeURIComponent(clubId) + '/availability/' + encodeURIComponent(session.id), {
-      method:'PUT',
-      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + session.token },
-      body: JSON.stringify({ days: JSON.parse(snapshot) })
-    });
-    if(data && data.queued){
-      state.availDirty = false;
-      state.availStatus = 'Saved on this phone ✓ — it will sync when you\'re back online';
-    } else if(JSON.stringify(state.availDays) === snapshot){
-      state.availDays = data.days || {};
-      state.availDirty = false;
-      state.availStatus = 'Saved ✓';
-    } else {
-      state.availResave = true;
-    }
-  } catch(err){
-    failed = true;
-    state.availStatus = 'Couldn’t save (' + err.message + ').';
-  }
-  state.availSaving = false;
-  if(failed){ state.availResave = false; if(state.tab === 'clubs') render(); return; }
-  availShowStatus();
-  if(state.availResave){ state.availResave = false; availSave(); }
-}
 
-function availApplyPart(part){
-  const date = state.availEditDate;
-  if(!date) return;
-  let parts = (state.availDays[date] || []).slice();
-  if(part === 'clear') parts = [];
-  else if(part === 'full') parts = parts.length === 3 ? [] : AV_PARTS.map(([k]) => k);
-  else parts = parts.includes(part) ? parts.filter(x => x !== part) : [...parts, part];
-  if(parts.length) state.availDays[date] = AV_PARTS.map(([k]) => k).filter(k => parts.includes(k));
-  else delete state.availDays[date];
-  state.availDirty = true;
-  render();
-  availScheduleSave();
-}
 
-function availScrollToSelected(){
-  const cell = document.querySelector('.av-cell.av-selected');
-  if(cell) cell.scrollIntoView({ block:'start' });
-}
 
-function wireAvailabilityPanel(){
-  document.body.classList.toggle('av-editing', !!document.querySelector('.av-overlay'));
-  if(!document.querySelector('.av-heading') && !document.querySelector('.av-overlay')) return;
-  wireMembersDirectory();
-  if(state.availLoadedFor !== state.availClubId && !state.availLoading && !state.availError) availLoad();
-  document.querySelectorAll('[data-avclub]').forEach(btn => btn.addEventListener('click', async () => {
-    if(btn.dataset.avclub === state.availClubId) return;
-    if(state.availDirty) await availSave();
-    state.availClubId = btn.dataset.avclub;
-    state.availLoadedFor = null; state.availError = ''; state.availDirty = false; state.availEditDate = null; state.availStatus = '';
-    render();
-  }));
-  document.querySelectorAll('[data-avdate]').forEach(btn => btn.addEventListener('click', () => {
-    state.availEditing = true;
-    state.availEditDate = state.availEditDate === btn.dataset.avdate ? null : btn.dataset.avdate;
-    render();
-    if(state.availEditDate) availScrollToSelected();
-  }));
-  const exitEditing = () => { state.availEditing = false; state.availEditDate = null; if(state.availDirty) availSave(); render(); };
-  const exitBtn = document.getElementById('avExitBtn');
-  if(exitBtn) exitBtn.addEventListener('click', exitEditing);
-  document.querySelectorAll('[data-avpart]').forEach(btn => btn.addEventListener('click', () => availApplyPart(btn.dataset.avpart)));
-  const done = document.querySelector('[data-avdone]');
-  if(done) done.addEventListener('click', () => confirmAvailSubmit(0, exitEditing));
-  const shift = delta => {
-    const bounds = avMonthBounds();
-    const next = avMonthIndex(state.availYear, state.availMonth) + delta;
-    if(next < bounds.min || next > bounds.max) return;
-    state.availYear = Math.floor(next / 12); state.availMonth = next % 12;
-    state.availEditDate = null; render();
-  };
-  const prev = document.getElementById('avPrev'), next = document.getElementById('avNext');
-  if(prev) prev.addEventListener('click', () => shift(-1));
-  if(next) next.addEventListener('click', () => shift(1));
-  const retry = document.getElementById('avRetryBtn');
-  if(retry) retry.addEventListener('click', availSave);
-  const signOutBtn = document.getElementById('avSignOutBtn');
-  if(signOutBtn) signOutBtn.addEventListener('click', cmMemberSignOut);
-  const welcomeClose = document.getElementById('avWelcomeClose');
-  if(welcomeClose) welcomeClose.addEventListener('click', () => { state.availWelcome = ''; state.clubsNotice = ''; render(); });
-  const ev = document.getElementById('avEventsBtn');
-  if(ev) ev.addEventListener('click', async () => { if(state.availDirty) await availSave(); state.clubsLoginPickerOpen = false; openClubMembers(state.availClubId, avClubTitle(state.availClubId)); });
-}
 
-document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden' && state.availDirty) availSave(); });
-document.addEventListener('keydown', e => { if(e.key === 'Escape' && state.availEditing){ state.availEditing = false; state.availEditDate = null; if(state.availDirty) availSave(); render(); } });
 
 // A person can belong to several clubs under one username, so signing in never
 // needs to ask "which club" up front — the server tells us which clubs they're in.
@@ -12825,8 +12016,7 @@ async function cmGeneralLogin(){
     setCmSession(data);
     state.clubsStaffLogin = false;
     nativeOfferFace(username, pin);
-    availReset();
-    // Members with no club yet are fine too: the signed-in page lets them request one.
+      // Members with no club yet are fine too: the signed-in page lets them request one.
     state.cmSessionClubs = data.clubs || [];
     state.clubsLoginPickerOpen = false;
     state.clubsMyClubsPickerOpen = false;
@@ -13068,6 +12258,27 @@ function cmEventGridHtml(event, mode, data){
   </table>`;
 }
 
+async function cmSaveEventAvailability(){
+  const status = document.getElementById('cmSaveStatus');
+  const clubId = state.clubMembersId;
+  const me = state.cmMe;
+  const eventId = state.cmEventData.event.id;
+  status.textContent = 'Saving…';
+  try {
+    const result = await cmApi(encodeURIComponent(clubId) + '/events/' + encodeURIComponent(eventId) + '/responses/' + encodeURIComponent(me.id), {
+      method:'PUT',
+      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + me.token },
+      body: JSON.stringify({ slots: state.cmMySlots })
+    });
+    state.cmMySlots = result.slots;
+    cmSavePatternFromSlots(state.cmMySlots);
+    state.cmEventData.responses = await cmApi(encodeURIComponent(clubId) + '/events/' + encodeURIComponent(eventId) + '/responses');
+    status.textContent = 'Saved ✓';
+    setTimeout(() => { if(status) status.textContent = ''; }, 2500);
+  } catch(err){
+    status.textContent = 'Error: ' + err.message;
+  }
+}
 function cmWireDragGrid(el){
   const cells = el.querySelectorAll('.cm-cell[data-slot]');
   let dragging = false, paintOn = true;
@@ -13141,27 +12352,6 @@ async function cmOpenEvent(eventId){
   render();
 }
 
-async function cmSaveEventAvailability(){
-  const status = document.getElementById('cmSaveStatus');
-  const clubId = state.clubMembersId;
-  const me = state.cmMe;
-  const eventId = state.cmEventData.event.id;
-  status.textContent = 'Saving…';
-  try {
-    const result = await cmApi(encodeURIComponent(clubId) + '/events/' + encodeURIComponent(eventId) + '/responses/' + encodeURIComponent(me.id), {
-      method:'PUT',
-      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + me.token },
-      body: JSON.stringify({ slots: state.cmMySlots })
-    });
-    state.cmMySlots = result.slots;
-    cmSavePatternFromSlots(state.cmMySlots);
-    state.cmEventData.responses = await cmApi(encodeURIComponent(clubId) + '/events/' + encodeURIComponent(eventId) + '/responses');
-    status.textContent = 'Saved ✓';
-    setTimeout(() => { if(status) status.textContent = ''; }, 2500);
-  } catch(err){
-    status.textContent = 'Error: ' + err.message;
-  }
-}
 
 function cmHandleProfilePhotoPick(input){
   const file = input.files && input.files[0];
@@ -13298,7 +12488,7 @@ async function cmAdminLogout(){
 }
 
 async function cmAdminLoadAllMembers(){
-  admAvail.people = null; // re-fetch availability whenever the admin panel's data is refreshed
+  // re-fetch availability whenever the admin panel's data is refreshed
   state.cmAdminLoadError = '';
   // Every profile (incl. people not in a club) in ONE request; the per-club lists are built from it, so the server isn't asked twice.
   let users = null;
@@ -13367,126 +12557,6 @@ function wireD1Admin(){
   });
   const rf = document.getElementById('d1Refresh');
   if(rf) rf.addEventListener('click', () => { state.d1 = null; state.d1Loading = false; render(); });
-}
-function periodAdminHtml(){
-  if(!AVAIL_ON) return '';
-  const fmt = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' });
-  const inp = 'padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:16px;flex:1;min-width:140px;';
-  return `<div class="cp-box" id="periodBox">
-    <p style="margin:0 0 8px;font-size:14px;line-height:1.5;">Members can only fill in — and everyone only sees — <strong>${escapeCm(fmt(AVAIL_PERIOD.start))} → ${escapeCm(fmt(AVAIL_PERIOD.end))}</strong>. Days after that are blocked (nobody is assumed free) until you open the next period here.</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-      <label style="flex:1;min-width:140px;font-size:12px;color:#776867;">First day<input type="date" id="periodStart" value="${escapeCm(AVAIL_PERIOD.start)}" style="${inp}width:100%;"></label>
-      <label style="flex:1;min-width:140px;font-size:12px;color:#776867;">Last day<input type="date" id="periodEnd" value="${escapeCm(AVAIL_PERIOD.end)}" style="${inp}width:100%;"></label>
-    </div>
-    <label style="display:block;font-size:12px;color:#776867;margin-bottom:8px;">Fill-in deadline (optional — shown to members and in the messages)<input type="date" id="periodDeadline" value="${escapeCm(state.availDeadline || '')}" style="${inp}width:100%;"></label>
-    <button type="button" class="club-guide-btn" id="periodSave" style="background:var(--blush);">Save period</button>
-    <span id="periodStatus" style="font-size:12px;margin-left:8px;"></span>
-    <p class="ideas-hint" style="text-align:left;margin:8px 0 0;">Changing the period doesn't delete anyone's answers — dates outside it just stop showing. Up to 45 days.</p>
-    ${periodHistoryHtml(fmt)}
-  </div>`;
-}
-// Every period you've opened is saved: tap one to look at everyone's availability from back then in the Availability calendar below.
-async function loadAvailPeriods(){
-  if(state.availPeriodsLoading) return;
-  state.availPeriodsLoading = true;
-  try { const r = await fetch('/api/admin/avail-periods', { credentials:'include' }); if(r.ok) state.availPeriods = (await r.json()).periods || []; } catch {}
-  state.availPeriodsLoading = false;
-  if(state.tab === 'admin') render();
-}
-function periodHistoryHtml(fmt){
-  if(!state.availPeriods){ if(!state.availPeriodsLoading) loadAvailPeriods(); return ''; }
-  const cur = AVAIL_PERIOD, vp = admAvail.viewPeriod;
-  const rows = state.availPeriods.map(h => {
-    const isCur = h.start === cur.start && h.end === cur.end, on = vp ? (vp.start === h.start && vp.end === h.end) : isCur;
-    const mainAdm = state.cmAdminLoggedIn === true;
-    const ctl = mainAdm ? `<button type="button" class="period-edit" data-start="${escapeCm(h.start)}" data-end="${escapeCm(h.end)}" aria-label="Edit period" style="flex:none;width:40px;margin:0 0 6px;border-radius:12px;border:2px solid #76220b;background:#fff;cursor:pointer;">✏️</button>${isCur ? '' : `<button type="button" class="period-del" data-start="${escapeCm(h.start)}" data-end="${escapeCm(h.end)}" aria-label="Delete period" style="flex:none;width:40px;margin:0 0 6px;border-radius:12px;border:2px solid #76220b;background:#fff;cursor:pointer;">🗑</button>`}` : '';
-    return `<div style="display:flex;gap:6px;align-items:stretch;"><button type="button" class="period-view" data-start="${escapeCm(h.start)}" data-end="${escapeCm(h.end)}" style="display:flex;justify-content:space-between;gap:8px;flex:1;min-width:0;margin:0 0 6px;padding:9px 12px;border-radius:12px;border:2px solid #76220b;background:${on ? '#f2d8d7' : '#fff'};font:inherit;font-weight:700;cursor:pointer;text-align:left;"><span>${escapeCm(fmt(h.start))} → ${escapeCm(fmt(h.end))}</span><span style="font-weight:600;color:#776867;">${isCur ? 'current' : (on ? 'viewing ✓' : 'view')}</span></button>${ctl}</div>`;
-  }).join('');
-  return `<div style="margin-top:14px;"><strong style="font-size:13px;">🗂️ All periods (saved)</strong><p class="ideas-hint" style="text-align:left;margin:2px 0 8px;">Tap one to see everyone's availability for it in the calendar below.</p>${rows}
-    ${state.cmAdminLoggedIn === true ? `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:13px;font-weight:700;">➕ Add an older period to this list</summary><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"><input type="date" id="oldPeriodStart" style="flex:1;min-width:130px;padding:9px;border-radius:10px;border:2px solid var(--brand-brown);"><input type="date" id="oldPeriodEnd" style="flex:1;min-width:130px;padding:9px;border-radius:10px;border:2px solid var(--brand-brown);"><button type="button" class="club-guide-btn" id="oldPeriodAdd" style="padding:6px 16px;text-align:center;">Add</button></div><div id="oldPeriodMsg" style="font-size:12px;color:#c00;min-height:16px;"></div><p class="ideas-hint" style="text-align:left;margin:0;">Everyone's answers from then are still stored — add the dates to look at them again.</p></details>` : ''}</div>`;
-}
-function periodAnnouncePopup(){
-  const fmt = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' });
-  const range = `${fmt(AVAIL_PERIOD.start)} → ${fmt(AVAIL_PERIOD.end)}`, dlv = state.availDeadline || '';
-  const dlText = dlv ? ` Please fill it in by ${new Date(dlv + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'long', month:'long', day:'numeric' })}.` : '';
-  const users = (Array.isArray(state.cmAdminAllUsers) ? state.cmAdminAllUsers : []).filter(u => !u.archived);
-  const withPhone = users.filter(u => admWhatsAppLink(u.phone, 'x'));
-  const { wrap, close } = ideaPopup(`
-    <h3 style="margin:0 0 6px;">📣 New period saved — tell everyone?</h3>
-    <p class="ideas-hint" style="text-align:left;margin:0 0 8px;"><strong>${escapeCm(range)}</strong></p>
-    <textarea id="paMsg" rows="2" maxlength="240" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);box-sizing:border-box;font:inherit;">A new availability period is open (${escapeCm(range)}) — add yours!${escapeCm(dlText)} 🌸</textarea>
-    <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;">
-      <button type="button" class="club-guide-btn" id="paApp" style="flex:1;min-width:160px;text-align:center;background:var(--brand-rose);color:#fff;">📲 Announce in the app + push (${users.length})</button>
-    </div>
-    <div id="paStatus" style="font-size:13px;min-height:18px;"></div>
-    <p class="idea-pop-h">💬 Message people personally on WhatsApp (${withPhone.length} with a number)</p>
-    <p class="ideas-hint" style="text-align:left;margin:0 0 6px;">Each button opens WhatsApp with your wording from Settings → WhatsApp messages. Tap Done on someone you've messaged.</p>
-    <div id="paList" style="max-height:38vh;overflow:auto;">${withPhone.map(u => `<div class="pa-row" data-uid="${escapeCm(u.id)}" style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(0,0,0,.1);"><span style="flex:1;font-weight:600;">${escapeCm(u.name)}</span><a class="pa-wa" target="_blank" rel="noopener" href="${escapeCm(admWhatsAppLink(u.phone, waMsg('newPeriod', u.name, range, dlv)))}" style="text-decoration:none;border:2px solid #25a244;background:#e6f4ea;border-radius:999px;padding:4px 12px;font-weight:700;color:#14532d;">💬 WhatsApp</a></div>`).join('') || '<p class="av-msg">No phone numbers on file yet.</p>'}</div>
-    <button type="button" class="club-guide-btn" id="paDone" style="width:100%;margin-top:10px;text-align:center;">Done</button>`);
-  wrap.querySelector('#paDone').addEventListener('click', close);
-  wrap.querySelectorAll('.pa-wa').forEach(a => a.addEventListener('click', () => { a.textContent = '✓ Opened'; a.style.opacity = '.6'; }));
-  wrap.querySelector('#paApp').addEventListener('click', async e => {
-    const btn = e.target, st = wrap.querySelector('#paStatus'), msg = wrap.querySelector('#paMsg').value.trim();
-    btn.disabled = true; st.style.color = '#373d3b'; st.textContent = 'Sending…';
-    try {
-      await leadApi('POST', '/api/admin/avail-period/announce', { message: msg, deadline: dlv });
-      let sent = 0;
-      if(users.length){ const d = await admSendPush(users.map(u => u.id), '📅 New availability period', msg || 'A new availability period is open — add yours!', '/#/clubs/availability', 'announcements'); sent = d.sent || 0; }
-      st.style.color = '#2a7a4a'; st.textContent = `✓ Announced in the app (a banner on everyone's Clubs page) and sent to ${sent} device${sent === 1 ? '' : 's'}.`;
-    } catch(err){ btn.disabled = false; st.style.color = '#c00'; st.textContent = err.message; }
-  });
-}
-function wirePeriodAdmin(){
-  document.querySelectorAll('.period-view').forEach(b => b.addEventListener('click', () => {
-    const same = b.dataset.start === AVAIL_PERIOD.start && b.dataset.end === AVAIL_PERIOD.end;
-    admAvail.viewPeriod = same ? null : { start:b.dataset.start, end:b.dataset.end };
-    admAvail.month = String(b.dataset.start).slice(0, 7); admAvail.day = null; admAvail.person = null;
-    render();
-    const box = document.getElementById('admAvailBox'); if(box) box.scrollIntoView({ block:'start', behavior:'smooth' });
-  }));
-  document.querySelectorAll('.period-edit').forEach(b => b.addEventListener('click', () => {
-    const start = b.dataset.start, end = b.dataset.end;
-    const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">✏️ Edit period</h3>
-      <p class="ideas-hint" style="text-align:left;margin:0 0 8px;">Changing the dates keeps everyone's saved answers for the days that still fall inside.</p>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;"><input type="date" id="pedStart" value="${escapeCm(start)}" style="flex:1;min-width:130px;padding:9px;border-radius:10px;border:2px solid var(--brand-brown);"><input type="date" id="pedEnd" value="${escapeCm(end)}" style="flex:1;min-width:130px;padding:9px;border-radius:10px;border:2px solid var(--brand-brown);"></div>
-      <div id="pedMsg" style="font-size:12px;color:#c00;min-height:16px;margin:4px 0;"></div>
-      <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn" id="pedSave" style="flex:1;text-align:center;">Save</button><button type="button" class="club-guide-btn" id="pedCancel" style="flex:1;text-align:center;background:#fff;color:#76220b;">Cancel</button></div>`);
-    wrap.querySelector('#pedCancel').addEventListener('click', close);
-    wrap.querySelector('#pedSave').addEventListener('click', async () => {
-      try {
-        await leadApi('PUT', '/api/admin/avail-periods', { start, end, newStart: wrap.querySelector('#pedStart').value, newEnd: wrap.querySelector('#pedEnd').value });
-        const wasCur = start === AVAIL_PERIOD.start && end === AVAIL_PERIOD.end;
-        if(wasCur){ AVAIL_PERIOD = { start: wrap.querySelector('#pedStart').value, end: wrap.querySelector('#pedEnd').value }; state.eavCache = {}; state.ideaAvailAllLoadedFor = null; admAvail.people = null; }
-        state.availPeriods = null; admAvail.viewPeriod = null; close(); render();
-      } catch(err){ wrap.querySelector('#pedMsg').textContent = err.message; }
-    });
-  }));
-  document.querySelectorAll('.period-del').forEach(b => b.addEventListener('click', async () => {
-    if(!confirm('Remove this period from the saved list? (Members\' answers are kept; you can add the dates back later.)')) return;
-    try { await leadApi('DELETE', '/api/admin/avail-periods?start=' + encodeURIComponent(b.dataset.start) + '&end=' + encodeURIComponent(b.dataset.end)); state.availPeriods = null; admAvail.viewPeriod = null; render(); }
-    catch(err){ alert(err.message); }
-  }));
-  const btn = document.getElementById('periodSave'); if(!btn) return;
-  btn.addEventListener('click', async () => {
-    const st = document.getElementById('periodStatus'); st.style.color = '#776867'; st.textContent = 'Saving…';
-    const start = document.getElementById('periodStart').value, end = document.getElementById('periodEnd').value;
-    try {
-      const d = await leadApi('PUT', '/api/admin/avail-period', { start, end, deadline: (document.getElementById('periodDeadline') || {}).value || '' });
-      state.availDeadline = d.deadline || '';
-      AVAIL_PERIOD = { start:d.start, end:d.end };
-      state.eavCache = {}; state.ideaAvailAllLoadedFor = null; admAvail.people = null;
-      admAvail.month = String(d.start).slice(0, 7); admAvail.day = null; admAvail.person = null;
-      st.style.color = '#2a7a4a'; st.textContent = 'Saved ✓';
-      state.availPeriods = null; admAvail.viewPeriod = null; state.availAnnounce = null; render();
-      if(d.changed) periodAnnouncePopup();
-    } catch(err){ st.style.color = '#c00'; st.textContent = err.message; }
-  });
-  const oldAdd = document.getElementById('oldPeriodAdd');
-  if(oldAdd) oldAdd.addEventListener('click', async () => {
-    const msg = document.getElementById('oldPeriodMsg');
-    try { await leadApi('POST', '/api/admin/avail-periods', { start: document.getElementById('oldPeriodStart').value, end: document.getElementById('oldPeriodEnd').value }); state.availPeriods = null; render(); }
-    catch(err){ msg.textContent = err.message; }
-  });
 }
 
 // ---- Editable names for resource categories and event genres ----
@@ -14400,7 +13470,7 @@ function admProfileEdit(wrap, u){
       try {
         const r = await fetch('/api/admin/users/' + encodeURIComponent(u.id) + '/clubs', { method:'PUT', credentials:'include', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ clubs: [...card.querySelectorAll('.ape-club:checked')].map(c => c.value) }) });
         const d = await r.json().catch(() => ({})); if(!r.ok) throw new Error(d.error || 'Could not save');
-        admAvail.people = null; await cmAdminLoadAllMembers(); render(); wrap.remove(); openAdminProfile(u.id);
+        await cmAdminLoadAllMembers(); render(); wrap.remove(); openAdminProfile(u.id);
       } catch(err){ st.style.color = '#c00'; st.textContent = err.message; }
     });
     return;
@@ -14423,7 +13493,6 @@ function admProfileEdit(wrap, u){
   const $ = id => card.querySelector('#' + id);
   const st = $('apeStatus');
   const refreshLists = async () => {
-    admAvail.people = null;
     await cmAdminLoadAllMembers();
     const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if((state.tab === 'clubs' || state.tab === 'admin') && !typing) render();
@@ -14463,127 +13532,6 @@ function admProfileEdit(wrap, u){
   });
 }
 
-/* ============================================================
-   OPTIONAL "VERIFIED SISTER" CHECK
-   A member can send a selfie + a photo of her ID (only the main admin can ever open them; they are deleted the moment she is approved or
-   declined). The main admin can also hand out the ✓ by hand from anyone's profile. Joining clubs is NOT blocked — the ✓ just tells leads she's real.
-   ============================================================ */
-const vBadge = (u, big) => (u && u.verified) ? `<span title="Verified sister" aria-label="Verified" style="display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-left:5px;width:${big ? 20 : 16}px;height:${big ? 20 : 16}px;border-radius:50%;background:#1d9bf0;color:#fff;font-size:${big ? 13 : 11}px;font-weight:800;line-height:1;">✓</span>` : '';
-function verifyReadImg(file, maxDim){
-  return new Promise((resolve, reject) => {
-    const fr = new FileReader();
-    fr.onerror = () => reject(new Error('That photo could not be read — please try another.'));
-    fr.onload = () => { const im = new Image();
-      im.onerror = () => reject(new Error('That photo could not be read — please try another (a normal JPEG or PNG).'));
-      im.onload = () => { const k = Math.min(1, (maxDim || 1100) / Math.max(im.width, im.height)), w = Math.round(im.width * k), h = Math.round(im.height * k), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); resolve(c.toDataURL('image/jpeg', 0.72)); };
-      im.src = fr.result; };
-    fr.readAsDataURL(file);
-  });
-}
-async function verifyLoadInfo(force){
-  if(!getCmSession()) return null;
-  if(state.verifyInfo && !force) return state.verifyInfo;
-  if(state.verifyLoading) return null; state.verifyLoading = true;
-  try { state.verifyInfo = await cmApiRaw('/api/me/verify', { headers: ideaHeaders() }); } catch { state.verifyInfo = { status:'none', verified:false, unavailable:true }; }
-  state.verifyLoading = false; return state.verifyInfo;
-}
-function verifyDismissed(){ try { return localStorage.getItem('4ds_verify_later') === '1'; } catch { return false; } }
-// The little invitation card shown on the Clubs page to anyone who isn't verified yet (optional — "Maybe later" hides it on this device).
-const ID_CHECKS_ON = false; // switched off for now; set true (and the same in the Worker) to bring ID checks back
-function verifyCardHtml(){
-  if(!ID_CHECKS_ON) return '';
-  if(!getCmSession() || state.cmAdminLoggedIn === true) return '';
-  const v = state.verifyInfo;
-  if(!v){ verifyLoadInfo().then(() => { try { if(state.tab === 'clubs') render(); } catch {} }); return ''; }
-  if(v.unavailable || v.verified || (v.available === false && v.status !== 'pending')) return v.verified ? `<div class="av-waitlist" style="background:#e6f4ff;">${vBadge({ verified:true }, true)} <strong>You're a Verified sister.</strong> Thank you!</div>` : '';
-  if(v.status === 'pending') return `<div class="av-waitlist" style="background:#fff8e8;">🕓 Your ID check was sent — an admin will look at it soon. <button type="button" data-verify-open style="margin-left:6px;border:none;background:none;text-decoration:underline;cursor:pointer;font:inherit;color:inherit;">Details</button></div>`;
-  if(verifyDismissed() && v.status !== 'declined') return '';
-  return `<div class="av-waitlist" style="background:#e6f4ff;text-align:left;"><div style="font-weight:800;margin-bottom:4px;">${vBadge({ verified:true }, true)} Get your Verified badge <span style="font-weight:500;font-size:12px;">(optional)</span></div>
-    <div style="font-size:13.5px;line-height:1.5;margin-bottom:8px;">${v.status === 'declined' ? `We couldn't verify your last photos${v.note ? ' — ' + escapeCm(v.note) : ''}. You're welcome to try again. ` : ''}Verified sisters show a ✓ so clubs know every member is a real woman. The check is done securely by Persona — 4DS never sees or keeps your ID.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="club-guide-btn" data-verify-open style="flex:1;min-height:44px;">Verify me</button><button type="button" data-verify-later style="flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--brand-brown);background:#fff;font-weight:700;cursor:pointer;">Maybe later</button></div></div>`;
-}
-document.addEventListener('click', e => {
-  if(e.target.closest('[data-verify-open]')){ e.preventDefault(); openVerifyDialog(); }
-  else if(e.target.closest('#admIdChecksBtn')){ e.preventDefault(); openIdChecks(); }
-  else if(e.target.closest('[data-verify-later]')){ try { localStorage.setItem('4ds_verify_later', '1'); } catch {} try { render(); } catch {} }
-});
-async function openVerifyDialog(){
-  if(!getCmSession()){ goToTab('clubs'); return; }
-  const { wrap, close } = ideaPopup('<p class="av-msg">Loading…</p>');
-  const card = wrap.querySelector('.idea-pop-card');
-  const info = await verifyLoadInfo(true) || {};
-  if(info.verified){ card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button><h3 style="margin:0 0 8px;">${vBadge({ verified:true }, true)} You're verified</h3><p class="ideas-hint" style="text-align:left;">Thank you — your badge is on your profile.</p>`; return; }
-  if(info.status === 'pending'){
-    card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button><h3 style="margin:0 0 8px;">🕓 Waiting for review</h3><p class="ideas-hint" style="text-align:left;">Your ID check went through and an admin is taking a quick look. You'll get a notification.</p>`;
-    card.querySelector('#vWithdraw').addEventListener('click', async () => { try { await cmApiRaw('/api/me/verify', { method:'DELETE', headers: ideaHeaders() }); state.verifyInfo = null; close(); render(); } catch(err){ alert(err.message); } });
-    return;
-  }
-  card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button>
-    <h3 style="margin:0 0 6px;">${vBadge({ verified:true }, true)} Get verified <span style="font-weight:500;font-size:13px;">(optional)</span></h3>
-    <p class="ideas-hint" style="text-align:left;margin:0 0 10px;">So every club knows its members are real women. Verification is done by <strong>Persona</strong>, a secure ID-check service: you'll take a photo of your government ID and a quick selfie. <strong>4DS never sees or keeps your ID</strong> — we only get a yes or no.</p>
-    ${info.status === 'declined' ? '<p style="color:#b3261e;font-size:13px;margin:0 0 8px;">Your last check didn\'t go through. You\'re welcome to try again.</p>' : ''}
-    <div id="vStatus" style="font-size:13px;color:#c00;min-height:18px;margin-bottom:6px;" aria-live="polite"></div>
-    <button type="button" id="vSend" class="club-guide-btn" style="width:100%;min-height:48px;">Verify with ID + selfie</button>`;
-  card.querySelector('#vSend').addEventListener('click', async () => {
-    const st = card.querySelector('#vStatus'), btn = card.querySelector('#vSend');
-    btn.disabled = true; btn.textContent = 'Opening…';
-    try { const r = await cmApiRaw('/api/me/persona/start', { method:'POST', headers: ideaHeaders(), body: '{}' }); location.href = r.url; }
-    catch(err){ st.style.color = '#c00'; st.textContent = err.message; btn.disabled = false; btn.textContent = 'Verify with ID + selfie'; }
-  });
-}
-// Coming back from Persona (…/?persona=done&inquiry-id=inq_…): ask the server whether it passed, then tell her.
-async function personaReturnCheck(){
-  let id = ''; try { id = new URLSearchParams(location.search).get('inquiry-id') || ''; } catch {}
-  if(!id || !getCmSession()) return;
-  try { history.replaceState(null, '', location.pathname + location.hash); } catch {}
-  const { wrap } = ideaPopup('<p class="av-msg">Checking your verification…</p>');
-  const card = wrap.querySelector('.idea-pop-card');
-  const show = (h, t) => { card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button><h3 style="margin:0 0 8px;">${h}</h3><p class="ideas-hint" style="text-align:left;">${t}</p>`; };
-  try {
-    const r = await cmApiRaw('/api/me/persona/check', { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ inquiryId: id }) });
-    state.verifyInfo = null;
-    if(r.status === 'verified') show(vBadge({ verified:true }, true) + " You're verified!", 'Thank you — your ✓ badge is now on your profile.');
-    else if(r.status === 'pending') show('🕓 Almost there', 'Your ID went through and an admin needs to take a quick look. You\'ll get a notification once you\'re verified.');
-    else if(r.status === 'declined') show("We couldn't verify you", 'Persona could not confirm the ID. You\'re welcome to try again from the Clubs page.');
-    else show('Not finished yet', 'It looks like the check was not completed. You can start again any time from the Clubs page.');
-    try { render(); } catch {}
-  } catch(err){ show('Something went wrong', escapeCm(err.message)); }
-}
-setTimeout(personaReturnCheck, 1200);
-// ADMIN: the ID-check queue (main admin only).
-async function openIdChecks(){
-  const { wrap } = ideaPopup('<p class="av-msg">Loading…</p>');
-  const card = wrap.querySelector('.idea-pop-card');
-  const draw = async () => {
-    try {
-      const d = await cmApiRaw('/api/admin/verify', { credentials:'include' });
-      card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button><h3 style="margin:0 0 8px;">🪪 ID checks waiting (${d.pending.length})</h3>` + (d.pending.length ? d.pending.map(p => `<button type="button" class="fb-card vc-open" data-id="${escapeCm(p.userId)}" style="display:block;width:100%;text-align:left;cursor:pointer;font:inherit;margin:0 0 6px;"><b>${escapeCm(p.name)}</b> <small style="color:#776867;">${escapeCm(p.username)} · sent ${escapeCm(admAgo(p.at))}</small></button>`).join('') : '<p class="ideas-hint">Nothing waiting. 🎉</p>');
-      card.querySelectorAll('.vc-open').forEach(b => b.addEventListener('click', () => review(b.dataset.id)));
-    } catch(err){ card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button><p style="color:#c00;">${escapeCm(err.message)}</p>`; }
-  };
-  const review = async (uid) => {
-    card.innerHTML = '<button type="button" class="mem-pop-close" aria-label="Close">✕</button><p class="av-msg">Loading photos…</p>';
-    try {
-      const r = await cmApiRaw('/api/admin/verify/' + encodeURIComponent(uid), { credentials:'include' });
-      if(r.persona){ card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button><h3 style="margin:0 0 4px;">${escapeCm(r.name)}</h3><div style="font-size:12.5px;color:#776867;margin-bottom:8px;">${escapeCm(r.username)}. Persona checked her ID but wants a human to look${r.detail ? ' — ' + escapeCm(r.detail) : ''}. Open the inquiry in Persona, then decide.</div>
-        <a href="https://app.withpersona.com/dashboard/inquiries/${escapeCm(r.inquiryId)}" target="_blank" rel="noopener" class="club-guide-btn" style="display:block;text-align:center;text-decoration:none;margin-bottom:10px;">Open in Persona ↗</a>
-        <input id="vcNote" placeholder="Reason if declining (she'll see this)" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);box-sizing:border-box;margin-bottom:8px;">
-        <div style="display:flex;gap:8px;"><button type="button" id="vcYes" class="club-guide-btn" style="flex:1;min-height:46px;background:#d9f0d8;color:var(--charcoal);">✓ Approve</button><button type="button" id="vcNo" class="club-guide-btn" style="flex:1;min-height:46px;background:#b3261e;">Decline</button></div>`; }
-      else
-      card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button><h3 style="margin:0 0 4px;">${escapeCm(r.name)}</h3><div style="font-size:12.5px;color:#776867;margin-bottom:8px;">${escapeCm(r.username)}. Does the selfie match the ID, and is she a woman? Her photos are deleted as soon as you press a button.</div>
-        <div style="font-weight:700;font-size:13px;">Selfie</div><img src="${r.selfie}" alt="" style="width:100%;border-radius:10px;margin:4px 0 10px;"><div style="font-weight:700;font-size:13px;">ID</div><img src="${r.idphoto}" alt="" style="width:100%;border-radius:10px;margin:4px 0 10px;">
-        <input id="vcNote" placeholder="Reason if declining (she'll see this)" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);box-sizing:border-box;margin-bottom:8px;">
-        <div style="display:flex;gap:8px;"><button type="button" id="vcYes" class="club-guide-btn" style="flex:1;min-height:46px;background:#d9f0d8;color:var(--charcoal);">✓ Approve</button><button type="button" id="vcNo" class="club-guide-btn" style="flex:1;min-height:46px;background:#b3261e;">Decline</button></div>`;
-      const act = async action => { try { await cmApiRaw('/api/admin/verify/' + encodeURIComponent(uid), { method:'POST', credentials:'include', body: JSON.stringify({ action, note: (card.querySelector('#vcNote').value || '').trim() }) }); if(state.admNeeds) state.admNeeds.verifyPending = Math.max(0, (state.admNeeds.verifyPending || 1) - 1); admAvail.people = null; draw(); } catch(err){ alert(err.message); } };
-      card.querySelector('#vcYes').addEventListener('click', () => act('approve'));
-      card.querySelector('#vcNo').addEventListener('click', () => act('decline'));
-    } catch(err){ alert(err.message); draw(); }
-  };
-  draw();
-}
-async function admSetVerified(u, on, wrap){
-  try { await cmApiRaw('/api/admin/users/' + encodeURIComponent(u.id) + '/verified', { method:'PUT', credentials:'include', body: JSON.stringify({ verified: on }) }); admAvail.people = null; wrap.remove(); openAdminProfile(u.id); } catch(err){ alert(err.message); }
-}
 
 async function openAdminProfile(userId){
   const { wrap } = ideaPopup('<p class="av-msg">Loading profile…</p>');
@@ -14596,7 +13544,7 @@ async function openAdminProfile(userId){
     const avatar = u.photo ? `<img src="${escapeCm(u.photo)}" alt="" style="width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid var(--brand-brown);">` : `<div class="monogram" style="width:84px;height:84px;font-size:32px;margin:0 auto;">${escapeCm((u.name || '?').charAt(0).toUpperCase())}</div>`;
     const card = wrap.querySelector('.idea-pop-card');
     card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button>
-      <div style="text-align:center;margin-bottom:8px;">${avatar}<h3 style="margin:10px 0 0;">${escapeCm(u.name)}${vBadge(u, true)}</h3><div style="font-size:13px;color:var(--muted);">${escapeCm(u.username)}</div></div>
+      <div style="text-align:center;margin-bottom:8px;">${avatar}<h3 style="margin:10px 0 0;">${escapeCm(u.name)}</h3><div style="font-size:13px;color:var(--muted);">${escapeCm(u.username)}</div></div>
       ${row('📞 Phone', u.phone ? `<a href="tel:${escapeCm(u.phone.replace(/[^\d+]/g, ''))}" style="font-weight:700;">${escapeCm(u.phone)}</a>` : '<span style="color:var(--muted);">No phone on file</span>')}
       ${row('📧 Email', u.email ? `<a href="mailto:${escapeCm(u.email)}" style="font-weight:700;word-break:break-all;">${escapeCm(u.email)}</a>` : '<span style="color:var(--muted);">No email on file</span>')}
       ${row('Joined', u.createdAt ? `${escapeCm(admFmtDate(u.createdAt))}<br><span style="font-size:12px;color:var(--muted);">${escapeCm(admAgo(u.createdAt))}</span>` : '<span style="color:var(--muted);">Before records began</span>')}
@@ -14616,17 +13564,15 @@ async function openAdminProfile(userId){
       <p class="ideas-hint" style="margin:10px 0 0;">Sign-in times only start being recorded from now, so older members show "Not recorded yet" until they next sign in.</p>
       <div style="margin-top:14px;text-align:center;"><button type="button" id="admProfEditBtn" style="min-height:46px;padding:11px 26px;border-radius:999px;border:2px solid var(--brand-brown);background:var(--brand-blush);color:var(--brand-brown);font-weight:700;font-size:15px;cursor:pointer;">${state.cmAdminLoggedIn === true ? '✏️ Edit profile' : '✏️ Edit my clubs'}</button></div>`;
     if(admWhatsAppLink(u.phone, 'x')){
-      const wl = (k) => admWhatsAppLink(u.phone, waMsg(k, u.name, k === 'newPeriod' ? `${new Date(AVAIL_PERIOD.start + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' })} → ${new Date(AVAIL_PERIOD.end + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' })}` : '', k === 'newPeriod' ? state.availDeadline : ''));
+      const wl = (k) => admWhatsAppLink(u.phone, waMsg(k, u.name, '', ''));
       const wb = 'display:inline-block;margin:4px 4px 0 0;padding:8px 14px;border-radius:999px;border:2px solid #25a244;background:#e6f4ea;color:#14532d;font-weight:700;font-size:13px;text-decoration:none;';
       card.querySelector('#admProfEditBtn').parentElement.insertAdjacentHTML('beforebegin', `<div style="margin-top:14px;text-align:center;"><div style="font-size:12px;color:#776867;font-weight:700;margin-bottom:2px;">💬 Ready-made WhatsApp messages</div>
-        <a target="_blank" rel="noopener" href="${escapeCm(wl('welcome'))}" style="${wb}">👋 Welcome</a>${AVAIL_ON ? `<a target="_blank" rel="noopener" href="${escapeCm(wl('remind'))}" style="${wb}">⏰ Add availability</a><a target="_blank" rel="noopener" href="${escapeCm(wl('newPeriod'))}" style="${wb}">🗓️ New period</a>` : ''}<a target="_blank" rel="noopener" href="${escapeCm(wl('notif'))}" style="${wb}">🔔 Turn on notifications</a></div>`);
+        <a target="_blank" rel="noopener" href="${escapeCm(wl('welcome'))}" style="${wb}">👋 Welcome</a><a target="_blank" rel="noopener" href="${escapeCm(wl('notif'))}" style="${wb}">🔔 Turn on notifications</a></div>`);
     }
     card.querySelector('#admProfEditBtn').addEventListener('click', () => admProfileEdit(wrap, u));
     card.querySelector('#admProfEditBtn').insertAdjacentHTML('afterend', ` <button type="button" id="admProfArchiveBtn" style="min-height:46px;padding:11px 22px;border-radius:999px;border:2px solid var(--brand-brown);background:#fff3cf;color:var(--brand-brown);font-weight:700;font-size:15px;cursor:pointer;margin-left:6px;">${admIsArchived(u) ? '♻️ Restore' : '📦 Archive'}</button>`);
     card.querySelector('#admProfArchiveBtn').addEventListener('click', () => admArchiveDialog(u, wrap));
     if(state.cmAdminLoggedIn === true){
-      if(ID_CHECKS_ON){ card.querySelector('#admProfEditBtn').parentElement.insertAdjacentHTML('beforebegin', `<div style="margin-top:12px;text-align:center;"><button type="button" id="admProfVerifyBtn" style="min-height:44px;padding:10px 22px;border-radius:999px;border:2px solid #1d9bf0;background:${u.verified ? '#fff' : '#e6f4ff'};color:#0b5fa5;font-weight:700;font-size:14px;cursor:pointer;">${u.verified ? 'Remove Verified badge' : '✓ Give Verified badge (I know her)'}</button></div>`);
-      card.querySelector('#admProfVerifyBtn').addEventListener('click', () => admSetVerified(u, !u.verified, wrap)); }
       card.querySelector('#admProfArchiveBtn').insertAdjacentHTML('afterend', `<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;"><button type="button" id="admProfMergeBtn" style="min-height:46px;padding:11px 22px;border-radius:999px;border:2px solid var(--brand-brown);background:#e9e3f7;color:var(--brand-brown);font-weight:700;font-size:15px;cursor:pointer;">🧬 Merge with another account</button><button type="button" id="admProfDelBtn" style="min-height:46px;padding:11px 22px;border-radius:999px;border:2px solid #b3261e;background:#fdecea;color:#b3261e;font-weight:700;font-size:15px;cursor:pointer;">🗑 Delete</button></div>`);
       card.querySelector('#admProfMergeBtn').addEventListener('click', () => admMergeDialog(u, wrap));
       card.querySelector('#admProfDelBtn').addEventListener('click', async () => { await cmAdminDeleteProfile(u.id, u.name || u.username); });
@@ -14671,7 +13617,6 @@ async function cmAdminDeleteProfile(id, name){
     const data = await res.json().catch(() => ({}));
     if(!res.ok) throw new Error(data.error || 'Could not delete the profile');
     state.cmAdminEditingId = null; state.cmAdminEditingClub = null;
-    admAvail.people = null;
     await cmAdminLoadAllMembers();
     render();
   } catch(err){ if(status) status.textContent = 'Error: ' + err.message; }
@@ -14695,12 +13640,10 @@ function pushAdminHtml(){
     <div id="pushOffList" style="display:none;font-size:13px;line-height:1.9;margin-bottom:8px;"></div>
     <select id="pushAudience" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:15px;background:#fff;margin-bottom:8px;">
       <option value="on">Everyone with notifications on (${on.length})</option>
-      ${AVAIL_ON ? `<option value="noavail">Haven't added availability yet</option>` : ''}${clubOpts}
     </select>
     <select id="pushCat" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:15px;background:#fff;margin-bottom:8px;" title="People can turn each kind off in Settings"><option value="reminders">Kind: ⏰ Reminder</option><option value="announcements" selected>Kind: 📣 Announcement</option><option value="events">Kind: 📅 Event</option><option value="clubs">Kind: 🏛️ Club update</option></select>
-    <input id="pushTitle" maxlength="80" placeholder="Title" value="${AVAIL_ON ? '📅 Add your availability' : ''}" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:16px;margin-bottom:8px;box-sizing:border-box;">
+    <input id="pushTitle" maxlength="80" placeholder="Title" value="" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:16px;margin-bottom:8px;box-sizing:border-box;">
     <textarea id="pushBody" maxlength="240" rows="2" placeholder="Message" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:16px;font-family:inherit;margin-bottom:8px;box-sizing:border-box;">Please add your availability so we can pick times that work for everyone.</textarea>
-    <div id="pushLastLine" style="margin-bottom:8px;">${admLastRemindLine('push')}</div>
     <button type="button" id="pushSendBtn" class="club-guide-btn" style="width:100%;min-height:46px;background:#ce8491;color:#fff;text-align:center;">📲 Send notification</button>
     <div id="pushResult" style="font-size:13px;margin-top:8px;min-height:18px;" aria-live="polite"></div></div>`;
 }
@@ -14721,10 +13664,9 @@ function wirePushAdmin(){
     if(!title || !body){ res.style.color = '#c00'; res.textContent = 'Add a title and a message.'; return; }
     let ids;
     if(aud === 'on') ids = users.filter(u => u.push).map(u => u.id);
-    else if(aud === 'noavail'){ const have = new Set((admAvail.people || []).map(p => p.id)); ids = users.filter(u => !have.has('m:' + u.id)).map(u => u.id); }
     else ids = users.filter(u => (u.clubs || []).includes(aud.slice(5))).map(u => u.id);
     if(!ids.length){ res.style.color = '#c00'; res.textContent = 'Nobody is in that group.'; return; }
-    if(!confirm(`Send "${title}" to ${ids.length} ${ids.length === 1 ? 'person' : 'people'}?` + admLastRemindText('push'))) return;
+    if(!confirm(`Send "${title}" to ${ids.length} ${ids.length === 1 ? 'person' : 'people'}?`)) return;
     send.disabled = true; res.style.color = '#373d3b'; res.textContent = 'Sending…';
     try {
       const d = await admSendPush(ids, title, body, undefined, (document.getElementById('pushCat') || {}).value);
@@ -14864,10 +13806,8 @@ async function loadWaTemplates(){
 function waTemplatesAdminHtml(){
   const f = (key, label, hint) => `<label style="display:block;margin-top:10px;font-weight:700;font-size:13px;">${label}<span style="display:block;font-weight:400;font-size:11px;color:#776867;">${hint}</span><textarea class="wa-tpl" data-key="${key}" rows="3" maxlength="1800" style="width:100%;margin-top:4px;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:14px;font-family:inherit;box-sizing:border-box;">${escapeCm((state.waTemplates && state.waTemplates[key]) || WA_DEFAULTS[key])}</textarea><a class="wa-open" data-key="${key}" href="#" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;padding:8px 16px;border-radius:999px;background:#25a244;color:#fff;font-weight:800;font-size:13px;text-decoration:none;">💬 Open in WhatsApp</a></label>`;
   return `<div class="cp-box"><p style="font-size:12px;color:#776867;margin:0;line-height:1.5;">The text that's pre-filled when you tap a WhatsApp button. Use <code>{first}</code> (first name), <code>{name}</code> (full name) and <code>{club}</code> (club). You can still edit it in WhatsApp before sending.</p>
-    ${AVAIL_ON ? f('remind', '⏰ Availability reminder', 'The green "WhatsApp reminder" button in the availability calendar.') : ''}
     ${f('notif', '🔔 Turn on notifications', 'Nudge for people who haven\'t turned notifications on.')}
     ${f('welcome', '👋 Welcome a new member', 'The "💬 WhatsApp" buttons on a profile. Use {first} / {name}.')}
-    ${AVAIL_ON ? f('newPeriod', '🗓️ New availability period', 'Offered when you open a new period. {club} = the dates, {deadline} = " by <day>" (blank if no deadline).') : ''}
     ${f('joinAccept', '✅ Club request accepted — welcome + rules', 'Offered after you accept a club request. {club} = club, {link} = the club\'s WhatsApp group link.')}
     ${f('stayRemind', '🪁 Squads → clubs reminder', 'Sent from “Squads moving to clubs”. {link} = the confirm link.')}
     ${f('eventRemind', '📅 Event reminder (per person)', 'The 💬 button next to each attendee in an event. {event}, {date}, {time}, {place}.')}
@@ -14877,16 +13817,15 @@ function waTemplatesAdminHtml(){
     <span id="waTplStatus" style="font-size:12px;display:block;margin-top:6px;"></span></div>`;
 }
 /* ---- 💬 Send a WhatsApp message: pick the wording, then WHO gets it (one member, a club, a squad, everyone, people in no club) — each person with a number gets their own one-tap button. ---- */
-const WA_SEND = { tpl: AVAIL_ON ? 'remind' : 'welcome', text:null, aud:'club', club:'', q:'', sent:{} };
-const WA_SEND_TPLS = [['remind', '⏰ Add your availability'], ['newPeriod', '🗓️ New availability period'], ['welcome', '👋 Welcome a new member'], ['notif', '🔔 Turn on notifications'], ['joinAccept', '✅ Club welcome + rules'], ['custom', '✍️ Write my own']].filter(t => AVAIL_ON || (t[0] !== 'remind' && t[0] !== 'newPeriod'));
+const WA_SEND = { tpl: 'welcome', text:null, aud:'club', club:'', q:'', sent:{} };
+const WA_SEND_TPLS = [['welcome', '👋 Welcome a new member'], ['notif', '🔔 Turn on notifications'], ['joinAccept', '✅ Club welcome + rules'], ['custom', '✍️ Write my own']];
 function waSendTemplateText(){
   if(WA_SEND.tpl === 'custom') return '';
   return (state.waTemplates && state.waTemplates[WA_SEND.tpl]) || WA_DEFAULTS[WA_SEND.tpl] || '';
 }
 function waSendFill(text, u){
   const first = String(u.name || '').trim().split(/\s+/)[0] || 'there';
-  const range = `${new Date(AVAIL_PERIOD.start + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' })} → ${new Date(AVAIL_PERIOD.end + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' })}`;
-  const clubName = WA_SEND.tpl === 'newPeriod' ? range : (WA_SEND.aud === 'club' && WA_SEND.club ? avClubTitle(WA_SEND.club) : (u.clubs && u.clubs[0] ? avClubTitle(u.clubs[0]) : 'your'));
+  const clubName = (WA_SEND.aud === 'club' && WA_SEND.club ? avClubTitle(WA_SEND.club) : (u.clubs && u.clubs[0] ? avClubTitle(u.clubs[0]) : 'your'));
   const dl = state.availDeadline ? ' by ' + new Date(state.availDeadline + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'long', month:'long', day:'numeric' }) : '';
   let link = '';
   if(WA_SEND.aud === 'club' && WA_SEND.club) link = (clubsData.find(c => c.id === WA_SEND.club) || {}).signup || '';
@@ -15139,7 +14078,7 @@ async function admAnswerJoin(clubId, userId, action, batch){
     const res = await fetch('/api/admin/join-requests/' + encodeURIComponent(clubId) + '/' + encodeURIComponent(userId) + '/' + action, { method:'POST', credentials:'include' });
     const data = await res.json().catch(() => ({}));
     if(!res.ok && res.status !== 404) throw new Error(data.error || 'Could not update that request');
-    if(action === 'accept'){ admAvail.people = null; cmAdminLoadAllMembers().then(() => { const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName); if((state.tab === 'clubs' || state.tab === 'admin') && !typing) render(); }); }
+    if(action === 'accept'){ cmAdminLoadAllMembers().then(() => { const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName); if((state.tab === 'clubs' || state.tab === 'admin') && !typing) render(); }); }
     if(batch) return true;
     const clubs = req ? [{ id: clubId, title: req.clubTitle }] : [];
     for(const o of others) if(await admAnswerJoin(o.clubId, userId, 'accept', true)) clubs.push({ id: o.clubId, title: o.clubTitle });
@@ -15147,7 +14086,6 @@ async function admAnswerJoin(clubId, userId, action, batch){
     if(req && action === 'accept'){
       const limit = req.startClubs || startClubs(), total = (req.inClubs || 0) + clubs.length;
       welcome = waWelcomeAll(req.name, clubs);
-      if(!AVAIL_ON) welcome = welcome.replace(/add your availability and vote/i, 'vote');
       if(total >= limit) welcome = waStartLimitText(welcome, waExtraClubs(req, userId, clubs, waiting), limit);
       // their other waiting requests now count these clubs too
       (state.cmAdminJoinRequests || []).concat(admNotif.items.map(i => i.r).filter(Boolean)).forEach(r => { if(r.userId === userId && r !== req) r.inClubs = total; });
@@ -15612,8 +14550,6 @@ function renderClubAdminPanel(){
   const clubsGrid = `
     ${admSec('clubcards', '🏛️ Clubs — tap one to see its members', (lead ? '' : `<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:0 0 8px;"><span style="font-size:13px;color:#776867;">Add a new club</span><button type="button" id="cdAddBtn" aria-label="Add a new club" title="Add a new club" style="width:44px;height:44px;border-radius:50%;border:2px solid var(--brand-brown);background:var(--brand-rose);color:#fff;font-size:28px;line-height:1;cursor:pointer;padding:0;">+</button></div>${clubDirEditFormHtml()}`) + admClubCardsHtml(), true)}
     ${lead ? inboxAdminHtml(lead, 'joins') : ''}
-    ${lead && AVAIL_ON ? admSec('periodsview', '🗂️ Availability periods — tap one to view it', `<div class="cp-box">${periodHistoryHtml(k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' })) || '<p class="av-msg">Loading…</p>'}</div>`, true) : admSec('period', '🗓️ Availability period', periodAdminHtml(), true)}
-    ${AVAIL_ON ? admSec('avail', '📅 Availability calendar', admAvailSectionHtml(), true) : ''}
     ${lead ? '' : admSec('leads', '🧑‍💼 Club admins — who runs which club' + ((state.cmLeads || []).length ? ` <span class="adm-badge" style="background:var(--brand-rose);">${state.cmLeads.length}</span>` : ''), clubLeadsAdminHtml(), false)}
   `;
   const calendarGrid = `
@@ -15649,7 +14585,6 @@ function renderClubAdminPanel(){
     <div style="margin:14px 0 26px;">${renderAdminAllMembersPanels()}</div>
     <h3 style="margin:18px 0 6px;">Tools</h3>
     ${(lead || !/[?&]importforms/.test(location.search)) ? '' : admSec('formimport', '📥 Import sign-up forms (from your email)', formImportHtml(), false)}
-    ${lead || !ID_CHECKS_ON ? '' : admSec('idchecks', '🪪 ID checks (optional member verification)' + ((state.admNeeds || {}).verifyPending ? ` <span class="adm-badge">${state.admNeeds.verifyPending}</span>` : ''), `<div class="cp-box"><p style="font-size:12px;color:#776867;margin:0 0 8px;">Members can choose to verify with Persona (government ID + selfie) — it approves them automatically. Anything Persona or the site wants a human to check shows up here. You can also give the ✓ badge by hand: open anyone's profile → "Give Verified badge".</p><button type="button" class="club-guide-btn" id="admIdChecksBtn" style="width:100%;min-height:46px;">Review ID checks</button></div>`, true)}
     ${admSec('newprofile', '➕ Create a profile', `
     <div class="cp-box">
       <h4 style="margin:0 0 6px;">Create a profile</h4>
@@ -16088,332 +15023,11 @@ async function clubDirDelete(){
 }
 
 
-/* ============================================================
-   ADMIN AVAILABILITY CALENDAR — a big month calendar of everyone's availability.
-   Filter by club, tap a name to see ONLY that person's availability, tap a day to see who's free.
-   Months scroll forward/back but never before Oct 2026.
-   ============================================================ */
-// The admin availability calendar can show an OLDER period (everyone's answers are kept): admAvail.viewPeriod = {start,end} or null for the current one.
-function admPeriod(){ return admAvail.viewPeriod || AVAIL_PERIOD; }
-function admFloor(){ return admAvail.viewPeriod ? '0000-00-00' : ymdToday(); }
-const ADM_AVAIL_MIN_MONTH = '2026-10';
-const ADM_AVAIL_MAX_MONTH = '2027-12';
-const ADM_PARTS = [['morning','Morning','M'],['afternoon','Afternoon','A'],['evening','Evening','E']];
 let _admWin = null, _admWinDay = '';
-function admWinSet(){ if(admAvail.viewPeriod){ const out = new Set(), d = new Date(admAvail.viewPeriod.start + 'T12:00:00'), e = new Date(admAvail.viewPeriod.end + 'T12:00:00'); for(let i = 0; i < 60 && d <= e; i++){ out.add(d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())); d.setDate(d.getDate() + 1); } return out; } const t = ymdToday(); if(_admWinDay !== t){ _admWin = new Set(iavNext15Dates()); _admWinDay = t; } return _admWin; }
-// Per time slot of one day: how many PREFER it (picked it green), how many are free then (preferred, or simply not marked red inside the 15-day window), and how many can't.
-function admSlotCounts(scope, key){
-  const wk = [0, 6].includes(new Date(key + 'T12:00:00').getDay()), inWin = admWinSet().has(key), out = {};
-  ADM_PARTS.forEach(([id]) => {
-    if(id === 'morning' && !wk) return;
-    let pref = 0, avail = 0, no = 0;
-    scope.forEach(p => {
-      if(((p.no || {})[key] || []).includes(id)) { no++; return; }
-      const pf = ((p.days || {})[key] || []).includes(id);
-      if(pf) pref++;
-      if(pf || inWin) avail++;
-    });
-    out[id] = { pref, avail, no };
-  });
-  return out;
-}
-const admAvail = { picked:false, mode:'avail', people:null, loading:false, error:'', month:ADM_AVAIL_MIN_MONTH, club:'all', person:null, day:null, addOpen:false, justAdded:'', lastRemind:null };
 
-// "Last reminded" disclaimer: when the admin last sent an in-app reminder / push notification (kept on the server).
-async function admLoadLastReminders(){
-  try { const r = await fetch('/api/admin/reminders/last', { credentials:'include' }); if(r.ok) admAvail.lastRemind = await r.json(); } catch {}
-}
-function admLastRemindLine(kind){
-  const m = admAvail.lastRemind && admAvail.lastRemind[kind];
-  if(!m) return `<span style="font-size:12px;color:#6b5210;">ℹ️ You haven't sent ${kind === 'push' ? 'a push reminder' : 'an in-app reminder'} yet.</span>`;
-  const when = admFmtDate(m.at), ago = admAgo(m.at);
-  return `<span style="font-size:12px;color:#6b5210;">ℹ️ Last ${kind === 'push' ? 'push reminder' : 'in-app reminder'}: <strong>${escapeCm(when)}</strong> (${escapeCm(ago)}) — ${kind === 'push' ? `${m.sent || 0} device${m.sent === 1 ? '' : 's'}` : `${m.count || 0} ${m.count === 1 ? 'person' : 'people'}`}.</span>`;
-}
-function admLastRemindText(kind){
-  const m = admAvail.lastRemind && admAvail.lastRemind[kind];
-  return m ? `\n\nHeads up: you last sent one ${admAgo(m.at)} (${admFmtDate(m.at)}).` : '\n\n(You haven\'t sent one before.)';
-}
 
-async function admAvailLoad(){
-  if(admAvail.loading) return;
-  admAvail.loading = true; admAvail.error = '';
-  admLoadLastReminders();
-  try {
-    const res = await fetch('/api/admin/idea-availability', { credentials:'include' });
-    if(!res.ok) throw new Error('Could not load availability');
-    admAvail.people = (await res.json()).people || [];
-  } catch(err){ admAvail.error = err.message; admAvail.people = admAvail.people || []; }
-  admAvail.loading = false;
-  admAvailRepaint();
-}
-function admAvailVisiblePeople(){
-  return (admAvail.people || []).filter(p => admAvail.club === 'all' || (p.clubs || []).includes(admAvail.club))
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
-function admAvailShiftMonth(ym, delta){
-  const [y, m] = ym.split('-').map(Number);
-  const d = new Date(y, m - 1 + delta, 1);
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-}
-// Who voted what for one time slot (or every slot of a day when part is empty): 🟢 preferred / 🟡 also free / 🔴 can't. Names open the profile.
-function admSlotPopup(day, part){
-  const scope = admAvailVisiblePeople();
-  const dt = new Date(day + 'T12:00:00'), wk = [0, 6].includes(dt.getDay()), inWin = admWinSet().has(day);
-  const parts = ADM_PARTS.filter(([id]) => part ? id === part : (id !== 'morning' || wk));
-  const nameBtn = p => p.id.startsWith('m:') ? `<button type="button" class="adm-pop-profile" data-uid="${escapeCm(p.id.slice(2))}" style="border:none;background:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit;">${escapeCm(p.name)}</button>` : escapeCm(p.name);
-  const group = (icon, title, list, color) => `<p class="idea-pop-h" style="margin-top:10px;">${icon} ${title} (${list.length})</p><div class="idea-pop-names">${list.length ? list.map(p => `<span class="av-club-chip active" style="${color}">${nameBtn(p)}</span>`).join('') : '<span class="av-msg">Nobody.</span>'}</div>`;
-  const body = parts.map(([id, label]) => {
-    const no = p => ((p.no || {})[day] || []).includes(id), pf = p => ((p.days || {})[day] || []).includes(id);
-    return `<div style="${parts.length > 1 ? 'margin-top:12px;padding-top:8px;border-top:1px solid #0001;' : ''}">${parts.length > 1 ? `<strong>${escapeCm(label)}</strong>` : ''}
-      ${group('🟢', 'Preferred', scope.filter(p => !no(p) && pf(p)), '')}
-      ${group('🟡', 'Didn\'t fill in availability yet', inWin ? scope.filter(p => !no(p) && !pf(p)) : [], '')}
-      ${group('🔴', 'Can\'t', scope.filter(no), 'background:#d9534f;border-color:#b3261e;color:#fff;')}</div>`;
-  }).join('');
-  const { wrap } = ideaPopup(`<h3 style="margin:4px 0 4px;">${escapeCm(dayLabelsShort[dt.getDay()])} ${escapeCm(monthNames[dt.getMonth()])} ${dt.getDate()}${part ? ' · ' + escapeCm((ADM_PARTS.find(p => p[0] === part) || [0, part])[1]) : ''}</h3>${body}`);
-  wrap.querySelectorAll('.adm-pop-profile').forEach(b => b.addEventListener('click', () => openAdminProfile(b.dataset.uid)));
-}
-function admModeAndBestHtml(scope){
-  const mode = admAvail.mode || 'avail';
-  const btn = (m, label) => `<button type="button" class="adm-mode" data-mode="${m}" aria-pressed="${mode === m}" style="flex:1;min-height:42px;padding:8px 10px;border-radius:999px;border:2px solid #76220b;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit;background:${mode === m ? '#76220b' : '#fef7f4'};color:${mode === m ? '#fff' : '#76220b'};">${label}</button>`;
-  const todayKey = ymdToday(), keys = new Set();
-  admWinSet().forEach(k => keys.add(k)); scope.forEach(p => Object.keys(p.days || {}).forEach(k => keys.add(k)));
-  const rows = [];
-  [...keys].filter(k => k >= admFloor() && k >= admPeriod().start && k <= admPeriod().end).forEach(k => { const c = admSlotCounts(scope, k); Object.keys(c).forEach(id => rows.push(Object.assign({ k, id }, c[id]))); });
-  const score = r => mode === 'pref' ? r.pref : r.avail;
-  rows.sort((a, b) => mode === 'pref' ? (b.pref - a.pref) || (b.avail - a.avail) || (a.no - b.no) || a.k.localeCompare(b.k) : (b.avail - a.avail) || (b.pref - a.pref) || (a.no - b.no) || a.k.localeCompare(b.k));
-  const top = rows.filter(r => score(r) > 0).slice(0, 6);
-  const label = id => (ADM_PARTS.find(p => p[0] === id) || [0, id])[1];
-  const list = top.length ? top.map((r, i) => { const dt = new Date(r.k + 'T12:00:00'); return `<button type="button" class="adm-slot" data-day="${r.k}" data-part="${r.id}" style="display:block;width:100%;text-align:left;padding:9px 12px;margin-top:6px;border-radius:10px;border:1px solid #0000001a;background:#fff;cursor:pointer;font-family:inherit;color:#373d3b;font-size:14px;line-height:1.4;"><strong>${i + 1}. ${escapeCm(dayLabelsShort[dt.getDay()])} ${escapeCm(monthNames[dt.getMonth()].slice(0, 3))} ${dt.getDate()} · ${escapeCm(label(r.id))}</strong><br><span style="font-size:13px;">🟢 ${r.pref} prefer · 🟡 ${Math.max(0, r.avail - r.pref)} also free · 🔴 ${r.no} can't</span> <span style="font-size:12px;color:#76220b;font-weight:700;">· tap to see who</span></button>`; }).join('') : `<p class="av-msg" style="margin:8px 0 0;">${mode === 'pref' ? 'Nobody has picked a preferred time yet.' : 'No availability yet.'}</p>`;
-  return `<div style="margin:0 0 14px;padding:12px;border-radius:14px;background:#fef7f4;border:2px solid #76220b22;">
-    <div style="display:flex;gap:8px;">${btn('pref', '🟢 Preferred times only')}${btn('avail', '🟡🟢 Include those who haven\'t filled in')}</div>
-    <div style="font-weight:800;margin:12px 0 0;color:#76220b;">🏆 Best times — ${mode === 'pref' ? 'most people who prefer it' : 'most people free'}</div>${list}
-    <p class="ideas-hint" style="margin:8px 0 0;text-align:left;">The calendar numbers below follow the button you picked. Tap a time (or a date) for the names.</p></div>`;
-}
-function admAvailCalendarHtml(){
-  if(admAvail.people === null) return `<p class="av-msg">${admAvail.error ? escapeCm(admAvail.error) : 'Loading everyone\'s availability…'}</p>`;
-  const people = admAvailVisiblePeople();
-  const sel = admAvail.person ? people.find(p => p.id === admAvail.person) : null;
-  if(admAvail.person && !sel) admAvail.person = null;
-  const [y, m] = admAvail.month.split('-').map(Number);
-  const first = new Date(y, m - 1, 1), daysInMonth = new Date(y, m, 0).getDate();
-  const monthName = first.toLocaleString('en-CA', { month:'long', year:'numeric' });
-  const pad = n => String(n).padStart(2, '0');
-  const scope = sel ? [sel] : people;
-  // Who still hasn't added any availability, per club (members of the club who have no availability record yet).
-  const haveAvail = new Set((admAvail.people || []).map(p => p.id));
-  const allMembers = state.cmAdminAllMembers;
-  const missingFor = clubId => {
-    if(!allMembers) return null;
-    const seen = new Map();
-    if(Array.isArray(state.cmAdminAllUsers)) state.cmAdminAllUsers.forEach(u => { if(clubId === 'all' || (u.clubs || []).includes(clubId)) seen.set(u.id, u); });
-    else Object.keys(allMembers).forEach(cid => { if(clubId === 'all' || clubId === cid) (allMembers[cid] || []).forEach(m => { if(!seen.has(m.id)) seen.set(m.id, m); }); });
-    [...seen.values()].forEach(m => { if(admIsArchived(m)) seen.delete(m.id); });
-    const total = seen.size;
-    return { total, missing: [...seen.values()].filter(m => !haveAvail.has('m:' + m.id)).sort((a, b) => (a.name || '').localeCompare(b.name || '')) };
-  };
-  const clubChips = [['all', 'All clubs']].concat(adminClubs().map(c => [c.id, c.title])).map(([id, title]) => {
-    const col = id === 'all' ? { bg:'#f2d8d7', fg:'#76220b' } : clubCol(id);
-    const on = admAvail.club === id;
-    const mf = missingFor(id);
-    const badge = mf && mf.missing.length ? ` <span style="background:#d93025;color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;margin-left:4px;">${mf.missing.length}</span>` : '';
-    return `<button type="button" class="adm-club" data-club="${escapeCm(id)}" style="padding:7px 14px;border-radius:999px;border:2px solid ${on ? col.fg : 'transparent'};background:${col.bg};color:${col.fg};font-weight:700;font-size:13px;cursor:pointer;min-height:36px;">${escapeCm(title)}${badge}</button>`;
-  }).join('');
-  const mfNow = missingFor(admAvail.club);
-  const scopeName = admAvail.club === 'all' ? 'all clubs' : (clubsData.find(c => c.id === admAvail.club) || {}).title || 'this club';
-  const missingBox = !mfNow ? '' : !mfNow.total ? `<div style="margin:0 0 12px;font-size:13px;color:#776867;">No members in ${escapeCm(scopeName)} yet.</div>` : mfNow.missing.length
-    ? `<div style="margin:0 0 12px;padding:12px 14px;border-radius:12px;background:#fff3cf;border:2px solid #e6cf86;color:#6b5210;font-size:14px;line-height:1.7;"><strong>⏳ Haven't added their availability yet — ${escapeCm(scopeName)} (${mfNow.missing.length} of ${mfNow.total}):</strong><br>${mfNow.missing.map(m => { const wa = admWhatsAppLink(m.phone, waMsg('remind', m.name)); return `<button type="button" class="adm-cal-profile" data-uid="${escapeCm(m.id)}" title="Open profile" style="border:none;background:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit;">${escapeCm(m.name)}</button>${wa ? (m.waRemindedAt ? ` <span style="font-size:12px;font-weight:700;color:#2a7a4a;">✓ Reminder sent · ${escapeCm(new Date(m.waRemindedAt).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }))}</span> <a class="wa-remind" data-uid="${escapeCm(m.id)}" href="${escapeCm(wa)}" target="_blank" rel="noopener" style="font-size:11px;color:#6b5210;text-decoration:underline;">send again</a>` : ` <a class="wa-remind" data-uid="${escapeCm(m.id)}" href="${escapeCm(wa)}" target="_blank" rel="noopener" title="Remind ${escapeCm(m.name)} on WhatsApp" style="text-decoration:none;font-size:12px;font-weight:700;background:#25D366;color:#fff;border-radius:999px;padding:2px 8px;">WhatsApp reminder</a>`) : ''}`; }).join(' · ')}
-      ${`<div style="margin-top:10px;">${admLastRemindLine('push')}<br>${admLastRemindLine('app')}</div>
-      <div style="margin-top:8px;"><button type="button" id="admPushMissing" data-ids="${escapeCm(mfNow.missing.map(m => m.id).join(','))}" style="min-height:42px;padding:9px 18px;border-radius:999px;border:2px solid #6b5210;background:#ce8491;color:#fff;font-weight:700;font-size:14px;cursor:pointer;margin-right:6px;">📲 Send push reminder</button><button type="button" id="admRemindAll" data-ids="${escapeCm(mfNow.missing.map(m => m.id).join(','))}" style="min-height:42px;padding:9px 18px;border-radius:999px;border:2px solid #6b5210;background:#fff;color:#6b5210;font-weight:700;font-size:14px;cursor:pointer;">🔔 Remind everyone in the app</button> <span id="admRemindMsg" style="font-size:13px;"></span></div>`}</div>`
-    : `<div style="margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#d9f0d8;color:#2a7a4a;font-size:14px;">✅ Everyone in ${escapeCm(scopeName)} (${mfNow.total}) has added their availability.</div>`;
-  const nameChips = people.length ? people.map(p => {
-    const on = admAvail.person === p.id;
-    return `<button type="button" class="adm-person" data-person="${escapeCm(p.id)}" style="padding:6px 12px;border-radius:999px;border:2px solid #ce8491;background:${on ? '#ce8491' : '#fef7f4'};color:${on ? '#fff' : '#76220b'};font-size:13px;font-weight:600;cursor:pointer;min-height:34px;">${escapeCm(p.name)}</button>`;
-  }).join('') : '<span class="av-msg">Nobody in this club has added availability yet.</span>';
-  const heads = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => `<div style="text-align:center;font-size:12px;font-weight:700;color:#776867;padding:4px 0;">${d}</div>`).join('');
-  let cells = '';
-  for(let i = 0; i < first.getDay(); i++) cells += '<div></div>';
-  const maxN = Math.max(1, scope.length);
-  for(let d = 1; d <= daysInMonth; d++){
-    const key = `${y}-${pad(m)}-${pad(d)}`;
-    if(key < admPeriod().start || key > admPeriod().end){ // outside the open availability period: blocked, nobody is assumed free
-      cells += `<div aria-hidden="true" style="min-height:74px;border-radius:10px;background:#efecea;opacity:.55;padding:5px 4px;font-size:12px;font-weight:700;color:#8a8583;">${d}</div>`;
-      continue;
-    }
-    const per = { morning:0, afternoon:0, evening:0 }; let any = 0;
-    if(sel){
-      scope.forEach(p => { const parts = (p.days || {})[key] || []; if(parts.length) any++; parts.forEach(pt => { if(per[pt] !== undefined) per[pt]++; }); });
-    } else {
-      // Counts follow the toggle above the calendar: 🟢 only people who PICKED that time as preferred, or everyone who's free then.
-      const sc = admSlotCounts(scope, key);
-      Object.keys(sc).forEach(id => { per[id] = admAvail.mode === 'pref' ? sc[id].pref : sc[id].avail; });
-      scope.forEach(p => { if(Object.keys(sc).some(id => !((p.no || {})[key] || []).includes(id) && (((p.days || {})[key] || []).includes(id) || (admAvail.mode !== 'pref' && admWinSet().has(key))))) any++; });
-    }
-    const intensity = any / maxN;
-    const bg = any ? `rgba(206,132,145,${(0.18 + 0.72 * intensity).toFixed(2)})` : '#fff';
-    const outline = admAvail.day === key ? 'outline:3px solid #76220b;outline-offset:-3px;' : '';
-    let inner;
-    if(sel){
-      const noParts = (sel.no || {})[key] || [];
-      inner = (any || noParts.length) ? `<div style="display:flex;flex-direction:column;gap:2px;margin-top:4px;">${ADM_PARTS.filter(([id]) => id !== 'morning' || [0,6].includes(new Date(key + 'T12:00:00').getDay())).map(([id,, L]) => `<span style="font-size:10px;font-weight:700;border-radius:4px;padding:1px 0;text-align:center;${per[id] ? 'background:#2a7a4a;color:#fff;' : noParts.includes(id) ? 'background:#d9534f;color:#fff;' : 'background:#fff3cf;color:#a8851f;'}">${L}</span>`).join('')}</div>` : '';
-    } else {
-      inner = any ? `<div style="font-size:17px;font-weight:800;color:#76220b;line-height:1.1;margin-top:2px;">${any}</div><div style="font-size:10px;color:#76220b;">M${per.morning} A${per.afternoon} E${per.evening}</div>` : '';
-    }
-    cells += `<button type="button" class="adm-day" data-day="${key}" style="min-height:74px;border:1px solid #0000001a;border-radius:10px;background:${bg};${outline}padding:5px 4px;text-align:left;cursor:pointer;font-family:inherit;color:#373d3b;"><span style="font-size:12px;font-weight:700;">${d}</span>${inner}</button>`;
-  }
-  let detail = '';
-  if(admAvail.day){
-    const dayLabel = new Date(admAvail.day + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'long', month:'long', day:'numeric' });
-    const dayDow = new Date(admAvail.day + 'T12:00:00').getDay();
-    const inWin = iavNext15Dates().includes(admAvail.day);
-    const nameOf = p => p.id.startsWith('m:') ? `<button type="button" class="adm-cal-profile" data-uid="${escapeCm(p.id.slice(2))}" title="Open profile" style="border:none;background:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit;">${escapeCm(p.name)}</button>` : escapeCm(p.name);
-    const line = (icon, title, list) => `<div style="margin-top:4px;"><span style="font-size:13px;">${icon} ${title} (${list.length}):</span> ${list.length ? list.map(nameOf).join(', ') : '<span style="opacity:.6;">nobody</span>'}</div>`;
-    detail = `<div style="margin-top:14px;padding:14px;border-radius:14px;background:#f2d8d7;color:#76220b;"><strong>${escapeCm(dayLabel)}</strong>${ADM_PARTS.filter(([id]) => id !== 'morning' || [0, 6].includes(dayDow)).map(([id, label]) => {
-      const no = p => ((p.no || {})[admAvail.day] || []).includes(id), pref = p => ((p.days || {})[admAvail.day] || []).includes(id);
-      const preferred = scope.filter(p => !no(p) && pref(p)), unavailable = scope.filter(no), available = inWin ? scope.filter(p => !no(p) && !pref(p)) : [];
-      return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid #76220b22;"><span style="font-weight:700;">${label}</span>${line('🟢', 'Preferred', preferred)}${line('🟡', 'Didn\'t fill in availability yet', available)}${line('🔴', 'Not available', unavailable)}</div>`;
-    }).join('')}</div>`;
-  }
-  // One person selected: list every day + time they specifically marked as PREFERRED (and the ones they can't do).
-  let personDays = '';
-  if(sel){
-    const todayKey = ymdToday();
-    const rowsFor = src => Object.keys(src || {}).filter(d => d >= admFloor() && d >= admPeriod().start && d <= admPeriod().end && (src[d] || []).length).sort().map(d => {
-      const dt = new Date(d + 'T12:00:00');
-      const parts = ADM_PARTS.filter(([id]) => (src[d] || []).includes(id)).map(([, label]) => label).join(', ');
-      return `<button type="button" class="adm-slot" data-day="${d}" data-part="" style="display:block;width:100%;text-align:left;padding:7px 4px;border:none;border-bottom:1px solid #0000000f;background:none;font:inherit;color:inherit;cursor:pointer;"><strong>${escapeCm(dayLabelsShort[dt.getDay()])} ${escapeCm(monthNames[dt.getMonth()].slice(0, 3))} ${dt.getDate()}</strong> — ${escapeCm(parts)} <span style="font-size:12px;font-weight:700;text-decoration:underline;">see who</span></button>`;
-    });
-    const pr = rowsFor(sel.days), nr = rowsFor(sel.no);
-    personDays = `<div style="margin:12px 0;padding:14px;border-radius:14px;background:#eef7ec;color:#2a5a3a;">
-      <div style="font-weight:800;margin-bottom:4px;">🟢 ${escapeCm(sel.name)} specifically prefers (${pr.length} day${pr.length === 1 ? '' : 's'})</div>
-      ${pr.length ? pr.join('') : '<span style="opacity:.7;">No preferred days picked — they count as available anytime they haven\'t marked red.</span>'}
-      ${nr.length ? `<div style="font-weight:800;margin:10px 0 4px;color:#b3261e;">🔴 Can't do (${nr.length} day${nr.length === 1 ? '' : 's'})</div><div style="color:#7a1f1a;">${nr.join('')}</div>` : ''}
-    </div>`;
-  }
-  const atMin = admAvail.month <= ADM_AVAIL_MIN_MONTH, atMax = admAvail.month >= ADM_AVAIL_MAX_MONTH;
-  const navBtn = (id, label, disabled) => `<button type="button" id="${id}" ${disabled ? 'disabled' : ''} aria-label="${label === '‹' ? 'Previous month' : 'Next month'}" style="width:44px;height:44px;border-radius:50%;border:2px solid #76220b;background:#fef7f4;color:#76220b;font-size:22px;cursor:pointer;${disabled ? 'opacity:.3;cursor:default;' : ''}">${label}</button>`;
-  if(!admAvail.picked){ // landing view: don't dump everyone's availability — ask which club first
-    return `<div style="padding:14px;border-radius:14px;background:#fef7f4;border:2px solid #76220b22;">
-      <div style="font-weight:800;color:#76220b;margin-bottom:4px;">👆 Pick a club to see its availability</div>
-      <p class="ideas-hint" style="margin:0 0 10px;text-align:left;">Choose a club below (or "All clubs" to see everyone together).</p>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;">${clubChips}</div></div>`;
-  }
-  return `
-    ${(state.cmAdminLoggedIn !== true && state.cmLead && adminClubs().length === 1) ? '' : `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">${clubChips}</div>`}
-    <p class="ideas-hint" style="margin:0 0 8px;text-align:left;font-weight:700;">📅 Press a date to check all details</p>
-    ${missingBox}
-    ${admAvail.justAdded ? `<div style="margin:0 0 10px;padding:10px 14px;border-radius:12px;background:#d9f0d8;color:#2a7a4a;font-size:14px;">${escapeCm(admAvail.justAdded)}</div>` : ''}
-    ${admAddProfileHtml()}
-    <p class="ideas-hint" style="margin:0 0 6px;text-align:left;">${sel ? `Showing only <strong>${escapeCm(sel.name)}</strong> — tap their name again to see everyone.` : `Tap a name to see only their availability. ${people.length} ${people.length === 1 ? 'person' : 'people'} shown.`}</p>
-    ${sel && sel.id.startsWith('m:') ? `<button type="button" class="adm-cal-profile" data-uid="${escapeCm(sel.id.slice(2))}" style="margin:0 0 10px;min-height:42px;padding:9px 18px;border-radius:999px;border:2px solid #76220b;background:#fef7f4;color:#76220b;font-weight:700;font-size:14px;cursor:pointer;">👤 View ${escapeCm(sel.name)}'s profile</button>` : ''}
-    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">${nameChips}</div>
-    ${personDays}
-    ${sel ? '' : admModeAndBestHtml(scope)}
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-      ${navBtn('admAvPrev', '‹', atMin)}<strong style="font-size:20px;color:#76220b;">${escapeCm(monthName)}</strong>${navBtn('admAvNext', '›', atMax)}
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;">${heads}${cells}</div>
-    <p class="ideas-hint" style="margin-top:8px;text-align:left;">${sel ? 'Green = preferred, red = can\'t, yellow = didn\'t fill in availability yet. M / A / E = morning / afternoon / evening.' : 'Big number = people free that day (darker = more). M / A / E = people free in the morning / afternoon / evening. Tap a day for names.'}</p>
-    ${detail}`;
-}
 
-// "Add a profile" right inside the availability calendar, for whichever club chip is selected (or no club under "All").
-function admAddProfileHtml(){
-  const cid = admAvail.club;
-  const title = cid === 'all' ? null : (clubsData.find(c => c.id === cid) || {}).title;
-  if(!admAvail.addOpen){
-    return `<div style="margin:0 0 12px;"><button type="button" id="admAddProfileBtn" style="min-height:44px;padding:10px 20px;border-radius:999px;border:2px solid #76220b;background:#fef7f4;color:#76220b;font-weight:700;font-size:14px;cursor:pointer;">➕ Add a profile${title ? ' to ' + escapeCm(title) : ''}</button></div>`;
-  }
-  const inp = 'width:100%;padding:11px;border-radius:10px;border:2px solid var(--brand-brown);box-sizing:border-box;font-size:16px;margin-bottom:8px;';
-  return `<div style="margin:0 0 12px;padding:14px;border-radius:14px;border:2px solid #76220b;background:#fef7f4;">
-    <strong>➕ New profile${title ? ' in ' + escapeCm(title) : ' (no club yet)'}</strong>
-    <input id="admNewName" placeholder="First name + last initial (e.g. Amina K.)" style="${inp}margin-top:8px;">
-    <input id="admNewPhone" type="tel" placeholder="Phone / WhatsApp (optional)" style="${inp}">
-    <div id="admNewStatus" style="font-size:13px;min-height:18px;margin-bottom:6px;color:#c00;" aria-live="polite"></div>
-    <div style="display:flex;gap:8px;"><button type="button" id="admNewSave" style="flex:1;min-height:44px;border-radius:999px;border:2px solid var(--brand-brown);background:#d9f0d8;font-weight:700;cursor:pointer;">Create profile</button><button type="button" id="admNewCancel" style="flex:1;min-height:44px;border-radius:999px;border:2px solid var(--brand-brown);background:transparent;font-weight:700;cursor:pointer;">Cancel</button></div>
-    <div style="font-size:12px;color:#776867;margin-top:8px;">Their starting PIN is <strong>1234</strong>; they'll choose their own the first time they sign in.</div></div>`;
-}
-async function admCreateProfile(allowDuplicate){
-  const st = document.getElementById('admNewStatus'), name = document.getElementById('admNewName').value.trim();
-  st.style.color = '#c00';
-  if(!name || name.split(/\s+/).length < 2){ st.textContent = 'Enter a first name and last initial (e.g. Amina K.).'; return; }
-  st.style.color = '#373d3b'; st.textContent = 'Creating…';
-  try {
-    const res = await fetch('/api/admin/club-members/' + encodeURIComponent(admAvail.club === 'all' ? 'none' : admAvail.club), { method:'POST', headers:{ 'Content-Type':'application/json' }, credentials:'include', body: JSON.stringify({ name, phone: document.getElementById('admNewPhone').value.trim(), allowDuplicate: allowDuplicate === true }) });
-    const d = await res.json();
-    if(res.status === 409 && d.duplicate){
-      st.style.color = '#c00'; st.innerHTML = escapeCm(d.error) + ' <button type="button" id="admNewDup" style="border:none;background:none;text-decoration:underline;font-weight:700;cursor:pointer;color:#c00;">It\'s a different person — create anyway</button>';
-      document.getElementById('admNewDup').addEventListener('click', () => admCreateProfile(true));
-      return;
-    }
-    if(!res.ok) throw new Error(d.error || 'Could not create the profile');
-    admAvail.addOpen = false; admAvail.justAdded = `✓ Created ${d.name} (${d.username}) — starting PIN 1234.`;
-    admAvail.people = null; await cmAdminLoadAllMembers();
-    admAvailRepaint(); admAvailLoad();
-  } catch(err){ st.style.color = '#c00'; st.textContent = err.message; }
-}
 
-function admAvailSectionHtml(){
-  if(!AVAIL_ON) return '';
-  const mine = adminClubs();
-  if(state.cmAdminLoggedIn !== true && state.cmLead && mine.length === 1){ if(admAvail.club !== mine[0].id) admAvail.club = mine[0].id; admAvail.picked = true; }
-  const vp = admAvail.viewPeriod, fm = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' });
-  return `<h3 style="margin-top:6px;">Availability calendar</h3>${vp ? `<div class="av-waitlist" style="margin:0 0 10px;">🗂️ Viewing an older period: <strong>${escapeCm(fm(vp.start))} → ${escapeCm(fm(vp.end))}</strong> <button type="button" class="club-guide-btn" id="admBackCurrent" style="padding:4px 12px;font-size:12px;margin-left:6px;">Back to current</button></div>` : ''}<div id="admAvailBox" style="margin-bottom:22px;">${admAvailCalendarHtml()}</div>`;
-}
-function admAvailRepaint(){
-  const box = document.getElementById('admAvailBox');
-  if(!box) return;
-  box.innerHTML = admAvailCalendarHtml();
-  admAvailWire();
-}
-function admAvailWire(){
-  const box = document.getElementById('admAvailBox');
-  if(!box) return;
-  box.querySelectorAll('.adm-club').forEach(b => b.addEventListener('click', () => { admAvail.picked = true; admAvail.club = b.dataset.club; admAvail.person = null; admAvail.addOpen = false; admAvail.justAdded = ''; admAvailRepaint(); }));
-  box.querySelectorAll('.adm-person').forEach(b => b.addEventListener('click', () => { admAvail.person = admAvail.person === b.dataset.person ? null : b.dataset.person; admAvailRepaint(); }));
-  // Remember that a WhatsApp reminder was sent (the link itself still opens WhatsApp); the list then shows "✓ Reminder sent" whenever you come back.
-  box.querySelectorAll('.wa-remind').forEach(a => a.addEventListener('click', () => {
-    const uid = a.dataset.uid;
-    const u = (state.cmAdminAllUsers || []).find(x => x.id === uid); if(u) u.waRemindedAt = Date.now();
-    fetch('/api/admin/users/' + encodeURIComponent(uid) + '/reminded', { method:'POST', credentials:'include' }).catch(() => {});
-    setTimeout(admAvailRepaint, 300);
-  }));
-  box.querySelectorAll('.adm-slot').forEach(b => b.addEventListener('click', () => admSlotPopup(b.dataset.day, b.dataset.part)));
-  box.querySelectorAll('.adm-mode').forEach(b => b.addEventListener('click', () => { admAvail.mode = b.dataset.mode; admAvailRepaint(); }));
-  box.querySelectorAll('.adm-day').forEach(b => b.addEventListener('click', () => { admAvail.day = admAvail.day === b.dataset.day ? null : b.dataset.day; admAvailRepaint(); }));
-  const addBtn = box.querySelector('#admAddProfileBtn');
-  if(addBtn) addBtn.addEventListener('click', () => { admAvail.addOpen = true; admAvail.justAdded = ''; admAvailRepaint(); const n = document.getElementById('admNewName'); if(n) n.focus(); });
-  const newSave = box.querySelector('#admNewSave'), newCancel = box.querySelector('#admNewCancel');
-  if(newSave) newSave.addEventListener('click', () => admCreateProfile(false));
-  if(newCancel) newCancel.addEventListener('click', () => { admAvail.addOpen = false; admAvailRepaint(); });
-  box.querySelectorAll('.adm-cal-profile').forEach(b => b.addEventListener('click', () => openAdminProfile(b.dataset.uid)));
-  const pushMissing = box.querySelector('#admPushMissing');
-  if(pushMissing) pushMissing.addEventListener('click', async () => {
-    const msg = box.querySelector('#admRemindMsg'); const ids = pushMissing.dataset.ids.split(',');
-    if(!confirm('Send a push notification to ' + ids.length + ' people who haven\'t added their availability?' + admLastRemindText('push'))) return;
-    pushMissing.disabled = true; msg.style.color = '#373d3b'; msg.textContent = 'Sending…';
-    try {
-      const d = await admSendPush(ids, '📅 Add your availability', 'Please add your availability so we can pick times that work for everyone.', '/#/clubs', 'reminders');
-      admLoadLastReminders().then(() => admAvailRepaint());
-      msg.style.color = '#2a7a4a'; msg.textContent = `✓ Sent to ${d.sent} device${d.sent === 1 ? '' : 's'}.` + (d.noPush ? ` ${d.noPush} ${d.noPush === 1 ? 'person has' : 'people have'} notifications off.` : '');
-    } catch(err){ msg.style.color = '#c00'; msg.textContent = err.message; }
-    pushMissing.disabled = false;
-  });
-  const remindAll = box.querySelector('#admRemindAll');
-  if(remindAll) remindAll.addEventListener('click', async () => {
-    const msg = box.querySelector('#admRemindMsg');
-    if(!confirm('Send a reminder to ' + remindAll.dataset.ids.split(',').length + ' people? They will see a pop-up the next time they open the app.' + admLastRemindText('app'))) return;
-    remindAll.disabled = true; msg.textContent = 'Sending…';
-    try {
-      const res = await fetch('/api/admin/remind-availability', { method:'POST', headers:{ 'Content-Type':'application/json' }, credentials:'include', body: JSON.stringify({ userIds: remindAll.dataset.ids.split(',') }) });
-      const d = await res.json(); if(!res.ok) throw new Error(d.error || 'Failed');
-      admLoadLastReminders().then(() => admAvailRepaint());
-      msg.style.color = '#2a7a4a'; msg.textContent = `✓ Reminder queued for ${d.reminded}${d.skipped ? ` (${d.skipped} already had one waiting)` : ''}.`;
-    } catch(err){ msg.style.color = '#c00'; msg.textContent = err.message; remindAll.disabled = false; }
-  });
-  const prev = box.querySelector('#admAvPrev'), next = box.querySelector('#admAvNext');
-  if(prev) prev.addEventListener('click', () => { if(admAvail.month > ADM_AVAIL_MIN_MONTH){ admAvail.month = admAvailShiftMonth(admAvail.month, -1); admAvail.day = null; admAvailRepaint(); } });
-  if(next) next.addEventListener('click', () => { if(admAvail.month < ADM_AVAIL_MAX_MONTH){ admAvail.month = admAvailShiftMonth(admAvail.month, 1); admAvail.day = null; admAvailRepaint(); } });
-}
 
 // 🏸 Badminton: leaderboards, player matching and the iPad kiosk (the badminton app itself lives at /badminton).
 const BM_SB = { url:'https://zcahhfswtdrdmguppqtp.supabase.co', key:'sb_publishable_CeiB5DOuyX7xKdK87tK2QQ_5Y9phmOs' };
@@ -17032,7 +15646,6 @@ function wireClubAdminPanel(){
   wireBmImport();
   wireStepsAdmin();
   if(!state.cmAdminOpen) return;
-  if(document.getElementById('admAvailBox')){ if(admAvail.people === null && !admAvail.loading) admAvailLoad(); admAvailWire(); }
   const cpBtn = document.getElementById('cpCreateBtn');
   if(cpBtn) cpBtn.addEventListener('click', cmAdminCreateProfile);
   document.querySelectorAll('.join-req-accept').forEach(b => b.addEventListener('click', () => { b.disabled = true; cmAdminAnswerJoinRequest(b.dataset.clubId, b.dataset.userId, 'accept'); }));
@@ -17040,8 +15653,6 @@ function wireClubAdminPanel(){
   wirePushAdmin();
   wireLeadsAdmin();
   wireLabelsAdmin();
-  wirePeriodAdmin();
-  { const bc = document.getElementById('admBackCurrent'); if(bc) bc.addEventListener('click', () => { admAvail.viewPeriod = null; admAvail.month = String(AVAIL_PERIOD.start).slice(0, 7); render(); }); }
   wireWaTemplates();
   wireAdmCalendar();
   wireAdmForms();
@@ -18180,14 +16791,13 @@ function routeReveal(tries){
   setTimeout(() => c.remove(), left);
 }
 restoreStateFromHash();
-const _lblP = loadLabels(), _avpP = loadAvailPeriod(); // start these two now, alongside the content, instead of one after the other
-loadData().then(() => Promise.all([_lblP, _avpP])).then(() => {
+const _lblP = loadLabels();
+loadData().then(() => _lblP).then(() => {
   applyLabels();
   syncToggleButtonClasses();
   if(!enterDeepLinkState()) render();
   showLoadWarning();
   checkAdminSession();
-  setTimeout(availNagCheck, 2500);
   setTimeout(nativePushInit, 3500);
   showWelcomeOnce();
   const initId = eventIdFromHash();

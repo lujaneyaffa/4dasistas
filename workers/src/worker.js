@@ -29,15 +29,10 @@
  *                                                                guest with just a name (X-Guest-Id + X-Guest-Name headers, no password). Creator auto-votes; max 3 per person, 40 per club
  *   POST   /api/clubs/:clubId/ideas/:ideaId/vote            - Toggle your vote (member or guest)
  *   DELETE /api/clubs/:clubId/ideas/:ideaId                 - Remove an option you added
- *   GET    /api/idea-availability                           - "Add your availability" on the idea board: your own general 15-day availability, ONE record shared across every club (not per-club) ({days:{"YYYY-MM-DD":"busy"|["morning","afternoon","evening"]}}); same identity as ideas (member Bearer token OR guest headers)
- *   PUT    /api/idea-availability                           - Replace your own general availability (same identity, same shape)
- *   GET    /api/idea-availability/all                       - Everyone's general availability, aggregated: {counts:{"YYYY-MM-DD":{morning,afternoon,evening}}, respondents, people? (names, for any signed-in requester)}; same identity gate as above
  *   PUT    /api/admin/club-ideas/:clubId/:ideaId            - Admin edits title / mapUrl / date (YYYY-MM-DD) / votes (sets the displayed total via an adjustment)
  *   DELETE /api/admin/club-ideas/:clubId/:ideaId            - Admin removes any option (session cookie)
  *   GET    /api/members                                     - Signed-in members only (Bearer token): every profile as {id, name, hasPhoto, clubs:[clubId]} (no usernames/PINs)
  *   GET    /api/members/:id                                 - Signed-in members only: one profile {id, name, photo, clubs}
- *   GET    /api/clubs/:clubId/availability/:userId          - Own month-view availability ({days:{"YYYY-MM-DD":["morning"|"afternoon"|"night"]}}); Bearer token, private to that member
- *   PUT    /api/clubs/:clubId/availability/:userId          - Replace own month-view availability ({days:{...}}); Bearer token + club membership required
  *
  *   -- Admin (session-cookie gated) --
  *   POST   /api/admin/login                                 - JSON password login for the in-site admin panel (sets the same session cookie as /login)
@@ -93,7 +88,6 @@
  */
 
 const SESSION_TTL = 7 * 24 * 60 * 60; // 7 days in seconds
-const AVAIL_ARCHIVED = true; // availability is switched off on the site for now (see AVAIL_ON in index.html)
 const MEMBER_SESSION_TTL = 180 * 24 * 60 * 60; // 180 days — club members stay signed in on their own device
 const SUBSCRIBER_INDEX_KEY = "daily-list-subscribers";
 const EVENT_FILES = ["sports", "gatherings", "dayactivities", "mosquegatherings", "trips"];
@@ -358,26 +352,6 @@ const resolveClubMembers = async (env, clubId) => {
 const clubIdList = async (env) => {
   try { const r = await readClubRoster(env); const ids = r.map((c) => c.id).filter(Boolean); if (ids.length) return ids; } catch {}
   return (await env.SITE_DATA.list({ prefix: "clubmembers:" })).keys.map((k) => k.name.slice("clubmembers:".length));
-};
-const DEFAULT_AVAIL_PERIOD = { start: "2026-10-08", end: "2026-10-20" };
-const readAvailPeriodKV = async (env) => {
-  try { const p = JSON.parse((await env.SITE_DATA.get("availperiod")) || "null"); if (p && /^\d{4}-\d{2}-\d{2}$/.test(p.start) && /^\d{4}-\d{2}-\d{2}$/.test(p.end) && p.end >= p.start) return { start: p.start, end: p.end }; } catch {}
-  return DEFAULT_AVAIL_PERIOD;
-};
-const availPeriodDates = (period, includePast) => {
-  const out = [], today = new Date().toISOString().slice(0, 10);
-  const d = new Date(period.start + "T12:00:00Z"), end = new Date(period.end + "T12:00:00Z");
-  for (let i = 0; i < 60 && d <= end; i++) { const k = d.toISOString().slice(0, 10); if (includePast || k >= today) out.push(k); d.setUTCDate(d.getUTCDate() + 1); }
-  return out;
-};
-// Every availability period that has been opened (newest first): the saved history + the current one + the very first default.
-const listAvailPeriods = async (env) => {
-  let hist = []; try { const a = JSON.parse((await env.SITE_DATA.get("availperiods")) || "[]"); if (Array.isArray(a)) hist = a; } catch {}
-  const cur = await readAvailPeriodKV(env);
-  let hidden = []; try { const a = JSON.parse((await env.SITE_DATA.get("availperiodsHidden")) || "[]"); if (Array.isArray(a)) hidden = a; } catch {}
-  for (const per of [cur, DEFAULT_AVAIL_PERIOD]) if (!hist.some((h) => h.start === per.start && h.end === per.end) && !(hidden.includes(`${per.start}_${per.end}`) && per !== cur)) hist.push({ start: per.start, end: per.end, at: 0 });
-  hist.sort((a, b) => b.start.localeCompare(a.start));
-  return { current: cur, periods: hist };
 };
 const allClubIdsContaining = async (env, userId) => {
   const out = [];
@@ -834,17 +808,15 @@ const sendPushToUser = async (env, userId, message) => {
   if (keep.length !== subs.length) await env.SITE_DATA.put(pushKey(userId), JSON.stringify(keep));
   return { sent, removed: subs.length - keep.length, devices: subs.length + ap.devices };
 };
-// ---- Optional "verified sister" check. A member can send a selfie + a photo of her ID; ONLY the main admin can open them. The photos are
-// deleted the moment the admin approves or declines (only the ✓ on her profile is kept). The admin can also hand out the ✓ by hand.
+// ---- Clean-up only: ID checks were removed; this still wipes any old ID-check row when an account is deleted.
 let _verReady = null;
 const verEnsure = async (env) => {
   if (!env.DB) return false;
   if (!_verReady) _verReady = env.DB.prepare("CREATE TABLE IF NOT EXISTS id_checks (user_id TEXT PRIMARY KEY, selfie TEXT, idphoto TEXT, status TEXT, at INTEGER, note TEXT)").run().catch((e) => { _verReady = null; throw e; });
   await _verReady; return true;
 };
-const verImgOk = (s) => typeof s === "string" && s.length < 700000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 
-// ---- Steps challenge: biweekly rounds, per-person daily steps (synced from Apple Health / Health Connect by the native app), per-1,000-step pledges for a charity. ----
+// ---- Steps challenge: biweekly rounds, per-person daily steps (synced from Health Connect by the Android app or from Google Health), per-1,000-step pledges for a charity. ----
 // Daily rows live in D1 (free plan: 100k writes/day) — an hourly sync per person would blow through KV's 1k writes/day. Rounds are one small KV doc.
 let _stepsReady = null;
 const stepsEnsure = async (env) => {
@@ -909,9 +881,6 @@ const ghSync = async (env, userId) => {
   return stmts.length;
 };
 const readStepRounds = async (env) => { try { const a = JSON.parse((await env.SITE_DATA.get(STEP_ROUNDS_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
-// Only a real (production) Persona key counts. A sandbox key returns simulated results, which must never mark a real person as verified.
-const personaLive = (env) => !!env.PERSONA_API_KEY && !String(env.PERSONA_API_KEY).startsWith("persona_sandbox_");
-// The Steps challenge is hidden from members and visitors until the main admin publishes it (Admin → Steps). The admin always sees it.
 const stepsPublished = async (env) => (await env.SITE_DATA.get("steps:public")) === "1";
 // 👑 Steps leaders: members the main admin picks. They can see who signed up (name, when, payment method and status) — nothing else.
 const readStepLeaders = async (env) => { try { const a = JSON.parse((await env.SITE_DATA.get("steps:leaders")) || "[]"); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } };
@@ -3527,10 +3496,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (!inClub) return jsonResponse({ error: "This one is for members of the club" }, 403, corsHeaders);
           ev.interest = (ev.interest || []).filter((i) => i.id !== uid);
           if (M === "POST") {
-            // They must have filled in their availability for the current period first — it's what we use to pick the date.
-            const per = await readAvailPeriodKV(env), doc = parseIdeaAvailDoc(await readIaDoc(env, `m:${uid}`));
-            const inPer = (d) => d >= per.start && d <= per.end;
-            if (!AVAIL_ARCHIVED && !Object.keys(doc.days).some(inPer) && !Object.keys(doc.no).some(inPer)) return jsonResponse({ error: "Please add your availability first, then show interest", needAvail: true }, 400, corsHeaders);
             ev.interest.push({ id: uid, name: who.name, at: Date.now() });
           }
           await writeClubCal(env, all);
@@ -3624,93 +3589,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({ ideas: sortedPublicIdeas(rest, who) }, 200, corsHeaders);
     }
 
-    // Availability is one general schedule per person, shared across every club (not a separate
-    // one per club) - these two routes are intentionally NOT nested under /api/clubs/:clubId/.
-    const ideaAvailAllMatch = path.match(/^\/api\/idea-availability\/all\/?$/);
-    if (ideaAvailAllMatch && request.method === "GET") {
-      const who = await ideaWho();
-      if (!who) return jsonResponse({ error: "Enter your name first" }, 401, corsHeaders);
-      let people = await readIdeaAvailPeople(env);
-      let waitingIds = []; // people in the viewer's scope who haven't submitted their availability yet
-      // A signed-in member only sees (and is only counted with) people from the clubs they're really in;
-      // the admin sees everyone. Name-only guests get no names at all (handled below).
-      if (who.id.startsWith("m:")) {
-        const myId = who.id.slice(2);
-        const mine = new Set();
-        const peerClubs = {};
-        for (const clubId of await clubIdList(env)) {
-          if (COMMUNITY_CLUBS.has(clubId)) continue; // not a vote / availability club
-          const ids = await readClubMemberIds(env, clubId);
-          if (ids.includes(myId)) mine.add(clubId);
-          for (const uid of ids) (peerClubs[uid] = peerClubs[uid] || new Set()).add(clubId);
-        }
-        people = people.filter((p) => p.id === who.id || (p.id.startsWith("m:") && [...(peerClubs[p.id.slice(2)] || [])].some((c) => mine.has(c))));
-        // Optional narrowing to ONE of the viewer's clubs (members of several clubs choose which crowd to look at).
-        const only = url.searchParams.get("club");
-        if (only && mine.has(only)) people = people.filter((p) => p.id.startsWith("m:") && (peerClubs[p.id.slice(2)] || new Set()).has(only));
-        const scopeOnly = only && mine.has(only) ? only : null;
-        waitingIds = Object.keys(peerClubs).filter((uid) => uid !== myId && [...peerClubs[uid]].some((c) => (scopeOnly ? c === scopeOnly : mine.has(c))));
-      } else if (who.id === "admin" && url.searchParams.get("club")) {
-        const ids = new Set(await readClubMemberIds(env, url.searchParams.get("club")));
-        people = people.filter((p) => p.id.startsWith("m:") && ids.has(p.id.slice(2)));
-        waitingIds = [...ids];
-      }
-      // counts = people AVAILABLE per slot (green + unset; red excluded), preferred = green only, unavailable = red.
-      // Unset slots only count inside the availability PERIOD (set by the main admin).
-      const counts = {}, preferred = {}, unavailable = {};
-      // Members can look back at any SAVED period (?start=&end=); otherwise it is the current one.
-      let viewPeriod = await readAvailPeriodKV(env), viewPast = false;
-      const qs = url.searchParams.get("start"), qe = url.searchParams.get("end");
-      if (qs && qe && /^\d{4}-\d{2}-\d{2}$/.test(qs) && /^\d{4}-\d{2}-\d{2}$/.test(qe) && (await listAvailPeriods(env)).periods.some((h) => h.start === qs && h.end === qe)) { viewPeriod = { start: qs, end: qe }; viewPast = true; }
-      const windowDates = availPeriodDates(viewPeriod, viewPast); // the fixed period the main admin opened (nothing outside it is assumed free)
-      const bump = (map, date, part) => { const slot = (map[date] = map[date] || { morning: 0, afternoon: 0, evening: 0 }); slot[part]++; };
-      // Only people who actually answered something in THIS period count as having voted — an old answer from an earlier period doesn't (that is why "4 of 15 haven't voted" was wrong).
-      people = people.filter((p) => windowDates.some((d) => (p.days[d] || []).length || (p.no[d] || []).length));
-      for (const p of people) {
-        const dates = new Set([...windowDates, ...Object.keys(p.days), ...Object.keys(p.no)]);
-        for (const date of dates) {
-          for (const part of allowedAvailParts(date)) {
-            const yes = (p.days[date] || []).includes(part), red = (p.no[date] || []).includes(part);
-            if (red) { bump(unavailable, date, part); continue; }
-            if (yes) bump(preferred, date, part);
-            if (yes || windowDates.includes(date)) bump(counts, date, part);
-          }
-        }
-      }
-      const respondents = people.length;
-      const responded = new Set(people.map((p) => p.id));
-      const todayIso = new Date().toISOString().slice(0, 10);
-      const waiting = [];
-      for (const uid of waitingIds) {
-        if (responded.has(`m:${uid}`)) continue;
-        const u = await readUser(env, uid);
-        if (!u) continue;
-        if (u.archived && !(u.archived.reason === "travelling" && u.archived.until && u.archived.until < todayIso)) continue; // archived people aren't expected to vote
-        waiting.push(sanitizePersonName(u.name) || "Someone");
-      }
-      waiting.sort((a, b) => a.localeCompare(b));
-      // Signed-in members (and the site admin) see who's free by name when they tap a square; a
-      // name-only guest still only sees the anonymous counts/colour intensity.
-      const showNames = !who.id.startsWith("g:");
-      return jsonResponse({ counts, preferred, unavailable, windowDates, respondents, ...(showNames ? { people, waiting } : {}) }, 200, corsHeaders);
-    }
-
-    const ideaAvailMatch = path.match(/^\/api\/idea-availability\/?$/);
-    if (ideaAvailMatch && (request.method === "GET" || request.method === "PUT")) {
-      const who = await ideaWho();
-      if (!who) return jsonResponse({ error: "Enter your name first" }, 401, corsHeaders);
-      if (request.method === "GET") {
-        const { days, no, submitted } = parseIdeaAvailDoc(await readIaDoc(env, who.id));
-        return jsonResponse({ days, no, submitted }, 200, corsHeaders);
-      }
-      if (!ideaRateOk(ideaIp)) return jsonResponse({ error: "Slow down a little — try again in a minute" }, 429, corsHeaders);
-      let body;
-      try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const { days, no } = sanitizeIdeaAvail(body);
-      await writeIaDoc(env, who.id, JSON.stringify({ name: who.name, days, no }));
-      _ideaAvailMemo = { at: 0, people: null }; // the next read in this instance is fresh
-      return jsonResponse({ days, no, submitted: true }, 200, corsHeaders);
-    }
 
     // ---- Signed-in members can browse every profile (names + clubs; never usernames or PINs) ----
     const memberIdFromRequest = async () => {
@@ -4143,55 +4021,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       })()) }, 200, corsHeaders);
     }
     // The member's customised home page: which optional sections they've hidden (their clubs always show). Kept on their account so it follows them between devices.
-    // Optional ID check — the member sends a selfie + ID photo (only the main admin can see them); GET shows where it stands; DELETE withdraws it.
-    if ((path === "/api/me/verify" && request.method === "POST") || path === "/api/me/persona/start") return jsonResponse({ error: "ID checks are switched off for now" }, 503, corsHeaders);
-    if (path === "/api/me/verify" && (request.method === "GET" || request.method === "DELETE")) {
-      const meId = await memberIdFromRequest();
-      const me = meId ? await readUser(env, meId) : null;
-      if (!me) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
-      if (!(await verEnsure(env))) return jsonResponse({ error: "Verification isn't available right now" }, 503, corsHeaders);
-      const row = await env.DB.prepare("SELECT status, at, note FROM id_checks WHERE user_id = ?").bind(me.id).first();
-      if (request.method === "GET") return jsonResponse({ available: personaLive(env), verified: !!me.verified, status: me.verified ? "verified" : (row ? row.status : "none"), note: row && row.status === "declined" ? (row.note || "") : "" }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
-      if (request.method === "DELETE") { await env.DB.prepare("DELETE FROM id_checks WHERE user_id = ?").bind(me.id).run(); return jsonResponse({ ok: true }, 200, corsHeaders); }
-      return jsonResponse({ error: "ID photos are now checked by Persona — use the Verify button" }, 410, corsHeaders);
-    }
-    // Persona (withpersona.com) does the actual ID + selfie check. /start gives the member the hosted-flow link; when she comes back, /check asks Persona
-    // (server to server, with our secret key) whether THAT inquiry belongs to HER and passed — so nobody can fake it from the browser.
-    if ((path === "/api/me/persona/start" || path === "/api/me/persona/check") && request.method === "POST") {
-      const meId = await memberIdFromRequest();
-      const me = meId ? await readUser(env, meId) : null;
-      if (!me) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
-      if (!personaLive(env) || !env.PERSONA_TEMPLATE_ID) return jsonResponse({ error: "ID verification isn't switched on yet — the site owner is finishing setting it up." }, 503, corsHeaders);
-      if (me.verified) return jsonResponse({ ok: true, status: "verified" }, 200, corsHeaders);
-      if (path === "/api/me/persona/start") {
-        const u = new URL("https://inquiry.withpersona.com/verify");
-        u.searchParams.set("inquiry-template-id", env.PERSONA_TEMPLATE_ID);
-        if (env.PERSONA_ENVIRONMENT_ID) u.searchParams.set("environment-id", env.PERSONA_ENVIRONMENT_ID);
-        u.searchParams.set("reference-id", me.id);
-        u.searchParams.set("redirect-uri", `${env.SITE_ORIGIN || "https://4dasistas.ca"}/?persona=done`);
-        return jsonResponse({ url: u.toString() }, 200, corsHeaders);
-      }
-      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const inqId = String(b.inquiryId || "");
-      if (!/^inq_[A-Za-z0-9]+$/.test(inqId)) return jsonResponse({ error: "Invalid verification reference" }, 400, corsHeaders);
-      const pr = await fetch(`https://api.withpersona.com/api/v1/inquiries/${inqId}`, { headers: { Authorization: "Bearer " + env.PERSONA_API_KEY, "Key-Inflection": "kebab", Accept: "application/json" } });
-      if (!pr.ok) return jsonResponse({ error: "Persona couldn't find that verification (" + pr.status + ")" }, 502, corsHeaders);
-      const pj = await pr.json().catch(() => ({})); const at = (pj.data && pj.data.attributes) || {};
-      if (at["reference-id"] !== me.id) return jsonResponse({ error: "That verification belongs to a different account" }, 403, corsHeaders);
-      const status = String(at.status || "");
-      if (status === "declined" || status === "failed" || status === "expired") return jsonResponse({ ok: false, status: "declined" }, 200, corsHeaders);
-      if (status !== "approved" && status !== "completed" && status !== "needs_review") return jsonResponse({ ok: false, status: "incomplete" }, 200, corsHeaders);
-      // This is a women's community: if the ID says it's NOT an "F", don't auto-approve — send it to the main admin to look at instead of rejecting her outright.
-      let sex = "";
-      try { const r2 = await fetch(`https://api.withpersona.com/api/v1/inquiries/${inqId}?include=documents`, { headers: { Authorization: "Bearer " + env.PERSONA_API_KEY, "Key-Inflection": "kebab", Accept: "application/json" } });
-        if (r2.ok) { const j2 = await r2.json(); for (const x of (j2.included || [])) { const s = x && x.attributes && x.attributes.sex; if (s) { sex = String(s).trim().toUpperCase(); break; } } } } catch {}
-      if (status === "needs_review" || (sex && sex !== "F" && sex !== "FEMALE")) {
-        if (await verEnsure(env)) await env.DB.prepare("INSERT OR REPLACE INTO id_checks (user_id, selfie, idphoto, status, at, note) VALUES (?, '', '', 'pending', ?, ?)").bind(me.id, Date.now(), "persona:" + inqId + (sex ? " (ID says: " + sex + ")" : "")).run();
-        return jsonResponse({ ok: false, status: "pending" }, 200, corsHeaders);
-      }
-      me.verified = true; me.verifiedAt = Date.now(); me.verifiedBy = "persona"; me.personaInquiry = inqId; await writeUser(env, me);
-      return jsonResponse({ ok: true, status: "verified" }, 200, corsHeaders);
-    }
     // "Delete my account" (in the app's Edit profile): needs their PIN; removes the profile and everything linked to it.
     if (path === "/api/me/delete-account" && request.method === "POST") {
       const meId = await memberIdFromRequest();
@@ -4340,8 +4169,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       for (const sid of Object.keys(SQUAD_TITLES)) for (const uid of await readSquadMemberIds(env, sid)) seen.add(uid);
       for (const uid of seen) { const u = await readUser(env, uid); if (u && !u.stayConfirmedAt) stayTodo++; }
       let stepsStuck = 0; try { if (await stepsEnsure(env)) stepsStuck = ((await env.DB.prepare("SELECT COUNT(*) AS n FROM step_participants q LEFT JOIN step_diag d ON d.user_id = q.user_id WHERE (d.ok = 0) OR (SELECT MAX(updated) FROM steps_daily WHERE user_id = q.user_id) IS NULL OR (SELECT MAX(updated) FROM steps_daily WHERE user_id = q.user_id) < ?").bind(Date.now() - 2 * 86400000).first()) || {}).n || 0; } catch {}
-      let verifyPending = 0; try { if (await verEnsure(env)) verifyPending = ((await env.DB.prepare("SELECT COUNT(*) AS n FROM id_checks WHERE status = 'pending'").first()) || {}).n || 0; } catch {}
-      return jsonResponse({ pendingRsvps, unpaid, tbdKeen, stayTodo, stepsStuck, verifyPending }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      return jsonResponse({ pendingRsvps, unpaid, tbdKeen, stayTodo, stepsStuck }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
     // ---- Steps challenge ----
     if (path === "/api/steps/public" && request.method === "GET") {
@@ -4366,24 +4194,24 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!(await stepsEnsure(env))) return jsonResponse({ error: "Steps aren't available yet" }, 503, corsHeaders);
       const todayUtc = bmToronto(); // 'today' is the member's Toronto day (the UTC date flips at ~8pm and showed 0)
       if (request.method === "POST") {
-        // Samples come from the native app reading Apple Health / Health Connect: [{day:'YYYY-MM-DD', steps, source:'apple'|'google'}] (the whole day's total, re-sent each hour).
+        // Samples come from the native app reading Health Connect (Android): [{day:'YYYY-MM-DD', steps, source:'google'}] (the whole day's total, re-sent each hour).
         let body; try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
         const minDay = new Date(Date.now() - 15 * 86400000).toISOString().slice(0, 10), maxDay = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
         const sr1 = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(me.id).first(), chosen = (sr1 && sr1.source) || "";
         // ONE source per person: the phone's numbers only count when the member picked this phone's Health app — never mixed with another source
         if (!chosen) return jsonResponse({ ok: false, needsSource: true }, 200, corsHeaders);
-        const sentSrc = Array.isArray(body.samples) && body.samples[0] && body.samples[0].source === "google" ? "google" : "apple";
+        const sentSrc = Array.isArray(body.samples) && body.samples[0] && body.samples[0].source === "google" ? "google" : "";
         if (chosen !== sentSrc) return jsonResponse({ ok: true, skipped: chosen }, 200, corsHeaders); // their steps come from Fitbit — the phone's own health data is ignored
         const stmts = [], now = Date.now(), allRounds = await readStepRounds(env); let frozen = 0;
         for (const x of (Array.isArray(body.samples) ? body.samples : []).slice(0, 16)) {
-          const steps = Math.round(Number(x && x.steps)), day = String((x && x.day) || ""), src = x && x.source === "apple" ? "apple" : x && x.source === "google" ? "google" : "";
+          const steps = Math.round(Number(x && x.steps)), day = String((x && x.day) || ""), src = x && x.source === "google" ? "google" : "";
           if (!isValidDateString(day) || day < minDay || day > maxDay || !src || !Number.isFinite(steps) || steps < 0) continue;
           if (stepDayFrozen(allRounds, day, todayUtc)) { frozen++; continue; }
           stmts.push(env.DB.prepare("INSERT INTO steps_daily (user_id, day, steps, source, updated) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id, day) DO UPDATE SET steps = excluded.steps, source = excluded.source, updated = excluded.updated").bind(me.id, day, Math.min(steps, STEP_MAX_PER_DAY), src, now));
         }
         if (!stmts.length) return frozen ? jsonResponse({ ok: true, saved: 0 }, 200, corsHeaders) : jsonResponse({ error: "No valid step data" }, 400, corsHeaders);
         await env.DB.batch(stmts); _stepsPublicMemo = { at: 0, data: null };
-        await stepDiag(env, me.id, true, "Synced " + stmts.length + " days from " + (body.samples[0] && body.samples[0].source === "google" ? "Health Connect" : "Apple Health"));
+        await stepDiag(env, me.id, true, "Synced " + stmts.length + " days from " + "Health Connect");
         return jsonResponse({ ok: true, saved: stmts.length }, 200, corsHeaders);
       }
       try { const sr0 = await env.DB.prepare("SELECT source FROM step_sources WHERE user_id = ?").bind(me.id).first(); if (sr0 && sr0.source === "googlehealth") { const lu = await env.DB.prepare("SELECT MAX(updated) AS u FROM steps_daily WHERE user_id = ?").bind(me.id).first(); if (url.searchParams.get("sync") === "1" || !lu || !lu.u || Date.now() - lu.u > 2 * 60000) await ghSync(env, me.id); } } catch (e) { if (url.searchParams.get("sync") === "1") return jsonResponse({ error: String((e && e.message) || e) }, 502, corsHeaders); }
@@ -4641,8 +4469,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const meId = await memberIdFromRequest();
       if (!meId) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
       let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const source = b.source === "apple" ? "apple" : b.source === "google" ? "google" : b.source === "googlehealth" ? "googlehealth" : "";
-      if (!source || !(await stepsEnsure(env))) return jsonResponse({ error: "Choose Apple Health or Google Health Connect" }, 400, corsHeaders);
+      const source = b.source === "google" ? "google" : b.source === "googlehealth" ? "googlehealth" : "";
+      if (!source || !(await stepsEnsure(env))) return jsonResponse({ error: "Choose Google Health or Health Connect" }, 400, corsHeaders);
       await env.DB.prepare("INSERT INTO step_sources (user_id, source, at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET source = excluded.source, at = excluded.at").bind(meId, source, Date.now()).run();
       // switching source: the last two weeks from any OTHER source are removed, so a day is never a mix (the new source refills them right away)
       await env.DB.prepare("DELETE FROM steps_daily WHERE user_id = ? AND source != ? AND day >= ?").bind(meId, source, new Date(Date.now() - 15 * 86400000).toISOString().slice(0, 10)).run();
@@ -4859,28 +4687,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({ members }, 200, corsHeaders);
     }
 
-    const cmAvailabilityMatch = path.match(/^\/api\/clubs\/([^/]+)\/availability\/([^/]+)\/?$/);
-    if (cmAvailabilityMatch && (request.method === "GET" || request.method === "PUT")) {
-      const clubId = decodeURIComponent(cmAvailabilityMatch[1]);
-      const userId = decodeURIComponent(cmAvailabilityMatch[2]);
-      const authHeader = request.headers.get("Authorization") || "";
-      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-      if (!(await verifyMemberToken(env, userId, token))) return jsonResponse({ error: "Not signed in" }, 401, corsHeaders);
-      const memberIds = await readClubMemberIds(env, clubId);
-      if (!memberIds.includes(userId)) return jsonResponse({ error: "Not a member of this club" }, 403, corsHeaders);
-      const key = clubAvailabilityKey(clubId, userId);
-      if (request.method === "GET") {
-        const raw = await env.SITE_DATA.get(key);
-        let days = {};
-        try { days = raw ? JSON.parse(raw) : {}; } catch { days = {}; }
-        return jsonResponse({ days }, 200, corsHeaders);
-      }
-      let body;
-      try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const days = sanitizeAvailabilityDays(body.days);
-      await env.SITE_DATA.put(key, JSON.stringify(days));
-      return jsonResponse({ days }, 200, corsHeaders);
-    }
 
     // ---- Auth helpers ----
 
@@ -5547,13 +5353,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         let ok = false;
         if (path === "/api/admin/club-members" && M === "GET") ok = true;
         else if (path === "/api/admin/users" && M === "GET") ok = true;
-        else if (path === "/api/admin/idea-availability" && M === "GET") ok = true;
-        else if (path === "/api/admin/avail-periods" && M === "GET") ok = true; // club admins can look back at earlier periods
         else if (path === "/api/admin/join-requests" && M === "GET") ok = true;
         else if (path === "/api/admin/calendar-event" && M === "POST") ok = true;
         else if (path === "/api/admin/wa-templates" && M === "GET") ok = true;
         else if (path === "/api/admin/reminders/last" && M === "GET") ok = true;
-        else if ((path === "/api/admin/push/send" || path === "/api/admin/remind-availability") && M === "POST") {
+        else if (path === "/api/admin/push/send" && M === "POST") {
           // Reminders go only to people in the clubs they lead; anyone else in the list is silently dropped.
           ok = true;
           let b = {};
@@ -5638,89 +5442,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
 
     // ---- API routes ----
 
-    // The availability PERIOD: the fixed block of dates people fill in (and everyone sees, in member + admin views). Nothing outside it is offered
-    // or assumed available. The MAIN admin opens the next one manually. Until one is saved, it defaults to Oct 8 – Oct 20, 2026.
-    const readAvailPeriod = () => readAvailPeriodKV(env);
-    const readAvailDoc = async () => { try { return JSON.parse((await env.SITE_DATA.get("availperiod")) || "null") || {}; } catch { return {}; } };
-    const readPeriodHistory = async () => { try { const a = JSON.parse((await env.SITE_DATA.get("availperiods")) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
-    if (path === "/api/avail-period" && request.method === "GET") {
-      const cur = await readAvailPeriod(), doc = await readAvailDoc();
-      const ann = doc.announce && doc.announce.start === cur.start && doc.announce.end === cur.end ? { id: doc.announce.id, text: doc.announce.text } : null;
-      return jsonResponse({ ...cur, ...(doc.deadline ? { deadline: doc.deadline } : {}), ...(ann ? { announce: ann } : {}) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
-    }
-    // Every period the admin has opened is kept, so an old one can be opened again to look at everyone's availability then.
-    if (path === "/api/avail-periods" && request.method === "GET") return jsonResponse(await listAvailPeriods(env), 200, { ...corsHeaders, "Cache-Control": "no-store" });
-    if (path === "/api/admin/avail-periods" && request.method === "GET") {
-      const cur = await readAvailPeriod();
-      const hist = (await listAvailPeriods(env)).periods;
-      return jsonResponse({ current: cur, periods: hist }, 200, corsHeaders);
-    }
-    // Edit or delete a saved period (the CURRENT one can be edited — it changes the live period — but not deleted).
-    if (path === "/api/admin/avail-periods" && (request.method === "PUT" || request.method === "DELETE")) {
-      let body = {};
-      if (request.method === "PUT") { try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); } }
-      const start = String(body.start || url.searchParams.get("start") || ""), end = String(body.end || url.searchParams.get("end") || "");
-      if (!isValidDateString(start) || !isValidDateString(end)) return jsonResponse({ error: "Unknown period" }, 400, corsHeaders);
-      const cur = await readAvailPeriod(), isCur = cur.start === start && cur.end === end;
-      let hist = (await listAvailPeriods(env)).periods;
-      if (!hist.some((h) => h.start === start && h.end === end)) return jsonResponse({ error: "That period isn't in the list" }, 404, corsHeaders);
-      let hidden = []; try { const a = JSON.parse((await env.SITE_DATA.get("availperiodsHidden")) || "[]"); if (Array.isArray(a)) hidden = a; } catch {}
-      if (request.method === "DELETE") {
-        if (isCur) return jsonResponse({ error: "That's the current period — set a different current period first, then delete this one" }, 400, corsHeaders);
-        hist = hist.filter((h) => !(h.start === start && h.end === end));
-        if (!hidden.includes(`${start}_${end}`)) hidden.push(`${start}_${end}`);
-      } else {
-        const ns = String(body.newStart || ""), ne = String(body.newEnd || "");
-        if (!isValidDateString(ns) || !isValidDateString(ne) || ne < ns) return jsonResponse({ error: "Pick a start date and an end date after it" }, 400, corsHeaders);
-        if ((Date.parse(ne + "T00:00:00Z") - Date.parse(ns + "T00:00:00Z")) / 86400000 > 45) return jsonResponse({ error: "Keep the period to 45 days or less" }, 400, corsHeaders);
-        if ((ns !== start || ne !== end) && hist.some((h) => h.start === ns && h.end === ne)) return jsonResponse({ error: "A period with those dates already exists" }, 409, corsHeaders);
-        hist = hist.map((h) => (h.start === start && h.end === end ? { ...h, start: ns, end: ne } : h));
-        if (!hidden.includes(`${start}_${end}`) && (ns !== start || ne !== end)) hidden.push(`${start}_${end}`); // (hides the old dates if it was the built-in first period)
-        hidden = hidden.filter((k) => k !== `${ns}_${ne}`);
-        if (isCur) { const doc = await readAvailDoc(); await env.SITE_DATA.put("availperiod", JSON.stringify({ ...doc, start: ns, end: ne, at: Date.now() })); }
-      }
-      hist = hist.map((h) => ({ start: h.start, end: h.end, at: h.at || 0 }));
-      hist.sort((a, b) => b.start.localeCompare(a.start));
-      await env.SITE_DATA.put("availperiods", JSON.stringify(hist.slice(0, 40)));
-      await env.SITE_DATA.put("availperiodsHidden", JSON.stringify(hidden.slice(0, 40)));
-      return jsonResponse({ ok: true }, 200, corsHeaders);
-    }
-    // Add an OLDER period to the saved list (it does not change the current one) so its availability can be viewed again.
-    if (path === "/api/admin/avail-periods" && request.method === "POST") {
-      let body; try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const start = String(body.start || ""), end = String(body.end || "");
-      if (!isValidDateString(start) || !isValidDateString(end) || end < start) return jsonResponse({ error: "Pick a start date and an end date after it" }, 400, corsHeaders);
-      const hist = await readPeriodHistory();
-      if (!hist.some((h) => h.start === start && h.end === end)) hist.push({ start, end, at: Date.now() });
-      hist.sort((a, b) => b.start.localeCompare(a.start));
-      await env.SITE_DATA.put("availperiods", JSON.stringify(hist.slice(0, 40)));
-      return jsonResponse({ ok: true }, 200, corsHeaders);
-    }
-    if (path === "/api/admin/avail-period/announce" && request.method === "POST") {
-      let body; try { body = await request.json(); } catch { body = {}; }
-      const cur = await readAvailPeriod(), doc = await readAvailDoc();
-      const text = String(body.message || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f<>]/g, " ").trim().slice(0, 240);
-      doc.announce = text ? { id: crypto.randomUUID(), text, start: cur.start, end: cur.end, at: Date.now() } : null;
-      if (/^\d{4}-\d{2}-\d{2}$/.test(String(body.deadline || ""))) doc.deadline = String(body.deadline);
-      await env.SITE_DATA.put("availperiod", JSON.stringify({ ...doc, start: cur.start, end: cur.end }));
-      return jsonResponse({ ok: true }, 200, corsHeaders);
-    }
-    if (path === "/api/admin/avail-period" && request.method === "PUT") {
-      let body;
-      try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const start = String(body.start || ""), end = String(body.end || "");
-      if (!isValidDateString(start) || !isValidDateString(end)) return jsonResponse({ error: "Pick a start and an end date" }, 400, corsHeaders);
-      if (end < start) return jsonResponse({ error: "The end date can't be before the start date" }, 400, corsHeaders);
-      if ((Date.parse(end + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / 86400000 > 45) return jsonResponse({ error: "Keep the period to 45 days or less" }, 400, corsHeaders);
-      const deadline = /^\d{4}-\d{2}-\d{2}$/.test(String(body.deadline || "")) ? String(body.deadline) : "";
-      const prev = await readAvailPeriod();
-      let hist = await readPeriodHistory();
-      for (const per of [prev, { start, end }]) if (!hist.some((h) => h.start === per.start && h.end === per.end)) hist.unshift({ start: per.start, end: per.end, at: Date.now() });
-      hist.sort((a, b) => b.start.localeCompare(a.start));
-      await env.SITE_DATA.put("availperiods", JSON.stringify(hist.slice(0, 40)));
-      await env.SITE_DATA.put("availperiod", JSON.stringify({ start, end, deadline, at: Date.now() }));
-      return jsonResponse({ ok: true, start, end, deadline, changed: prev.start !== start || prev.end !== end }, 200, corsHeaders);
-    }
 
     // Editable display names for resource categories and event genres (keys stay fixed; only the words people see change).
     const LABEL_KEYS = { resource: RESOURCE_CATEGORIES, event: ["sports", "activities", "functions", "trips", "mosqueprograms"] };
@@ -5868,18 +5589,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({ reviews: out }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
 
-    const adminIdeaAvailMatch = path.match(/^\/api\/admin\/idea-availability\/?$/);
-    if (adminIdeaAvailMatch && request.method === "GET") {
-      // Each person also carries the clubs they're really in, so the admin calendar can filter by club.
-      const people = await readIdeaAvailPeople(env);
-      const clubsByUser = {};
-      for (const clubId of await clubIdList(env)) {
-        for (const uid of await readClubMemberIds(env, clubId)) (clubsByUser[uid] = clubsByUser[uid] || []).push(clubId);
-      }
-      const withClubs = people.map((p) => ({ ...p, clubs: p.id.startsWith("m:") ? (clubsByUser[p.id.slice(2)] || []) : [] }));
-      if (leadCtx) return jsonResponse({ people: withClubs.filter((p) => p.clubs.some((c) => leadCtx.clubs.includes(c))).map((p) => ({ ...p, clubs: p.clubs.filter((c) => leadCtx.clubs.includes(c)) })) }, 200, corsHeaders);
-      return jsonResponse({ people: withClubs }, 200, corsHeaders);
-    }
 
     const adminIdeaMatch = path.match(/^\/api\/admin\/club-ideas\/([^/]+)\/([^/]+)\/?$/);
     if (adminIdeaMatch && (request.method === "DELETE" || request.method === "PUT")) {
@@ -6160,25 +5869,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const read = async (k) => { try { return JSON.parse((await env.SITE_DATA.get(k)) || "null"); } catch { return null; } };
       return jsonResponse({ app: await read("meta:lastRemind:app"), push: await read("meta:lastRemind:push") }, 200, corsHeaders);
     }
-    // Admin: nudge people to add their availability — they see a one-time pop-up next time they open the app.
-    if (path === "/api/admin/remind-availability" && request.method === "POST") {
-      let body;
-      try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const ids = [...new Set((Array.isArray(body.userIds) ? body.userIds : []).map(String))].slice(0, 500);
-      let reminded = 0;
-      for (const id of ids) {
-        if (!(await readUser(env, id))) continue;
-        const key = `notice:${id}`;
-        let list = [];
-        try { list = JSON.parse((await env.SITE_DATA.get(key)) || "[]"); } catch {}
-        if (list.some((n) => n.type === "remind")) continue; // one pending reminder is enough
-        list.push({ id: crypto.randomUUID(), type: "remind", at: Date.now() });
-        await env.SITE_DATA.put(key, JSON.stringify(list.slice(-10)));
-        reminded++;
-      }
-      await env.SITE_DATA.put("meta:lastRemind:app", JSON.stringify({ at: Date.now(), count: reminded, asked: ids.length }));
-      return jsonResponse({ reminded, skipped: ids.length - reminded }, 200, corsHeaders);
-    }
     // Admin: delete a whole profile (not just one club membership): memberships, join requests, availability, username.
     // Admin: merge two accidental duplicate accounts. Without confirm it only previews; with confirm the account with more info is kept and the other is folded into it.
     if (path === "/api/admin/users-merge" && request.method === "POST") {
@@ -6277,46 +5967,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({ updated, alreadyHad, unmatched: unmatched.slice(0, 80), ambiguous: ambiguous.slice(0, 40), rows: rows.length }, 200, corsHeaders);
     }
     // Admin: one person's full profile (phone, joined, clubs, pending requests, last sign-in / activity)
-    // Admin (main admin only — club admins are blocked by the allow-list above): the ID-check queue, and the manual ✓ badge.
-    if (path === "/api/admin/verify" && request.method === "GET") {
-      if (!(await verEnsure(env))) return jsonResponse({ pending: [] }, 200, corsHeaders);
-      const rows = (await env.DB.prepare("SELECT user_id, at FROM id_checks WHERE status = 'pending' ORDER BY at").all()).results || [];
-      const pending = []; for (const r of rows) { const u = await readUser(env, r.user_id); if (u) pending.push({ userId: u.id, name: u.name, username: u.username, at: r.at }); }
-      return jsonResponse({ pending }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
-    }
-    const adminVerifyMatch = path.match(/^\/api\/admin\/verify\/([^/]+)\/?$/);
-    if (adminVerifyMatch && (request.method === "GET" || request.method === "POST")) {
-      const uid = decodeURIComponent(adminVerifyMatch[1]);
-      if (!(await verEnsure(env))) return jsonResponse({ error: "Not available" }, 503, corsHeaders);
-      const u = await readUser(env, uid); if (!u) return jsonResponse({ error: "Not found" }, 404, corsHeaders);
-      if (request.method === "GET") {
-        const r = await env.DB.prepare("SELECT selfie, idphoto, status, at, note FROM id_checks WHERE user_id = ?").bind(uid).first();
-        if (!r || r.status !== "pending") return jsonResponse({ error: "No pending check for her" }, 404, corsHeaders);
-        if (String(r.note || "").startsWith("persona:")) { const m = String(r.note).match(/^persona:(inq_[A-Za-z0-9]+)\s*(.*)$/) || []; return jsonResponse({ name: u.name, username: u.username, persona: true, inquiryId: m[1] || "", detail: m[2] || "", at: r.at }, 200, { ...corsHeaders, "Cache-Control": "no-store" }); }
-        return jsonResponse({ name: u.name, username: u.username, photo: u.photo || null, selfie: r.selfie, idphoto: r.idphoto, at: r.at }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
-      }
-      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      if (b.action === "approve") {
-        u.verified = true; u.verifiedAt = Date.now(); u.verifiedBy = "id"; await writeUser(env, u);
-        await env.DB.prepare("DELETE FROM id_checks WHERE user_id = ?").bind(uid).run(); // the photos are gone as soon as she is approved
-        ctx.waitUntil(sendPushToUser(env, uid, { title: "You're verified ✓", body: "Thank you — your 4DS Verified badge is on your profile.", url: "/#/profile" }).catch(() => {}));
-        return jsonResponse({ ok: true }, 200, corsHeaders);
-      }
-      if (b.action === "decline") {
-        await env.DB.prepare("UPDATE id_checks SET status = 'declined', selfie = '', idphoto = '', note = ? WHERE user_id = ?").bind(String(b.note || "").slice(0, 200), uid).run(); // photos deleted
-        return jsonResponse({ ok: true }, 200, corsHeaders);
-      }
-      return jsonResponse({ error: "Unknown action" }, 400, corsHeaders);
-    }
-    const adminVerifiedMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/verified\/?$/);
-    if (adminVerifiedMatch && request.method === "PUT") {
-      const u = await readUser(env, decodeURIComponent(adminVerifiedMatch[1])); if (!u) return jsonResponse({ error: "Not found" }, 404, corsHeaders);
-      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      if (b.verified) { u.verified = true; u.verifiedAt = Date.now(); u.verifiedBy = "admin"; } else { delete u.verified; delete u.verifiedAt; delete u.verifiedBy; }
-      await writeUser(env, u);
-      try { if (await verEnsure(env)) await env.DB.prepare("DELETE FROM id_checks WHERE user_id = ?").bind(u.id).run(); } catch {}
-      return jsonResponse({ ok: true, verified: !!u.verified }, 200, corsHeaders);
-    }
     const adminUserProfileMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/profile\/?$/);
     if (adminUserProfileMatch && request.method === "GET") {
       const SEEN = await seenMap(env);
