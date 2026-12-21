@@ -10738,7 +10738,7 @@ function pfPageInfoHtml(k){
   if(k === 'steps'){ const m = state.lbSteps && state.lbSteps.mine;
     return p('Join the community step challenge, your steps are counted in the StepUp app and the leaderboard is updated by the organizers.') + (m && m.joined ? p('✅ <b>You’re signed up</b>' + (m.rank ? ' · rank #' + m.rank : '') + (m.lastSync ? ' · ' + stepsFmt(m.today) + ' steps today' : '')) : stepsOn() ? p('You’re not signed up yet — you can do it on the next page.') : p('The next challenge is coming soon 💛')); }
   if(k === 'clubs'){ const mine = (sess.clubs || []).map(id => clubsData.find(c => c.id === id)).filter(Boolean);
-    return p('Browse the clubs, join or leave one, add your availability and vote on ideas.') + (mine.length ? p('You’re in <b>' + mine.length + '</b> club' + (mine.length === 1 ? '' : 's') + ': ' + mine.map(c => escapeCm(c.title)).join(', ') + '.') : p('You’re not in a club yet.')); }
+    return p('Browse the clubs, join or leave one, and vote on ideas.') + (mine.length ? p('You’re in <b>' + mine.length + '</b> club' + (mine.length === 1 ? '' : 's') + ': ' + mine.map(c => escapeCm(c.title)).join(', ') + '.') : p('You’re not in a club yet.')); }
   if(k === 'week') return p('Everything happening this week in the community and in your clubs, day by day.');
   if(k === 'about') return p('Who we are, what 4DS is for, and the community rules everyone agrees to.');
   if(k === 'contribute') return p('Know an event or a business the sisters should hear about? Send it in and an admin will review it before it goes up.');
