@@ -5044,7 +5044,18 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (rotation && (players.length < 4 || players.length > 6)) return jsonResponse({ error: `${name}: a fixed-rotation leaderboard needs 4 to 6 players (it has ${players.length})` }, 400, corsHeaders);
           const prevL = before.find((x) => x.id === id) || {};
           const scoring = ["winpct", "points", "margin"].includes(raw.scoring) ? raw.scoring : prevL.scoring || "", signupEvent = prevL.signupEvent || "";
-          out.push({ ...(scoring ? { scoring } : {}), ...(signupEvent ? { signupEvent } : {}), id, name, day: cl(raw.day, 20), start: t(raw.start), end: t(raw.end), place: cl(raw.place, 120), dates, players, rotation, ...(repeat ? { repeat } : {}), ...(skip.length ? { skip } : {}), ...(Object.keys(sessions).length ? { sessions } : {}), ...(caption ? { caption } : {}), ...(emoji ? { emoji } : {}), ...(finished ? { finished } : {}) });
+          const faq = (Array.isArray(raw.faq) ? raw.faq : Array.isArray(prevL.faq) ? prevL.faq : null);
+          const faqOut = faq && faq.slice(0, 40).map((x) => ({ q: cl(x && x.q, 200), a: String((x && x.a) || "").replace(/[\x00-\x09\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 1000) })).filter((x) => x.q);
+          // every tournament gets its own shareable schedule link; old addresses keep working after a change
+          const oldSlug = prevL.slug || (prevL.name ? slugify(prevL.name).slice(0, 60) : "");
+          let slug = "", oldSlugs = prevL.oldSlugs || [];
+          if (id !== "main") {
+            const base = slugify(cl(raw.slug, 60) || oldSlug || name).slice(0, 60);
+            const taken = (v) => out.some((x) => x.slug === v) || before.some((x) => x.id !== id && (x.slug === v || (x.oldSlugs || []).includes(v)));
+            slug = base; for (let n = 2; taken(slug); n++) slug = `${base}-${n}`;
+            if (oldSlug && oldSlug !== slug) oldSlugs = [...new Set([...oldSlugs, oldSlug])].filter((x) => x !== slug).slice(-5);
+          }
+          out.push({ ...(faqOut ? { faq: faqOut } : {}), ...(slug ? { slug } : {}), ...(oldSlugs.length ? { oldSlugs } : {}), ...(scoring ? { scoring } : {}), ...(signupEvent ? { signupEvent } : {}), id, name, day: cl(raw.day, 20), start: t(raw.start), end: t(raw.end), place: cl(raw.place, 120), dates, players, rotation, ...(repeat ? { repeat } : {}), ...(skip.length ? { skip } : {}), ...(Object.keys(sessions).length ? { sessions } : {}), ...(caption ? { caption } : {}), ...(emoji ? { emoji } : {}), ...(finished ? { finished } : {}) });
           const pw = bmKioskNorm(raw.kioskPassword);
           if (raw.kioskPassword && id !== "main") { if (pw.length < 4) return jsonResponse({ error: `Kiosk password for ${name}: use at least 4 letters or numbers` }, 400, corsHeaders); if (pw === "4DS1234") return jsonResponse({ error: "That password belongs to the main group's kiosk — pick a different one" }, 400, corsHeaders); await env.SITE_DATA.put(`bm:lgkey:${id}`, await sha256Hex(`bmlg:${id}:${pw}`)); }
         }
@@ -5198,7 +5209,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (!list.some((l) => l.id === "main")) list.unshift({ id: "main", name: "Ladies Badminton" });
           const evs = list.some((l) => l.signupEvent) ? await readClubCal(env) : [];
           const signupLink = (l) => { const e = l.signupEvent && evs.find((x) => x.id === l.signupEvent); return e && !l.finished ? `/#/form/${e.slug || e.id}` : ""; };
-          return jsonResponse({ leagues: list.map((l) => ({ scoring: bmScoring(l), signupLink: signupLink(l), signupEvent: l.signupEvent || "", id: l.id, name: l.name || "", day: l.day || "", start: l.start || "", end: l.end || "", place: l.place || "", dates: bmLeagueDates(l), players: l.players || [], rotation: !!l.rotation, caption: l.caption || "", emoji: l.emoji || "", sessions: l.sessions || {}, finished: l.finished || "" })) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+          return jsonResponse({ leagues: list.map((l) => ({ faq: l.faq, slug: l.id === "main" ? "" : l.slug || slugify(l.name).slice(0, 60), oldSlugs: l.oldSlugs || [], scoring: bmScoring(l), signupLink: signupLink(l), signupEvent: l.signupEvent || "", id: l.id, name: l.name || "", day: l.day || "", start: l.start || "", end: l.end || "", place: l.place || "", dates: bmLeagueDates(l), players: l.players || [], rotation: !!l.rotation, caption: l.caption || "", emoji: l.emoji || "", sessions: l.sessions || {}, finished: l.finished || "" })) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
         }
         if (path === "/api/bm/session" && request.method === "POST") {
           if (role === "owner") return jsonResponse({ session: { user: { id: BM_OWNER_ID, email: "owner" }, access_token: "owner" } }, 200, corsHeaders);

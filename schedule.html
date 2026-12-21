@@ -3,14 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Championship game schedule · 4DASISTAS</title>
-<meta name="description" content="Badminton Championship: Wednesdays 7–9 PM. See your games, times and partners.">
+<title>Game schedule · 4DASISTAS</title>
+<meta name="description" content="Badminton game schedule: dates, times and who plays.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="🏸 Championship game schedule">
-<meta property="og:description" content="Wednesdays 7–9 PM. Tap your name to see your games, times and partners.">
-<meta property="og:url" content="https://4dasistas.ca/schedule">
+<meta property="og:title" content="🏸 Badminton game schedule">
+<meta property="og:description" content="Game dates, times and who plays. Tap to open.">
 <meta property="og:image" content="https://4dasistas.ca/assets/badminton/4ds-logo.png">
-<script>location.replace('/#/championship-schedule');</script>
+<script>
+(function(){
+  var c = (new URLSearchParams(location.search).get('c') || '').toLowerCase(), champ = '/#/championship-schedule';
+  if(!c) return location.replace(champ);
+  fetch('/api/bm/leagues', { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
+    var l = (j.leagues || []).find(function(x){ return x.slug === c || (x.oldSlugs || []).indexOf(c) > -1; });
+    location.replace(!l ? champ : l.id === 'tn-mx4z7lb5' ? champ : '/badminton?league=' + encodeURIComponent(l.id));
+  }).catch(function(){ location.replace(champ); });
+})();
+</script>
 </head>
 <body><p><a href="/#/championship-schedule">Open the game schedule</a></p></body>
 </html>
