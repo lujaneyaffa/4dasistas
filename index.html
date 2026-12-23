@@ -14199,7 +14199,7 @@ const ADM_FIND = [
   ['Change my WhatsApp wording', 'whatsapp template wording message', 'people', '', 'watpl'],
   ['Send a push notification to everyone', 'push notification announce', 'people', '', 'push', true],
   ['Badminton photos, TV Kiosk', 'badminton photos coach kiosk ipad', 'badminton', '', 'bmimport', true],
-  ['Finance: money in, costs, profit, budget', 'finance money budget cost expense profit income receipt', 'finance', '', '', true],
+  ['Finance: money in, costs, profit, budget', 'finance money budget cost expense profit income receipt mark paid archive organizer payout reinvest', 'finance', '', '', true],
   ['Phone number codes (texts)', 'phone number verify code sms text twilio wrong', 'people', '', 'phonecodes', true],
   ['TV Kiosk password', 'kiosk password change ipad', 'badminton', '', 'bmimport', true],
   ['Steps challenge rounds and pledges', 'steps challenge round pledge charity', 'steps', '', 'stepsadm', true],
@@ -15063,7 +15063,7 @@ function wireClubAdminPanel(){
   wireCalCopy(document);
   wireD1Admin();
   wireFormImport();
-  { const fb = document.getElementById('finBox'); if(fb) (window.mountFinance ? Promise.resolve() : loadLib('/assets/admin-finance.js?v=592')).then(() => { const b = document.getElementById('finBox'); if(b) mountFinance(b); }).catch(() => { fb.innerHTML = '<p class="av-msg">Finance couldn’t load. Refresh the page.</p>'; }); }
+  { const fb = document.getElementById('finBox'); if(fb) (window.mountFinance ? Promise.resolve() : loadLib('/assets/admin-finance.js?v=593')).then(() => { const b = document.getElementById('finBox'); if(b) mountFinance(b); }).catch(() => { fb.innerHTML = '<p class="av-msg">Finance couldn’t load. Refresh the page.</p>'; }); }
   phoneCodesMount();
   { const mb = document.getElementById('admMissingBtn'); if(mb) mb.addEventListener('click', startMissingDetailsReview); if(document.getElementById('calAddBtn') || document.querySelector('.cal-list')) wireClubCal(); }
   document.querySelectorAll('.adm-need').forEach(b => b.addEventListener('click', () => { state.admGroup = b.dataset.needgroup; render(); window.scrollTo(0, 0); }));

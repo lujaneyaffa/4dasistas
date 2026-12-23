@@ -1,7 +1,8 @@
 // 💰 Finance (main admin only): what each activity brought in is worked out from the real sign-ups and payments; costs, other income, budgets and goals are typed in by the admin.
-// Money is handled in cents. Tables: fin_entries (costs / other income), fin_meta (one JSON per activity + "_settings").
+// Money is handled in cents. Tables: fin_entries (costs / other income / payouts to organizers), fin_meta (one JSON per activity + "_settings").
 const cents = (n) => Math.round((Number(n) || 0) * 100);
 const afterStripe = (gross) => Math.max(0, gross - Math.round(gross * 0.029) - 30); // same 2.9% + 30¢ the payer covers on top
+const KEY = /^(ev|bm|steps):[\w-]+$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const text = (v, n) => String(v == null ? "" : v).replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, n);
 let ready = null;
@@ -15,7 +16,7 @@ export const financeBackup = async (env) => { await ensure(env); return { entrie
 // One person's payment → { state: paid | waiting | owed | free, cents, via }
 const payment = (r, due) => {
   if (r.volunteer) return { state: "free", cents: 0, via: "volunteer" };
-  if (r.paid) { const got = cents(r.paidAmount); return { state: "paid", cents: r.paidVia === "stripe" && got ? afterStripe(got) : got || due, via: r.paidVia === "stripe" ? "card" : "e-Transfer / cash" }; }
+  if (r.paid) { const got = cents(r.paidAmount); return { state: "paid", at: Number(r.paidAt) || 0, cents: r.paidVia === "stripe" && got ? afterStripe(got) : got || due, via: r.paidVia === "stripe" ? "card" : "e-Transfer / cash" }; }
   if (!due) return null;
   return { state: r.claimedPaid || r.claimed ? "waiting" : "owed", cents: due, via: "" };
 };
@@ -33,7 +34,7 @@ async function activities(env, d) {
     for (const r of e.rsvps || []) {
       if (!["going", "pending"].includes(r.status) && !r.paid) continue;
       const a = answers[r.id] || {}, t = a.total != null ? Number(a.total) : hasPay ? d.calAddonSelection(e.form, a.addons, a.answers).total : null;
-      people.push({ name: String(r.name || "Guest"), ...(payment(r, cents(t)) || { state: "", cents: 0 }) });
+      people.push({ id: r.id, name: String(r.name || "Guest"), ...(payment(r, cents(t)) || { state: "", cents: 0 }) });
     }
     add("ev:" + e.id, "🗓️", e.title, e.date, people);
   }
@@ -42,7 +43,7 @@ async function activities(env, d) {
   try {
     if (await d.stepsEnsure(env)) for (const r of await d.readStepRounds(env)) {
       const fee = cents(String(((r.form || {}).payment || {}).amount || "").replace(/[^0-9.]/g, "")), people = [], who = new Map(d.users.map((u) => [u.id, u.name]));
-      for (const x of (await env.DB.prepare("SELECT user_id, pay FROM step_participants WHERE round_id = ?").bind(r.id).all()).results || []) { let p = null; try { p = JSON.parse(x.pay || "null"); } catch {} people.push({ name: who.get(x.user_id) || "Member", ...(payment(p || {}, p && p.total != null ? cents(p.total) : fee) || { state: "", cents: 0 }) }); }
+      for (const x of (await env.DB.prepare("SELECT user_id, pay FROM step_participants WHERE round_id = ?").bind(r.id).all()).results || []) { let p = null; try { p = JSON.parse(x.pay || "null"); } catch {} people.push({ id: x.user_id, name: who.get(x.user_id) || "Member", ...(payment(p || {}, p && p.total != null ? cents(p.total) : fee) || { state: "", cents: 0 }) }); }
       const pot = await d.stepPot(env, r), auto = r.winnerPct && pot.confirmed ? [{ label: `Winner's prize (${r.winnerPct}% of sign-up fees)`, cents: Math.round(cents(pot.confirmed) * r.winnerPct / 100) }] : [];
       add("steps:" + r.id, "👟", "Steps: " + (r.title || "challenge"), r.start, people, auto);
     }
@@ -62,23 +63,33 @@ export async function financeApi(request, env, path, json, d) {
   if (sub.startsWith("entry/") && M === "DELETE") { await env.DB.prepare("DELETE FROM fin_entries WHERE id = ?").bind(decodeURIComponent(sub.slice(6))).run(); return json({ ok: true }); }
   let b; try { b = await request.json(); } catch { return json({ error: "Invalid request" }, 400); }
   if (sub === "entry" && M === "POST") {
-    const e = { id: /^[\w-]{6,40}$/.test(String(b.id || "")) ? b.id : crypto.randomUUID(), kind: b.kind === "income" ? "income" : "cost", act: text(b.act, 80), cat: text(b.cat, 40) || "Other", label: text(b.label, 120), cents: cents(b.amount), day: String(b.day || ""), monthly: b.monthly ? 1 : 0, until: DAY.test(String(b.until || "")) ? b.until : "", planned: b.planned ? 1 : 0, note: text(b.note, 300), at: Date.now() };
+    const e = { id: /^[\w-]{6,40}$/.test(String(b.id || "")) ? b.id : crypto.randomUUID(), kind: ["income", "payout"].includes(b.kind) ? b.kind : "cost", act: text(b.act, 80), cat: text(b.cat, 40) || "Other", label: text(b.label, 120), cents: cents(b.amount), day: String(b.day || ""), monthly: b.monthly ? 1 : 0, until: DAY.test(String(b.until || "")) ? b.until : "", planned: b.planned ? 1 : 0, note: text(b.note, 300), at: Date.now() };
     if (!e.label) return json({ error: "Write what it was for" }, 400);
     if (!(e.cents > 0) || e.cents > 100000000) return json({ error: "Enter an amount above $0" }, 400);
     if (!DAY.test(e.day)) return json({ error: "Pick a date" }, 400);
     await env.DB.prepare("INSERT OR REPLACE INTO fin_entries (id, kind, act, cat, label, cents, day, monthly, until, planned, note, at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").bind(e.id, e.kind, e.act, e.cat, e.label, e.cents, e.day, e.monthly, e.until, e.planned, e.note, e.at).run();
     return json({ entry: e });
   }
+  if (sub === "archive" && M === "POST") { // hides activities in Finance only (the calendar and sign-ups are untouched)
+    const keys = (Array.isArray(b.keys) ? b.keys : []).map((k) => text(k, 80)).filter((k) => KEY.test(k)).slice(0, 500), on = b.on !== false;
+    if (keys.length) await env.DB.batch(keys.map((k) => env.DB.prepare("INSERT INTO fin_meta (k, v) VALUES (?1, json_object('archived', ?2)) ON CONFLICT(k) DO UPDATE SET v = json_set(v, '$.archived', ?2)").bind(k, on ? 1 : 0)));
+    return json({ ok: true });
+  }
+  if (sub === "profit" && M === "PUT") { // where an activity's profit goes: kept by 4DS, or a share to its organizer
+    const key = text(b.key, 80), org = text(b.org, 60), toOrg = b.to === "org"; if (!KEY.test(key)) return json({ error: "Unknown activity" }, 400);
+    if (toOrg && !org) return json({ error: "Type the organizer's name" }, 400);
+    const pct = toOrg ? Math.max(1, Math.min(100, Number(b.pct) || 100)) : 0;
+    await env.DB.prepare("INSERT INTO fin_meta (k, v) VALUES (?1, json_object('org', ?2, 'orgPct', ?3)) ON CONFLICT(k) DO UPDATE SET v = json_set(v, '$.org', ?2, '$.orgPct', ?3)").bind(key, toOrg ? org : "", pct).run();
+    return json({ org: toOrg ? org : "", orgPct: pct });
+  }
   if (sub === "activity" && M === "PUT") {
-    const key = text(b.key, 80); if (!/^(ev|bm|steps):[\w-]+$/.test(key)) return json({ error: "Unknown activity" }, 400);
+    const key = text(b.key, 80); if (!KEY.test(key)) return json({ error: "Unknown activity" }, 400);
     const v = { budget: Math.max(0, cents(b.budget)), goalType: b.goalType === "money" ? "money" : "pct", goal: Math.max(0, Math.min(1000000, Number(b.goal) || 0)), adjust: cents(b.adjust), adjustNote: text(b.adjustNote, 120), people: Math.max(0, Math.min(5000, parseInt(b.people, 10) || 0)) };
-    await env.DB.prepare("INSERT OR REPLACE INTO fin_meta (k, v) VALUES (?, ?)").bind(key, JSON.stringify(v)).run(); return json({ meta: v });
+    await env.DB.prepare("INSERT INTO fin_meta (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = json_patch(v, ?2)").bind(key, JSON.stringify(v)).run(); return json({ meta: v }); // archived + organizer stay as they are
   }
   if (sub === "settings" && M === "PUT") {
     const budgets = {}; for (const [y, m] of Object.entries(b.budgets || {}).slice(0, 20)) if (/^\d{4}$/.test(y)) { budgets[y] = {}; for (const [c, n] of Object.entries(m || {}).slice(0, 40)) if (cents(n) > 0) budgets[y][text(c, 40)] = cents(n); }
-    const split = (Array.isArray(b.split) ? b.split : []).slice(0, 8).map((x) => ({ name: text(x && x.name, 40), pct: Math.max(0, Math.min(100, Number(x && x.pct) || 0)) })).filter((x) => x.name);
-    if (split.reduce((t, x) => t + x.pct, 0) > 100.01) return json({ error: "The shares add up to more than 100%" }, 400);
-    const v = { budgets, split, cats: [...new Set((Array.isArray(b.cats) ? b.cats : []).map((c) => text(c, 40)).filter(Boolean))].slice(0, 30) };
+    const v = { budgets, cats: [...new Set((Array.isArray(b.cats) ? b.cats : []).map((c) => text(c, 40)).filter(Boolean))].slice(0, 30) };
     await env.DB.prepare("INSERT OR REPLACE INTO fin_meta (k, v) VALUES ('_settings', ?)").bind(JSON.stringify(v)).run(); return json({ settings: v });
   }
   return json({ error: "Not found" }, 404);

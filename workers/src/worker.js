@@ -6233,7 +6233,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         let freed = false;
         const rlog = (what) => { r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what }].slice(-30); };
         if (adminCalMatch[3] === "accept") { r.status = "going"; rlog("You let her in"); await calClaimSpot(env, ev, r.id, true); } // the organiser can always let someone in, even over the limit
-        else if (adminCalMatch[3] === "paid") { const wasPaid = r.paid; r.paid = true; if (!wasPaid) { r.paidAt = Date.now(); if (!r.paidVia) r.paidVia = "admin"; rlog("You marked it paid"); } delete r.claimedPaid; if (!wasPaid) calPaidNotify(env, ctx, ev, r, true); }
+        else if (adminCalMatch[3] === "paid") { const wasPaid = r.paid; r.paid = true; if (!wasPaid) { r.paidAt = Date.now(); if (!r.paidVia) r.paidVia = "admin"; rlog("You marked it paid"); } delete r.claimedPaid; if (!wasPaid && url.searchParams.get("quiet") !== "1") calPaidNotify(env, ctx, ev, r, true); } // quiet: Finance, for events already over
         else if (adminCalMatch[3] === "unpaid") { delete r.paid; delete r.paidAt; delete r.volunteer; if (r.paidVia === "admin" || r.paidVia === "volunteer") delete r.paidVia; rlog("You marked it not paid"); }
         else if (adminCalMatch[3] === "vol") { r.paid = true; r.volunteer = Date.now(); r.paidVia = "volunteer"; r.paidAt = Date.now(); r.paidAmount = 0; delete r.claimedPaid; rlog("You marked her as a volunteer — fee waived"); }
         else if (adminCalMatch[3] === "unvol") { delete r.paid; delete r.volunteer; delete r.paidAt; delete r.paidAmount; if (r.paidVia === "volunteer") delete r.paidVia; rlog("You removed volunteer — fee applies again"); }
