@@ -1,6 +1,37 @@
 {
   "updates": [
     {
+      "no": 47,
+      "date": "2026-12-23",
+      "title": "A bigger, better 4DS",
+      "items": [
+        {
+          "text": "✨ New directory icons: tap a circle to see cafes, shops, beauty, wellness and more."
+        },
+        {
+          "text": "✨ On a computer, 4DS now uses your whole screen, with a new Home layout."
+        },
+        {
+          "text": "✨ \"Who's here today\" now counts the sisters who are really on 4DS today, and updates by itself."
+        },
+        {
+          "text": "✨ 🏸 The Championship has its own game schedule and standings. Tap your name to see all your games."
+        },
+        {
+          "text": "✨ Save the steps and badminton leaderboards as a picture or a video to share, for any game night."
+        },
+        {
+          "text": "✨ The full steps leaderboard now shows on the Leaderboards tab."
+        },
+        {
+          "text": "✨ Postings open as a grid, with organization logos."
+        },
+        {
+          "text": "🔧 Fixed: Championship and Thursday Rallies names no longer mix."
+        }
+      ]
+    },
+    {
       "no": 46,
       "date": "2026-12-09",
       "title": "Who is the event for?",
