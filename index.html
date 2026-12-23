@@ -916,7 +916,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   
 .ap-wrap{max-width:680px;margin:0 auto;}
 .ap-intro{text-align:center;margin:0 0 2px;font-size:15px;line-height:1.5;}
-.ap-dua{text-align:center;margin:0 0 14px;font-size:16px;font-weight:800;color:#e07a1f;}
+.ap-dua{text-align:center;margin:0 0 14px;font-size:16px;font-weight:800;color:#76220b;}
 .ap-search{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;margin-bottom:8px;}
 .ap-chipsrow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
 .ap-card{display:flex;gap:12px;background:#fff;border:2px solid rgba(118,34,11,.18);border-radius:16px;padding:14px;margin-bottom:10px;}
@@ -1263,6 +1263,8 @@ small{ font-size:12px; }
 body{ background:linear-gradient(to bottom, rgba(206,132,145,1) 60px, rgba(206,132,145,0.997) 88px, rgba(206,132,145,0.977) 117px, rgba(206,132,145,0.931) 145px, rgba(206,132,145,0.855) 174px, rgba(206,132,145,0.754) 202px, rgba(206,132,145,0.632) 231px, rgba(206,132,145,0.5) 260px, rgba(206,132,145,0.368) 288px, rgba(206,132,145,0.246) 317px, rgba(206,132,145,0.145) 345px, rgba(206,132,145,0.069) 374px, rgba(206,132,145,0.023) 402px, rgba(206,132,145,0.003) 431px, rgba(206,132,145,0) 460px) no-repeat top / 100% 460px, linear-gradient(to top, rgba(206,132,145,1) 150px, rgba(206,132,145,0.997) 176px, rgba(206,132,145,0.977) 202px, rgba(206,132,145,0.931) 229px, rgba(206,132,145,0.855) 255px, rgba(206,132,145,0.754) 282px, rgba(206,132,145,0.632) 308px, rgba(206,132,145,0.5) 335px, rgba(206,132,145,0.368) 361px, rgba(206,132,145,0.246) 387px, rgba(206,132,145,0.145) 414px, rgba(206,132,145,0.069) 440px, rgba(206,132,145,0.023) 467px, rgba(206,132,145,0.003) 493px, rgba(206,132,145,0) 520px) no-repeat bottom / 100% 520px, var(--cream); }
 header{ background:none !important; padding-bottom:14px !important; } footer{ background:none !important; border-top:0 !important; margin-top:110px !important; }
 @media (min-width:1000px){ body{ background:linear-gradient(to bottom, rgba(206,132,145,1) 80px, rgba(206,132,145,0.997) 114px, rgba(206,132,145,0.977) 148px, rgba(206,132,145,0.931) 182px, rgba(206,132,145,0.855) 217px, rgba(206,132,145,0.754) 251px, rgba(206,132,145,0.632) 285px, rgba(206,132,145,0.5) 320px, rgba(206,132,145,0.368) 354px, rgba(206,132,145,0.246) 388px, rgba(206,132,145,0.145) 422px, rgba(206,132,145,0.069) 457px, rgba(206,132,145,0.023) 491px, rgba(206,132,145,0.003) 525px, rgba(206,132,145,0) 560px) no-repeat top / 100% 560px, linear-gradient(to top, rgba(206,132,145,1) 90px, rgba(206,132,145,0.997) 117px, rgba(206,132,145,0.977) 145px, rgba(206,132,145,0.931) 173px, rgba(206,132,145,0.855) 201px, rgba(206,132,145,0.754) 229px, rgba(206,132,145,0.632) 257px, rgba(206,132,145,0.5) 285px, rgba(206,132,145,0.368) 312px, rgba(206,132,145,0.246) 340px, rgba(206,132,145,0.145) 368px, rgba(206,132,145,0.069) 396px, rgba(206,132,145,0.023) 424px, rgba(206,132,145,0.003) 452px, rgba(206,132,145,0) 480px) no-repeat bottom / 100% 480px, var(--cream); } }
+/* words that sit straight on the pink part of the page need to be dark enough to read */
+#directory-view > div > h3.nt-head{ background:none !important; color:#5e1a08 !important; -webkit-text-fill-color:#5e1a08 !important; } .sub-note, .ap-add, .clubs-popular-title + .ideas-hint, .back-btn, .context-back button, .page-info, .weekday-row{ color:#4a2420 !important; }
 /* no empty band between the header and the first title */
 .subfilter-row:empty{ display:none !important; }
 .resource-filter-row{ padding-top:18px !important; } #calendar-view .cal-header{ margin-top:8px; }
@@ -1319,6 +1321,7 @@ header{ background:none !important; padding-bottom:14px !important; } footer{ ba
 @keyframes bmTlPulse{0%,100%{box-shadow:0 0 10px #ce8491,0 0 0 0 rgba(206,132,145,.6)}50%{box-shadow:0 0 22px #ce8491,0 0 0 9px rgba(206,132,145,0)}}
 @media (prefers-reduced-motion:reduce){.bmTL li.now i{animation:none}}
 </style>
+<link rel="preload" href="/assets/icons.svg?v=2" as="fetch" crossorigin>
 </head>
 <body>
 <div id="routeCover" role="status"><svg viewBox="0 0 700 220" role="img" aria-label="loading"><defs><linearGradient id="rcg" gradientUnits="userSpaceOnUse" x1="140" x2="560" y1="0" y2="0"><stop offset="0" stop-color="#e3a3ad"/><stop offset=".38" stop-color="#ce8491"/><stop offset=".75" stop-color="#a8505f"/><stop offset="1" stop-color="#76220b"/></linearGradient></defs><text x="350" y="145" xml:space="preserve">&#160;&#160;loading&#160;&#160;</text></svg></div>
@@ -2847,7 +2850,8 @@ const categoryColors = {
 // round icons for the Directory categories, [circle colour, line colour, drawing]
 const RES_ICONS = {"all": ["#f7dfe2", "#b5626f", "street"], "cafes": ["#f6e3bd", "#a3731c", "latte"], "shops": ["#e3d2ea", "#7d5a9c", "tote"], "restaurants": ["#fbd9c6", "#b3592f", "pasta"], "beautycare": ["#fbdbe4", "#bd4c74", "mirror"], "wellness": ["#dcebcd", "#578240", "mortar"], "mentalhealth": ["#cfe8dc", "#3b7a62", "mind"], "catering": ["#fae8c4", "#a27416", "stand"], "eventservices": ["#f8ddca", "#b0602b", "balloondog"], "clothing": ["#f0d6ea", "#964b86", "dress"], "communityorg": ["#d3e2f3", "#466f9d", "dolls"], "legal": ["#dcd3f1", "#6b5aa8", "quill"]};
 // Hand-inked drawings (assets/icons.svg), same feel as the club logos: loose brush lines in one darker shade of the background. ink = colour of the lines, bg = the circle behind (hides lines that pass behind something)
-const inkIcon = (k, bg, ink) => `<svg class="ink" viewBox="0 0 100 100" aria-hidden="true" style="--ib:${bg || 'none'};${ink ? `color:${ink};` : ''}"><use href="/assets/icons.svg?v=1#${k}"/></svg>`;
+(async () => { for(let i = 0; i < 6 && !document.getElementById('inkSet'); i++){ try { const t = await (await fetch('/assets/icons.svg?v=2')).text(); if(!t.startsWith('<svg')) throw 0; const d = document.createElement('div'); d.id = 'inkSet'; d.setAttribute('aria-hidden', 'true'); d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;'; d.innerHTML = t; document.body.appendChild(d); } catch { await new Promise(r => setTimeout(r, 800 * (i + 1))); } } })(); // the drawings are put into the page once; if the first try fails it tries again
+const inkIcon = (k, bg, ink) => `<svg class="ink" viewBox="0 0 100 100" aria-hidden="true" style="--ib:${bg || 'none'};${ink ? `color:${ink};` : ''}"><use href="#ik-${k}"/></svg>`;
 const inkBubble = (k, bg, ink) => `<span class="ink-b" style="background:${bg};">${inkIcon(k, bg, ink)}</span>`;
 const resIconSvg = k => { const x = RES_ICONS[k]; return x ? inkBubble(x[2], x[0], x[1]) : ''; };
 function renderResourceFilters(){
@@ -11001,7 +11005,7 @@ function myHomeHtml(){
   extras.unshift(notificationsCardHtml());
   // phones: one column, same order as before · desktop: greeting + numbers across the top, then three columns
   return `<div class="my-home">
-    <div class="mh-top"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px;"><button type="button" id="homeGreeting" aria-label="Open my profile and settings" style="border:none;background:none;padding:2px 0;margin:0;font-family:'Outfit',system-ui,sans-serif;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.2;text-align:left;cursor:pointer;background-image:linear-gradient(90deg,#e3a3ad,#ce8491 38%,#a8505f 75%,#76220b);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;">Asalamu Aleykum, ${escapeCm(first)}</button></div></div>
+    <div class="mh-top"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px;"><button type="button" id="homeGreeting" aria-label="Open my profile and settings" style="border:none;background:none;padding:2px 0;margin:0;font-family:'Outfit',system-ui,sans-serif;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.2;text-align:left;cursor:pointer;color:#5e1a08;">Asalamu Aleykum, ${escapeCm(first)}</button></div></div>
     <div class="mh-cols"><div class="mh-c">${hxSlot('ms')}${homeHidden('spotlight') ? '' : hxSlot('spot')}${forYouHtml()}${homeStepsCardHtml()}</div>
     <div class="mh-c mh-clubs"><p style="margin:0 0 6px;font-weight:800;font-size:14px;">🏛️ Your clubs</p>
     ${cards}${homeHidden('wall') ? '' : hxSlot('wall')}${hxInstallSlot()}</div>
