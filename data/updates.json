@@ -1,6 +1,25 @@
 {
   "updates": [
     {
+      "no": 50,
+      "date": "2026-12-23",
+      "title": "Paying by e-Transfer is clearer",
+      "items": [
+        {
+          "text": "✨ When you pay by e-Transfer, you now add a screenshot of it to finish signing up. No more messaging us to say you paid."
+        },
+        {
+          "text": "✨ Your confirmation email keeps a copy of the screenshot."
+        },
+        {
+          "text": "✨ Already signed up and paying later? Open the event and tap \"add my receipt\"."
+        },
+        {
+          "text": "✨ If you leave to open your bank app, what you typed is still there when you come back."
+        }
+      ]
+    },
+    {
       "no": 49,
       "date": "2026-12-23",
       "title": "Drawings on the calendar, and easier sign-ups",

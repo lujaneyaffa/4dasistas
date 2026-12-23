@@ -26,8 +26,8 @@ async function activities(env, d, meta) {
   const out = [];
   // an amount the admin typed for someone replaces the worked-out one (and counts as paid if there was no fee to begin with)
   const typed = (key, people) => { const A = (meta[key] || {}).amounts || {}; for (const p of people) if (A[p.id] !== undefined) { p.was = p.cents; p.cents = A[p.id]; p.typed = true; if (!p.state && p.cents > 0) { p.state = "paid"; p.via = "e-Transfer / cash"; } else if (p.state === "free" && p.cents > 0) p.state = "paid"; } };
-  const add = (key, icon, title, date, people, auto, tipTo) => { typed(key, people); const sum = (s) => people.filter((p) => p.state === s).reduce((t, p) => t + p.cents, 0);
-    out.push({ key, icon, title, date, going: people.length, paid: sum("paid"), waiting: sum("waiting"), owed: sum("owed"), paidCount: people.filter((p) => p.state === "paid").length, people: people.sort((a, b) => a.name.localeCompare(b.name)), autoCosts: auto || [], tips: people.filter((p) => p.state === "paid").reduce((t, p) => t + Math.min(p.tip || 0, p.cents), 0), tipTo: tipTo || "", priced: people.some((p) => p.cents > 0) }); };
+  const add = (key, icon, title, date, people, tipTo) => { typed(key, people); const sum = (s) => people.filter((p) => p.state === s).reduce((t, p) => t + p.cents, 0);
+    out.push({ key, icon, title, date, going: people.length, paid: sum("paid"), waiting: sum("waiting"), owed: sum("owed"), paidCount: people.filter((p) => p.state === "paid").length, people: people.sort((a, b) => a.name.localeCompare(b.name)), tips: people.filter((p) => p.state === "paid").reduce((t, p) => t + Math.min(p.tip || 0, p.cents), 0), tipTo: tipTo || "", priced: people.some((p) => p.cents > 0) }); };
   // everything is fetched side by side, and only the sign-up forms that involve money are opened
   const [cal, lgs, userRows, stepsOk] = await Promise.all([d.readClubCal(env), d.leagues(env), d.userNames(), d.stepsEnsure(env).catch(() => false)]);
   const evs = cal.filter((e) => e && !e.tbd && DAY.test(e.date || "") && e.kind !== "idea"), paysFor = (e) => !!(e.form && (e.form.payment || d.calPriced(e.form)));
@@ -40,18 +40,17 @@ async function activities(env, d, meta) {
     for (const r of e.rsvps || []) {
       if (!["going", "pending"].includes(r.status) && !r.paid) continue;
       const a = answers[r.id] || {}, t = a.total != null ? Number(a.total) : hasPay ? d.calAddonSelection(e.form, a.addons, a.answers).total : null;
-      people.push({ id: r.id, name: String(r.name || "Guest"), ...(payment(r, cents(t)) || { state: "", cents: 0 }), tip: tipOf(a.addons) });
+      people.push({ id: r.id, name: String(r.name || "Guest"), ...(payment(r, cents(t)) || { state: "", cents: 0 }), tip: tipOf(a.addons), receipt: r.receipt || "" });
     }
-    add("ev:" + e.id, "🗓️", e.title, e.date, people, null, ((e.form || {}).payment || {}).tipTo);
+    add("ev:" + e.id, "🗓️", e.title, e.date, people, ((e.form || {}).payment || {}).tipTo);
   }
   const names = new Map(lgs.map((l) => [l.id, l.name]));
   for (const [id, l] of leagues) add("bm:" + id, "🏸", id === "main" ? "Thursday Rallies" : names.get(id) || l.title, l.first, []);
   try {
     if (stepsOk) for (const r of await d.readStepRounds(env)) {
       const fee = cents(String(((r.form || {}).payment || {}).amount || "").replace(/[^0-9.]/g, "")), people = [], who = new Map(userRows.map((u) => [u.id, u.name]));
-      for (const x of (await env.DB.prepare("SELECT user_id, pay FROM step_participants WHERE round_id = ?").bind(r.id).all()).results || []) { let p = null; try { p = JSON.parse(x.pay || "null"); } catch {} people.push({ id: x.user_id, name: who.get(x.user_id) || "Member", ...(payment(p || {}, p && p.total != null ? cents(p.total) : fee) || { state: "", cents: 0 }), tip: tipOf(p && p.addons) }); }
-      const pot = await d.stepPot(env, r), auto = r.winnerPct && pot.confirmed ? [{ label: `Winner's prize (${r.winnerPct}% of sign-up fees)`, cents: Math.round(cents(pot.confirmed) * r.winnerPct / 100) }] : [];
-      add("steps:" + r.id, "👟", "Steps: " + (r.title || "challenge"), r.start, people, auto, ((r.form || {}).payment || {}).tipTo);
+      for (const x of (await env.DB.prepare("SELECT user_id, pay FROM step_participants WHERE round_id = ?").bind(r.id).all()).results || []) { let p = null; try { p = JSON.parse(x.pay || "null"); } catch {} people.push({ id: x.user_id, name: who.get(x.user_id) || "Member", ...(payment(p || {}, p && p.total != null ? cents(p.total) : fee) || { state: "", cents: 0 }), tip: tipOf(p && p.addons), receipt: (p && p.receipt) || "" }); }
+      add("steps:" + r.id, "👟", "Steps: " + (r.title || "challenge"), r.start, people, ((r.form || {}).payment || {}).tipTo);
     }
   } catch (e) { console.error("finance steps", e); }
   return out.sort((a, b) => b.date.localeCompare(a.date));
@@ -95,11 +94,6 @@ export async function financeApi(request, env, path, json, d) {
     const pct = toOrg ? Math.max(1, Math.min(100, Number(b.pct) || 100)) : 0;
     await env.DB.prepare("INSERT INTO fin_meta (k, v) VALUES (?1, json_object('org', ?2, 'orgPct', ?3)) ON CONFLICT(k) DO UPDATE SET v = json_set(v, '$.org', ?2, '$.orgPct', ?3)").bind(key, toOrg ? org : "", pct).run();
     return json({ org: toOrg ? org : "", orgPct: pct });
-  }
-  if (sub === "activity" && M === "PUT") {
-    const key = text(b.key, 80); if (!KEY.test(key)) return json({ error: "Unknown activity" }, 400);
-    const v = { budget: Math.max(0, cents(b.budget)), goalType: b.goalType === "money" ? "money" : "pct", goal: Math.max(0, Math.min(1000000, Number(b.goal) || 0)), adjust: cents(b.adjust), adjustNote: text(b.adjustNote, 120), people: Math.max(0, Math.min(5000, parseInt(b.people, 10) || 0)) };
-    await env.DB.prepare("INSERT INTO fin_meta (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = json_patch(v, ?2)").bind(key, JSON.stringify(v)).run(); return json({ meta: v }); // archived + organizer stay as they are
   }
   if (sub === "settings" && M === "PUT") {
     const budgets = {}; for (const [y, m] of Object.entries(b.budgets || {}).slice(0, 20)) if (/^\d{4}$/.test(y)) { budgets[y] = {}; for (const [c, n] of Object.entries(m || {}).slice(0, 40)) if (cents(n) > 0) budgets[y][text(c, 40)] = cents(n); }
