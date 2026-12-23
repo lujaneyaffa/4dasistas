@@ -1422,7 +1422,17 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
     #lbBox .lb-cols > :only-child{ grid-column:1 / -1; width:100%; max-width:560px; justify-self:center; }
   }
 
-  .my-home > p, .my-home > div > p{ text-align:center; }
+  .my-home{ max-width:640px; margin:0 auto 16px; } .mh-feat{ max-width:1100px; margin:0 auto; }
+  @media (min-width:1000px){
+    body.on-home.signed-in main{ max-width:1480px !important; }
+    .my-home, .mh-feat{ max-width:none; margin-bottom:22px; } .mh-feat .home-feat{ max-width:none; }
+    .mh-top{ display:flex; align-items:center; justify-content:space-between; gap:24px; margin:0 0 18px; } .mh-top > div:first-child{ margin:0 !important; flex:none; } .mh-top #homeGreeting{ font-size:34px !important; white-space:nowrap; }
+    .mh-top .hx-slot{ flex:0 1 auto; min-width:0; } .mh-top .hx-card{ margin:0; display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; } .mh-top .hx-h, .mh-top .hx-link, .mh-top .hx-sub{ margin:0; }
+    .mh-cols{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr); gap:22px; align-items:start; }
+    .mh-clubs{ background:#fff; border:2px solid #f2d8d7; border-radius:24px; padding:16px; } .mh-clubs > p:first-child{ font-size:18px !important; text-align:center; }
+    .mh-clubs .home-bubbles.mine{ max-width:none; } .mh-c .nt-card{ margin:0; }
+  }
+  .my-home > p, .my-home .mh-c > p{ text-align:center; }
   /* ---- cute & girly Notifications ---- */
   .nt-card{ position:relative; background:linear-gradient(160deg,#fef7f4 0%,#f9ebe9 55%,#f2d8d7 100%); border:2px solid #ce8491; border-radius:28px; padding:16px 14px 14px; margin:0 0 14px; box-shadow:0 10px 26px rgba(118,34,11,.18); overflow:hidden; }
   
@@ -1584,6 +1594,7 @@ small{ font-size:12px; }
   </a>
 </header>
 
+<script src="/assets/board-share.js?v=589" defer></script>
 <nav class="tabs" id="tabs">
   <a class="tab-btn active" data-tab="home" href="/" aria-label="Home"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.8 12 3.6l8.5 7.2V20a1 1 0 0 1-1 1H15v-6.2H9V21H4.5a1 1 0 0 1-1-1z"/></svg><span class="tl">Home</span></a>
   <a class="tab-btn" data-tab="events" href="#/calendar" aria-label="Calendar"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="tl"><span class="the">The </span>Calendar</span></a>
@@ -3717,138 +3728,13 @@ function stepsGlowBoardHtml(r){
   return `<div class="sgb"><div class="sgb-h"><span>👟 LEADERBOARD</span><em>${r.boardAt ? 'Updated ' + escapeCm(new Date(r.boardAt).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' })) + ' · from StepUp' : 'Waiting for the first StepUp update'}</em></div>
     ${lb.length ? `<div class="sgb-pod">${spot(1, '🥈')}${spot(0, '👑')}${spot(2, '🥉')}</div><div class="sgb-tot"><b>${stepsFmt(r.steps)}</b> steps together · ${r.people} ${r.people === 1 ? 'walker' : 'walkers'}</div>${lb.slice(3).map((x, i) => `<div class="sgb-row"><u>${i + 4}</u><div><p><strong>${escapeCm(x.name)}</strong><span>${stepsFmt(x.steps)}</span></p><s><s style="width:${Math.max(3, Math.round(x.steps / max * 100))}%"></s></s></div></div>`).join('')}` : '<p class="sgb-empty">Who will take the crown? 👑</p>'}</div>` + (lb.some(x => x.steps > 0) ? '<div class="sgb-share"><button type="button" class="club-guide-btn" data-ssshare="png">🖼️ Save as PNG</button><button type="button" class="club-guide-btn" data-ssshare="mp4">🎬 Save as MP4</button></div>' : '');
 }
-// 📸 Share the steps standings: a picture (PNG) or a short animated video with sound (5 → 1, then the podium).
-const SS = { cols: ['#ddb862', '#ce8491', '#76220b', '#e5a9b2', '#f7e3e1'], txt: ['#4a2a00', '#fff', '#fff', '#76220b', '#76220b'], med: ['🥇', '🥈', '🥉'], logo: null };
-const ssE = { out: t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3), back: t => { t = Math.min(1, Math.max(0, t)); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); } };
+// 📸 Steps standings as a picture or video: the drawing code is shared with badminton in /assets/board-share.js
 function stepsShareData(r){
   const list = (r.board || []).filter(x => Number(x.steps) > 0).slice(0, 10).map(x => ({ name: String(x.name || ''), steps: Number(x.steps) || 0 }));
   const at = r.boardAt ? new Date(r.boardAt) : new Date();
-  return { title: r.title || 'Steps challenge', asOf: at.toLocaleDateString('en-CA', { month:'long', day:'numeric', year:'numeric' }), list };
+  return { title: r.title || 'Steps challenge', file: '4DS-steps-leaderboard', fmt: stepsFmt, asOf: at.toLocaleDateString('en-CA', { month:'long', day:'numeric', year:'numeric' }), list };
 }
-function ssLoad(){
-  return Promise.all([document.fonts && document.fonts.load ? document.fonts.load('800 40px Outfit').catch(() => {}) : 0, new Promise(res => { if(SS.logo) return res(); const i = new Image(); i.onload = () => { try { const k = document.createElement('canvas'); k.width = i.naturalWidth; k.height = i.naturalHeight; const x = k.getContext('2d'); x.drawImage(i, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#ce8491'; x.fillRect(0, 0, k.width, k.height); SS.logo = k; } catch { SS.logo = i; } res(); }; i.onerror = () => res(); i.src = '/assets/logo-4ds.png'; })]);
-}
-function ssRR(c, x, y, w, h, r){ c.beginPath(); if(c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
-function ssText(c, s, x, y, size, color, o){ o = o || {}; let sz = size; c.font = (o.w || 800) + ' ' + sz + 'px Outfit,Inter,sans-serif'; if(o.max){ while(c.measureText(s).width > o.max && sz > 12){ sz -= 2; c.font = (o.w || 800) + ' ' + sz + 'px Outfit,Inter,sans-serif'; } } c.textAlign = o.a || 'center'; c.textBaseline = o.b || 'middle'; c.fillStyle = color; c.fillText(s, x, y); }
-function ssBg(c, W, H){ const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#fef7f4'); g.addColorStop(.55, '#f9e6e3'); g.addColorStop(1, '#efc9cc'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.save(); c.globalAlpha = .13; c.fillStyle = '#ce8491'; for(let i = 0; i < 40; i++){ const x = (i * 197) % W, y = (i * 331) % H; c.beginPath(); c.arc(x, y, 6 + (i % 5) * 5, 0, 6.3); c.fill(); } c.restore(); }
-function ssHeader(c, W, H, D, small){
-  const lh = H * (small ? .075 : .09), lw = SS.logo ? lh * SS.logo.width / SS.logo.height : 0;
-  if(SS.logo) c.drawImage(SS.logo, (W - lw) / 2, H * .035, lw, lh);
-  ssText(c, 'LEADERBOARD AS OF', W / 2, H * .035 + lh + H * .03, W * .04, '#ce8491', { w: 800 });
-  ssText(c, D.asOf, W / 2, H * .035 + lh + H * .07, W * .06, '#76220b', { max: W * .9 });
-  ssText(c, '👟 ' + D.title, W / 2, H * .035 + lh + H * .108, W * .036, '#a8505f', { w: 700, max: W * .9 });
-}
-function ssConfetti(c, W, H, t0, t, n){
-  if(t < t0) return; const dt = t - t0, cols = ['#ddb862', '#ce8491', '#fff', '#76220b', '#e5a9b2', '#ffd770', '#a8505f'];
-  for(let i = 0; i < n; i++){ const h = k => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
-    const life = 3 + h(1) * 2, d = dt - h(2) * 1.2; if(d < 0 || d > life) continue;
-    const x = W * (.1 + h(3) * .8) + (h(4) - .5) * W * .5 * d, y = H * .3 + (-h(5) * H * .5) * d + .5 * H * 1.1 * d * d;
-    c.save(); c.translate(x, y); c.rotate(d * (3 + h(6) * 6)); c.globalAlpha = Math.min(1, (life - d) / .6); c.fillStyle = cols[i % cols.length]; const s = W * (.012 + h(7) * .014); c.fillRect(-s, -s / 2, s * 2, s); c.restore(); }
-}
-// the timeline of the video, in seconds
-function ssPlan(D){
-  const n = Math.min(5, D.list.length), start = [], t0 = 3.5; let t = t0;
-  for(let k = 0; k < n; k++){ if(k === n - 1) t += 1.3; start.push(t); t += 1.8; }
-  const pod = (start[n - 1] || t0) + 2.6;
-  return { n, start, t0, pod, total: pod + 7.5 };
-}
-function ssPodium(c, W, H, D, pt, top, base, hm){
-  base = base || H * .86; hm = hm || 1; const L = D.list.slice(0, 3), hs = [H * .27 * hm, H * .2 * hm, H * .15 * hm], xs = [W * .5, W * .2, W * .8], cw = W * .27, order = [2, 1, 0];
-  ssText(c, '🏆 CONGRATULATIONS!', W / 2, top, W * .068, '#76220b', { max: W * .92 });
-  order.forEach((k, j) => { const x = L[k]; if(!x) return; const p = ssE.back((pt - j * .7) / .7); if(pt - j * .7 <= 0) return;
-    const h = hs[k] * p, cx = xs[k], col = SS.cols[k === 0 ? 0 : k === 1 ? 1 : 2];
-    c.save(); if(k === 0){ c.shadowColor = '#ffd770'; c.shadowBlur = 40 + 20 * Math.sin(pt * 5); } ssRR(c, cx - cw / 2, base - h, cw, h, [24, 24, 0, 0]); c.fillStyle = col; c.fill(); c.restore();
-    ssText(c, String(k + 1), cx, base - h / 2, W * .12, SS.txt[k], { w: 900 });
-    const ty = base - h;
-    ssText(c, stepsFmt(x.steps), cx, ty - W * .035, W * .042, '#a8505f', { w: 800 });
-    ssText(c, x.name, cx, ty - W * .09, W * .05, '#76220b', { max: cw * 1.15 });
-    if(k === 0) ssText(c, '👑', cx, ty - W * .17, W * .11 * (1 + .06 * Math.sin(pt * 6)), '#fff'); else ssText(c, SS.med[k], cx, ty - W * .16, W * .08, '#fff'); });
-}
-function ssVideoFrame(c, W, H, D, P, t){
-  ssBg(c, W, H); ssHeader(c, W, H, D, true);
-  const mid = H * .55;
-  if(t < P.t0){
-    const s = Math.floor(t), p = t - s;
-    if(t < 3){ c.save(); c.translate(W / 2, mid); const sc = 1 + .5 * (1 - ssE.out(p * 2)); c.scale(sc, sc); c.globalAlpha = Math.min(1, 1.6 - p); ssText(c, String(3 - s), 0, 0, W * .6, '#ce8491', { w: 900 }); c.restore(); ssText(c, 'Get ready…', W / 2, mid + W * .42, W * .06, '#76220b', { w: 700 }); }
-    else { c.save(); c.translate(W / 2, mid); const sc = ssE.back((t - 3) / .3); c.scale(sc, sc); ssText(c, "LET'S GO! 👟", 0, 0, W * .15, '#76220b', { max: W * .9 }); c.restore(); }
-    return;
-  }
-  const pt = t - P.pod;
-  const rowH = H * .118, gap = H * .014, y0 = H * .27, rw = W * .9, rx = W * .05, n = P.n;
-  let sceneA = 1; if(pt > 0) sceneA = Math.max(0, 1 - pt / .5);
-  if(sceneA > 0){
-    c.save(); c.globalAlpha = sceneA; if(pt > 0) c.translate(0, -ssE.out(pt / .5) * H * .1);
-    for(let slot = 0; slot < n; slot++){
-      const rank = slot + 1, k = n - rank, ts = t - P.start[k], y = y0 + slot * (rowH + gap), col = SS.cols[Math.min(rank - 1, 4)], tx = SS.txt[Math.min(rank - 1, 4)], x = D.list[slot];
-      if(ts < 0){ c.save(); c.globalAlpha *= .35; ssRR(c, rx, y, rw, rowH, 26); c.fillStyle = '#e5a9b2'; c.fill(); ssText(c, '?', W / 2, y + rowH / 2, rowH * .6, '#76220b', { w: 900 }); c.restore(); continue; }
-      const e = ssE.back(ts / .55), off = (1 - e) * W, glow = rank === 1 ? Math.max(0, 1 - ts / 1.4) : 0;
-      c.save(); c.translate(off, 0);
-      if(rank === 1){ c.shadowColor = '#ffd770'; c.shadowBlur = 50 * (.4 + glow); }
-      ssRR(c, rx, y, rw, rowH, 26); c.fillStyle = col; c.fill(); c.shadowBlur = 0;
-      c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.arc(rx + rowH * .55, y + rowH / 2, rowH * .34, 0, 6.3); c.fill();
-      ssText(c, String(rank), rx + rowH * .55, y + rowH / 2 + 2, rowH * .42, tx, { w: 900 });
-      const cnt = Math.round(x.steps * ssE.out(ts / 1.0)); c.font = '900 ' + rowH * .36 + 'px Outfit,Inter,sans-serif'; const sw = c.measureText(stepsFmt(x.steps)).width;
-      ssText(c, x.name, rx + rowH * 1.05, y + rowH / 2, rowH * .36, tx, { a: 'left', max: rw - rowH * 1.5 - sw });
-      ssText(c, stepsFmt(cnt), rx + rw - rowH * .35, y + rowH / 2, rowH * .36, tx, { a: 'right', w: 900 });
-      c.restore();
-    }
-    if(t < P.start[n - 1] && t > P.start[n - 1] - 1.3){ c.save(); const q = (t - (P.start[n - 1] - 1.3)) / 1.3; c.globalAlpha = .9; ssText(c, '🥁 And the leader is…', W / 2, y0 + n * (rowH + gap) + H * .05, W * .06 * (1 + .04 * Math.sin(q * 40)), '#76220b', { max: W * .9 }); c.restore(); }
-    c.restore();
-    if(t >= P.start[n - 1]) ssConfetti(c, W, H, P.start[n - 1], t, 90);
-  }
-  if(pt > 0){ c.save(); c.globalAlpha = Math.min(1, pt / .5); ssPodium(c, W, H, D, Math.max(0, pt - .4), H * .3); c.restore(); ssConfetti(c, W, H, P.pod + 1.7, t, 140); }
-  c.save(); c.globalAlpha = .75; ssText(c, '4dasistas.ca', W / 2, H * .965, W * .04, '#76220b', { w: 700 }); c.restore();
-}
-function ssPoster(c, W, H, D){
-  ssBg(c, W, H); ssHeader(c, W, H, D, false);
-  const L = D.list; ssPodium(c, W, H, D, 99, H * .31, H * .76, .8);
-  const rows = L.slice(3, 8), y0 = H * .8, rh = H * .034;
-  rows.forEach((x, i) => { const y = y0 + i * rh; ssText(c, String(i + 4), W * .12, y, rh * .6, '#a8505f', { a: 'left', w: 700 }); ssText(c, x.name, W * .2, y, rh * .62, '#76220b', { a: 'left', max: W * .45 }); ssText(c, stepsFmt(x.steps), W * .88, y, rh * .62, '#a8505f', { a: 'right' }); });
-  ssText(c, '4dasistas.ca', W / 2, H * .975, W * .035, '#76220b', { w: 700 });
-}
-function ssSave(blob, name){
-  const f = new File([blob], name, { type: blob.type });
-  if(navigator.canShare && navigator.canShare({ files: [f] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)){ navigator.share({ files: [f], title: '4DS steps leaderboard' }).catch(() => {}); return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
-async function stepsSharePng(){
-  const r = (state.stepsData || {}).round; if(!r) return; const D = stepsShareData(r); if(!D.list.length){ admToastLite('No steps on the board yet'); return; }
-  await ssLoad(); const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350; ssPoster(cv.getContext('2d'), 1080, 1350, D);
-  cv.toBlob(b => { if(b) ssSave(b, '4DS-steps-leaderboard.png'); }, 'image/png');
-}
-function ssAudio(ac, dest, P, D){
-  const t0 = ac.currentTime + .15, tone = (at, f, d, type, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v || .12, t0 + at + .015); g.gain.exponentialRampToValueAtTime(.0001, t0 + at + d); o.connect(g); g.connect(dest); o.start(t0 + at); o.stop(t0 + at + d + .05); };
-  const sweep = (at, f1, f2, d, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f1, t0 + at); o.frequency.exponentialRampToValueAtTime(f2, t0 + at + d); g.gain.setValueAtTime(v, t0 + at); g.gain.exponentialRampToValueAtTime(.0001, t0 + at + d); o.connect(g); g.connect(dest); o.start(t0 + at); o.stop(t0 + at + d + .05); };
-  [0, 1, 2].forEach(i => tone(i, 523, .25, 'square', .09)); tone(3, 1047, .5, 'square', .1);
-  const arp = [262, 330, 392, 523, 392, 330, 294, 392], step = 60 / 140 / 2; for(let i = 0, t = P.t0 - .2; t < P.total - .5; i++, t += step){ tone(t, arp[i % arp.length] * (Math.floor(i / 16) % 2 ? 1.122 : 1), step * .9, 'triangle', .035); if(i % 4 === 0) tone(t, (Math.floor(i / 16) % 2 ? 147 : 131), step * 3.4, 'sine', .09); }
-  P.start.forEach((s, k) => { sweep(s - .05, 300, 1400, .35, .05); [880, 1175, 1568].forEach((f, j) => tone(s + .1 + j * .09, f, .35, 'triangle', .08)); });
-  const ls = P.start[P.n - 1] || P.t0; for(let q = ls - 1.3, v = .03; q < ls; q += .07, v += .004) tone(q, 90 + Math.random() * 25, .09, 'triangle', Math.min(.2, v + .04));
-  tone(ls, 130, .9, 'sawtooth', .08); [523, 659, 784, 1047].forEach((f, i) => tone(P.pod + i * .13, f, .5, 'square', .07)); [784, 988, 1175, 1568].forEach(f => tone(P.pod + 1.7, f, 1.4, 'triangle', .1)); [523, 784, 1047].forEach((f, i) => tone(P.pod + 1.7 + i * .02, f / 2, 1.6, 'sine', .08));
-}
-let _ssRec = null;
-async function stepsShareVideo(btn){
-  const r = (state.stepsData || {}).round; if(!r || _ssRec) return; const D = stepsShareData(r); if(!D.list.length){ admToastLite('No steps on the board yet'); return; }
-  if(!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream){ alert('This browser can’t make videos. Try Safari or Chrome, or use Save as PNG.'); return; }
-  await ssLoad();
-  const W = 720, H = 1280, P = ssPlan(D), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-  const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'], mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
-  const ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); const dest = ac.createMediaStreamDestination(), master = ac.createGain(); master.gain.value = 1; master.connect(dest); master.connect(ac.destination);
-  const stream = cv.captureStream(30); dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
-  const rec = new MediaRecorder(stream, Object.assign(mime ? { mimeType: mime } : {}, { videoBitsPerSecond: 4000000 })), chunks = []; rec.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
-  const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(254,247,244,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;font-family:Outfit,sans-serif;color:#76220b;text-align:center;';
-  cv.style.cssText = 'max-height:70vh;max-width:90vw;border-radius:16px;box-shadow:0 0 40px rgba(255,143,171,.4);'; const msg = document.createElement('div'); msg.style.cssText = 'font-weight:800;font-size:17px;'; const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = '✕ Cancel'; cancel.className = 'club-guide-btn'; cancel.style.cssText = 'min-height:44px;padding:0 22px;';
-  ov.append(msg, cv, cancel); document.body.appendChild(ov); let stopped = false, raf = 0;
-  const done = () => { cancelAnimationFrame(raf); try { ac.close(); } catch {} stream.getTracks().forEach(t => t.stop()); };
-  cancel.onclick = () => { stopped = true; try { rec.stop(); } catch {} done(); ov.remove(); _ssRec = null; };
-  _ssRec = rec; ssAudio(ac, master, P, D); rec.start(250); const t0 = performance.now();
-  const loop = () => { const t = (performance.now() - t0) / 1000; try { ssVideoFrame(c, W, H, D, P, Math.min(t, P.total)); } catch(e){} msg.textContent = '🎬 Making your video… ' + Math.max(0, Math.ceil(P.total - t)) + 's — keep this page open'; if(t >= P.total + .3){ rec.stop(); return; } raf = requestAnimationFrame(loop); };
-  rec.onstop = () => { if(stopped) return; done(); const type = (rec.mimeType || mime || 'video/webm').split(';')[0], ext = /mp4/.test(type) ? 'mp4' : 'webm', blob = new Blob(chunks, { type });
-    msg.innerHTML = '✅ Your video is ready' + (ext === 'webm' ? '<br><small style="font-weight:600;opacity:.8;">This browser saves .webm (plays everywhere except some old iPhones). Safari or the latest Chrome save .mp4.</small>' : '');
-    cancel.textContent = '⬇️ Save video'; cancel.onclick = () => ssSave(blob, '4DS-steps-leaderboard.' + ext);
-    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Close'; x.className = 'av-link'; x.style.cssText = 'color:#76220b;'; x.onclick = () => { ov.remove(); _ssRec = null; }; ov.appendChild(x); const v = document.createElement('video'); v.src = URL.createObjectURL(blob); v.controls = true; v.playsInline = true; v.style.cssText = cv.style.cssText; cv.replaceWith(v); };
-  loop();
-}
-document.addEventListener('click', e => { const b = e.target.closest('[data-ssshare]'); if(!b) return; e.preventDefault(); if(b.dataset.ssshare === 'png') stepsSharePng(); else stepsShareVideo(b); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-ssshare]'); if(!b) return; e.preventDefault(); const r = (state.stepsData || {}).round, D = r && stepsShareData(r); if(!D || !D.list.length){ admToastLite('No steps on the board yet'); return; } if(b.dataset.ssshare === 'png') boardSharePng(D); else boardShareVideo(D); });
 // Sign-up part of a challenge (used on the StepUp page and on the shareable sign-up link).
 // Not signed in: the whole sign-up form is there to read, with the two ways in right above it.
 function stepsPromptHtml(r){
@@ -4685,7 +4571,7 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
         <p class="today-subscribe-status" id="todaySubscribeStatus"></p>
       </div></div>
     </section>`;
-    el.innerHTML = `${homeGridHtml()}${myHomeHtml()}${getCmSession() ? `<div style="max-width:1100px;margin:0 auto;">${homeFeaturedHtml()}</div>` : ''}<div style="display:none;">${todaySection}</div><div class="home-quicklinks" style="display:none;">${quickLinks.map((q, i) => `
+    el.innerHTML = `${homeGridHtml()}${myHomeHtml()}${getCmSession() ? `<div class="mh-feat">${homeFeaturedHtml()}</div>` : ''}<div style="display:none;">${todaySection}</div><div class="home-quicklinks" style="display:none;">${quickLinks.map((q, i) => `
       <button type="button" class="club-guide-btn" data-hometab="${q.tab}" style="--dx:${[12,-10,9][i % 3]}px;--dy:${[-14,12,-11][i % 3]}px;--dur:${[5.2,6.4,5.8][i % 3]}s;--delay:${-i * 3}s;">${q.label}</button>`).join('')}</div>`;
     wireHomeBubbles();
     (function(){ // bubbles glide gently away from the pointer, like the club bubbles
@@ -10996,7 +10882,7 @@ function notificationsCardHtml(){
 
 // ---- A quick run-through for anyone new (or new to this version) — shown once, can be skipped ----
 function showTourOnce(){
-  if(state.tab === 'eventform' || /^#\/form\//.test(location.hash)) return;
+  if(state.tab === 'eventform' || state.tab === 'bmschedule' || state.tab === 'bmschedulepub' || /^#\/form\//.test(location.hash)) return;
   try { if(localStorage.getItem('tourSeen') === '2' || document.getElementById('tourCard') || document.getElementById('welcomeScreen')) return; } catch {}
   if(document.querySelector('.mem-pop')){ setTimeout(showTourOnce, 4000); return; } // wait until other popups (what's new) are closed
   const phone = window.matchMedia('(max-width:700px)').matches, where = phone ? 'bar at the bottom' : 'bar on the left';
@@ -11099,6 +10985,9 @@ async function hxLoad(){
   const [pulse, spot, wall] = await Promise.all([get('/api/home/pulse'), get('/api/spotlight'), getCmSession() ? get('/api/wall') : null]);
   state.hx = { pulse, spot, wall }; hxPaint();
 }
+// the numbers refresh by themselves every minute while Home is open, and as soon as you come back to it
+async function hxPulseTick(){ if(document.hidden || state.tab !== 'home' || !state.hx || !document.querySelector('.hx-slot[data-hx="pulse"]')) return; try { const r = await fetch('/api/home/pulse', { headers: ideaHeaders(), cache:'no-store' }); if(!r.ok) return; const j = await r.json(); state.hx.pulse = j; document.querySelectorAll('.hx-slot[data-hx="pulse"]').forEach(el => { const h = hxInner('pulse'); if(el.innerHTML !== h) el.innerHTML = h; }); } catch {} }
+setInterval(hxPulseTick, 60000); document.addEventListener('visibilitychange', () => { if(!document.hidden) hxPulseTick(); });
 function hxPaint(){ document.querySelectorAll('.hx-slot').forEach(el => { el.innerHTML = hxInner(el.dataset.hx); }); }
 function hxSlot(k){ setTimeout(hxLoad, 0); return `<div class="hx-slot" data-hx="${k}">${hxInner(k)}</div>`; }
 function hxFirst(){ return String((getCmSession() || {}).name || '').split(' ')[0] || 'friend'; }
@@ -11107,7 +10996,7 @@ function hxInner(k){
   if(k === 'pulse'){
     if(!p) return '';
     let pub = 0; try { pub = homepageTodayItems(new Date()).length; } catch {}
-    const n4 = p.today ? p.today.events : 0, chips = [`🌸 <b>${p.total}</b> sisters`, p.newCount ? `🆕 <b>${p.newCount}</b> new this week` : '', (pub + n4) ? `📍 <b>${pub + n4}</b> thing${pub + n4 === 1 ? '' : 's'} on today` : '', p.today && p.today.going ? `✅ <b>${p.today.going}</b> going to 4DS events today` : ''].filter(Boolean);
+    const n4 = p.today ? p.today.events : 0, chips = [p.here == null ? '' : p.here > 0 ? `💛 <b>${p.here}</b> sister${p.here === 1 ? '' : 's'} here today` : '💛 Be the first one here today', `🌸 <b>${p.total}</b> members`, p.newCount ? `🆕 <b>${p.newCount}</b> new this week` : '', (pub + n4) ? `📍 <b>${pub + n4}</b> thing${pub + n4 === 1 ? '' : 's'} on today` : '', p.today && p.today.going ? `✅ <b>${p.today.going}</b> going to 4DS events today` : ''].filter(Boolean);
     const welcome = s && (p.newNames || []).length ? `<div class="hx-sub">👋 Welcome ${p.newNames.slice(0, 4).map(escapeCm).join(', ')}${p.newCount > 4 ? ' and more' : ''}!</div>` : '';
     return `<div class="hx-card hx-pulse"><b class="hx-h">💛 Who’s here today</b><div class="hx-chips">${chips.map(c => `<span class="hx-chip">${c}</span>`).join('')}</div>${welcome}<button type="button" class="hx-link" data-hx-act="week">See what’s on this week ›</button></div>`;
   }
@@ -11439,11 +11328,13 @@ function myHomeHtml(){
   const inClub = id => (sess.clubs || []).includes(id);
   const extras = [];
   extras.unshift(notificationsCardHtml());
-  return `<div class="my-home" style="max-width:640px;margin:0 auto 16px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px;"><button type="button" id="homeGreeting" aria-label="Open my profile and settings" style="border:none;background:none;padding:2px 0;margin:0;font-family:'Outfit',system-ui,sans-serif;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.2;text-align:left;cursor:pointer;background-image:linear-gradient(90deg,#e3a3ad,#ce8491 38%,#a8505f 75%,#76220b);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;">Asalamu Aleykum, ${escapeCm(first)}</button></div>
-    ${homeHidden('pulse') ? '' : hxSlot('pulse')}${hxSlot('ms')}${homeHidden('spotlight') ? '' : hxSlot('spot')}${forYouHtml()}
-    <p style="margin:0 0 6px;font-weight:800;font-size:14px;">🏛️ Your clubs</p>
-    ${cards}<div style="display:flex;justify-content:center;margin:2px 0 14px;"><button type="button" id="homeManageClubs" aria-label="Manage my clubs: join or quit" title="Join or quit clubs" style="width:42px;height:42px;flex:none;border-radius:50%;border:2px solid var(--brand-brown);background:#fff;font-size:20px;line-height:1;cursor:pointer;padding:0;">⚙️</button></div>${homeStepsCardHtml()}${homeHidden('wall') ? '' : hxSlot('wall')}${hxInstallSlot()}${extras.join('')}</div>`;
+  // phones: one column, same order as before · desktop: greeting + numbers across the top, then three columns
+  return `<div class="my-home">
+    <div class="mh-top"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px;"><button type="button" id="homeGreeting" aria-label="Open my profile and settings" style="border:none;background:none;padding:2px 0;margin:0;font-family:'Outfit',system-ui,sans-serif;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.2;text-align:left;cursor:pointer;background-image:linear-gradient(90deg,#e3a3ad,#ce8491 38%,#a8505f 75%,#76220b);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;">Asalamu Aleykum, ${escapeCm(first)}</button></div>${homeHidden('pulse') ? '' : hxSlot('pulse')}</div>
+    <div class="mh-cols"><div class="mh-c">${hxSlot('ms')}${homeHidden('spotlight') ? '' : hxSlot('spot')}${forYouHtml()}${homeStepsCardHtml()}</div>
+    <div class="mh-c mh-clubs"><p style="margin:0 0 6px;font-weight:800;font-size:14px;">🏛️ Your clubs</p>
+    ${cards}<div style="display:flex;justify-content:center;margin:2px 0 14px;"><button type="button" id="homeManageClubs" aria-label="Manage my clubs: join or quit" title="Join or quit clubs" style="width:42px;height:42px;flex:none;border-radius:50%;border:2px solid var(--brand-brown);background:#fff;font-size:20px;line-height:1;cursor:pointer;padding:0;">⚙️</button></div>${homeHidden('wall') ? '' : hxSlot('wall')}${hxInstallSlot()}</div>
+    <div class="mh-c">${extras.join('')}</div></div></div>`;
 }
 document.addEventListener('click', e => {
   const mh = e.target.closest('.my-home'); 
@@ -14641,7 +14532,7 @@ const ADM_FIND = [
   ['Send a WhatsApp message', 'whatsapp send message', 'people', '', 'wasend'],
   ['Change my WhatsApp wording', 'whatsapp template wording message', 'people', '', 'watpl'],
   ['Send a push notification to everyone', 'push notification announce', 'people', '', 'push', true],
-  ['Badminton photos, coach password, iPad kiosk', 'badminton photos coach kiosk ipad', 'badminton', '', 'bmimport', true],
+  ['Badminton photos, TV Kiosk', 'badminton photos coach kiosk ipad', 'badminton', '', 'bmimport', true],
   ['Steps challenge rounds and pledges', 'steps challenge round pledge charity', 'steps', '', 'stepsadm', true],
   ['Public "add a resource / event" link', 'public link share resource submit event', 'resources', '', '', true],
   ['Add or edit a business', 'business resource directory add edit listing shop', 'resources', '', 'bizlist', true],
@@ -14936,7 +14827,7 @@ function bmImportHtml(){
   if(!state.bmStatus){ if(!state.bmStatusLoading) bmStatusLoad(); return '<p class="av-msg">Loading…</p>'; }
   const st = state.bmStatus, c = st.counts || {}, inp = 'padding:8px;border-radius:8px;border:2px solid var(--brand-brown);font-size:14px;box-sizing:border-box;';
   return `<div class="cp-box"><p style="font-size:13px;margin:0 0 8px;line-height:1.5;">The badminton app now runs on 4DS at <a href="/badminton" target="_blank">4dasistas.ca/badminton</a>. Players log in with their phone number (or 4DS username) and 4DS PIN.</p>
-    <p style="margin:0 0 4px;font-weight:700;">🏆 Leaderboards</p><p style="font-size:12px;color:#776867;margin:0 0 6px;">Each leaderboard is its own group with its own day, time, place, dates, standings and kiosk. The same player can play in more than one. Rankings are never combined.</p>
+    <p style="margin:0 0 4px;font-weight:700;">🏆 Leaderboards</p><p style="font-size:12px;color:#776867;margin:0 0 6px;">Each leaderboard is its own group with its own day, time, place, dates, standings and TV Kiosk. The same player can play in more than one. Rankings are never combined.</p>
     <div id="bmLgBox"><p class="av-msg">Loading…</p></div>
     <hr style="border:none;border-top:1px solid rgba(0,0,0,.1);margin:10px 0;">
     <div id="bmMsg" style="font-size:13px;line-height:1.5;margin:8px 0;white-space:pre-wrap;"></div>
@@ -14946,7 +14837,7 @@ function bmImportHtml(){
     <div id="bmMatchBox" style="margin-top:8px;"></div>
     ${st.photosToCopy ? `<p style="font-size:13px;margin:0 0 6px;">🖼️ ${st.photosToCopy} profile photo(s) still live on the old site. <button type="button" class="club-guide-btn" id="bmPhotos" style="padding:4px 12px;">Copy them over</button></p>` : ''}
     <hr style="border:none;border-top:1px solid rgba(0,0,0,.1);margin:10px 0;">
-    <p style="margin:0 0 4px;font-weight:700;">📱 iPad kiosk</p><p style="font-size:12px;color:#776867;margin:0 0 6px;">Open <b>4dasistas.ca/badminton#kiosk</b> on the iPad and type the password <b>4ds1234</b> once. There is no key to generate any more.</p>
+    <p style="margin:0 0 4px;font-weight:700;">📺 TV Kiosk</p><p style="font-size:12px;color:#776867;margin:0 0 6px;">Open <b>4dasistas.ca/badminton#kiosk</b>. While you’re logged in as the main admin it opens by itself. On any other iPad, type the TV Kiosk password. Everyone else only sees the schedule and standings.</p>
     <hr style="border:none;border-top:1px solid rgba(0,0,0,.1);margin:10px 0;">
     <p style="margin:0 0 4px;font-weight:700;">👥 Players <span id="bmPlCount" style="font-weight:600;color:#776867;"></span></p><p style="font-size:12px;color:#776867;margin:0 0 6px;">Tap a name to open their badminton profile — the same one as on the badminton site (stats, wins, attendance). “4DS profile” opens their 4DS account.</p>
     <input id="bmPlSearch" type="search" placeholder="🔍 Search players…" autocomplete="off" style="${inp}width:100%;margin-bottom:6px;"><div id="bmPlBox" style="max-height:320px;overflow:auto;"><p class="av-msg">Loading…</p></div>
@@ -15085,7 +14976,7 @@ async function pickPastForm(skip){
 // Three big shortcut buttons shown at the top of every tournament admin page
 function tnQuickHtml(l){
   const big = 'display:block;box-sizing:border-box;width:100%;min-height:52px;margin:0 0 8px;text-align:center;text-decoration:none;font-size:16px;font-weight:800;line-height:30px;';
-  return `<div class="tnQuick" style="margin:0 0 12px;"><button type="button" class="club-guide-btn tnAtt" style="${big}">👥 Attendees &amp; their answers</button><a class="club-guide-btn" target="_blank" rel="noopener" href="/badminton${l.id === 'main' ? '' : '?league=' + encodeURIComponent(l.id)}#kiosk" style="${big}">📱 Open the kiosk</a><button type="button" class="club-guide-btn tnForm" style="${big}">📝 Open &amp; edit the form</button></div>`;
+  return `<div class="tnQuick" style="margin:0 0 12px;"><button type="button" class="club-guide-btn tnAtt" style="${big}">👥 Attendees &amp; their answers</button><a class="club-guide-btn" target="_blank" rel="noopener" href="/badminton${l.id === 'main' ? '' : '?league=' + encodeURIComponent(l.id)}#kiosk" style="${big}">📺 Open the TV Kiosk</a><button type="button" class="club-guide-btn tnForm" style="${big}">📝 Open &amp; edit the form</button></div>`;
 }
 function tnQuickWire(root, l, close){
   const ev = async () => { const all = (await clubCalAdminCall('', 'GET')).events || []; return all.find(e => e.id === l.signupEvent) || null; };
@@ -15185,7 +15076,7 @@ async function openTournamentSettings(id){
       <p style="margin:8px 0 4px;font-weight:800;">👥 Players (${l.players.length})</p><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;max-height:140px;overflow:auto;">${l.players.map(i => `<button type="button" class="fb-mini tmPx" data-p="${escapeCm(i)}">${escapeCm(pName(i))} ✕</button>`).join('') || '<small style="color:#776867;">No one yet</small>'}</div>
       <input id="tmPlQ" type="search" placeholder="🔍 Add an existing player…" autocomplete="off" style="${inp}"><div id="tmPlRes" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;"><input id="tmNewN" placeholder="New player’s name" style="${inp}flex:2;min-width:130px;"><input id="tmNewP" type="tel" placeholder="Phone (optional)" style="${inp}flex:2;min-width:130px;"><button type="button" class="fb-mini" id="tmNewGo">➕ Create</button></div>
-      ${lab('Kiosk password' + (l.hasKiosk ? ' (set — type to change)' : ''))}<input id="tmPw" autocomplete="off" placeholder="4+ letters/numbers" value="${escapeCm(l.kioskPassword || '')}" style="${inp}">
+      ${lab('TV Kiosk password' + (l.hasKiosk ? ' (set — type to change)' : ''))}<input id="tmPw" autocomplete="off" placeholder="4+ letters/numbers" value="${escapeCm(l.kioskPassword || '')}" style="${inp}">
       <div style="border:2px solid #ce8491;border-radius:14px;padding:12px;margin:6px 0;"><b>📝 Sign-up form</b><p class="ideas-hint" style="text-align:left;margin:4px 0 8px;">It has every option an event has: questions, payment, spots and waitlist, last day to sign up, photos and the list of who signed up. The tournament page gets a “Sign up” button.</p><button type="button" class="club-guide-btn" id="tmForm" style="width:100%;min-height:44px;">📝 ${l.signupEvent ? 'Edit sign-up form &amp; see sign-ups' : 'Create sign-up form'}</button><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button type="button" class="fb-mini" id="tmPaste">📋 Copy a past form</button><button type="button" class="fb-mini" id="tmTimeline">✨ Preview timeline</button></div><div id="tmTlBox"></div></div>`}
       <div id="tmMsg" style="font-size:13px;min-height:18px;margin:6px 0;"></div>
       <button type="button" class="club-guide-btn" id="tmSave" style="width:100%;min-height:48px;background:var(--brand-rose);color:#fff;text-align:center;">💾 Save</button>
@@ -15212,8 +15103,8 @@ async function openTournamentSettings(id){
       } catch(err){ const m = $q('#tmMsg'); m.style.color = '#b3261e'; m.textContent = 'Tournament saved. ' + err.message; } }); });
     const lk = $q('#tmLink'); if(lk) lk.addEventListener('click', async () => { try { const ev = ((await clubCalAdminCall('', 'GET')).events || []).find(e => e.id === l.signupEvent); if(!ev) throw new Error('The sign-up form was not found'); const u = location.origin + '/form/' + (ev.slug || ev.id); try { await navigator.clipboard.writeText(u); lk.textContent = 'Copied ✓'; } catch { window.prompt('Copy this link:', u); } } catch(err){ alert(err.message); } });
     const tlb = $q('#tmTimeline'); if(tlb) tlb.addEventListener('click', () => { read(); const box = $q('#tmTlBox'); if(box.innerHTML){ box.innerHTML = ''; return; } const bad = pending(); box.innerHTML = bad ? '' : bmTimelineHtml(l) || '<p class="av-msg">Add game dates to see the timeline.</p>'; bmTimelineCentre(box); });
-    const fin = $q('#tmFinish'); if(fin) fin.addEventListener('click', () => { const done = !l.finished; if(!confirm(done ? 'Finish this tournament?\n\nEveryone sees the final results, the kiosk locks, and it moves to the Archive. Upcoming calendar dates with no sign-ups are removed.' : 'Reopen this tournament?')) return; l.finished = done ? new Date().toLocaleDateString('en-CA') : ''; save(); });
-    const del = $q('#tmDel'); if(del) del.addEventListener('click', async () => { if(!confirm('Remove “' + (l.name || 'this tournament') + '”? Its games stay saved, but its page and kiosk stop working.')) return; try { await put(true); close(); refreshList(); admToastLite('✓ Removed'); } catch(err){ $q('#tmMsg').textContent = err.message; } });
+    const fin = $q('#tmFinish'); if(fin) fin.addEventListener('click', () => { const done = !l.finished; if(!confirm(done ? 'Finish this tournament?\n\nEveryone sees the final results, the TV Kiosk locks, and it moves to the Archive. Upcoming calendar dates with no sign-ups are removed.' : 'Reopen this tournament?')) return; l.finished = done ? new Date().toLocaleDateString('en-CA') : ''; save(); });
+    const del = $q('#tmDel'); if(del) del.addEventListener('click', async () => { if(!confirm('Remove “' + (l.name || 'this tournament') + '”? Its games stay saved, but its page and TV Kiosk stop working.')) return; try { await put(true); close(); refreshList(); admToastLite('✓ Removed'); } catch(err){ $q('#tmMsg').textContent = err.message; } });
   };
   draw();
 }
@@ -16922,7 +16813,7 @@ function bmkPlayerPanel(){
   return `<div class="bmk-facts bmk-pp"><button type="button" class="bmk-fx" data-pclose="1" aria-label="Close">✕</button><h2><span class="bmk-p" style="background:${col[0]};color:${col[1]};border-color:${col[1]}">${escapeCm(bmkDisp(nm))}</span></h2>${rec}<div class="bmk-cols"><div><h3>📋 Games played</h3>${past}</div><div><h3>🗓️ Coming up</h3>${upH}</div></div></div>`;
 }
 function bmkHtml(s){
-  const hdr = `<div class="bmk-h"><div class="bmk-brand"><a href="/#/leaderboards" class="bmk-logo" aria-label="4DS leaderboards"><img src="assets/badminton/4ds-logo.png" alt="4DS"></a><a href="/badminton?league=tn-mx4z7lb5" class="bmk-champ">🏸 Championship <i>standings ›</i></a></div><div class="bmk-mid">Court ${BMK.court} · Wednesdays 7–9 pm</div><div class="bmk-clock"><b id="bmkClock"></b><small id="bmkDay"></small></div></div>`;
+  const hdr = `<div class="bmk-h"><div class="bmk-brand"><a href="/#/leaderboards" class="bmk-logo" aria-label="4DS leaderboards"><img src="assets/badminton/4ds-logo.png" alt="4DS"></a><button type="button" class="bmk-champ" data-stand="1">🏸 Championship <i>🏆 standings ›</i></button></div><div class="bmk-mid">Court ${BMK.court} · Wednesdays 7–9 pm</div><div class="bmk-clock"><b id="bmkClock"></b><small id="bmkDay"></small></div></div>`;
   let body;
   if(s.phase === 'before' || s.phase === 'live' || s.phase === 'browse'){
     const games = bmkNight(s.night), n = s.night;
@@ -16941,8 +16832,21 @@ function bmkHtml(s){
     const up = s.up;
     body = `<div class="bmk-off"><h1>${msg[0]}</h1>${msg[1] ? `<p>${msg[1]}</p>` : ''}${up ? `<div class="bmk-next"><small>${s.phase === 'wrap' ? 'See you next' : ''}</small><b>${bmkDate(up.date)}</b><span>7:00 – 9:00 pm · Court ${BMK.court}${up.trophy ? ' · 🏆 Trophy night' : ''}</span><div class="bmk-cd"><small id="bmkIn"></small></div></div>` : ''}</div>`;
   }
-  return hdr + body + '<button type="button" class="bmk-nav l" data-d="-1" aria-label="Earlier night">‹</button><button type="button" class="bmk-nav r" data-d="1" aria-label="Later night">›</button>' + '<button type="button" class="bmk-edge f" data-facts="1" aria-label="Tournament info" title="Tournament info">ℹ️</button>' + (_bmk.admin && ['before', 'live', 'browse'].includes(s.phase) ? `<button type="button" class="bmk-edge e${_bmk.edit ? ' on' : ''}" data-edit="1" aria-label="Edit names" title="Edit names">✏️</button>` : '') + '<button type="button" class="bmk-edge s" data-share="1" aria-label="Share the schedule" title="Share the schedule">📤</button>' + (_bmk.pub ? '' : '<button type="button" class="bmk-recbtn" data-rec="1">⬇ Record games</button>') + (_bmk.facts ? bmkFactsHtml() : '') + (_bmk.player ? bmkPlayerPanel() : '');
+  return hdr + body + '<button type="button" class="bmk-nav l" data-d="-1" aria-label="Earlier night">‹</button><button type="button" class="bmk-nav r" data-d="1" aria-label="Later night">›</button>' + '<button type="button" class="bmk-edge f" data-facts="1" aria-label="Tournament info" title="Tournament info">ℹ️</button>' + (_bmk.admin && ['before', 'live', 'browse'].includes(s.phase) ? `<button type="button" class="bmk-edge e${_bmk.edit ? ' on' : ''}" data-edit="1" aria-label="Edit names" title="Edit names">✏️</button>` : '') + '<button type="button" class="bmk-edge s" data-share="1" aria-label="Share the schedule" title="Share the schedule">📤</button>' + (bmkStaff() ? '<button type="button" class="bmk-recbtn" data-rec="1">⬇ Record games</button>' : '') + (_bmk.facts ? bmkFactsHtml() : '') + (_bmk.stand ? bmkStandHtml() : '') + (_bmk.player ? bmkPlayerPanel() : '');
 }
+// TV Kiosk = one page. Main admin (or an iPad with the password) can edit and record; everyone else sees the schedule and the standings.
+const bmkStaff = () => !_bmk.pub && (_bmk.admin || bmkHasKey());
+function bmkHasKey(){ try { const v = localStorage.getItem('kiosk_key_v1:tn-mx4z7lb5') || ''; if(!v) return false; const o = JSON.parse(v); return !!o.k && !(o.exp && Date.now() > o.exp); } catch { return false; } }
+function bmkRecSync(){ const el = _bmk.el; if(!el) return; let rc = el.querySelector('#bmkRec'); if(!bmkStaff()){ if(rc) rc.remove(); return; } if(rc) return;
+  rc = document.createElement('div'); rc.id = 'bmkRec'; rc.innerHTML = '<div class="bar"><span>📺 TV Kiosk · record the games</span><button type="button" data-uptop="1">⬆ Back to the schedule</button></div>'; const f = document.createElement('iframe'); f.src = '/badminton?league=tn-mx4z7lb5#kiosk'; f.title = 'Record games'; rc.appendChild(f); el.appendChild(rc); }
+async function bmkStandLoad(){ _bmk.standAt = Date.now(); const q = async t => { const r = await fetch('/api/bm/q', { method:'POST', credentials:'omit', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ table:t }) }); return (await r.json()).data || []; };
+  try { const [pl, gm, at] = await Promise.all([q('players'), q('games'), q('attendance')]), lg = x => x.league === 'tn-mx4z7lb5', by = {}, get = v => { const p = pl.find(x => x.id === v || x.name === v || x.full_name === v); return p && (by[p.id] = by[p.id] || { n: p.full_name || p.name, w:0, g:0, pts:0 }); };
+    bmkRoster({ guest:'' }).concat('Sannah A.', 'Alishba Adil').forEach(nm => { const p = pl.find(x => bmkF(x.name) === bmkF(nm)); if(p) get(p.id); });
+    const nights = new Set(), day = t => new Date(t).toLocaleDateString('en-CA', { timeZone:'America/Toronto' }), show = (v, d) => { const x = get(v); if(x && !nights.has(x.n + d)){ nights.add(x.n + d); x.pts += 1; } }; // 1 point a night for being there: checked in OR played
+    at.filter(lg).forEach(a => { if(a.present) show(a.player_id, a.session_date); }); gm.filter(lg).forEach(g => (g.winners || []).concat(g.losers || []).forEach(v => show(v, day(g.played_at))));
+    gm.filter(lg).forEach(g => { const win = Number(g.winner_score) - Number(g.loser_score) >= 10 ? 3 : 2; (g.winners || []).forEach(v => { const x = get(v); if(x){ x.w++; x.g++; x.pts += win; } }); (g.losers || []).forEach(v => { const x = get(v); if(x) x.g++; }); });
+    _bmk.standRows = Object.values(by).sort((a, b) => b.pts - a.pts || b.w - a.w || (b.w / (b.g || 1)) - (a.w / (a.g || 1)) || a.n.localeCompare(b.n)); } catch { _bmk.standRows = _bmk.standRows || []; } _bmk.sig = ''; }
+function bmkStandHtml(){ const R = _bmk.standRows; return `<div class="bmk-facts bmk-stand"><button type="button" class="bmk-fx" data-stand="1" aria-label="Close">✕</button><h2>🏆 Standings</h2>${!R ? '<p>Loading…</p>' : R.map((x, i) => `<div class="bmk-sr"><b>${R[0].pts > 0 && i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</b><span>${escapeCm(bmkDisp(x.n))}</span><small>${x.w}W · ${x.g} game${x.g === 1 ? '' : 's'}</small><b class="p">${x.pts} pt${x.pts === 1 ? '' : 's'}</b></div>`).join('')}</div>`; }
 function bmkFactsHtml(){
   const c = bmkClock(), nx = BMK.nights.find(n => n.date >= c.date), dl = d => new Date(d + 'T12:00:00').toLocaleDateString('en-CA', { weekday: 'long', month: 'short', day: 'numeric' });
   return `<div class="bmk-facts"><button type="button" class="bmk-fx" data-facts="1" aria-label="Close">✕</button><h2>CHAMPIONSHIP | Dec'26-Feb'27</h2><p class="m">📅 Wednesdays · ⏰ 7–9 PM</p><p class="cap">🏸 Games are played 2v2 (doubles), but every player is ranked individually. Partners rotate throughout the season, and your points follow you, not your team — so every win, every game played, and every smash counts toward your own spot on the leaderboard.</p><p class="fin"><b>🏁 Final date: Wednesday, February 3</b><br>The ultimate standing will be revealed that night 🏆</p>${nx ? `<div class="nx"><b>${nx.date === c.date ? 'Tonight' : 'Next'} · ${dl(nx.date)}</b><br>⏰ 7:00–9:00 PM</div>` : ''}<div class="box"><b>🥇 Win points + attendance</b><br>2 points for a win, 3 points for winning by 10 or more, and 1 point for showing up (once a night). A loss gets 0.</div></div>`;
@@ -16953,6 +16857,8 @@ const BMK_CSS = `
 #bmkRec{height:100vh;display:flex;flex-direction:column;background:#fff}#bmkRec .bar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:1vw;padding:.5vw 1.6vw;background:#76220b;color:#fff;font-size:1.3vw;font-weight:800}#bmkRec .bar button{border:none;border-radius:999px;background:#f2d8d7;color:#76220b;font:inherit;font-weight:800;padding:.3vw 1.2vw;cursor:pointer}#bmkRec iframe{flex:1;width:100%;border:0;background:#fef7f4}
 .bmk-recbtn{position:absolute;right:3.4vw;bottom:2.1vw;z-index:4;border:none;border-radius:999px;background:#76220b;color:#fff;font:inherit;font-size:1.15vw;font-weight:800;padding:.4vw 1.4vw;cursor:pointer;box-shadow:0 .3vw 1vw rgba(0,0,0,.25)}
 #bmKiosk.bmk-idle,#bmKiosk.bmk-idle *{cursor:none !important;}
+#bmKiosk button.bmk-champ{background:none;border:0;border-bottom:.15vw dashed rgba(118,34,11,.4);font-family:inherit;padding:0;text-align:left}.bmk-stand .bmk-sr{display:flex;align-items:center;gap:1vw;padding:.7vw .4vw;border-top:1px solid #f2d8d7;font-size:1.6vw;text-align:left}.bmk-sr>b{min-width:2.6vw;text-align:center}.bmk-sr span{flex:1;font-weight:800}.bmk-sr small{font-size:1.15vw;color:#776867;font-weight:600}.bmk-sr .p{min-width:5vw;text-align:right;color:#a8505f}
+@media(min-width:701px){#bmKiosk.bmk-pub{left:76px}}
 .bmk-back{position:absolute;left:.8vw;top:.6vw;z-index:4;font-size:1.05vw;font-weight:800;color:#76220b;text-decoration:none;background:rgba(118,34,11,.12);border-radius:999px;padding:.25vw .9vw}
 .bmk-edge{position:absolute;width:2.8vw;height:3.6vw;border:none;border-radius:1vw;background:rgba(118,34,11,.16);font-size:1.6vw;cursor:pointer;z-index:4;padding:0}.bmk-edge:hover,.bmk-edge.on{background:#ddb862}.bmk-edge.f{left:.3vw;top:17%}.bmk-edge.e{right:.3vw;top:17%}.bmk-edge.s{right:.3vw;top:28%}.bmk-hint{display:none}
 .bmk-facts{position:absolute;left:0;top:0;bottom:0;width:42vw;background:#fff;z-index:6;padding:2.4vw 2.6vw;box-shadow:.6vw 0 3vw rgba(0,0,0,.25);overflow:auto;border-right:.4vw solid var(--brand-rose,#ce8491)}.bmk-facts{text-align:center}.bmk-facts .nx{display:inline-block;margin:0 auto 1.2vw;padding:.9vw 1.6vw;border-radius:1.2vw;background:#fff;border:.25vw solid #ce8491;font-size:1.4vw;line-height:1.4;text-align:left;color:#5b4b49}.bmk-facts .nx b{color:#76220b}.bmk-facts .box{text-align:left}.bmk-facts h2{font-size:2.1vw;margin:0 0 .8vw;font-weight:900}.bmk-facts p{font-size:1.45vw;line-height:1.4;margin:0 0 .9vw;color:#5b4b49;font-weight:600}.bmk-facts p.m{font-size:1.6vw;color:#776867;font-weight:800}.bmk-facts p.fin{color:var(--brand-brown,#76220b)}.bmk-facts .box{border:.25vw solid var(--brand-rose,#ce8491);border-radius:1.2vw;padding:1vw 1.3vw;font-size:1.4vw;line-height:1.4;color:#5b4b49;font-weight:600}.bmk-facts .box b{color:var(--brand-brown,#76220b)}.bmk-fx{position:absolute;right:1.2vw;top:1.2vw;width:3.4vw;height:3.4vw;border:none;border-radius:50%;background:#f2d8d7;font-size:1.6vw;font-weight:900;cursor:pointer;color:#76220b}
@@ -17002,7 +16908,7 @@ const BMK_CSS = `
 .bmk-nav,.bmk-nav.l,.bmk-nav.r{top:calc(66px + env(safe-area-inset-top,0px));transform:none;width:40px;height:76px;font-size:30px;border-radius:12px;background:rgba(255,255,255,.18);color:#fff}.bmk-nav.l{left:16px}.bmk-nav.r{right:16px}.bmk-off~.bmk-nav{background:rgba(118,34,11,.18);color:#76220b}
 .bmk-hint{display:block;margin:0 0 10px;text-align:center;font-size:13px;font-weight:700;color:#776867}
 .bmk-grid{flex:none;grid-template-columns:1fr;grid-template-rows:none;gap:14px}.bmk-g{border-width:2px;border-radius:16px;padding:12px;gap:8px}.bmk-gt{gap:10px}.bmk-gt b{font-size:26px}.bmk-gt span{font-size:15px}.bmk-ps{gap:8px}.bmk-p{font-size:15px;padding:8px 4px;border-width:2px;white-space:normal}.bmk-vs{font-size:11px;margin:0}.bmk-rest{font-size:13px;display:block}.bmk-pill{font-size:11px;padding:4px 10px;right:10px}
-.bmk-bar{height:6px;margin-top:12px}.bmk-recbtn{position:static;display:block;width:100%;margin-top:14px;font-size:15px;padding:12px}
+.bmk-bar{height:6px;margin-top:12px}.bmk-recbtn{position:static;display:block;width:100%;margin-top:14px;font-size:15px;padding:12px}.bmk-stand .bmk-sr{font-size:16px;gap:10px;padding:10px 2px}.bmk-sr>b{min-width:30px}.bmk-sr small{font-size:13px}.bmk-sr .p{min-width:52px}
 .bmk-tray{position:sticky;bottom:0;z-index:5;gap:6px;padding:10px;margin-top:12px;border-width:2px;border-radius:14px}.bmk-tray>b{font-size:12px}.bmk-tray .bmk-p{font-size:13px;padding:5px 9px;border-width:2px}.bmk-acts{margin:6px 0 0;width:100%;justify-content:center;gap:8px}.bmk-tray .bmk-live{font-size:13px;padding:8px 12px;margin:0}
 .bmk-off{gap:12px}.bmk-off h1{font-size:30px}.bmk-off p{font-size:16px}.bmk-next{padding:20px;border-width:2px;border-radius:18px}.bmk-next b{font-size:26px}.bmk-next span{font-size:15px}.bmk-next small,.bmk-next .bmk-cd small{font-size:13px}
 .bmk-facts,.bmk-pp{position:fixed;left:0;right:0;width:100%;border:none;box-shadow:none;padding:calc(60px + env(safe-area-inset-top,0px)) 18px calc(30px + env(safe-area-inset-bottom,0px));overflow:auto;display:block}.bmk-fx{width:44px;height:44px;font-size:18px;right:14px;top:calc(10px + env(safe-area-inset-top,0px))}.bmk-facts h2{font-size:20px}.bmk-facts p,.bmk-facts p.m,.bmk-facts .box,.bmk-facts .nx{font-size:15px;margin-bottom:12px;border-width:2px;border-radius:12px}.bmk-facts .box,.bmk-facts .nx{padding:10px 14px}
@@ -17051,13 +16957,13 @@ function bmkKey(e){ if(!_bmk.el) return; if(e.key === 'ArrowLeft') bmkNav(-1); e
 function bmkMount(){
   if(_bmk.el) return; window._bmkTest = null; bmkClock();
   const st = document.createElement('style'); st.id = 'bmKioskCss'; st.textContent = BMK_CSS; document.head.appendChild(st);
-  const el = document.createElement('div'); el.id = 'bmKiosk'; document.body.appendChild(el); _bmk.el = el; _bmk.pub = state.tab === 'bmschedulepub'; el.innerHTML = '<div id="bmkTop"></div>' + (_bmk.pub ? '' : '<div id="bmkRec"><div class="bar"><span>📝 Record the games — same as the kiosk</span><button type="button" data-uptop="1">⬆ Back to the schedule</button></div></div>'); _bmk.top = el.querySelector('#bmkTop'); if(!_bmk.pub) setTimeout(() => { const rc = el.querySelector('#bmkRec'); if(rc && !rc.querySelector('iframe')){ const f = document.createElement('iframe'); f.src = '/badminton?league=tn-mx4z7lb5#kiosk'; f.title = 'Record games'; rc.appendChild(f); } }, 2500); _bmk.sig = ''; document.body.style.overflow = 'hidden';
+  const el = document.createElement('div'); el.id = 'bmKiosk'; document.body.appendChild(el); _bmk.el = el; _bmk.pub = state.tab === 'bmschedulepub'; el.classList.toggle('bmk-pub', _bmk.pub); el.innerHTML = '<div id="bmkTop"></div>' ; _bmk.top = el.querySelector('#bmkTop'); _bmk.sig = ''; document.body.style.overflow = 'hidden';
   try { if(navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { _bmk.lock = l; }).catch(() => {}); } catch {}
-  el.addEventListener('click', e => { const chip = e.target.closest('.bmk-p[data-nm]'); if(chip && !_bmk.edit && !e.target.closest('.bmk-facts')){ _bmk.player = chip.dataset.nm; _bmk.playerAt = Date.now(); _bmk.pdata = null; _bmk.facts = false; _bmk.sig = ''; bmkTick(); fetch('/api/bm/champ-games', { cache: 'no-store' }).then(r => r.json()).then(j => { _bmk.pdata = (j && j.games) || []; _bmk.sig = ''; }).catch(() => { _bmk.pdata = []; _bmk.sig = ''; }); return; } const b = e.target.closest('button'); if(!b) return; if(b.dataset.share){ const url = location.origin + '/schedule' + (_bmk.slug ? '/' + _bmk.slug : ''); if(navigator.share && bmkPhone()) navigator.share({ title: 'Championship game schedule', text: '🏸 Championship game schedule, Wednesdays 7–9 PM. Tap your name to see your games.', url }).catch(() => {}); else navigator.clipboard.writeText(url).then(() => alert('Link copied:\n' + url)).catch(() => prompt('Copy this link:', url)); return; } if(b.dataset.uptop){ _bmk.el.scrollTo({ top: 0, behavior: 'smooth' }); return; } if(b.dataset.rec){ _bmk.el.scrollTo({ top: _bmk.el.clientHeight, behavior: 'smooth' }); return; } if(b.dataset.pclose){ _bmk.player = ''; _bmk.sig = ''; bmkTick(); return; } if(b.dataset.d) bmkNav(+b.dataset.d); else if(b.dataset.facts){ _bmk.facts = !_bmk.facts; _bmk.factsAt = Date.now(); _bmk.sig = ''; bmkTick(); } else if(b.dataset.edit){ if(_bmk.edit && Object.keys(_bmk.draft).length && !confirm('Leave without saving your changes?')) return; if(_bmk.edit){ _bmk.draft = {}; _bmk.undo = []; } _bmk.edit = !_bmk.edit; _bmk.viewAt = Date.now(); _bmk.sig = ''; bmkTick(); } else if(b.dataset.undo) bmkUndo(); else if(b.dataset.save) bmkCommit(); else if(b.dataset.reset){ if(confirm('Put this night back to the original plan?')){ delete _bmk.draft[_bmk.shown]; _bmk.undo = []; bmkSave(_bmk.shown, null); } } else if(b.dataset.live){ _bmk.view = null; _bmk.sig = ''; bmkTick(); } });
+  el.addEventListener('click', e => { const chip = e.target.closest('.bmk-p[data-nm]'); if(chip && !_bmk.edit && !e.target.closest('.bmk-facts')){ _bmk.player = chip.dataset.nm; _bmk.playerAt = Date.now(); _bmk.pdata = null; _bmk.facts = false; _bmk.sig = ''; bmkTick(); fetch('/api/bm/champ-games', { cache: 'no-store' }).then(r => r.json()).then(j => { _bmk.pdata = (j && j.games) || []; _bmk.sig = ''; }).catch(() => { _bmk.pdata = []; _bmk.sig = ''; }); return; } const b = e.target.closest('button'); if(!b) return; if(b.dataset.share){ const url = location.origin + '/schedule' + (_bmk.slug ? '/' + _bmk.slug : ''); if(navigator.share && bmkPhone()) navigator.share({ title: 'Championship game schedule', text: '🏸 Championship game schedule, Wednesdays 7–9 PM. Tap your name to see your games.', url }).catch(() => {}); else navigator.clipboard.writeText(url).then(() => alert('Link copied:\n' + url)).catch(() => prompt('Copy this link:', url)); return; } if(b.dataset.uptop){ _bmk.el.scrollTo({ top: 0, behavior: 'smooth' }); return; } if(b.dataset.stand){ _bmk.stand = !_bmk.stand; _bmk.facts = false; _bmk.player = ''; if(_bmk.stand) bmkStandLoad(); _bmk.sig = ''; bmkTick(); return; } if(b.dataset.rec){ _bmk.el.scrollTo({ top: _bmk.el.clientHeight, behavior: 'smooth' }); return; } if(b.dataset.pclose){ _bmk.player = ''; _bmk.sig = ''; bmkTick(); return; } if(b.dataset.d) bmkNav(+b.dataset.d); else if(b.dataset.facts){ _bmk.facts = !_bmk.facts; _bmk.factsAt = Date.now(); _bmk.sig = ''; bmkTick(); } else if(b.dataset.edit){ if(_bmk.edit && Object.keys(_bmk.draft).length && !confirm('Leave without saving your changes?')) return; if(_bmk.edit){ _bmk.draft = {}; _bmk.undo = []; } _bmk.edit = !_bmk.edit; _bmk.viewAt = Date.now(); _bmk.sig = ''; bmkTick(); } else if(b.dataset.undo) bmkUndo(); else if(b.dataset.save) bmkCommit(); else if(b.dataset.reset){ if(confirm('Put this night back to the original plan?')){ delete _bmk.draft[_bmk.shown]; _bmk.undo = []; bmkSave(_bmk.shown, null); } } else if(b.dataset.live){ _bmk.view = null; _bmk.sig = ''; bmkTick(); } });
   document.addEventListener('keydown', bmkKey); document.addEventListener('pointermove', bmkMove); document.addEventListener('pointerup', bmkUp); document.addEventListener('pointercancel', bmkUp);
   el.addEventListener('pointerdown', bmkDown); el.addEventListener('pointermove', bmkWake);
-  _bmk.pub = state.tab === 'bmschedulepub'; if(!_bmk.pub) fetch('/api/admin/session', { credentials: 'include' }).then(r => r.json()).then(j => { _bmk.admin = !!(j && j.loggedIn); _bmk.sig = ''; }).catch(() => {}); bmkLoadOver(); fetch('/api/bm/leagues', { cache: 'no-store' }).then(r => r.json()).then(j => { const l = (j.leagues || []).find(x => x.id === 'tn-mx4z7lb5'); if(l) _bmk.slug = l.slug || ''; }).catch(() => {});
-  _bmk.timer = setInterval(bmkTick, 1000); bmkTick();
+  _bmk.pub = state.tab === 'bmschedulepub'; if(!_bmk.pub) fetch('/api/admin/session', { credentials: 'include' }).then(r => r.json()).then(j => { _bmk.admin = !!(j && j.loggedIn); _bmk.sig = ''; bmkRecSync(); }).catch(() => {}); bmkLoadOver(); fetch('/api/bm/leagues', { cache: 'no-store' }).then(r => r.json()).then(j => { const l = (j.leagues || []).find(x => x.id === 'tn-mx4z7lb5'); if(l) _bmk.slug = l.slug || ''; }).catch(() => {});
+  bmkRecSync(); _bmk.timer = setInterval(bmkTick, 1000); bmkTick();
 }
 function bmkUnmount(){
   clearInterval(_bmk.timer); document.removeEventListener('keydown', bmkKey); document.removeEventListener('pointermove', bmkMove); document.removeEventListener('pointerup', bmkUp); document.removeEventListener('pointercancel', bmkUp); if(_bmk.el) _bmk.el.remove(); const s = document.getElementById('bmKioskCss'); if(s) s.remove();
@@ -17066,10 +16972,10 @@ function bmkUnmount(){
 function bmkTick(){
   try {
     if(state.tab !== 'bmschedule' && state.tab !== 'bmschedulepub'){ bmkUnmount(); return; }
-    const s = bmkState(), sig = [s.phase, s.cur, s.next, !!s.playing, s.night && s.night.date, s.up && s.up.date, s.c.date, _bmk.edit, _bmk.facts, _bmk.admin, _bmk.overSig, _bmk.undo.length, _bmk.msg, _bmk.player, !!_bmk.pdata, JSON.stringify(_bmk.draft)].join('|');
+    const s = bmkState(), sig = [s.phase, s.cur, s.next, !!s.playing, s.night && s.night.date, s.up && s.up.date, s.c.date, _bmk.edit, _bmk.facts, _bmk.stand, _bmk.admin, _bmk.overSig, _bmk.undo.length, _bmk.msg, _bmk.player, !!_bmk.pdata, JSON.stringify(_bmk.draft)].join('|');
     if(_bmk.msg && Date.now() - _bmk.msgAt > 3000){ _bmk.msg = ''; _bmk.sig = ''; }
     _bmk.shown = s.night ? s.night.date : null; if(_bmk.edit || _bmk.facts || _bmk.player) _bmk.viewAt = Math.max(_bmk.viewAt, Date.now() - 30000); if(_bmk.facts && Date.now() - _bmk.factsAt > 60000){ _bmk.facts = false; _bmk.sig = ''; } if(_bmk.player && Date.now() - _bmk.playerAt > 90000){ _bmk.player = ''; _bmk.sig = ''; }
-    if(Date.now() - _bmk.ovAt > 20000 && !_bmk.drag) bmkLoadOver();
+    if(Date.now() - _bmk.ovAt > 20000 && !_bmk.drag) bmkLoadOver(); if(_bmk.stand && Date.now() - _bmk.standAt > 30000) bmkStandLoad();
     _bmk.el.classList.toggle('bmk-editing', !!_bmk.edit);
     if((sig !== _bmk.sig || Date.now() - _bmk.at > 30000) && !_bmk.drag){ _bmk.top.innerHTML = bmkHtml(s); _bmk.sig = sig; _bmk.at = Date.now(); }
     const c = s.c, $ = id => document.getElementById(id);

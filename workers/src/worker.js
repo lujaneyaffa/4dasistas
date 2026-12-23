@@ -559,7 +559,7 @@ const adminQFlush = async (env, nowMs = Date.now()) => {
   return sent;
 };
 // APPLY! postings. Every posting carries a company logo: its own, or the one already known for that organization.
-const APPLY_ORG_LOGOS = { "isna canada": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://isnacanada.com&size=256", "human appeal canada / ris": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://humanappeal.ca&size=256", "ym sisters mississauga": "https://ymsisters.com/wp-content/uploads/2024/08/site-logo.png", "safina wellness": "https://assets.vagaro.com/business/iylusvovznzvsfz6aa7shg/Compressed/248234402_420843_$2026_02_11_07_42_30_4569.png" };
+const APPLY_ORG_LOGOS = { "sakeenah canada": "https://4dasistas.ca/assets/logos/orgs/sakeenah.png", "muslim outdoor adventures": "https://4dasistas.ca/assets/logos/orgs/muslim-outdoor-adventures.png", "small doses (take 2 film lab | muslim media hub)": "https://4dasistas.ca/assets/logos/orgs/muslim-media-hub.png", "muslim media hub": "https://4dasistas.ca/assets/logos/orgs/muslim-media-hub.png", "smile canada": "https://4dasistas.ca/assets/logos/orgs/smile-canada.png", "musfit": "https://4dasistas.ca/assets/logos/orgs/musfit.png", "mac youth": "https://4dasistas.ca/assets/logos/orgs/mac-hamilton-halton.png", "isna canada": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://isnacanada.com&size=256", "human appeal canada / ris": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://humanappeal.ca&size=256", "ym sisters mississauga": "https://ymsisters.com/wp-content/uploads/2024/08/site-logo.png", "safina wellness": "https://assets.vagaro.com/business/iylusvovznzvsfz6aa7shg/Compressed/248234402_420843_$2026_02_11_07_42_30_4569.png" };
 // logos we used before that were too small and looked pixelated: never keep them, even if they were saved onto a posting
 const APPLY_LOW_RES = /20260830044147\.jpg|google\.com\/s2\/favicons|\/favicon\.ico/;
 const applyLogoOk = (v) => { const t = String(v || ""); return (/^https:\/\/[^\s"'<>]{8,400}$/.test(t) || (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(t) && t.length <= 120000)) ? t : ""; };
@@ -572,13 +572,15 @@ const applyClean = (x) => {
     mode: ["In person", "Hybrid", "Remote"].includes(x && x.mode) ? x.mode : "", pay: cl(x && x.pay, 80), deadline: /^\d{4}-\d{2}-\d{2}$/.test(String(x && x.deadline)) ? x.deadline : "",
     desc: cl(x && x.desc, 3000), link: url(x && x.link), logo: applyLogoOk(x && x.logo), posted: Number(x && x.posted) > 0 ? Number(x.posted) : Date.now() };
 };
+// no saved logo: use the organization's own website icon when the apply link is on their own site (not a form / social / link page)
+const applySiteLogo = (link) => { try { const h = new URL(link).hostname.replace(/^www\./, ""); return /(^|\.)(google|forms\.gle|gle|linktr|instagram|facebook|linkedin|tiktok|indeed|eventbrite|typeform|jotform|canva|bit|tinyurl|youtube|whatsapp|airtable|notion|workable|bamboohr|greenhouse|lever)\b/.test(h) ? "" : `https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://${h}&size=256`; } catch { return ""; } };
 const applyRead = async (env) => {
   let list = []; try { list = JSON.parse((await env.SITE_DATA.get("apply:list")) || "[]") || []; } catch {}
   const seen = new Set(), org = (x) => String(x.org || "").trim().toLowerCase(), known = { ...APPLY_ORG_LOGOS };
   list.forEach((x) => { if (APPLY_LOW_RES.test(x.logo || "")) delete x.logo; if (x.logo && org(x)) known[org(x)] = x.logo; });
   return list.map((x, i) => { // some old postings were saved with no id of their own, so editing one would have replaced them all
     let id = String(x.id || ""); if (!id || id === "undefined" || seen.has(id)) id = `p${i}${Number(x.posted || 0).toString(36)}`; seen.add(id);
-    return { ...x, id, logo: x.logo || known[org(x)] || "" };
+    return { ...x, id, logo: x.logo || known[org(x)] || applySiteLogo(x.link) };
   });
 };
 
@@ -666,9 +668,16 @@ const weekStreak = (dates, todayT) => {
   let c = wk(todayT); if (!weeks.has(c)) c = step(c, -1); let streak = 0; while (weeks.has(c)) { streak++; c = step(c, -1); }
   return { streak, best };
 };
+// how many different members opened 4DS since midnight (Toronto): counted live from member_seen
+let _hereMemo = { at: 0, n: null };
+const hereToday = async (env) => {
+  if (Date.now() - _hereMemo.at < 30000) return _hereMemo.n;
+  let n = null; try { if (await seenEnsure(env)) { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hourCycle: "h23", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date()).map((x) => [x.type, x.value])); const since = Date.now() - ((Number(p.hour) % 24) * 3600 + Number(p.minute) * 60 + Number(p.second)) * 1000; n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM member_seen WHERE seen_at >= ?").bind(since).first()).n; } } catch {}
+  _hereMemo = { at: Date.now(), n }; return n;
+};
 let _pulseMemo = { at: 0, data: null }, _wallMemo = { at: 0, data: null };
 const homePulseData = async (env) => {
-  if (_pulseMemo.data && Date.now() - _pulseMemo.at < 300000) return _pulseMemo.data;
+  if (_pulseMemo.data && Date.now() - _pulseMemo.at < 120000) return _pulseMemo.data;
   const todayT = torontoToday(), md = todayT.slice(5), cy = Number(todayT.slice(0, 4));
   const users = (await listAllUsers(env)).filter((u) => u && u.name && u.username && !(u.archived && u.archived.reason !== "travelling"));
   const wk = Date.now() - 7 * 86400000, fresh = users.filter((u) => u.createdAt && u.createdAt >= wk).sort((a, b) => b.createdAt - a.createdAt);
@@ -3654,7 +3663,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     }
     // ---- 💛 Home extras: community pulse, birthdays & anniversaries, member spotlight, photo wall ----
     if (path === "/api/home/pulse" && request.method === "GET") {
-      const me = await memberIdFromRequest(), d = await homePulseData(env), out = { total: d.total, newCount: d.newCount, today: d.today };
+      const me = await memberIdFromRequest(); if (me) await touchMember(env, me, false); const d = await homePulseData(env), out = { here: await hereToday(env), total: d.total, newCount: d.newCount, today: d.today };
       if (me) {
         out.newNames = d.newNames; out.bdays = d.bdays; out.annivs = d.annivs;
         const u = await readUser(env, me);
@@ -4743,7 +4752,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           }
           out.push({ ...(faqOut ? { faq: faqOut } : {}), ...(slug ? { slug } : {}), ...(oldSlugs.length ? { oldSlugs } : {}), ...(scoring ? { scoring } : {}), ...(signupEvent ? { signupEvent } : {}), id, name, day: cl(raw.day, 20), start: t(raw.start), end: t(raw.end), place: cl(raw.place, 120), dates, players, rotation, ...(repeat ? { repeat } : {}), ...(skip.length ? { skip } : {}), ...(Object.keys(sessions).length ? { sessions } : {}), ...(caption ? { caption } : {}), ...(emoji ? { emoji } : {}), ...(finished ? { finished } : {}) });
           const pw = bmKioskNorm(raw.kioskPassword);
-          if (raw.kioskPassword && id !== "main") { if (pw.length < 4) return jsonResponse({ error: `Kiosk password for ${name}: use at least 4 letters or numbers` }, 400, corsHeaders); if (pw === "4DS1234") return jsonResponse({ error: "That password belongs to the main group's kiosk — pick a different one" }, 400, corsHeaders); await env.SITE_DATA.put(`bm:lgkey:${id}`, await sha256Hex(`bmlg:${id}:${pw}`)); }
+          if (raw.kioskPassword && id !== "main") { if (pw.length < 4) return jsonResponse({ error: `TV Kiosk password for ${name}: use at least 4 letters or numbers` }, 400, corsHeaders); if (pw === "4DS1234") return jsonResponse({ error: "That password belongs to the main group's kiosk — pick a different one" }, 400, corsHeaders); await env.SITE_DATA.put(`bm:lgkey:${id}`, await sha256Hex(`bmlg:${id}:${pw}`)); }
         }
         await env.SITE_DATA.put("bm:leagues", JSON.stringify(out));
         let calendar = null; try { calendar = await bmSyncCalendar(env, before, out); } catch (e) { calendar = { error: String((e && e.message) || e).slice(0, 160) }; }
@@ -4906,7 +4915,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (!ideaRateOk(request.headers.get("CF-Connecting-IP") || "x")) return bmErr("Too many tries — wait a minute", 429);
           let b; try { b = await request.json(); } catch { return bmErr("Invalid request"); }
           const email = String(b.email || "").trim().toLowerCase(), pw = String(b.password || "");
-          if (email === BM_COACH_EMAIL) return bmErr("The coach login was removed. Use the iPad kiosk or the main admin.", 401);
+          if (email === BM_COACH_EMAIL) return bmErr("The coach login was removed. Use the TV Kiosk or the main admin.", 401);
           if (false) { // (old "Public admin" coach login — removed Nov 2026)
             const h = await env.SITE_DATA.get("bm:coachpw");
             if (!h || h !== await sha256Hex("bmcoach:" + pw)) return bmErr("Invalid login credentials", 401);
@@ -5088,8 +5097,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             return jsonResponse({ data: null, error: null }, 200, corsHeaders);
           }
           if (fn.startsWith("kiosk_")) {
-            const kLg = await bmKioskLeague(env, String(a.p_key || ""));
-            if (!kLg) return bmErr("This iPad is not set up as the kiosk", 403);
+            const kLg = (await bmKioskLeague(env, String(a.p_key || ""))) || (role === "owner" && (String(a.p_league || "main") === "main" || (await bmReadLeagues(env)).some((x) => x.id === String(a.p_league))) ? String(a.p_league || "main") : null); // the main admin is let in without the password
+            if (!kLg) return bmErr("This iPad is not set up as the TV Kiosk", 403);
             if (fn === "kiosk_ping") return jsonResponse({ data: kLg === String(a.p_league || "main"), error: null }, 200, corsHeaders);
             if (a.p_league !== undefined && String(a.p_league) !== kLg) return bmErr("This iPad is set up for a different leaderboard", 403);
             if (kLg !== "main" && (await bmReadLeagues(env)).some((x) => x.id === kLg && x.finished)) return bmErr("This tournament is finished — the results are locked", 403);
@@ -5097,7 +5106,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             const playerRow = async (id) => { const r = await env.DB.prepare("SELECT id, data FROM bm_players WHERE id = ?").bind(String(id)).first(); return r ? { id: r.id, data: JSON.parse(r.data) } : null; };
             if (fn === "kiosk_check_in") {
               const pl = await playerRow(a.p_player_id); if (!pl) return bmErr("Player not found");
-              const day = String(a.p_date || ""); if (day !== today) return bmErr("The kiosk can only check people in for today");
+              const day = String(a.p_date || ""); if (day !== today) return bmErr("The TV Kiosk can only check people in for today");
               const aid = `${pl.id}:${day}${lgSfx}`;
               await env.DB.prepare("INSERT OR REPLACE INTO bm_attendance (id, day, data) VALUES (?, ?, ?)").bind(aid, day, JSON.stringify({ id: aid, player_id: pl.id, session_date: day, present: !!a.p_present, ...(lgSfx ? { league: kLg } : {}) })).run();
               await env.DB.prepare("DELETE FROM bm_attendance WHERE id != ? AND json_extract(data, '$.player_id') = ? AND json_extract(data, '$.session_date') = ? AND coalesce(json_extract(data, '$.league'), 'main') = ?").bind(aid, pl.id, day, kLg).run();
@@ -5116,7 +5125,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               if (!((w.length === 1 && l.length === 1) || (w.length === 2 && l.length === 2)) || new Set([...w, ...l]).size !== w.length + l.length) return bmErr("Pick a winner and a loser (1v1 or 2v2)");
               if (!Number.isFinite(ws) || !Number.isFinite(ls) || ws <= ls || ws < 11 || ws > 60 || ls < 0) return bmErr("The winning score must be at least 11 and higher than the losing score");
               for (const id of [...w, ...l]) if (!(await playerRow(id))) return bmErr("Player not found");
-              if (String(a.p_date || "") !== today) return bmErr("The kiosk can only record today's games");
+              if (String(a.p_date || "") !== today) return bmErr("The TV Kiosk can only record today's games");
               const game = { id: crypto.randomUUID(), winners: w, losers: l, played_at: new Date().toISOString(), week_id: bmWeekIdOf(today), winner_score: ws, loser_score: ls, ...(Number.isInteger(a.p_slot) && a.p_slot >= 0 && a.p_slot < 15 ? { slot: a.p_slot } : {}), ...(lgSfx ? { league: kLg } : {}) };
               await env.DB.prepare("INSERT INTO bm_games (id, day, data) VALUES (?, ?, ?)").bind(game.id, today, JSON.stringify(game)).run();
               return jsonResponse({ data: game.id, error: null }, 200, corsHeaders);
@@ -5130,7 +5139,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               const g = await env.DB.prepare("SELECT id, day, data FROM bm_games WHERE id = ?").bind(String(a.p_game_id || "")).first(); if (!g) return bmErr("Game not found");
               const d = JSON.parse(g.data);
               if ((d.league || "main") !== kLg) return bmErr("That game belongs to a different leaderboard", 403);
-              { const gd = g.day || (d.played_at ? bmToronto(new Date(d.played_at)) : ""), cut = bmToronto(new Date(Date.now() - 14 * 86400000)); if (!gd || gd < cut || gd > today) return bmErr("The kiosk can only change games from the last 2 weeks. Ask the admin for older ones.", 403); }
+              { const gd = g.day || (d.played_at ? bmToronto(new Date(d.played_at)) : ""), cut = bmToronto(new Date(Date.now() - 14 * 86400000)); if (!gd || gd < cut || gd > today) return bmErr("The TV Kiosk can only change games from the last 2 weeks. Ask the admin for older ones.", 403); }
               if (fn === "kiosk_delete_game") { await env.DB.prepare("DELETE FROM bm_games WHERE id = ?").bind(g.id).run(); return jsonResponse({ data: true, error: null }, 200, corsHeaders); }
               const w = (Array.isArray(a.p_winner_ids) ? a.p_winner_ids : []).map(String), l = (Array.isArray(a.p_loser_ids) ? a.p_loser_ids : []).map(String), ws = Math.round(Number(a.p_winner_score)), ls = Math.round(Number(a.p_loser_score));
               if (!((w.length === 1 && l.length === 1) || (w.length === 2 && l.length === 2)) || new Set([...w, ...l]).size !== w.length + l.length) return bmErr("Pick a winner and a loser (1v1 or 2v2)");
