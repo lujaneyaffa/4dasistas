@@ -5077,7 +5077,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             if (fn === "kiosk_record_game") {
               const w = (Array.isArray(a.p_winner_ids) ? a.p_winner_ids : []).map(String), l = (Array.isArray(a.p_loser_ids) ? a.p_loser_ids : []).map(String), ws = Math.round(Number(a.p_winner_score)), ls = Math.round(Number(a.p_loser_score));
               if (!((w.length === 1 && l.length === 1) || (w.length === 2 && l.length === 2)) || new Set([...w, ...l]).size !== w.length + l.length) return bmErr("Pick a winner and a loser (1v1 or 2v2)");
-              if (!Number.isFinite(ws) || !Number.isFinite(ls) || ws <= ls || ws < 11 || ws > 60 || ls < 0) return bmErr("The winning score must be at least 11 and higher than the losing score");
+              if (!Number.isFinite(ws) || !Number.isFinite(ls) || ws <= ls || ws > 99 || ls < 0) return bmErr("The winning score must be higher than the losing score");
               for (const id of [...w, ...l]) if (!(await playerRow(id))) return bmErr("Player not found");
               if (String(a.p_date || "") !== today) return bmErr("The TV Kiosk can only record today's games");
               const gid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(a.p_game_id || "")) ? String(a.p_game_id) : crypto.randomUUID(); // the kiosk sends one id per game, so a retry after a dropped connection is not saved twice
@@ -5098,7 +5098,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               if (fn === "kiosk_delete_game") { await env.DB.prepare("DELETE FROM bm_games WHERE id = ?").bind(g.id).run(); return jsonResponse({ data: true, error: null }, 200, corsHeaders); }
               const w = (Array.isArray(a.p_winner_ids) ? a.p_winner_ids : []).map(String), l = (Array.isArray(a.p_loser_ids) ? a.p_loser_ids : []).map(String), ws = Math.round(Number(a.p_winner_score)), ls = Math.round(Number(a.p_loser_score));
               if (!((w.length === 1 && l.length === 1) || (w.length === 2 && l.length === 2)) || new Set([...w, ...l]).size !== w.length + l.length) return bmErr("Pick a winner and a loser (1v1 or 2v2)");
-              if (!Number.isFinite(ws) || !Number.isFinite(ls) || ws <= ls || ws < 11 || ws > 60 || ls < 0) return bmErr("The winning score must be at least 11 and higher than the losing score");
+              if (!Number.isFinite(ws) || !Number.isFinite(ls) || ws <= ls || ws > 99 || ls < 0) return bmErr("The winning score must be higher than the losing score");
               for (const id of [...w, ...l]) if (!(await playerRow(id))) return bmErr("Player not found");
               await env.DB.prepare("UPDATE bm_games SET data = ? WHERE id = ?").bind(JSON.stringify({ ...d, winners: w, losers: l, winner_score: ws, loser_score: ls }), g.id).run();
               return jsonResponse({ data: true, error: null }, 200, corsHeaders);

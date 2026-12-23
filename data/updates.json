@@ -1,6 +1,16 @@
 {
   "updates": [
     {
+      "no": 55,
+      "date": "2026-12-23",
+      "title": "Badminton Championship: fact sheet",
+      "items": [
+        {
+          "text": "✨ Tap the ℹ️ on the Championship schedule to see the new fact sheet: who has partnered whom, who still needs to play each other, and who has two games in a row."
+        }
+      ]
+    },
+    {
       "no": 54,
       "date": "2026-12-23",
       "title": "Badminton Championship: live scores on the schedule",
