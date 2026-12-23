@@ -1090,6 +1090,27 @@
       "id": "money-matters"
     },
     {
+      "title": "Muslim Blueprint Program (Orientation + Weekly Sundays)",
+      "section": "mosqueprograms",
+      "eventDate": "2027-01-03",
+      "date": "Sunday, January 3, 2027",
+      "location": "Masjid Al-Ezz, 10 Falconer Drive, Mississauga",
+      "virtual": false,
+      "link": "https://initiatives.thei3institute.org/course/mbp-peel-january-2027",
+      "desc": "From Muslim by Identity to Muslim by Conviction. The Muslim Blueprint Program by i3 Institute returns to Masjid Al-Ezz, helping build an unshakeable Islamic identity. Instructors: Sh. Mehmet Usta, Sh. Abu Mustafa, Ust. Abu Ibrahim. Orientation Sunday Jan 3, program runs every Sunday 12-2pm starting Jan 10, 2027. Register: https://initiatives.thei3institute.org/course/mbp-peel-january-2027 (Shared via Lujane/@masjidalezz on Instagram.)",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "organizedBy": "i3 Institute / Masjid Al-Ezz",
+      "time": "12:00",
+      "endTime": "14:00",
+      "days": [
+        "sun"
+      ],
+      "recurEvery": 1,
+      "id": "muslim-blueprint-program-orientation-weekly-sundays"
+    },
+    {
       "section": "mosqueprograms",
       "title": "Parenting for Connection: Not Perfection",
       "audienceType": [],
