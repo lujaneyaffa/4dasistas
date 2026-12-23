@@ -3718,7 +3718,7 @@ function stepsGlowBoardHtml(r){
     ${lb.length ? `<div class="sgb-pod">${spot(1, '🥈')}${spot(0, '👑')}${spot(2, '🥉')}</div><div class="sgb-tot"><b>${stepsFmt(r.steps)}</b> steps together · ${r.people} ${r.people === 1 ? 'walker' : 'walkers'}</div>${lb.slice(3).map((x, i) => `<div class="sgb-row"><u>${i + 4}</u><div><p><strong>${escapeCm(x.name)}</strong><span>${stepsFmt(x.steps)}</span></p><s><s style="width:${Math.max(3, Math.round(x.steps / max * 100))}%"></s></s></div></div>`).join('')}` : '<p class="sgb-empty">Who will take the crown? 👑</p>'}</div>` + (lb.some(x => x.steps > 0) ? '<div class="sgb-share"><button type="button" class="club-guide-btn" data-ssshare="png">🖼️ Save as PNG</button><button type="button" class="club-guide-btn" data-ssshare="mp4">🎬 Save as MP4</button></div>' : '');
 }
 // 📸 Share the steps standings: a picture (PNG) or a short animated video with sound (5 → 1, then the podium).
-const SS = { cols: ['#f4b63a', '#ce8491', '#3d7be0', '#3dbd7d', '#8a5ad8'], med: ['🥇', '🥈', '🥉'], logo: null };
+const SS = { cols: ['#ddb862', '#ce8491', '#76220b', '#e5a9b2', '#f7e3e1'], txt: ['#4a2a00', '#fff', '#fff', '#76220b', '#76220b'], med: ['🥇', '🥈', '🥉'], logo: null };
 const ssE = { out: t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3), back: t => { t = Math.min(1, Math.max(0, t)); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); } };
 function stepsShareData(r){
   const list = (r.board || []).filter(x => Number(x.steps) > 0).slice(0, 10).map(x => ({ name: String(x.name || ''), steps: Number(x.steps) || 0 }));
@@ -3726,20 +3726,20 @@ function stepsShareData(r){
   return { title: r.title || 'Steps challenge', asOf: at.toLocaleDateString('en-CA', { month:'long', day:'numeric', year:'numeric' }), list };
 }
 function ssLoad(){
-  return Promise.all([document.fonts && document.fonts.load ? document.fonts.load('800 40px Outfit').catch(() => {}) : 0, new Promise(res => { if(SS.logo) return res(); const i = new Image(); i.onload = () => { SS.logo = i; res(); }; i.onerror = () => res(); i.src = '/assets/logo-4ds.png'; })]);
+  return Promise.all([document.fonts && document.fonts.load ? document.fonts.load('800 40px Outfit').catch(() => {}) : 0, new Promise(res => { if(SS.logo) return res(); const i = new Image(); i.onload = () => { try { const k = document.createElement('canvas'); k.width = i.naturalWidth; k.height = i.naturalHeight; const x = k.getContext('2d'); x.drawImage(i, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#ce8491'; x.fillRect(0, 0, k.width, k.height); SS.logo = k; } catch { SS.logo = i; } res(); }; i.onerror = () => res(); i.src = '/assets/logo-4ds.png'; })]);
 }
 function ssRR(c, x, y, w, h, r){ c.beginPath(); if(c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
 function ssText(c, s, x, y, size, color, o){ o = o || {}; let sz = size; c.font = (o.w || 800) + ' ' + sz + 'px Outfit,Inter,sans-serif'; if(o.max){ while(c.measureText(s).width > o.max && sz > 12){ sz -= 2; c.font = (o.w || 800) + ' ' + sz + 'px Outfit,Inter,sans-serif'; } } c.textAlign = o.a || 'center'; c.textBaseline = o.b || 'middle'; c.fillStyle = color; c.fillText(s, x, y); }
-function ssBg(c, W, H){ const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3a1020'); g.addColorStop(.55, '#5b1a14'); g.addColorStop(1, '#76220b'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.save(); c.globalAlpha = .07; c.fillStyle = '#fff'; for(let i = 0; i < 40; i++){ const x = (i * 197) % W, y = (i * 331) % H; c.beginPath(); c.arc(x, y, 6 + (i % 5) * 5, 0, 6.3); c.fill(); } c.restore(); }
+function ssBg(c, W, H){ const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#fef7f4'); g.addColorStop(.55, '#f9e6e3'); g.addColorStop(1, '#efc9cc'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.save(); c.globalAlpha = .13; c.fillStyle = '#ce8491'; for(let i = 0; i < 40; i++){ const x = (i * 197) % W, y = (i * 331) % H; c.beginPath(); c.arc(x, y, 6 + (i % 5) * 5, 0, 6.3); c.fill(); } c.restore(); }
 function ssHeader(c, W, H, D, small){
   const lh = H * (small ? .075 : .09), lw = SS.logo ? lh * SS.logo.width / SS.logo.height : 0;
   if(SS.logo) c.drawImage(SS.logo, (W - lw) / 2, H * .035, lw, lh);
-  ssText(c, 'LEADERBOARD AS OF', W / 2, H * .035 + lh + H * .03, W * .04, '#f2d8d7', { w: 700 });
-  ssText(c, D.asOf, W / 2, H * .035 + lh + H * .07, W * .06, '#fff', { max: W * .9 });
-  ssText(c, '👟 ' + D.title, W / 2, H * .035 + lh + H * .108, W * .036, '#ffc1c1', { w: 700, max: W * .9 });
+  ssText(c, 'LEADERBOARD AS OF', W / 2, H * .035 + lh + H * .03, W * .04, '#ce8491', { w: 800 });
+  ssText(c, D.asOf, W / 2, H * .035 + lh + H * .07, W * .06, '#76220b', { max: W * .9 });
+  ssText(c, '👟 ' + D.title, W / 2, H * .035 + lh + H * .108, W * .036, '#a8505f', { w: 700, max: W * .9 });
 }
 function ssConfetti(c, W, H, t0, t, n){
-  if(t < t0) return; const dt = t - t0, cols = ['#f4b63a', '#ce8491', '#fff', '#3d7be0', '#3dbd7d', '#ff7a59', '#8a5ad8'];
+  if(t < t0) return; const dt = t - t0, cols = ['#ddb862', '#ce8491', '#fff', '#76220b', '#e5a9b2', '#ffd770', '#a8505f'];
   for(let i = 0; i < n; i++){ const h = k => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
     const life = 3 + h(1) * 2, d = dt - h(2) * 1.2; if(d < 0 || d > life) continue;
     const x = W * (.1 + h(3) * .8) + (h(4) - .5) * W * .5 * d, y = H * .3 + (-h(5) * H * .5) * d + .5 * H * 1.1 * d * d;
@@ -3754,14 +3754,14 @@ function ssPlan(D){
 }
 function ssPodium(c, W, H, D, pt, top, base, hm){
   base = base || H * .86; hm = hm || 1; const L = D.list.slice(0, 3), hs = [H * .27 * hm, H * .2 * hm, H * .15 * hm], xs = [W * .5, W * .2, W * .8], cw = W * .27, order = [2, 1, 0];
-  ssText(c, '🏆 CONGRATULATIONS!', W / 2, top, W * .068, '#fff', { max: W * .92 });
+  ssText(c, '🏆 CONGRATULATIONS!', W / 2, top, W * .068, '#76220b', { max: W * .92 });
   order.forEach((k, j) => { const x = L[k]; if(!x) return; const p = ssE.back((pt - j * .7) / .7); if(pt - j * .7 <= 0) return;
     const h = hs[k] * p, cx = xs[k], col = SS.cols[k === 0 ? 0 : k === 1 ? 1 : 2];
     c.save(); if(k === 0){ c.shadowColor = '#ffd770'; c.shadowBlur = 40 + 20 * Math.sin(pt * 5); } ssRR(c, cx - cw / 2, base - h, cw, h, [24, 24, 0, 0]); c.fillStyle = col; c.fill(); c.restore();
-    ssText(c, String(k + 1), cx, base - h / 2, W * .12, 'rgba(255,255,255,.9)', { w: 900 });
+    ssText(c, String(k + 1), cx, base - h / 2, W * .12, SS.txt[k], { w: 900 });
     const ty = base - h;
-    ssText(c, stepsFmt(x.steps), cx, ty - W * .035, W * .042, '#ffd770', { w: 800 });
-    ssText(c, x.name, cx, ty - W * .09, W * .05, '#fff', { max: cw * 1.15 });
+    ssText(c, stepsFmt(x.steps), cx, ty - W * .035, W * .042, '#a8505f', { w: 800 });
+    ssText(c, x.name, cx, ty - W * .09, W * .05, '#76220b', { max: cw * 1.15 });
     if(k === 0) ssText(c, '👑', cx, ty - W * .17, W * .11 * (1 + .06 * Math.sin(pt * 6)), '#fff'); else ssText(c, SS.med[k], cx, ty - W * .16, W * .08, '#fff'); });
 }
 function ssVideoFrame(c, W, H, D, P, t){
@@ -3769,8 +3769,8 @@ function ssVideoFrame(c, W, H, D, P, t){
   const mid = H * .55;
   if(t < P.t0){
     const s = Math.floor(t), p = t - s;
-    if(t < 3){ c.save(); c.translate(W / 2, mid); const sc = 1 + .5 * (1 - ssE.out(p * 2)); c.scale(sc, sc); c.globalAlpha = Math.min(1, 1.6 - p); ssText(c, String(3 - s), 0, 0, W * .6, '#ffd770', { w: 900 }); c.restore(); ssText(c, 'Get ready…', W / 2, mid + W * .42, W * .06, '#f2d8d7', { w: 700 }); }
-    else { c.save(); c.translate(W / 2, mid); const sc = ssE.back((t - 3) / .3); c.scale(sc, sc); ssText(c, "LET'S GO! 👟", 0, 0, W * .15, '#fff', { max: W * .9 }); c.restore(); }
+    if(t < 3){ c.save(); c.translate(W / 2, mid); const sc = 1 + .5 * (1 - ssE.out(p * 2)); c.scale(sc, sc); c.globalAlpha = Math.min(1, 1.6 - p); ssText(c, String(3 - s), 0, 0, W * .6, '#ce8491', { w: 900 }); c.restore(); ssText(c, 'Get ready…', W / 2, mid + W * .42, W * .06, '#76220b', { w: 700 }); }
+    else { c.save(); c.translate(W / 2, mid); const sc = ssE.back((t - 3) / .3); c.scale(sc, sc); ssText(c, "LET'S GO! 👟", 0, 0, W * .15, '#76220b', { max: W * .9 }); c.restore(); }
     return;
   }
   const pt = t - P.pod;
@@ -3779,32 +3779,32 @@ function ssVideoFrame(c, W, H, D, P, t){
   if(sceneA > 0){
     c.save(); c.globalAlpha = sceneA; if(pt > 0) c.translate(0, -ssE.out(pt / .5) * H * .1);
     for(let slot = 0; slot < n; slot++){
-      const rank = slot + 1, k = n - rank, ts = t - P.start[k], y = y0 + slot * (rowH + gap), col = SS.cols[Math.min(rank - 1, 4)] , x = D.list[slot];
-      if(ts < 0){ c.save(); c.globalAlpha *= .35; ssRR(c, rx, y, rw, rowH, 26); c.fillStyle = 'rgba(255,255,255,.12)'; c.fill(); ssText(c, '?', W / 2, y + rowH / 2, rowH * .6, 'rgba(255,255,255,.35)', { w: 900 }); c.restore(); continue; }
+      const rank = slot + 1, k = n - rank, ts = t - P.start[k], y = y0 + slot * (rowH + gap), col = SS.cols[Math.min(rank - 1, 4)], tx = SS.txt[Math.min(rank - 1, 4)], x = D.list[slot];
+      if(ts < 0){ c.save(); c.globalAlpha *= .35; ssRR(c, rx, y, rw, rowH, 26); c.fillStyle = '#e5a9b2'; c.fill(); ssText(c, '?', W / 2, y + rowH / 2, rowH * .6, '#76220b', { w: 900 }); c.restore(); continue; }
       const e = ssE.back(ts / .55), off = (1 - e) * W, glow = rank === 1 ? Math.max(0, 1 - ts / 1.4) : 0;
       c.save(); c.translate(off, 0);
       if(rank === 1){ c.shadowColor = '#ffd770'; c.shadowBlur = 50 * (.4 + glow); }
       ssRR(c, rx, y, rw, rowH, 26); c.fillStyle = col; c.fill(); c.shadowBlur = 0;
       c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.arc(rx + rowH * .55, y + rowH / 2, rowH * .34, 0, 6.3); c.fill();
-      ssText(c, String(rank), rx + rowH * .55, y + rowH / 2 + 2, rowH * .42, '#fff', { w: 900 });
+      ssText(c, String(rank), rx + rowH * .55, y + rowH / 2 + 2, rowH * .42, tx, { w: 900 });
       const cnt = Math.round(x.steps * ssE.out(ts / 1.0)); c.font = '900 ' + rowH * .36 + 'px Outfit,Inter,sans-serif'; const sw = c.measureText(stepsFmt(x.steps)).width;
-      ssText(c, x.name, rx + rowH * 1.05, y + rowH / 2, rowH * .36, '#fff', { a: 'left', max: rw - rowH * 1.5 - sw });
-      ssText(c, stepsFmt(cnt), rx + rw - rowH * .35, y + rowH / 2, rowH * .36, '#fff', { a: 'right', w: 900 });
+      ssText(c, x.name, rx + rowH * 1.05, y + rowH / 2, rowH * .36, tx, { a: 'left', max: rw - rowH * 1.5 - sw });
+      ssText(c, stepsFmt(cnt), rx + rw - rowH * .35, y + rowH / 2, rowH * .36, tx, { a: 'right', w: 900 });
       c.restore();
     }
-    if(t < P.start[n - 1] && t > P.start[n - 1] - 1.3){ c.save(); const q = (t - (P.start[n - 1] - 1.3)) / 1.3; c.globalAlpha = .9; ssText(c, '🥁 And the leader is…', W / 2, y0 + n * (rowH + gap) + H * .05, W * .06 * (1 + .04 * Math.sin(q * 40)), '#ffd770', { max: W * .9 }); c.restore(); }
+    if(t < P.start[n - 1] && t > P.start[n - 1] - 1.3){ c.save(); const q = (t - (P.start[n - 1] - 1.3)) / 1.3; c.globalAlpha = .9; ssText(c, '🥁 And the leader is…', W / 2, y0 + n * (rowH + gap) + H * .05, W * .06 * (1 + .04 * Math.sin(q * 40)), '#76220b', { max: W * .9 }); c.restore(); }
     c.restore();
     if(t >= P.start[n - 1]) ssConfetti(c, W, H, P.start[n - 1], t, 90);
   }
   if(pt > 0){ c.save(); c.globalAlpha = Math.min(1, pt / .5); ssPodium(c, W, H, D, Math.max(0, pt - .4), H * .3); c.restore(); ssConfetti(c, W, H, P.pod + 1.7, t, 140); }
-  c.save(); c.globalAlpha = .75; ssText(c, '4dasistas.ca', W / 2, H * .965, W * .04, '#f2d8d7', { w: 700 }); c.restore();
+  c.save(); c.globalAlpha = .75; ssText(c, '4dasistas.ca', W / 2, H * .965, W * .04, '#76220b', { w: 700 }); c.restore();
 }
 function ssPoster(c, W, H, D){
   ssBg(c, W, H); ssHeader(c, W, H, D, false);
   const L = D.list; ssPodium(c, W, H, D, 99, H * .31, H * .76, .8);
   const rows = L.slice(3, 8), y0 = H * .8, rh = H * .034;
-  rows.forEach((x, i) => { const y = y0 + i * rh; ssText(c, String(i + 4), W * .12, y, rh * .6, '#f2d8d7', { a: 'left', w: 700 }); ssText(c, x.name, W * .2, y, rh * .62, '#fff', { a: 'left', max: W * .45 }); ssText(c, stepsFmt(x.steps), W * .88, y, rh * .62, '#ffd770', { a: 'right' }); });
-  ssText(c, '4dasistas.ca', W / 2, H * .975, W * .035, '#f2d8d7', { w: 700 });
+  rows.forEach((x, i) => { const y = y0 + i * rh; ssText(c, String(i + 4), W * .12, y, rh * .6, '#a8505f', { a: 'left', w: 700 }); ssText(c, x.name, W * .2, y, rh * .62, '#76220b', { a: 'left', max: W * .45 }); ssText(c, stepsFmt(x.steps), W * .88, y, rh * .62, '#a8505f', { a: 'right' }); });
+  ssText(c, '4dasistas.ca', W / 2, H * .975, W * .035, '#76220b', { w: 700 });
 }
 function ssSave(blob, name){
   const f = new File([blob], name, { type: blob.type });
@@ -3835,7 +3835,7 @@ async function stepsShareVideo(btn){
   const ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); const dest = ac.createMediaStreamDestination(), master = ac.createGain(); master.gain.value = 1; master.connect(dest); master.connect(ac.destination);
   const stream = cv.captureStream(30); dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
   const rec = new MediaRecorder(stream, Object.assign(mime ? { mimeType: mime } : {}, { videoBitsPerSecond: 4000000 })), chunks = []; rec.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
-  const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(30,8,14,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;font-family:Outfit,sans-serif;color:#fff;text-align:center;';
+  const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(254,247,244,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;font-family:Outfit,sans-serif;color:#76220b;text-align:center;';
   cv.style.cssText = 'max-height:70vh;max-width:90vw;border-radius:16px;box-shadow:0 0 40px rgba(255,143,171,.4);'; const msg = document.createElement('div'); msg.style.cssText = 'font-weight:800;font-size:17px;'; const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = '✕ Cancel'; cancel.className = 'club-guide-btn'; cancel.style.cssText = 'min-height:44px;padding:0 22px;';
   ov.append(msg, cv, cancel); document.body.appendChild(ov); let stopped = false, raf = 0;
   const done = () => { cancelAnimationFrame(raf); try { ac.close(); } catch {} stream.getTracks().forEach(t => t.stop()); };
@@ -3845,7 +3845,7 @@ async function stepsShareVideo(btn){
   rec.onstop = () => { if(stopped) return; done(); const type = (rec.mimeType || mime || 'video/webm').split(';')[0], ext = /mp4/.test(type) ? 'mp4' : 'webm', blob = new Blob(chunks, { type });
     msg.innerHTML = '✅ Your video is ready' + (ext === 'webm' ? '<br><small style="font-weight:600;opacity:.8;">This browser saves .webm (plays everywhere except some old iPhones). Safari or the latest Chrome save .mp4.</small>' : '');
     cancel.textContent = '⬇️ Save video'; cancel.onclick = () => ssSave(blob, '4DS-steps-leaderboard.' + ext);
-    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Close'; x.className = 'av-link'; x.style.cssText = 'color:#fff;'; x.onclick = () => { ov.remove(); _ssRec = null; }; ov.appendChild(x); const v = document.createElement('video'); v.src = URL.createObjectURL(blob); v.controls = true; v.playsInline = true; v.style.cssText = cv.style.cssText; cv.replaceWith(v); };
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Close'; x.className = 'av-link'; x.style.cssText = 'color:#76220b;'; x.onclick = () => { ov.remove(); _ssRec = null; }; ov.appendChild(x); const v = document.createElement('video'); v.src = URL.createObjectURL(blob); v.controls = true; v.playsInline = true; v.style.cssText = cv.style.cssText; cv.replaceWith(v); };
   loop();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-ssshare]'); if(!b) return; e.preventDefault(); if(b.dataset.ssshare === 'png') stepsSharePng(); else stepsShareVideo(b); });
@@ -16922,7 +16922,7 @@ function bmkPlayerPanel(){
   return `<div class="bmk-facts bmk-pp"><button type="button" class="bmk-fx" data-pclose="1" aria-label="Close">✕</button><h2><span class="bmk-p" style="background:${col[0]};color:${col[1]};border-color:${col[1]}">${escapeCm(bmkDisp(nm))}</span></h2>${rec}<div class="bmk-cols"><div><h3>📋 Games played</h3>${past}</div><div><h3>🗓️ Coming up</h3>${upH}</div></div></div>`;
 }
 function bmkHtml(s){
-  const hdr = `<div class="bmk-h"><div class="bmk-brand"><a href="/" class="bmk-logo" aria-label="4DASISTAS home"><img src="assets/badminton/4ds-logo.png" alt="4DS"></a><a href="/badminton?league=tn-mx4z7lb5" class="bmk-champ">🏸 Championship <i>standings ›</i></a></div><div class="bmk-mid">Court ${BMK.court} · Wednesdays 7–9 pm</div><div class="bmk-clock"><b id="bmkClock"></b><small id="bmkDay"></small></div></div>`;
+  const hdr = `<div class="bmk-h"><div class="bmk-brand"><a href="/#/leaderboards" class="bmk-logo" aria-label="4DS leaderboards"><img src="assets/badminton/4ds-logo.png" alt="4DS"></a><a href="/badminton?league=tn-mx4z7lb5" class="bmk-champ">🏸 Championship <i>standings ›</i></a></div><div class="bmk-mid">Court ${BMK.court} · Wednesdays 7–9 pm</div><div class="bmk-clock"><b id="bmkClock"></b><small id="bmkDay"></small></div></div>`;
   let body;
   if(s.phase === 'before' || s.phase === 'live' || s.phase === 'browse'){
     const games = bmkNight(s.night), n = s.night;
