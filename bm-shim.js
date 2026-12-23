@@ -4,11 +4,15 @@
   var API = location.origin;
   function ls(k, v){ try { if(v === undefined) return localStorage.getItem(k); if(v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} return null; }
   function memberToken(){ try { var s = JSON.parse(ls('cmSession') || 'null'); return (s && s.token) || ''; } catch(e){ return ''; } } // ONE sign-in: the 4DS session is the only session
-  function headers(){ var h = { 'Content-Type':'application/json' }, t = memberToken(), c = ls('bm_coach'), k = ls('kiosk_key_v1'); if(t) h['Authorization'] = 'Bearer ' + t; if(c) h['X-BM-Coach'] = c; if(k) h['X-Kiosk-Key'] = k; return h; }
+  function kioskKey(){ // the password typed on this device: this tournament's own one first, else the main one
+    var lg = (/[?&]league=([^&#]+)/.exec(location.search) || [])[1] || '', v = (lg && ls('kiosk_key_v1:' + decodeURIComponent(lg))) || ls('kiosk_key_v1') || '';
+    if(v.charAt(0) !== '{') return v; try { var o = JSON.parse(v); return o.exp && Date.now() > o.exp ? '' : (o.k || ''); } catch(e){ return ''; } }
+  var wroteAt = 0; // for a few seconds after a save, ask the server for fresh rows instead of its short-lived copy
+  function headers(){ var h = { 'Content-Type':'application/json' }, t = memberToken(), c = ls('bm_coach'), k = kioskKey(); if(t) h['Authorization'] = 'Bearer ' + t; if(c) h['X-BM-Coach'] = c; if(k) h['X-Kiosk-Key'] = k; return h; }
   async function post(path, body){
-    var r, d;
-    try { r = await fetch(API + path, { method:'POST', credentials:'include', headers:headers(), body:JSON.stringify(body || {}) }); d = await r.json().catch(function(){ return {}; }); }
-    catch(e){ return { data:null, error:{ message:'Failed to fetch' } }; }
+    var r, d, ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(function(){ ac.abort(); }, 20000) : 0; // weak wifi: give up after 20 seconds instead of spinning forever
+    try { r = await fetch(API + path, { method:'POST', credentials:'include', headers:headers(), body:JSON.stringify(body || {}), signal:ac ? ac.signal : undefined }); d = await r.json().catch(function(){ return {}; }); }
+    catch(e){ return { data:null, error:{ message:'Failed to fetch' } }; } finally { clearTimeout(tm); }
     if(typeof d.error === 'string') return { data:null, error:{ message:d.error } };
     if(!r.ok && !d.error) return { data:null, error:{ message:'Request failed (' + r.status + ')' } };
     return d;
@@ -26,8 +30,8 @@
   Q.prototype.single = function(){ this.sg = true; return this; };
   Q.prototype.maybeSingle = function(){ this.mb = true; return this; };
   Q.prototype.then = function(res, rej){
-    var self = this;
-    return post('/api/bm/q', { table:self.t, op:self.op, filters:self.f, order:self.o, payload:self.payload, onConflict:self.oc, limit:self.lim, single:self.sg, maybe:self.mb, returning:self.ret }).then(res, rej);
+    var self = this; if(self.op !== 'select') wroteAt = Date.now();
+    return post('/api/bm/q', { fresh:self.op === 'select' && Date.now() - wroteAt < 40000, table:self.t, op:self.op, filters:self.f, order:self.o, payload:self.payload, onConflict:self.oc, limit:self.lim, single:self.sg, maybe:self.mb, returning:self.ret }).then(res, rej);
   };
   async function rpc(name, args){
     args = args || {};
@@ -38,6 +42,7 @@
       if(!lr.ok) return { data:null, error:{ message:ld.error || 'Phone number or PIN is incorrect' } };
       ls('cmSession', JSON.stringify(ld)); // (the same sign-in works on the rest of 4DS)
     }
+    if(name !== 'kiosk_ping' && name !== 'whoami') wroteAt = Date.now();
     var r = await post('/api/bm/rpc', { name:name, args:args });
     if(name === 'signup_player' && !(args && args.p_kiosk) && r.data && r.data.token){ // sign them in to 4DS too (same account everywhere)
       try { var lr2 = await fetch(API + '/api/login', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ username:args.p_phone, pin:args.p_pin }) }); var ld2 = await lr2.json().catch(function(){ return {}; }); if(lr2.ok) ls('cmSession', JSON.stringify(ld2)); } catch(e){}

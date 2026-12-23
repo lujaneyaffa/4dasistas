@@ -1,6 +1,19 @@
 {
   "updates": [
     {
+      "no": 54,
+      "date": "2026-12-23",
+      "title": "Badminton Championship: live scores on the schedule",
+      "items": [
+        {
+          "text": "✨ As soon as a game is saved, the winners and the score show on that game's card in the championship schedule."
+        },
+        {
+          "text": "✨ The scoreboard now has sounds for every step."
+        }
+      ]
+    },
+    {
       "no": 53,
       "date": "2026-12-23",
       "title": "Badminton Championship: best 5 nights count",

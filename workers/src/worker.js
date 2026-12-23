@@ -4846,7 +4846,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (path === "/api/bm/champ-games" && request.method === "GET") { // finished games of one tournament, with player names (for the TV schedule's player pop-up)
           const lid = String(new URL(request.url).searchParams.get("league") || "tn-mx4z7lb5").replace(/[^a-z0-9-]/gi, "").slice(0, 60);
           const names = new Map(); for (const r of (await env.DB.prepare("SELECT id, data FROM bm_players").all()).results || []) { try { names.set(r.id, String(JSON.parse(r.data).name || "").trim()); } catch {} }
-          const games = []; for (const r of (await env.DB.prepare("SELECT data FROM bm_games WHERE json_extract(data, '$.league') = ?").bind(lid).all()).results || []) { try { const x = JSON.parse(r.data); games.push({ t: x.played_at, w: (x.winners || []).map((i) => names.get(i) || "?"), l: (x.losers || []).map((i) => names.get(i) || "?"), ws: x.winner_score, ls: x.loser_score }); } catch {} }
+          const games = []; for (const r of (await env.DB.prepare("SELECT data FROM bm_games WHERE json_extract(data, '$.league') = ?").bind(lid).all()).results || []) { try { const x = JSON.parse(r.data); games.push({ id: x.id, t: x.played_at, w: (x.winners || []).map((i) => names.get(i) || "?"), l: (x.losers || []).map((i) => names.get(i) || "?"), ws: x.winner_score, ls: x.loser_score, ...(Number.isInteger(x.slot) ? { slot: x.slot } : {}) }); } catch {} }
           games.sort((a, b) => String(a.t).localeCompare(String(b.t)));
           return jsonResponse({ games }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
         }
@@ -4912,7 +4912,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           const filters = Array.isArray(b.filters) ? b.filters : [];
           const cmp = (v, f) => { const a = v == null ? "" : String(v), x = f.val == null ? "" : String(f.val); switch (f.op) { case "eq": return a === x; case "neq": return a !== x; case "in": return (Array.isArray(f.val) ? f.val : []).map(String).includes(a); case "gt": return a > x; case "gte": return a >= x; case "lt": return a < x; case "lte": return a <= x; default: return false; } };
           const match = (row) => filters.every((f) => cmp(row[f.col], f));
-          const rowsAll = await bmLoadRows(env, key, op !== "select");
+          const rowsAll = await bmLoadRows(env, key, op !== "select" || (b.fresh === true && (staff || role === "kiosk"))); // right after a save the kiosk/admin asks for fresh rows (another server copy may still hold the old ones)
           const isToday = (row) => { const d = key === "games" ? (row.played_at ? bmToronto(new Date(row.played_at)) : "") : String(row.session_date || ""); return d === today; };
           const canWrite = (action, row) => { // action: insert | update | delete
             if (role === "owner") return true;
@@ -5080,8 +5080,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               if (!Number.isFinite(ws) || !Number.isFinite(ls) || ws <= ls || ws < 11 || ws > 60 || ls < 0) return bmErr("The winning score must be at least 11 and higher than the losing score");
               for (const id of [...w, ...l]) if (!(await playerRow(id))) return bmErr("Player not found");
               if (String(a.p_date || "") !== today) return bmErr("The TV Kiosk can only record today's games");
-              const game = { id: crypto.randomUUID(), winners: w, losers: l, played_at: new Date().toISOString(), week_id: bmWeekIdOf(today), winner_score: ws, loser_score: ls, ...(Number.isInteger(a.p_slot) && a.p_slot >= 0 && a.p_slot < 15 ? { slot: a.p_slot } : {}), ...(lgSfx ? { league: kLg } : {}) };
-              await env.DB.prepare("INSERT INTO bm_games (id, day, data) VALUES (?, ?, ?)").bind(game.id, today, JSON.stringify(game)).run();
+              const gid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(a.p_game_id || "")) ? String(a.p_game_id) : crypto.randomUUID(); // the kiosk sends one id per game, so a retry after a dropped connection is not saved twice
+              const game = { id: gid, winners: w, losers: l, played_at: new Date().toISOString(), week_id: bmWeekIdOf(today), winner_score: ws, loser_score: ls, ...(Number.isInteger(a.p_slot) && a.p_slot >= 0 && a.p_slot < 15 ? { slot: a.p_slot } : {}), ...(lgSfx ? { league: kLg } : {}) };
+              await env.DB.prepare("INSERT OR IGNORE INTO bm_games (id, day, data) VALUES (?, ?, ?)").bind(game.id, today, JSON.stringify(game)).run();
               return jsonResponse({ data: game.id, error: null }, 200, corsHeaders);
             }
             if (fn === "kiosk_undo_game") {
