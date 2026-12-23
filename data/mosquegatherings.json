@@ -304,6 +304,25 @@
       "id": "family-halaqa-the-sahabah-the-meaning-of-submission"
     },
     {
+      "title": "Family Halaqa (Weekly Saturdays)",
+      "section": "mosqueprograms",
+      "eventDate": "2026-12-26",
+      "date": "Saturday, December 26, 2026",
+      "location": "Dar Al-Tawheed Islamic Centre, 5550 McAdam Road, Mississauga (entrance at the back)",
+      "virtual": false,
+      "link": "https://tawheedcommunitycentre.com/halaqa",
+      "desc": "Bring the whole family to this new weekly halaqa - learn together, grow closer to Allah and strengthen family bonds. A different speaker every week. Timing: after Isha prayer (varies seasonally). Free pizza, spaces limited so register early. Dec 26: Imam Ibrahim Hindy - \"The Boat, The Boy and The Wall.\" Register: tawheedcommunitycentre.com/halaqa (Shared via Lujane/@tawheedcommunitycentre on Instagram.)",
+      "audienceType": [
+        "Muslim Family"
+      ],
+      "organizedBy": "Tawheed Community Centre / Dar Al-Tawheed Islamic Centre",
+      "days": [
+        "sat"
+      ],
+      "recurEvery": 1,
+      "id": "family-halaqa-weekly-saturdays"
+    },
+    {
       "section": "mosqueprograms",
       "title": "Fill Your Cup",
       "audienceType": [],
@@ -568,6 +587,26 @@
       "recurEnd": "",
       "virtual": false,
       "link": ""
+    },
+    {
+      "title": "IT Career Development Workshop",
+      "section": "mosqueprograms",
+      "eventDate": "2026-12-30",
+      "date": "Wednesday, December 30, 2026",
+      "location": "Masjid Darussalam, Toronto, ON",
+      "virtual": false,
+      "link": "https://www.instagram.com/islamicsocietyoftoronto/",
+      "desc": "Two-day IT career program after Zuhr Salah (~4 hours each day). Day 1 (Dec 30): for final-year IT students. Day 2 (Dec 31): for IT graduates. Shared via Islamic Society of Toronto's Instagram — RSVP via their bio/QR code.",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "organizedBy": "Islamic Society of Toronto",
+      "extraDates": [
+        {
+          "date": "2026-12-31"
+        }
+      ],
+      "id": "it-career-development-workshop"
     },
     {
       "section": "mosqueprograms",
@@ -1390,6 +1429,26 @@
       "alsoSportKeys": [],
       "alsoShowIn": [],
       "id": "sisters-tafseer-gems"
+    },
+    {
+      "title": "Surah Al-Kahf Reading Circle",
+      "section": "mosqueprograms",
+      "eventDate": "2027-01-01",
+      "date": "Friday, January 1, 2027",
+      "location": "Virtual",
+      "virtual": true,
+      "link": "https://www.instagram.com/reel/DhNwTucC2pJ/?dmpr=OGNjaWNnZWdpNnVh",
+      "desc": "A community of sisters who gather every Friday to read Surah Al-Kahf together.  Once you find the instagram post, you can leave a comment or send me a DM and I will send you the link to join the WhatsApp group, the zoom link will be posted for every Friday. I created this for Muslim sisters to find their Muslim community while  building a great habit! Sorry to message again! I just wanted to clarify that everyone is welcome to join. The 14–18 age range is just a general guideline, so don’t feel like you can’t join if you’re outside of it! Jazak Allahu khayran for your efforts",
+      "audienceType": [
+        "Muslim Women",
+        "Muslim Youth"
+      ],
+      "time": "21:04",
+      "days": [
+        "fri"
+      ],
+      "recurEvery": 1,
+      "id": "surah-al-kahf-reading-circle"
     },
     {
       "section": "mosqueprograms",
