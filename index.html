@@ -13523,20 +13523,26 @@ async function cmAdminSelectClub(clubId){
   render();
 }
 
+// The person already has an account: use that one, or (only if it really is someone else) make a new one. Returns what to send again, or null to stop.
+function admSamePerson(d, body){
+  if(!d || !d.duplicate || !d.existing) return null;
+  if(confirm(`${d.error}\n\nOK = use that account. Cancel = it’s someone else.`)) return { existingUserId: d.existing.id };
+  return confirm(`Make a separate account for “${body.name}”? Only do this if they are two different people.`) ? Object.assign({}, body, { allowDuplicate: true }) : null;
+}
+async function admAddMember(clubId, body){
+  const go = async b => { const r = await fetch('/api/admin/club-members/' + encodeURIComponent(clubId), { method:'POST', headers:{ 'Content-Type':'application/json' }, credentials:'include', body: JSON.stringify(b) }); return [r, await r.json().catch(() => ({}))]; };
+  let [r, d] = await go(body); if(r.status === 409){ const again = admSamePerson(d, body); if(again) [r, d] = await go(again); }
+  if(!r.ok) throw new Error(d.error || 'Could not add them'); return d;
+}
 async function cmAdminCreateMember(){
   const clubId = state.cmAdminClub;
   const name = document.getElementById('cmAdminMemberName').value.trim();
   const status = document.getElementById('cmAdminMemberCreateStatus');
   if(!name || name.split(/\s+/).length < 2) return status.textContent = 'Enter a first name and last initial (e.g. Amina K.).';
   try {
-    const res = await fetch('/api/admin/club-members/' + encodeURIComponent(clubId), {
-      method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include',
-      body: JSON.stringify({ name })
-    });
-    const data = await res.json();
-    if(!res.ok) throw new Error(data.error || 'Could not create member');
+    const data = await admAddMember(clubId, { name });
     status.textContent = '';
-    alert('Created ' + data.name + ' (' + data.username + ') with PIN ' + data.pin + ' — give this PIN to them so they can sign in.');
+    alert(data.addedExisting ? data.name + ' was added (they already had an account).' : 'Created ' + data.name + ' (' + data.username + ') with PIN ' + data.pin + ' — give this PIN to them so they can sign in.');
     document.getElementById('cmAdminMemberName').value = '';
     await cmAdminLoadAllMembers();
     render();
@@ -13868,7 +13874,7 @@ async function openClubAdminPopup(clubId){
     card.querySelectorAll('.caOpen').forEach(b => b.addEventListener('click', () => openAdminProfile(b.dataset.u)));
     card.querySelectorAll('.caRm').forEach(b => b.addEventListener('click', async () => { if(!confirm(`Kick ${b.dataset.n} out of ${club.title}?\n\nThey get a “sorry to see you go” email (or you get a ready WhatsApp message if they have no email). Their profile and other clubs stay.`)) return; try { const gone = members().find(m => m.id === b.dataset.u) || {}; const kr = await call('/api/admin/club-members/' + encodeURIComponent(clubId) + '/' + encodeURIComponent(b.dataset.u) + '?keep=1&notify=1', 'DELETE'); if(kr.emailed) admToastLite('✓ Removed. Goodbye email sent.'); else if(gone.phone) admWaPrompt('Removed. No email on file', b.dataset.n, gone.phone, kickMsg(b.dataset.n, club.title)); else admToastLite('✓ Removed. No email or phone on file to tell them.'); state.cmAdminAllMembers[clubId] = members().filter(m => m.id !== b.dataset.u); const u = (state.cmAdminAllUsers || []).find(x => x.id === b.dataset.u); if(u) u.clubs = (u.clubs || []).filter(c => c !== clubId); msg = `<span style="color:#2a7a4a;">✅ ${escapeCm(b.dataset.n)} removed.</span>`; paint(); if(state.tab === 'admin') render(); } catch(err){ say(err.message); } }));
     card.querySelectorAll('.caAddBtn').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { const j = await call('/api/admin/club-members/' + encodeURIComponent(clubId), 'POST', { existingUserId: b.dataset.u }); const u = (users || []).find(x => x.id === b.dataset.u); members().push({ id: j.id, name: j.name, username: j.username, phone: (u && u.phone) || '' }); if(u) (u.clubs = u.clubs || []).push(clubId); addQ = ''; msg = `<span style="color:#2a7a4a;">✅ ${escapeCm(j.name)} added.</span>`; paint(); if(state.tab === 'admin') render(); } catch(err){ b.disabled = false; say(err.message); } }));
-    const ng = card.querySelector('#caNewGo'); if(ng) ng.addEventListener('click', async () => { const name = card.querySelector('#caNewN').value.trim(), phone = card.querySelector('#caNewP').value.trim(); if(!name) return say('Type their name.'); ng.disabled = true; try { const full = lim && ms.length >= lim; if(full) throw new Error(`${club.title} is full (${ms.length} of ${lim}). Raise the limit first.`); const j = await call('/api/admin/club-members/' + encodeURIComponent(clubId), 'POST', { name, phone }); members().push({ id: j.id, name: j.name, username: j.username, phone }); state.cmAdminAllUsers = null; users = null; msg = `<span style="color:#2a7a4a;">✅ ${escapeCm(j.name)} created (@${escapeCm(j.username)}, PIN ${escapeCm(j.pin || '1234')}).</span>`; paint(); if(state.tab === 'admin') render(); } catch(err){ ng.disabled = false; say(err.message); } });
+    const ng = card.querySelector('#caNewGo'); if(ng) ng.addEventListener('click', async () => { const name = card.querySelector('#caNewN').value.trim(), phone = card.querySelector('#caNewP').value.trim(); if(!name) return say('Type their name.'); ng.disabled = true; try { const full = lim && ms.length >= lim; if(full) throw new Error(`${club.title} is full (${ms.length} of ${lim}). Raise the limit first.`); const j = await admAddMember(clubId, { name, phone }); members().push({ id: j.id, name: j.name, username: j.username, phone }); state.cmAdminAllUsers = null; users = null; msg = `<span style="color:#2a7a4a;">✅ ${escapeCm(j.name)} ${j.addedExisting ? 'added (they already had an account)' : `created (@${escapeCm(j.username)}, PIN ${escapeCm(j.pin || '1234')})`}.</span>`; paint(); if(state.tab === 'admin') render(); } catch(err){ ng.disabled = false; say(err.message); } });
   };
   paint();
 }
@@ -14073,7 +14079,7 @@ function admNeedsHtml(){
   if(state.admGroup !== 'todo') return ''; // only on the Submissions tab
   if(!state.admNeeds){ admNeedsLoad(); return ''; }
   const n = state.admNeeds, inbox = admInboxCount();
-  const chips = [[admSubCount(), '📥', 'submissions to approve', 'todo'], [admJoinCount(), '🙋', 'club join requests', 'settings'], [n.pendingRsvps, '⏳', 'RSVPs to approve', 'events'], [n.tbdKeen, '🕒', 'undated events with interest', 'events']].filter(c => c[0] > 0);
+  const chips = [[admSubCount(), '📥', 'submissions to approve', 'todo'], [admJoinCount(), '🙋', 'club join requests', 'settings'], [n.pendingRsvps, '⏳', 'RSVPs to approve', 'events'], [n.tbdKeen, '🕒', 'undated events with interest', 'events'], [n.dupes, '🧬', 'possible duplicate accounts', 'people']].filter(c => c[0] > 0);
   return `<div class="cp-box" style="margin:10px 0;padding:10px 12px;"><p style="margin:0 0 6px;font-weight:800;">${chips.length ? '🔔 Needs you' : !admNotif.done ? (admNotif.failed ? '⚠️ Couldn\'t check just now.' + (state.admGroup === 'todo' ? ' Tap Refresh.' : '') + '' : '⏳ Checking what needs you…') : '✅ Nothing needs you right now'} ${state.admGroup === 'todo' ? '<button type="button" class="fb-mini" id="admNeedsRefresh" style="float:right;font-weight:600;">🔄 Refresh</button>' : ''}</p>${chips.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${chips.map(([c, ic, l, g]) => `<button type="button" class="filter-chip adm-need" data-needgroup="${g}" style="min-height:40px;">${ic} <b>${c}</b> ${l}</button>`).join('')}</div>` : ''}<button type="button" class="adm-need-refresh" style="margin-top:6px;border:none;background:none;color:#776867;font-size:12px;text-decoration:underline;cursor:pointer;">↻ refresh</button></div>`;
 }
 // 📝 Sign ups tab: edit the public sign-up / log-in form (title, intro, which questions show, good-to-knows) + see club requests.
@@ -14120,7 +14126,7 @@ function admGroupTilesHtml(lead, cur){
     ${lead ? '' : tile('calendar', '📅', 'Public Calendar', 'Add &amp; edit public events', '')}
     ${lead ? '' : tile('resources', '📖', 'Resources', 'Businesses · genres', (state.cmAdminResSugs || []).length || '')}
     ${tile('clubs', '🏛️', 'Clubs', lead ? 'Requests · availability' : 'Clubs · availability · club admins', lead ? admJoinCount() : '')}
-    ${tile('people', '👥', 'People', lead ? 'Profiles' : 'Profiles · messages', '')}
+    ${tile('people', '👥', 'People', lead ? 'Profiles' : 'Profiles · messages', lead ? '' : (n.dupes || ''))}
     ${lead ? '' : tile('badminton', '🏸', 'Badminton', 'Leaderboards · players · kiosk', '')}
     ${lead ? '' : tile('steps', '👟', 'Steps', 'Rounds · pledges · leaderboard', n.stepsStuck || '')}
     ${lead ? '' : tile('finance', '💰', 'Finance', 'Money in · costs · profit · budget', '')}
@@ -14273,21 +14279,17 @@ async function cmAdminCreateProfile(){
   if(!clubIds.length) return status.textContent = 'Tick at least one club.';
   status.textContent = 'Creating…';
   const done = [];
-  let finalPin = '1234', finalUsername = '', userId = null;
+  let finalPin = '1234', finalUsername = '', userId = null, usedOld = false;
   try {
     for(let i = 0; i < clubIds.length; i++){
-      const res = await fetch('/api/admin/club-members/' + encodeURIComponent(clubIds[i]), {
-        method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include',
-        body: JSON.stringify(i === 0 ? { name } : { existingUserId: userId })
-      });
-      const data = await res.json();
-      if(!res.ok) throw new Error(data.error || 'Could not create profile');
+      const data = await admAddMember(clubIds[i], i === 0 ? { name } : { existingUserId: userId });
+      if(data.addedExisting && i === 0) usedOld = true;
       if(i === 0){ finalPin = data.pin || finalPin; finalUsername = data.username; userId = data.id; }
       done.push(clubIds[i]);
     }
     status.textContent = '';
     const clubNames = done.map(id => avClubTitle(id)).join(', ');
-    alert(`Created ${name} (${finalUsername}) with PIN ${finalPin} — they'll be asked to choose their own PIN the first time they sign in. Clubs: ${clubNames}.`);
+    alert(usedOld ? `${name} already had an account (${finalUsername}), so that one was used. Clubs: ${clubNames}.` : `Created ${name} (${finalUsername}) with PIN ${finalPin} — they'll be asked to choose their own PIN the first time they sign in. Clubs: ${clubNames}.`);
     document.getElementById('cpName').value = '';
     document.querySelectorAll('.cp-club-check:checked').forEach(c => { c.checked = false; });
     await cmAdminLoadAllMembers();
@@ -16176,7 +16178,9 @@ loadData().then(() => _lblP).then(() => {
     const pv = ev.target.closest('#mgPreviewBtn'), go = ev.target.closest('#mgConfirmBtn'), fd = ev.target.closest('#mgFind'), all = ev.target.closest('#mgAll');
     if(fd || all){ const o = document.getElementById('mgOut'); if(all && !confirm('Merge all of these? The extra copies are removed. This can’t be undone from here.')) return; o.textContent = all ? 'Merging…' : 'Looking…';
       try { if(all){ let n = 0; for(let i = 0; i < 40; i++){ const x = await leadApi('POST', '/api/admin/users-dupes', {}); n += x.merged; o.textContent = `Merging… ${n} done`; if(!x.left || !x.merged) break; } o.textContent = `Done ✅ ${n} extra cop${n === 1 ? 'y' : 'ies'} merged.`; return; } const d = await leadApi('GET', '/api/admin/users-dupes');
-        o.innerHTML = (d.groups.length ? `<b>Same name, nothing that disagrees:</b>${d.groups.map(g => `<div style="padding:6px 0;border-top:1px solid #f2d8d7;">${escapeCm(g.name)} · ${g.n} copies${g.phone ? ' · ' + escapeCm(g.phone) : ''}</div>`).join('')}<button type="button" class="club-guide-btn" id="mgAll" style="background:var(--brand-rose);color:#fff;margin-top:6px;">Merge all ${d.groups.length}</button>` : '✅ No accounts share the same name.') + (d.maybe.length ? `<p style="margin:10px 0 4px;"><b>Might be the same person</b> (compare them above):</p>${d.maybe.map(m => `<div style="padding:4px 0;">${m.map(u => `${escapeCm(u.name)}${u.username ? ' @' + escapeCm(u.username) : ''}`).join(' &nbsp;·&nbsp; ')}</div>`).join('')}` : ''); } catch(e){ o.textContent = e.message; } return; }
+        o.innerHTML = (d.groups.length ? `<b>Same name, nothing that disagrees:</b>${d.groups.map(g => `<div style="padding:6px 0;border-top:1px solid #f2d8d7;">${escapeCm(g.name)} · ${g.n} copies${g.phone ? ' · ' + escapeCm(g.phone) : ''}</div>`).join('')}<button type="button" class="club-guide-btn" id="mgAll" style="background:var(--brand-rose);color:#fff;margin-top:6px;">Merge all ${d.groups.length}</button>` : '✅ No accounts share the same name.') + (d.maybe.length ? `<p style="margin:12px 0 4px;"><b>Same person?</b> Only you can tell.</p>${d.maybe.map(m => `<div class="mg-p" data-a="${escapeCm(m[0].id)}" data-b="${escapeCm(m[1].id)}" style="padding:8px 0;border-top:1px solid #f2d8d7;font-size:14px;">${m.map(u => `<div><b>${escapeCm(u.name)}</b>${u.username ? ' @' + escapeCm(u.username) : ''} <small style="color:#776867;">${escapeCm(u.phone || 'no phone')} · ${u.seen ? 'last here ' + new Date(u.seen).toLocaleDateString('en-CA', { month:'short', day:'numeric' }) : 'never logged in'}</small></div>`).join('')}<div style="display:flex;gap:6px;margin-top:6px;"><button type="button" class="club-guide-btn mgSame" style="padding:6px 14px;background:#d9f0d8;">Same person, merge</button><button type="button" class="club-guide-btn mgDiff" style="padding:6px 14px;">Different people</button></div></div>`).join('')}` : ''); } catch(e){ o.textContent = e.message; } return; }
+    const sm = ev.target.closest('.mgSame, .mgDiff'); if(sm){ const row = sm.closest('.mg-p'), ids = [row.dataset.a, row.dataset.b], same = sm.classList.contains('mgSame'); row.querySelectorAll('button').forEach(x => { x.disabled = true; }); sm.textContent = 'Saving…';
+      try { await leadApi('POST', '/api/admin/users-dupes', same ? { same: ids } : { different: ids }); row.innerHTML = same ? '✅ Merged' : '👌 Kept apart'; state.admNeeds = null; } catch(e){ row.querySelectorAll('button').forEach(x => { x.disabled = false; }); sm.textContent = same ? 'Same person, merge' : 'Different people'; alert(e.message); } return; }
     if(!pv && !go) return;
     const out = document.getElementById('mgOut'), a = (document.getElementById('mgA')||{}).value, b = (document.getElementById('mgB')||{}).value;
     const call = async confirm => { const r = await fetch('/api/admin/users-merge', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ a, b, confirm }) }); return { ok:r.ok, d: await r.json().catch(() => ({})) }; };

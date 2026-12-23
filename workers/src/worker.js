@@ -698,17 +698,15 @@ const refAttach = async (env, user, ref) => {
   try { const r = String(ref || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 40); if (!r) return; const rid = await findUserIdByUsername(env, r); if (!rid || rid === user.id) return; user.referredBy = rid;
     let list = []; try { list = JSON.parse((await env.SITE_DATA.get(`refs:${rid}`)) || "[]"); } catch {} list.push({ id: user.id, name: user.name, at: Date.now() }); await env.SITE_DATA.put(`refs:${rid}`, JSON.stringify(list.slice(-500))); } catch {}
 };
-const createMemberFromForm = async (env, ctx, ip, input) => {
+const createMemberFromForm = (env, ctx, ip, input) => oneAccountAtATime(env, () => createMemberFromFormNow(env, ctx, ip, input));
+const createMemberFromFormNow = async (env, ctx, ip, input) => {
   const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
   const name = clean(input.name, 60), pin = String(input.pin || "").trim(), phone = sanitizePhone(input.phone);
   if (!name) return { status: 400, error: "Please enter your name" };
   const username = await generateUniqueUsername(env, name);
   if (!username) return { status: 400, error: "Please enter your first name and last name (or initial)" };
   if (!/^\d{4}$/.test(pin)) return { status: 400, error: "Your PIN must be exactly 4 digits" };
-  if (username !== usernameBaseFromName(name)) {
-    const norm = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    if ((await listAllUsers(env)).some((u) => norm(u.name) === norm(name))) return { status: 409, error: `There's already a profile for ${name}. Tap “Already a member?” above, find yourself and enter your PIN.` };
-  }
+  const same = await findSamePerson(env, { name, phone, email: okEmail(input.email) }); if (same.used) return { status: 409, error: sameAccountMsg(same.used) };
   const ipKey = `signuprate:${ip}:${Math.floor(Date.now() / 3600000)}`, dayKey = `signupday:${new Date().toISOString().slice(0, 10)}`;
   const [ipCount, dayCount] = await Promise.all([env.SITE_DATA.get(ipKey), env.SITE_DATA.get(dayKey)]);
   if (Number(ipCount || 0) >= SIGNUP_MAX_PER_IP_PER_HOUR) return { status: 429, error: "Too many sign-ups from this connection — please try again in an hour" };
@@ -727,6 +725,7 @@ const createMemberFromForm = async (env, ctx, ip, input) => {
   await reserveUsername(env, username, user.id);
   _memberSearchCache = null; // so they can be found right away
   await Promise.all([env.SITE_DATA.put(ipKey, String(Number(ipCount || 0) + 1), { expirationTtl: 3700 }), env.SITE_DATA.put(dayKey, String(Number(dayCount || 0) + 1), { expirationTtl: 90000 })]);
+  foldSpares(env, ctx, user.id, same.spare);
   // (no separate 'new member' email: the event sign-up email says '(new account)')
   return { user, token: await createMemberSession(env, user.id) };
 };
@@ -922,7 +921,6 @@ const stepsPublicData = async (env) => {
 };
 // ---- Badminton (merged in from the old Supabase "ladies-badminton" site). Rows are stored as the original JSON so the points logic ports unchanged; `uid` links a player to a 4DS account. ----
 // PHONE INDEX: KV `phoneidx:<last-10-digits>` -> [user ids]. Logging in by phone used to scan EVERY account (17 s); now it's two reads. Kept up to date by writeUser; rebuilt by the daily cron / on first use.
-let _phoneMap = { at: 0, map: null }; // (legacy memo reset — harmless)
 const phoneIdxKey = (d) => `phoneidx:${d}`;
 const phoneIndexAdd = async (env, digits, userId) => {
   try { const cur = JSON.parse((await env.SITE_DATA.get(phoneIdxKey(digits))) || "[]"); const list = Array.isArray(cur) ? cur : []; if (!list.includes(userId)) { list.push(userId); await env.SITE_DATA.put(phoneIdxKey(digits), JSON.stringify(list.slice(-5))); } } catch {}
@@ -1235,17 +1233,37 @@ const releaseUsername = async (env, username) => {
 };
 
 // ---- Duplicate accounts ----
-// Same name = the same person, unless their phone numbers or emails disagree. The copy that's actually used is the one kept.
+// How two people are compared everywhere on 4DS: "exact" = same full name, "short" = same first name and one last name is just the start (or initial) of the other, "first" = one of them only has a first name.
+const personWords = (n) => String(n || "").normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").trim().split(/\s+/).filter(Boolean);
+const nameMatch = (a, b) => { const x = personWords(a), y = personWords(b); if (!x.length || !y.length) return ""; if (x.join("") === y.join("")) return "exact"; if (x[0] !== y[0]) return ""; if (x.length === 1 || y.length === 1) return "first"; const p = x[x.length - 1], q = y[y.length - 1]; return p !== q && (p.startsWith(q) || q.startsWith(p)) ? "short" : ""; };
+const personPhone = (u) => { const d = bmDigits(u.phone); return d.length >= 7 ? d.slice(-10) : ""; }, personEmail = (u) => String(u.email || "").toLowerCase().trim();
+const contactSame = (a, b) => !!(personPhone(a) && personPhone(a) === personPhone(b)) || !!(personEmail(a) && personEmail(a) === personEmail(b));
+const contactClash = (a, b) => !contactSame(a, b) && !!((personPhone(a) && personPhone(b)) || (personEmail(a) && personEmail(b)));
+const usedAccounts = async (env) => new Map((((await env.DB.prepare("SELECT user_id AS id, MAX(COALESCE(seen_at, 0), COALESCE(login_at, 0)) AS at FROM member_seen").all().catch(() => ({}))).results) || []).map((r) => [r.id, r.at]));
+// Called before ANY new account is made. used = this person already has an account they use (don't make another); spare = copies nobody ever logged in to (folded into the new one).
+const findSamePerson = async (env, who) => {
+  const seen = await env.DB.prepare("SELECT user_id AS id FROM member_seen").all().then((r) => new Set((r.results || []).map((x) => x.id))).catch(() => new Set()), hits = [];
+  for (const u of await listAllUsers(env)) { if (!u || !u.name) continue; const m = nameMatch(u.name, who.name), c = contactSame(u, who); if (m === "exact" || (m && c)) hits.push({ u, c, exact: m === "exact", used: seen.has(u.id) || !!u.lastLoginAt }); }
+  return { used: hits.find((h) => h.used && h.c) || hits.find((h) => h.used), spare: hits.filter((h) => !h.used && !contactClash(h.u, who)).map((h) => h.u), any: (hits.find((h) => h.used) || hits[0] || {}).u || null };
+};
+const sameAccountMsg = (h) => (h.c ? `You already have an account, ${h.u.name}. Log in with ${h.u.username ? `“${h.u.username}”` : "your phone number"} and your PIN. If you forgot it, tap “Forgot your PIN?”` : `There's already an account for ${h.u.name}. Please log in instead. If that's not you, message an admin on Instagram and they'll set you up.`);
+// Only one account is created at a time, so a double tap (or an import running twice) can't make two.
+const oneAccountAtATime = (env, fn) => calWithLock(env, "accounts", fn);
+const foldSpares = (env, ctx, userId, spares) => { if (spares.length) ctx.waitUntil((async () => { const keep = await readUser(env, userId); if (keep) await mergeAccounts(env, [{ keep, drops: spares, used: false }]); })().catch((e) => console.error("fold spare accounts", String(e && e.stack || e)))); };
+const DUPES_NO = "dupes:different", pairKey = (a, b) => [a, b].sort().join("|");
+const readDupesNo = async (env) => { try { return JSON.parse((await env.SITE_DATA.get(DUPES_NO)) || "[]"); } catch { return []; } };
+// groups = same full name and nothing that disagrees (safe to merge). maybe = pairs only the admin can judge, minus the ones she said are different people.
+const keepApart = async (env, id, others) => { const no = await readDupesNo(env), add = others.filter((x) => x && x !== id).map((x) => pairKey(id, x)).filter((k) => !no.includes(k)); if (add.length) await env.SITE_DATA.put(DUPES_NO, JSON.stringify([...no, ...add].slice(-1000))); };
 const findDupes = async (env) => {
-  const norm = (n) => String(n || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""), ph = (u) => bmDigits(u.phone).slice(-10), em = (u) => String(u.email || "").toLowerCase().trim(), one = (l, f) => new Set(l.map(f).filter(Boolean)).size < 2;
-  const users = (await listAllUsers(env)).filter((u) => u && u.name && norm(u.name)), by = new Map(), rows = async (q) => new Set(((await env.DB.prepare(q).all().catch(() => ({}))).results || []).map((r) => r.id));
-  const seen = await rows("SELECT user_id AS id FROM member_seen"), bm = await rows("SELECT uid AS id FROM bm_players WHERE uid IS NOT NULL");
-  for (const u of users) by.set(norm(u.name), [...(by.get(norm(u.name)) || []), u]);
-  const score = (u) => (seen.has(u.id) ? 100 : 0) + (u.photo ? 20 : 0) + (em(u) ? 10 : 0) + (bm.has(u.id) ? 8 : 0) + (ph(u) ? 4 : 0) + (u.username ? 2 : 0), groups = [], maybe = [];
-  for (const l of by.values()) if (l.length > 1) { if (one(l, ph) && one(l, em) && l.filter((u) => seen.has(u.id)).length < 2) { l.sort((a, b) => score(b) - score(a) || (a.createdAt || 0) - (b.createdAt || 0)); groups.push({ keep: l[0], drops: l.slice(1), used: seen.has(l[0].id) }); } else maybe.push(l); }
-  const done = new Set(groups.flatMap((g) => g.drops.map((d) => d.id))), left = users.filter((u) => !done.has(u.id)), short = (u) => { const w = u.name.toLowerCase().replace(/[^a-z ]/g, "").trim().split(/\s+/); return w.length > 1 ? w[0] + " " + w[w.length - 1][0] : ""; };
-  for (const f of [ph, short]) { const m = new Map(); for (const u of left) if (f(u)) m.set(f(u), [...(m.get(f(u)) || []), u]); for (const l of m.values()) if (l.length > 1 && (f === ph || one(l, ph)) && !maybe.some((x) => x[0].id === l[0].id)) maybe.push(l); }
-  return { groups, maybe };
+  const users = (await listAllUsers(env)).filter((u) => u && u.name && personWords(u.name).length), seen = await usedAccounts(env), by = new Map();
+  const bm = new Set((((await env.DB.prepare("SELECT uid AS id FROM bm_players WHERE uid IS NOT NULL").all().catch(() => ({}))).results) || []).map((r) => r.id));
+  const score = (u) => (seen.has(u.id) ? 1e14 + (seen.get(u.id) || 0) : 0) + (u.photo ? 20 : 0) + (personEmail(u) ? 10 : 0) + (bm.has(u.id) ? 8 : 0) + (personPhone(u) ? 4 : 0) + (u.username ? 2 : 0), byUse = (a, b) => score(b) - score(a) || (a.createdAt || 0) - (b.createdAt || 0);
+  for (const u of users) { const k = personWords(u.name).join(""); by.set(k, [...(by.get(k) || []), u]); }
+  const groups = [], gone = new Set(), no = new Set(await readDupesNo(env));
+  for (const l of by.values()) if (l.length > 1 && l.filter((u) => seen.has(u.id)).length < 2 && !l.some((a, i) => l.slice(i + 1).some((b) => contactClash(a, b) || no.has(pairKey(a.id, b.id))))) { l.sort(byUse); groups.push({ keep: l[0], drops: l.slice(1), used: seen.has(l[0].id) }); l.slice(1).forEach((u) => gone.add(u.id)); }
+  const left = users.filter((u) => !gone.has(u.id)), maybe = [], firsts = new Map(); for (const u of left) { const f = personWords(u.name)[0]; firsts.set(f, (firsts.get(f) || 0) + 1); }
+  for (let i = 0; i < left.length; i++) for (let k = i + 1; k < left.length; k++) { const a = left[i], b = left[k], m = nameMatch(a.name, b.name); if (!m || no.has(pairKey(a.id, b.id))) continue; if (m === "exact" || contactSame(a, b) || (!contactClash(a, b) && (m === "short" || firsts.get(personWords(a.name)[0]) === 2))) maybe.push([a, b].sort(byUse)); }
+  return { groups, maybe, seen, byUse };
 };
 // Folds each group's extra accounts into the kept one: profile details, clubs, squads, availability, event sign-ups, steps, badminton. Every removed account is first copied to merged_accounts.
 const mergeAccounts = async (env, groups) => {
@@ -1256,6 +1274,7 @@ const mergeAccounts = async (env, groups) => {
   const empty = (v) => v == null || v === "" || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
   for (const g of groups) { const K = g.keep, names = [K, ...g.drops].map((u) => u.username).filter(Boolean);
     for (const D of g.drops) for (const [k, v] of Object.entries(D)) if (!["id", "username", "pinHash", "token", "archived", "phoneIdx", "createdAt", "mustChangePin"].includes(k) && empty(K[k]) && !empty(v)) K[k] = v;
+    for (const D of g.drops) if (nameMatch(K.name, D.name) !== "exact" && D.name.length > K.name.length) K.name = D.name; // "Anum N" + "Anum Nazir" = "Anum Nazir"
     if (!K.username || g.used === false) K.username = [...names].sort((a, b) => a.length - b.length || a.localeCompare(b))[0] || K.username; // nobody logged in yet: use the plain username, not "name2"
     await writeUser(env, K); for (const n of new Set(names)) await reserveUsername(env, n, K.id); } // the old usernames keep working
   for (const c of await clubIdList(env)) { const ids = await readClubMemberIds(env, c); if (hit(ids)) await writeClubMemberIds(env, c, swap(ids)); }
@@ -1283,6 +1302,7 @@ const mergeAccounts = async (env, groups) => {
   return to.size;
 };
 
+const mergePair = async (env, a, b) => { const l = [await readUser(env, String(a)), await readUser(env, String(b))]; if (!l[0] || !l[1] || l[0].id === l[1].id) return 0; const { seen, byUse } = await findDupes(env); l.sort(byUse); return mergeAccounts(env, [{ keep: l[0], drops: [l[1]], used: seen.has(l[0].id) }]); };
 // A few people at a time, so one request never runs out of time. left = how many are still to do.
 const mergeSomeDupes = async (env) => { const { groups } = await findDupes(env), now = []; let n = 0; for (const g of groups) { if (n >= 8) break; now.push(g); n += g.drops.length; } const merged = await mergeAccounts(env, now); return { merged, left: groups.length - now.length }; };
 
@@ -2801,16 +2821,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!name) return jsonResponse({ error: "Please enter your name" }, 400, corsHeaders);
       const username = await generateUniqueUsername(env, name);
       if (!username) return jsonResponse({ error: "Please enter your first name and last initial (e.g. Amina K.)" }, 400, corsHeaders);
-      // The SAME person signing up again (forgot she already has a login, or lost her PIN) used to silently get
-      // ayana.s2, ayana.s3 ... — a pile of duplicate profiles. Refuse an identical name and point her at log in.
-      if (username !== usernameBaseFromName(name)) {
-        const norm = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        {
-          if ((await listAllUsers(env)).some((u) => norm(u.name) === norm(name))) {
-            return jsonResponse({ error: `There's already a profile for ${name}. Please log in instead — if you forgot your PIN, message an admin on Instagram and they'll reset it.` }, 409, corsHeaders);
-          }
-        }
-      }
       if (!/^\d{4}$/.test(pin)) return jsonResponse({ error: "PIN must be exactly 4 digits" }, 400, corsHeaders);
       const clubIds = new Set((await readClubRoster(env)).map((c) => c.id));
       // clubId is optional - someone who already told us their club picks some other way (a paper/DM
@@ -2822,6 +2832,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (body.email && String(body.email).trim() && !suEmail) return jsonResponse({ error: "Please check the email address" }, 400, corsHeaders);
       if (!suPhone && !suEmail && !(await isAdminRequest(env, request))) return jsonResponse({ error: "Please add a phone number or an email so organizers can reach you" }, 400, corsHeaders);
 
+      return oneAccountAtATime(env, async () => {
+      // The same person signing up again (forgot she has a login, lost her PIN, or typed her name a little differently) is sent to log in. Copies nobody ever used are folded into the new account.
+      const same = await findSamePerson(env, { name, phone: suPhone, email: suEmail }); if (same.used) return jsonResponse({ error: sameAccountMsg(same.used), hasAccount: true }, 409, corsHeaders);
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const ipKey = `signuprate:${ip}:${Math.floor(Date.now() / 3600000)}`;
       const dayKey = `signupday:${new Date().toISOString().slice(0, 10)}`;
@@ -2863,7 +2876,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       ]);
       const token = await createMemberSession(env, user.id);
       const clubs = await allClubIdsContaining(env, user.id);
+      foldSpares(env, ctx, user.id, same.spare);
       return jsonResponse({ ...publicUser(user), clubs, pending: requested, waitlist: visibleWaitlist(user, clubs), token }, 201, corsHeaders);
+      });
     }
 
     if (cmMembersMatch && request.method === "GET") {
@@ -4053,7 +4068,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       for (const sid of Object.keys(SQUAD_TITLES)) for (const uid of await readSquadMemberIds(env, sid)) seen.add(uid);
       for (const uid of seen) { const u = await readUser(env, uid); if (u && !u.stayConfirmedAt) stayTodo++; }
       let stepsStuck = 0; try { if (await stepsEnsure(env)) stepsStuck = ((await env.DB.prepare("SELECT COUNT(*) AS n FROM step_participants q LEFT JOIN step_diag d ON d.user_id = q.user_id WHERE (d.ok = 0) OR (SELECT MAX(updated) FROM steps_daily WHERE user_id = q.user_id) IS NULL OR (SELECT MAX(updated) FROM steps_daily WHERE user_id = q.user_id) < ?").bind(Date.now() - 2 * 86400000).first()) || {}).n || 0; } catch {}
-      return jsonResponse({ pendingRsvps, unpaid, tbdKeen, stayTodo, stepsStuck }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      let dupes = 0; try { const d = await findDupes(env); dupes = d.groups.length + d.maybe.length; } catch {}
+      return jsonResponse({ pendingRsvps, unpaid, tbdKeen, stayTodo, stepsStuck, dupes }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
     // ---- Steps challenge ----
     if (path === "/api/steps/public" && request.method === "GET") {
@@ -4723,12 +4739,16 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               await clubMembers(user.id); result.linked++;
             } else if (a.action === "create") {
               const name = sanitizePersonName(nm); if (!name) { result.errors.push("A name is missing"); continue; }
+              await oneAccountAtATime(env, async () => {
+              if (((await env.DB.prepare("SELECT uid FROM bm_players WHERE id = ?").bind(pr.id).first()) || {}).uid) return; // already done (the import was run twice)
+              { const { any } = await findSamePerson(env, { name, phone: sanitizePhone(d.phone || d.username) }); if (any) { const other = await env.DB.prepare("SELECT id FROM bm_players WHERE uid = ? AND id != ?").bind(any.id, pr.id).first(); if (other) { await bmMerge(env, other.id, pr.id); result.merged++; } else { await env.DB.prepare("UPDATE bm_players SET uid = ? WHERE id = ?").bind(any.id, pr.id).run(); result.linked++; } await clubMembers(any.id); return; } }
               const username = await generateUniqueUsername(env, name), pin = String(1000 + Math.floor(Math.random() * 9000));
               const user = { id: crypto.randomUUID(), name, username, pinHash: await sha256Hex(pin), photo: null, createdAt: Date.now(), mustChangePin: true };
               const ph = sanitizePhone(d.phone || d.username); if (ph) user.phone = ph;
-              await writeUser(env, user); await reserveUsername(env, username, user.id);
-              await env.DB.prepare("UPDATE bm_players SET uid = ? WHERE id = ?").bind(user.id, pr.id).run(); await clubMembers(user.id); _phoneMap = { at: 0, map: null };
+              await writeUser(env, user); if (username) await reserveUsername(env, username, user.id);
+              await env.DB.prepare("UPDATE bm_players SET uid = ? WHERE id = ?").bind(user.id, pr.id).run(); await clubMembers(user.id);
               result.created.push({ name, username, pin, phone: ph || "" });
+              });
             } else if (a.action === "merge") {
               if (await bmMerge(env, String(a.into || ""), pr.id)) result.merged++; else result.errors.push(nm + ": couldn't merge");
             } else if (a.action === "archive") {
@@ -4930,7 +4950,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             }
             const made = await createMemberFromForm(env, ctx, request.headers.get("CF-Connecting-IP") || "unknown", { name: full, pin, phone: a.p_phone });
             if (made.error) return bmErr(made.error, made.status || 400);
-            _phoneMap = { at: 0, map: null };
             const club = (await readClubRoster(env)).find((c) => c.id === BM_BADMINTON_CLUB);
             if (club) { const ids = await readClubMemberIds(env, club.id); if (!ids.includes(made.user.id)) await writeClubMemberIds(env, club.id, [...ids, made.user.id]); }
             const pl = await bmPlayerFor(env, made.user); await setPlayer(pl, { level });
@@ -4959,7 +4978,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             const e = needMember(); if (e) return e; const pl = await bmPlayerFor(env, meUser), patch = {};
             const user = { ...meUser };
             if (a.p_new_full_name) { const n = cleanCalText(a.p_new_full_name, 60); if (!n) return bmErr("Name is required"); patch.full_name = n; patch.name = firstNameOnly(n); user.name = n; }
-            if (a.p_new_phone) { const d = bmDigits(a.p_new_phone); if (d.length < 7) return bmErr("Enter a valid phone number"); const other = await usernameForPhone(env, d, ctx); if (other && other !== meUser.username) return bmErr("That phone number is already used"); patch.phone = d; patch.username = d; user.phone = sanitizePhone(a.p_new_phone) || user.phone; _phoneMap = { at: 0, map: null }; }
+            if (a.p_new_phone) { const d = bmDigits(a.p_new_phone); if (d.length < 7) return bmErr("Enter a valid phone number"); const other = await usernameForPhone(env, d, ctx); if (other && other !== meUser.username) return bmErr("That phone number is already used"); patch.phone = d; patch.username = d; user.phone = sanitizePhone(a.p_new_phone) || user.phone; }
             if (a.p_new_pin) { if (!/^\d{4}$/.test(String(a.p_new_pin))) return bmErr("New PIN must be exactly 4 digits"); user.pinHash = await sha256Hex(String(a.p_new_pin)); }
             await writeUser(env, user); await setPlayer(pl, patch);
             return jsonResponse({ data: null, error: null }, 200, corsHeaders);
@@ -5486,18 +5505,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const username = await generateUniqueUsername(env, name);
       if (!username) return jsonResponse({ error: "Please enter a first name and last initial (e.g. Amina K.)" }, 400, corsHeaders);
       if (clubId !== "none" && !(await isKnownClubId(env, clubId))) return jsonResponse({ error: "That club no longer exists" }, 404, corsHeaders);
-      // Same name as an existing profile = almost certainly the same person: stop (this is how ayana.s2 / .s3 happened)
-      // unless the admin explicitly says it's a different person.
-      if (username !== usernameBaseFromName(name) && body.allowDuplicate !== true) {
-        const norm = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        let cursor;
-        do {
-          const page = await env.SITE_DATA.list({ prefix: "user:", cursor });
-          const hit = page.keys.find((k) => norm(k.metadata && k.metadata.name) === norm(name));
-          if (hit) return jsonResponse({ error: `There's already a profile called ${name}. Search for her instead — or confirm it's a different person.`, duplicate: true }, 409, corsHeaders);
-          cursor = page.list_complete ? undefined : page.cursor;
-        } while (cursor);
-      }
+      // Same person as an existing profile: stop and offer that one, unless the admin says it's someone else.
+      return oneAccountAtATime(env, async () => {
+      if (body.allowDuplicate !== true) { const { any } = await findSamePerson(env, { name, phone: sanitizePhone(body.phone) }); if (any) return jsonResponse({ error: `${any.name} already has an account${any.username ? ` (@${any.username})` : ""}.`, duplicate: true, existing: { id: any.id, name: any.name, username: any.username || "" } }, 409, corsHeaders); }
       // Not everyone has an account yet — admin-created profiles all start on the same PIN 1234 so
       // Lujane doesn't have to hand out/track a different code per person; the member is required to
       // pick their own on first sign-in (mustChangePin, enforced client-side right after /api/login).
@@ -5507,8 +5517,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (phone) user.phone = phone;
       await writeUser(env, user);
       await reserveUsername(env, username, user.id);
+      if (body.allowDuplicate === true) await keepApart(env, user.id, (await listAllUsers(env)).filter((u) => u && u.name && nameMatch(u.name, name)).map((u) => u.id)); // she said it's someone else: never merge them
       if (clubId !== "none") { memberIds.push(user.id); await writeClubMemberIds(env, clubId, memberIds); } // 'none' = a profile with no club yet
       return jsonResponse({ id: user.id, name: user.name, username: user.username, pin }, 201, corsHeaders);
+      });
     }
 
     const adminMemberByIdMatch = path.match(/^\/api\/admin\/club-members\/([^/]+)\/([^/]+)\/?$/);
@@ -5645,9 +5657,14 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     // Admin: every account that shares its exact name with another one, and merging them all.
     if (path === "/api/admin/users-dupes") {
       if (!(await isAdminRequest(env, request))) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
-      if (request.method === "POST") return jsonResponse({ ok: true, ...(await mergeSomeDupes(env)) }, 200, corsHeaders);
-      const { groups, maybe } = await findDupes(env);
-      return jsonResponse({ groups: groups.map((g) => ({ name: g.keep.name, phone: g.keep.phone || (g.drops.find((d) => d.phone) || {}).phone || "", n: g.drops.length + 1 })), maybe: maybe.map((m) => m.map((u) => ({ name: u.name, username: u.username || "" }))) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      if (request.method === "POST") {
+        let b = {}; try { b = await request.json(); } catch {}
+        if (Array.isArray(b.same) && b.same.length === 2) { const n = await mergePair(env, b.same[0], b.same[1]); return n ? jsonResponse({ ok: true, merged: n }, 200, corsHeaders) : jsonResponse({ error: "One of those accounts is already gone" }, 404, corsHeaders); }
+        if (Array.isArray(b.different) && b.different.length === 2) { await keepApart(env, String(b.different[0]), [String(b.different[1])]); return jsonResponse({ ok: true }, 200, corsHeaders); }
+        return jsonResponse({ ok: true, ...(await mergeSomeDupes(env)) }, 200, corsHeaders);
+      }
+      const { groups, maybe, seen } = await findDupes(env);
+      return jsonResponse({ groups: groups.map((g) => ({ name: g.keep.name, phone: g.keep.phone || (g.drops.find((d) => d.phone) || {}).phone || "", n: g.drops.length + 1 })), maybe: maybe.map((m) => m.map((u) => ({ id: u.id, name: u.name, username: u.username || "", phone: u.phone || "", seen: seen.get(u.id) || 0 }))) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
     // Admin: merge two accidental duplicate accounts. Without confirm it only previews; with confirm the account with more info is kept and the other is folded into it.
     if (path === "/api/admin/users-merge" && request.method === "POST") {
@@ -5850,13 +5867,16 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
       const name = sanitizePersonName(body.name);
       if (!name) return jsonResponse({ error: "A name is required" }, 400, corsHeaders);
+      return oneAccountAtATime(env, async () => {
+      { const { any } = await findSamePerson(env, { name, phone: sanitizePhone(body.phone) }); if (any) { const f = sanitizeSignupForm(body, "import"), ph = sanitizePhone(body.phone); if (f && !any.form) any.form = f; if (ph && !any.phone) any.phone = ph; await writeUser(env, any); return jsonResponse({ ok: true, id: any.id, username: any.username || "", name: any.name, existing: true }, 200, corsHeaders); } }
       const username = await generateUniqueUsername(env, name);
       const user = { id: crypto.randomUUID(), name, username, pinHash: await sha256Hex("1234"), photo: null, createdAt: Date.now(), mustChangePin: true };
       const phone = sanitizePhone(body.phone); if (phone) user.phone = phone;
       const form = sanitizeSignupForm(body, "import"); if (form) user.form = form;
       await writeUser(env, user);
-      await reserveUsername(env, username, user.id);
+      if (username) await reserveUsername(env, username, user.id);
       return jsonResponse({ ok: true, id: user.id, username, name }, 201, corsHeaders);
+      });
     }
     const adminUserClubsMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/clubs\/?$/);
     if (adminUserClubsMatch && request.method === "PUT") {
@@ -6783,7 +6803,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
   async scheduled(controller, env, ctx) {
     if (controller.cron === "*/5 * * * *") {
       ctx.waitUntil(adminQFlush(env).catch((e) => console.log("admin emails failed", String(e && e.message))));
-      ctx.waitUntil((async () => { if ((await env.SITE_DATA.get("job:mergedupes")) !== "run") return; const x = await mergeSomeDupes(env); console.log("merged duplicates", JSON.stringify(x)); if (!x.left) await env.SITE_DATA.put("job:mergedupes", "done"); })().catch((e) => console.error("merge duplicates failed", String(e && e.stack || e))));
+      ctx.waitUntil((async () => { // duplicate accounts, a few at a time: "run" (set every night) = exact copies; a list of [id, id] = pairs the admin confirmed
+        const job = (await env.SITE_DATA.get("job:mergedupes")) || ""; if (job !== "run" && job[0] !== "[") return;
+        if (job[0] === "[") { const pairs = JSON.parse(job), now = pairs.shift(); await env.SITE_DATA.put("job:mergedupes", pairs.length ? JSON.stringify(pairs) : "run"); if (now) await mergePair(env, now[0], now[1]); return; }
+        const x = await mergeSomeDupes(env); if (!x.left) await env.SITE_DATA.put("job:mergedupes", "done");
+      })().catch((e) => console.error("merge duplicates failed", String(e && e.stack || e))));
       if (new Date(controller.scheduledTime || Date.now()).getUTCMinutes() !== 25) return;
       // hourly: event reminders (a few people per run)
       ctx.waitUntil(calSendReminders(env, ctx).catch((e) => console.log("event reminders failed", String(e && e.message))));
@@ -6791,6 +6815,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       ctx.waitUntil((async () => { try { let n = 0; let items = []; try { const rr = await fetchSiteFile(env, "/data/resources.json"); const j = rr && rr.ok ? await rr.json() : {}; items = Array.isArray(j.items) ? j.items : []; } catch {} for (const r of items) { const m = String((r && r.instagram) || "").match(/instagram\.com\/([A-Za-z0-9._]{1,30})/); if (!m) continue; const u = m[1].toLowerCase(); if (await env.SITE_DATA.get(`igok:${u}`)) continue; await igCheck(env, u); if (++n >= 8) break; } } catch {} })()); // keep the "Instagram works" list fresh for the business of the day
       return;
     }
+    ctx.waitUntil(env.SITE_DATA.put("job:mergedupes", "run").catch(() => {})); // nightly: any exact copy that slipped through gets merged
     ctx.waitUntil((async () => { try { if (!(await env.SITE_DATA.get("phoneidx:built"))) await rebuildPhoneIndex(env); if (await seenEnsure(env)) await env.DB.prepare("DELETE FROM rate_limits WHERE exp < ?").bind(Date.now()).run(); } catch (e) { console.log("maintenance failed", e && e.message); } })());
     ctx.waitUntil((async () => { try { const claimed = await claimBackupSlot(env); console.log("daily backup slot", claimed ? "claimed — sending" : "already taken — skipping"); if (claimed) await sendBackupEmail(env, "Daily backup"); } catch (e) { console.error("Backup email failed", String(e)); } })()); // once a day; independent of the digest below
     if (!env.RESEND_API_KEY) return;
