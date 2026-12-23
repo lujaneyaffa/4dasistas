@@ -5761,6 +5761,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     // Admin: delete a whole profile (not just one club membership): memberships, join requests, availability, username.
     // Admin: merge two accidental duplicate accounts. Without confirm it only previews; with confirm the account with more info is kept and the other is folded into it.
     if (path === "/api/admin/users-merge" && request.method === "POST") {
+      if (!(await isAdminRequest(env, request))) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders); // main admin only
       let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
       const resolve = async (v) => { v = String(v || "").trim().toLowerCase(); if (!v) return null; const byId = await readUser(env, v).catch(() => null); if (byId) return byId; const id = await findUserIdByUsername(env, v); return id ? await readUser(env, id) : null; };
       const A = await resolve(b.a), B = await resolve(b.b);
