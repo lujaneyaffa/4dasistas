@@ -201,6 +201,38 @@
       "id": "cycle-al-andalus"
     },
     {
+      "title": "Deen Dunya Retreats: New Zealand — 7-Day Sisters-Only Deen Retreat",
+      "section": "trips",
+      "eventDate": "2027-10-13",
+      "date": "Wednesday, October 13, 2027",
+      "location": "New Zealand",
+      "virtual": false,
+      "link": "https://www.instagram.com/deendunyaretreats/",
+      "desc": "A 7-day sisters-only Deen Retreat exploring New Zealand's landscapes with daily spiritual reflections, halaqah and sisterhood. Shared by Deen Dunya Retreats via Instagram — check their page for booking details.",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "Deen Dunya Travel & Tours",
+      "endDate": "2027-10-19",
+      "id": "deen-dunya-retreats-new-zealand-7-day-sisters-only-deen-retreat"
+    },
+    {
+      "title": "Deen Dunya Retreats: Norway — Deen Retreat Experience",
+      "section": "trips",
+      "eventDate": "2027-12-05",
+      "date": "Sunday, December 5, 2027",
+      "location": "Norway",
+      "virtual": false,
+      "link": "https://www.instagram.com/deendunyaretreats/",
+      "desc": "A sisters-only Deen Retreat Experience in Norway with daily spiritual reflections and sisterhood. Shared by Deen Dunya Retreats via Instagram — check their page for booking details.",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "Deen Dunya Travel & Tours",
+      "endDate": "2027-12-11",
+      "id": "deen-dunya-retreats-norway-deen-retreat-experience"
+    },
+    {
       "id": "deen-journeys-granada-retreat-2027",
       "title": "Deen Journeys Granada Retreat",
       "tag": "Trip",
@@ -1040,6 +1072,22 @@
       "lat": 32.7767,
       "lng": -96.797,
       "id": "the-dallas-ramadan-retreat-2027"
+    },
+    {
+      "title": "The Retreat — Ta Collective (Shoreham, Kent)",
+      "section": "trips",
+      "eventDate": "2027-04-22",
+      "date": "Thursday, April 22, 2027",
+      "location": "Shoreham, Kent, UK",
+      "virtual": false,
+      "link": "https://www.instagram.com/the.tacollective/",
+      "desc": "A four-day, three-night retreat in a countryside setting in Sevenoaks/Shoreham, Kent, for retreat, reflection and reset. Shared by Ta Collective via Instagram — check their page for full details and registration.",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "Ta Collective",
+      "endDate": "2027-04-25",
+      "id": "the-retreat-ta-collective-shoreham-kent"
     },
     {
       "section": "trips",
