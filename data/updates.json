@@ -1,6 +1,16 @@
 {
   "updates": [
     {
+      "no": 52,
+      "date": "2026-12-23",
+      "title": "New Badminton Championship game times",
+      "items": [
+        {
+          "text": "✨ Shorter waits between your games: you never sit out more than one game in between. Please check your new times on the Championship schedule."
+        }
+      ]
+    },
+    {
       "no": 51,
       "date": "2026-12-23",
       "title": "See where to send your e-Transfer",

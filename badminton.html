@@ -247,7 +247,10 @@ const SFX={point:[[988,0,.1],[1480,.08,.3]],undo:[[494,0,.13,'triangle'],[311,.1
 function sfx(n){try{const c=acx();if(!c)return;const now=c.currentTime+.03;(SFX[n]||[]).forEach(([f,t,d,ty])=>{const o=c.createOscillator(),g=c.createGain();o.type=ty||'sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,now+t);g.gain.exponentialRampToValueAtTime(.28,now+t+.02);g.gain.exponentialRampToValueAtTime(.0001,now+t+d);o.connect(g);g.connect(c.destination);o.start(now+t);o.stop(now+t+d+.05)})}catch(e){}}
 /* WHAT'S NEW: every time we ship something, add a new entry at the TOP of CHANGELOG (n = previous n + 1).
    It pops up once for every signed-in person (players, admins, leaders) until they tap "Got it". */
-const CHANGELOG=[{n:3,date:'Dec 23, 2026',added:[
+const CHANGELOG=[{n:4,date:'Dec 23, 2026',added:[
+'New Championship game times: you never sit out more than one game between your games. Check your new times on the schedule'],
+fixed:[
+'On trophy night, two players were listed twice in the same game']},{n:3,date:'Dec 23, 2026',added:[
 'Save any leaderboard or game night as a picture or a video, with the date and tournament name',
 'Championship has its own schedule and standings: tap 💗 at the top to see tonight\'s games',
 'Day, time, place and final night are now in one tidy row'],
@@ -577,7 +580,7 @@ function kHtml(){
 
 /* ===== 🏆 Championship: the SAME fair rotation as the TV schedule (/#/badminton-schedule, bmkPlan in index.html). No squads. Names an admin moves on the TV are read from /api/bm/schedule, so the kiosk and the TV always match. In each game players 1+2 play 3+4. ===== */
 const CH={id:'tn-mx4z7lb5',names:["Raisa R.", "Saher Khimani", "Fatima Patel", "Zainab Al-Rawi", "Dheman A.", "Afaf Naseem", "Haniya Kashif", "Zohaa Zafar", "Lujane", "Sannah A.", "Alishba Adil"],nights:[
-{d:'2026-12-23',wk:1,g:9,p:[[5,4,9,7],[2,8,1,6],[4,7,0,3],[2,6,5,9],[1,8,7,3],[0,4,6,5]]},{d:'2026-12-30',wk:2,g:9,p:[[1,9,2,0],[7,6,5,3],[1,4,9,8],[0,5,2,3],[4,6,7,1],[3,8,9,2]]},{d:'2027-01-06',wk:3,g:9,p:[[0,7,4,8],[9,5,1,3],[2,4,6,8],[9,0,7,5],[3,4,2,1],[0,8,6,9]]},{d:'2027-01-13',wk:4,g:10,p:[[8,0,5,10],[1,0,7,2],[3,6,4,10],[7,8,5,2],[3,1,0,6],[7,4,2,10]]},{d:'2027-01-20',wk:5,g:10,p:[[5,1,6,10],[6,3,8,2],[1,10,7,0],[8,5,3,4],[2,6,10,7],[1,0,8,4]]},{d:'2027-01-27',wk:6,g:10,p:[[5,2,10,4],[3,0,7,6],[1,2,4,5],[10,0,8,3],[6,8,7,5],[3,10,1,4]]},{d:'2027-02-03',wk:7,g:-1,p:[[1,7,7,8],[4,6,7,3],[3,2,5,0],[0,2,1,6],[3,8,8,5],[6,0,2,4]],trophy:1}]};let chOver={};
+{d:'2026-12-23',wk:1,g:9,p:[[8,4,2,0],[7,4,6,2],[0,8,9,3],[6,1,7,5],[9,0,8,3],[5,6,1,7]]},{d:'2026-12-30',wk:2,g:9,p:[[8,9,5,1],[7,3,8,5],[6,9,4,1],[3,0,2,7],[9,4,6,1],[3,2,0,7]]},{d:'2027-01-06',wk:3,g:9,p:[[3,0,5,9],[1,9,4,3],[7,6,0,5],[1,4,8,2],[5,7,0,6],[2,4,1,8]]},{d:'2027-01-13',wk:4,g:10,p:[[7,3,1,10],[2,1,7,6],[5,4,10,3],[2,8,6,0],[10,4,5,3],[0,2,8,6]]},{d:'2027-01-20',wk:5,g:10,p:[[2,5,10,8],[4,8,7,10],[6,2,5,3],[4,0,7,1],[3,2,6,5],[7,0,4,1]]},{d:'2027-01-27',wk:6,g:10,p:[[6,10,0,1],[6,4,8,0],[10,2,3,1],[5,4,8,7],[3,10,2,1],[5,8,4,7]]},{d:'2027-02-03',wk:7,g:-1,p:[[2,0,5,1],[3,1,8,6],[4,2,0,5],[6,3,8,7],[5,2,0,4],[8,3,7,6]],trophy:1}]};let chOver={};
 const CH_ON=()=>LEAGUE===CH.id;
 function chNow(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return{date:p.year+'-'+p.month+'-'+p.day,min:(+p.hour%24)*60+ +p.minute}}
 function chGames(n){const ro=[0,1,2,3,4,5,6,7,8].concat(n.g>=0?[n.g]:[]).map(i=>CH.names[i]),ov=chOver[n.d];return n.p.map((g,i)=>{const pl=ov&&Array.isArray(ov[i])?ov[i]:g.map(x=>CH.names[x]);return{n:i+1,t:1140+i*20,pl,rest:ro.filter(x=>!pl.includes(x))}})}

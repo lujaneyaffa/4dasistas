@@ -16395,39 +16395,21 @@ const BMK = {
 };
 const bmkRoster = n => BMK.A.concat(BMK.B, [BMK.org], n.guest ? [n.guest] : []);
 const bmkDisp = nm => { const x = String(nm || '').trim(); if(x === BMK.org) return 'Lujane Y.'; const p = x.split(/\s+/); if(p.length < 2) return x; const l = p[p.length - 1]; return p[0] + ' ' + (l.endsWith('.') ? l : l[0].toUpperCase() + '.'); };
-// Fair rotation, no squads: everybody plays (nearly) the same number of games, and partners and opponents are spread as evenly as possible over the whole season.
+// Fair rotation, no squads, worked out once for the whole season (numbers = place in BMK_WHO; players 1+2 play 3+4). The SAME table is CH.nights in badminton.html: change both together.
+// Rules: nobody waits more than ONE game between two of her games, never 3 in a row, 2 back-to-backs a night at most (1 on trophy night, the fewest possible) and 1-2 per person all season,
+// nobody's first game is after 8:00, 17 games each for the season (guests 7-8), and partners and opponents spread as evenly as possible.
+const BMK_WHO = BMK.A.concat(BMK.B, [BMK.org, 'Sannah A.', 'Alishba Adil']);
+const BMK_PLAN = [
+  [[8,4,2,0],[7,4,6,2],[0,8,9,3],[6,1,7,5],[9,0,8,3],[5,6,1,7]],
+  [[8,9,5,1],[7,3,8,5],[6,9,4,1],[3,0,2,7],[9,4,6,1],[3,2,0,7]],
+  [[3,0,5,9],[1,9,4,3],[7,6,0,5],[1,4,8,2],[5,7,0,6],[2,4,1,8]],
+  [[7,3,1,10],[2,1,7,6],[5,4,10,3],[2,8,6,0],[10,4,5,3],[0,2,8,6]],
+  [[2,5,10,8],[4,8,7,10],[6,2,5,3],[4,0,7,1],[3,2,6,5],[7,0,4,1]],
+  [[6,10,0,1],[6,4,8,0],[10,2,3,1],[5,4,8,7],[3,10,2,1],[5,8,4,7]],
+  [[2,0,5,1],[3,1,8,6],[4,2,0,5],[6,3,8,7],[5,2,0,4],[8,3,7,6]]
+];
 let _bmkPlan = null;
-function bmkPlan(){
-  if(_bmkPlan) return _bmkPlan;
-  const pc = {}, oc = {}, tot = {}, key = (a, b) => a < b ? a + '|' + b : b + '|' + a, plan = {};
-  const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  BMK.nights.forEach((n, ni) => {
-    const R = bmkRoster(n), rand = rng(1000 + ni * 77), N = R.length, base = Math.floor(24 / N), extra = 24 - base * N;
-    const order = R.map(x => [x, (tot[x] || 0) + rand() * .5]).sort((a, b) => a[1] - b[1]).map(x => x[0]), slots = [];
-    order.forEach((x, i) => { for(let k = 0; k < base + (i < extra ? 1 : 0); k++) slots.push(x); });
-    const cost = g => { let c = 0; const lp = {};
-      g.forEach((gm, gi) => { [[0, 1], [2, 3]].forEach(([i, j]) => { c += 12 * (pc[key(gm[i], gm[j])] || 0) ** 2 + 12 * (lp['p' + key(gm[i], gm[j])] = (lp['p' + key(gm[i], gm[j])] || 0) + 1) ** 2 - 12; });
-        [[0, 2], [0, 3], [1, 2], [1, 3]].forEach(([i, j]) => { const k = key(gm[i], gm[j]); c += 3 * (oc[k] || 0) ** 2 + 3 * (lp['o' + k] = (lp['o' + k] || 0) + 1) ** 2 - 3; });
-        if(gi) gm.forEach(x => { if(g[gi - 1].includes(x)) c += 14; });
-        if(gi > 1) gm.forEach(x => { if(g[gi - 2].includes(x)) c += 2; }); });
-      return c; };
-    let best = null, bestC = 1e9;
-    for(let rs = 0; rs < 6; rs++){
-      const sh = slots.slice(); for(let i = sh.length - 1; i > 0; i--){ const j = Math.floor(rand() * (i + 1)); [sh[i], sh[j]] = [sh[j], sh[i]]; }
-      const g = [0, 1, 2, 3, 4, 5].map(i => sh.slice(i * 4, i * 4 + 4)); let ok = g.every(x => new Set(x).size === 4), cur = ok ? cost(g) : 1e9;
-      for(let it = 0; it < 14000; it++){
-        const T = 6 * (1 - it / 14000) + .05, a = Math.floor(rand() * 24), b = Math.floor(rand() * 24), ga = a >> 2, gb = b >> 2; if(ga === gb) continue;
-        const x = g[ga][a & 3], y = g[gb][b & 3]; if(x === y) continue; g[ga][a & 3] = y; g[gb][b & 3] = x;
-        if(new Set(g[ga]).size < 4 || new Set(g[gb]).size < 4){ g[ga][a & 3] = x; g[gb][b & 3] = y; continue; }
-        const c = cost(g); if(c <= cur || rand() < Math.exp((cur - c) / T)) cur = c; else { g[ga][a & 3] = x; g[gb][b & 3] = y; }
-      }
-      if(cur < bestC){ bestC = cur; best = g.map(x => x.slice()); }
-    }
-    plan[n.date] = best;
-    best.forEach(gm => { gm.forEach(x => { tot[x] = (tot[x] || 0) + 1; }); [[0, 1], [2, 3]].forEach(([i, j]) => { const k = key(gm[i], gm[j]); pc[k] = (pc[k] || 0) + 1; }); [[0, 2], [0, 3], [1, 2], [1, 3]].forEach(([i, j]) => { const k = key(gm[i], gm[j]); oc[k] = (oc[k] || 0) + 1; }); });
-  });
-  return (_bmkPlan = plan);
-}
+const bmkPlan = () => _bmkPlan || (_bmkPlan = Object.fromEntries(BMK.nights.map((n, i) => [n.date, BMK_PLAN[i].map(g => g.map(x => BMK_WHO[x]))])));
 function bmkNight(n){
   const ov = (_bmk.draft && _bmk.draft[n.date]) || (_bmk.over && _bmk.over[n.date]), roster = bmkRoster(n), pl0 = bmkPlan()[n.date];
   return pl0.map((g, i) => { const pl = ov && Array.isArray(ov[i]) ? ov[i] : g; return { label: 'Game ' + (i + 1), tag: '', players: pl, rest: roster.filter(x => !pl.includes(x)) }; });
@@ -16503,12 +16485,14 @@ function bmkHtml(s){
 // ⚖️ Keep it fair: how many games everyone has tonight and over the whole season (as scheduled, with every change made so far)
 function bmkCounts(n){ const season = {}, tonight = {}, b2b = new Set(); BMK.nights.forEach(x => bmkNight(x).forEach(g => g.players.forEach(p => { season[p] = (season[p] || 0) + 1; }))); const G = bmkNight(n); G.forEach((g, i) => g.players.forEach(p => { tonight[p] = (tonight[p] || 0) + 1; if(i && G[i - 1].players.includes(p)) b2b.add(p); })); return { season, tonight, b2b }; }
 const bmkNowGame = n => { const c = bmkClock(); return n.date === c.date && c.min >= BMK.start ? Math.min(BMK.games - 1, Math.floor((c.min - BMK.start) / BMK.slot)) : 0; };
+// how many waits longer than one game p would have if she also played game i
+const bmkLong = (games, i, p) => { const at = games.map((g, k) => k === i || g.includes(p) ? k : -1).filter(k => k >= 0); return at.filter((k, j) => j && k - at[j - 1] > 2).length; };
 // someone can't play: every game she still has tonight goes to whoever has played least (and isn't already in that game, avoiding back-to-back and repeat partners)
 function bmkOut(nm){
   const n = BMK.nights.find(x => x.date === _bmk.shown); if(!n) return; const games = bmkNight(n).map(g => g.players.slice()), from = bmkNowGame(n), { season } = bmkCounts(n), tn = {}, out = (_bmk.out = _bmk.out || {}), gone = out[n.date] = (out[n.date] || []).concat(nm), got = [];
   games.forEach(g => g.forEach(p => { tn[p] = (tn[p] || 0) + 1; })); const reg = BMK.A.concat(BMK.B, [BMK.org]); if(n.guest) season[n.guest] = reg.reduce((a, p) => a + (season[p] || 0), 0) / reg.length; // a guest only plays some nights, so her low total must not pull every spare game to her
   games.forEach((g, i) => { if(i < from) return; const at = g.indexOf(nm); if(at < 0) return; const mate = g[at < 2 ? 1 - at : 5 - at];
-    const cost = p => (tn[p] || 0) * 10 + (season[p] || 0) * 2 + ((games[i - 1] || []).includes(p) ? 5 : 0) + ((games[i + 1] || []).includes(p) ? 5 : 0) + games.filter((x, k) => k !== i && [[0, 1], [2, 3]].some(([a, b]) => (x[a] === p && x[b] === mate) || (x[b] === p && x[a] === mate))).length * 6;
+    const cost = p => (tn[p] || 0) * 10 + (season[p] || 0) * 2 + ((games[i - 1] || []).includes(p) ? 5 : 0) + ((games[i + 1] || []).includes(p) ? 5 : 0) + bmkLong(games, i, p) * 8 + games.filter((x, k) => k !== i && [[0, 1], [2, 3]].some(([a, b]) => (x[a] === p && x[b] === mate) || (x[b] === p && x[a] === mate))).length * 6;
     const best = bmkRoster(n).filter(p => !gone.includes(p) && !g.includes(p)).sort((a, b) => cost(a) - cost(b))[0]; if(!best) return; g[at] = best; tn[best] = (tn[best] || 0) + 1; tn[nm]--; season[best] = (season[best] || 0) + 1; got.push(`Game ${i + 1} → ${best.split(' ')[0]}`); });
   if(!got.length){ _bmk.msg = nm.split(' ')[0] + ' has no games left tonight'; _bmk.msgAt = Date.now(); _bmk.sig = ''; bmkTick(); return; }
   bmkStage(n.date, games); _bmk.msg = '⚖️ ' + escapeCm(nm.split(' ')[0]) + ' is out. ' + got.map(escapeCm).join(' · ') + ' — press Save'; _bmk.msgAt = Date.now() + 12000; _bmk.sig = ''; bmkTick();
