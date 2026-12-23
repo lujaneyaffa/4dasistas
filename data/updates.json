@@ -1,6 +1,19 @@
 {
   "updates": [
     {
+      "no": 53,
+      "date": "2026-12-23",
+      "title": "Badminton Championship: best 5 nights count",
+      "items": [
+        {
+          "text": "✨ Your best 5 nights out of 7 now make your final score, so one or two missed or off nights won't hurt you."
+        },
+        {
+          "text": "✨ If two players are tied, more wins in those 5 nights goes first, then the better score difference."
+        }
+      ]
+    },
+    {
       "no": 52,
       "date": "2026-12-23",
       "title": "New Badminton Championship game times",
