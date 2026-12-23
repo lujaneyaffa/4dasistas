@@ -1283,6 +1283,9 @@ const mergeAccounts = async (env, groups) => {
   return to.size;
 };
 
+// A few people at a time, so one request never runs out of time. left = how many are still to do.
+const mergeSomeDupes = async (env) => { const { groups } = await findDupes(env), now = []; let n = 0; for (const g of groups) { if (n >= 8) break; now.push(g); n += g.drops.length; } const merged = await mergeAccounts(env, now); return { merged, left: groups.length - now.length }; };
+
 // ---- Member sessions (device sign-in tokens, scoped to a user, not a club) ----
 const createMemberSession = async (env, userId) => {
   const token = crypto.randomUUID();
@@ -5642,8 +5645,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     // Admin: every account that shares its exact name with another one, and merging them all.
     if (path === "/api/admin/users-dupes") {
       if (!(await isAdminRequest(env, request))) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
+      if (request.method === "POST") return jsonResponse({ ok: true, ...(await mergeSomeDupes(env)) }, 200, corsHeaders);
       const { groups, maybe } = await findDupes(env);
-      if (request.method === "POST") return jsonResponse({ ok: true, merged: await mergeAccounts(env, groups) }, 200, corsHeaders);
       return jsonResponse({ groups: groups.map((g) => ({ name: g.keep.name, phone: g.keep.phone || (g.drops.find((d) => d.phone) || {}).phone || "", n: g.drops.length + 1 })), maybe: maybe.map((m) => m.map((u) => ({ name: u.name, username: u.username || "" }))) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
     // Admin: merge two accidental duplicate accounts. Without confirm it only previews; with confirm the account with more info is kept and the other is folded into it.
@@ -6780,7 +6783,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
   async scheduled(controller, env, ctx) {
     if (controller.cron === "*/5 * * * *") {
       ctx.waitUntil(adminQFlush(env).catch((e) => console.log("admin emails failed", String(e && e.message))));
-      ctx.waitUntil((async () => { if ((await env.SITE_DATA.get("job:mergedupes")) !== "run") return; await env.SITE_DATA.put("job:mergedupes", "started"); const n = await mergeAccounts(env, (await findDupes(env)).groups); await env.SITE_DATA.put("job:mergedupes", `done ${n}`); })().catch((e) => console.error("merge duplicates failed", String(e && e.stack || e))));
+      ctx.waitUntil((async () => { if ((await env.SITE_DATA.get("job:mergedupes")) !== "run") return; const x = await mergeSomeDupes(env); console.log("merged duplicates", JSON.stringify(x)); if (!x.left) await env.SITE_DATA.put("job:mergedupes", "done"); })().catch((e) => console.error("merge duplicates failed", String(e && e.stack || e))));
       if (new Date(controller.scheduledTime || Date.now()).getUTCMinutes() !== 25) return;
       // hourly: event reminders (a few people per run)
       ctx.waitUntil(calSendReminders(env, ctx).catch((e) => console.log("event reminders failed", String(e && e.message))));
