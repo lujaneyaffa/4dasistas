@@ -8,7 +8,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>4DASISTAS</title>
-<meta name="theme-color" content="#ce8491">
+<meta name="theme-color" content="#daa3ac">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -72,7 +72,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   }
   *{ box-sizing:border-box; margin:0; padding:0; }
   /* Nothing may show beneath the pink footer: no rubber-band overscroll, and if a browser still stretches past the page it shows footer-pink, never the cream page colour. */
-  html{ touch-action:manipulation; background:#ce8491; overscroll-behavior-y:none; }
+  html{ touch-action:manipulation; background:#daa3ac; overscroll-behavior-y:none; }
   body{ min-height:100vh; min-height:100dvh; overscroll-behavior-y:none; }
   /* Never split a word letter-by-letter in labels: buttons and pills wrap only between words. */
   button, .club-guide-btn, .filter-chip, .tab-btn{ overflow-wrap:normal; word-break:normal; hyphens:manual; }
@@ -1011,7 +1011,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   /* a much shorter footer: icons, one row of buttons, a small logo */
   footer{ padding-top:10px !important; padding-bottom:calc(8px + env(safe-area-inset-bottom)) !important; margin-top:8px !important; } /* the original, readable size */
   footer .footer-admin-corner{ display:flex !important; } footer .footer-admin-corner #footerSubmitEvent, footer .footer-admin-corner #footerAddResource{ display:none !important; } /* staff buttons (Admin page / New event / Needs details) are back; Contribute lives in the + menu */
-  footer .footer-btns{ display:flex !important; align-items:center; flex-wrap:wrap; gap:10px; justify-content:center; } footer .find-us{ width:100%; text-align:center; font:700 13px 'Outfit',sans-serif; letter-spacing:.08em; text-transform:uppercase; color:#fef7f4; margin:0 0 2px; opacity:.9; }
+  footer .footer-btns{ display:flex !important; align-items:center; flex-wrap:wrap; gap:10px; justify-content:center; } footer .find-us{ width:100%; text-align:center; font:700 13px 'Outfit',sans-serif; letter-spacing:.08em; text-transform:uppercase; color:#5e1a08; margin:0 0 2px; }
   .mail-btn{ display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:50%; background:#76220b; border:none; } .mail-btn svg{ width:17px; height:17px; }
   footer .footer-btns{ margin:8px 0 4px !important; } footer .footer-btns .wa-btn, footer .footer-btns .ig-btn, footer .footer-btns .tiktok-btn{ width:36px !important; height:36px !important; } footer .footer-btns .wa-btn svg, footer .footer-btns .ig-btn svg, footer .footer-btns .tiktok-btn svg{ width:17px !important; height:17px !important; }
   .hp-field{ position:absolute; left:-9999px; }
@@ -1259,10 +1259,22 @@ small{ font-size:12px; }
 @media (prefers-reduced-motion:reduce){ .cat-bub{ animation:none; } }
 .home-bubble .hb-ic > .ink{ width:1.9em; height:1.9em; margin:-.12em 0 -.14em; } @media (max-width:699px){ .home-bubble .hb-ic > .ink{ width:1.65em; height:1.65em; margin:-.14em 0 -.16em; } .home-bubble{ gap:0; } } .hx-total{ font-size:18px; } .hx-total span{ font-size:34px; font-weight:900; color:#76220b; line-height:1; }
 .hx-pulse{ display:flex; align-items:center; gap:14px; max-width:1200px; margin:0 auto 14px; background:#f6d4de; border-color:#b84f76; box-sizing:border-box; } .hx-pulse > .ink{ flex:none; width:112px; height:112px; margin:-8px 0 -8px -6px; } .hx-pt{ min-width:0; flex:1; } .hx-pulse .hx-chip{ background:#fff; } .hx-pulse .hx-sub{ margin:8px 0 0; } @media (max-width:600px){ .hx-pulse > .ink{ width:78px; height:78px; align-self:flex-start; } .hx-total{ font-size:16px; } }
+/* the logo gets a touch lighter so it still stands out on the softer pink */
+.wordmark-img{ filter:brightness(1.12) contrast(1.02); }
+/* desktop calendars: smaller squares with room around them */
+@media (min-width:1000px){ #calendar-view:has(.month-grid), .month-grid, .weekday-row{ max-width:1060px; margin-left:auto; margin-right:auto; } .month-grid{ gap:8px; } .day-cell{ min-height:96px; padding:5px; } }
+.cal-list, .month-grid{ margin-bottom:26px; } .cal-old{ margin-top:12px; } .cal-old summary{ cursor:pointer; font-weight:800; color:#76220b; padding:10px 4px; }
+.ink-s{ width:1.65em; height:1.65em; display:inline-block; vertical-align:-.42em; margin:-.2em .22em -.2em 0; flex:none; } .day-pip .ink-s{ width:15px; height:15px; vertical-align:-4px; margin:-2px 3px -2px 0; }
+.ink-t{ display:flex; align-items:center; justify-content:center; gap:10px; } .ink-t .ink{ width:58px; height:58px; margin:-10px 0; } .club-li{ width:1.9em; height:1.9em; border-radius:50%; object-fit:cover; vertical-align:-.6em; display:inline-block; } .ink-t .club-li{ width:44px; height:44px; } .lb-t .club-li{ width:30px; height:30px; vertical-align:-9px; margin-right:4px; } .nt-ic .club-li{ width:100%; height:100%; } .nt-ic .ink-s{ width:24px; height:24px; margin:0; }
+.pf-ic{ width:30px; height:30px; display:flex; align-items:center; justify-content:center; flex:none; font-size:20px; } .pf-ic .ink-s{ width:28px; height:28px; margin:0; } .pf-ic .club-li{ width:28px; height:28px; }
+.cc-wrap{ position:fixed; inset:0; z-index:2147483000; background:rgba(60,20,12,.5); display:flex; align-items:center; justify-content:center; padding:18px; } .cc{ background:#fef7f4; border-radius:24px; padding:18px 20px 20px; width:min(400px,100%); box-sizing:border-box; text-align:center; } .cc .ink{ width:84px; height:84px; margin:-4px auto 0; } .cc h3{ margin:0 0 4px; font-size:22px; color:#76220b; } .cc p{ margin:0 0 10px; line-height:1.45; } .cc-n{ display:block; font-size:32px; letter-spacing:.02em; color:#373d3b; margin:6px 0; white-space:nowrap; } .cc-e{ display:block; font-size:18px; overflow-wrap:anywhere; margin:4px 0 10px; } .cc-w{ color:#b3261e; font-weight:700; min-height:1.2em; } .cc-i{ width:150px; font:800 30px Outfit,sans-serif; letter-spacing:.3em; text-align:center; padding:10px; border-radius:14px; border:2px solid #76220b; margin:0 0 8px; } .cc-b{ display:flex; gap:10px; } .cc-b button{ flex:1; min-height:50px; border-radius:999px; border:2px solid #76220b; font:800 16px Outfit,sans-serif; cursor:pointer; background:#fff; color:#76220b; } .cc-b .cc-ok{ background:#ce8491; color:#fff; }
+.claim{ display:flex; gap:14px; align-items:center; background:#fdeef1; border:2px solid #ce8491; border-radius:22px; padding:16px; margin:0 0 16px; text-align:left; } .claim > .ink{ width:108px; height:108px; flex:none; margin:-6px; } .claim-t{ flex:1; min-width:0; } .claim h3{ margin:0 0 4px; color:#76220b; } .claim p{ margin:0 0 8px; line-height:1.45; } .claim-b{ display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; } .claim-b .club-guide-btn{ min-height:46px; text-align:center; } .claim-p{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; } .claim-p input{ flex:1 1 150px; min-width:0; } .claim-m{ color:#b3261e; font-weight:700; margin:8px 0 0 !important; min-height:0; } @media (max-width:560px){ .claim{ flex-direction:column; text-align:center; } .claim-b{ justify-content:center; } .claim-b .club-guide-btn{ width:100%; } }
+.calTip{ margin:12px 0; padding:14px; border-radius:16px; background:#fff7f1; border:2px dashed #ce8491; } .calTip small{ display:block; color:#5b4d4b; margin:2px 0 8px; } .calTipB{ display:flex; flex-wrap:wrap; gap:8px; } .calTipB label{ position:relative; } .calTipB input{ position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; cursor:pointer; } .calTipB span{ display:block; padding:10px 16px; border-radius:999px; border:2px solid #e3b7be; background:#fff; font-weight:800; color:#76220b; } .calTipB input:checked + span{ background:#ce8491; border-color:#76220b; color:#fff; } .calTipB input:focus-visible + span{ outline:3px solid #76220b; } .calTipN{ margin-top:8px; max-width:200px; } .calTipN[hidden]{ display:none; }
 /* ---- header and footer melt into the page: the colour lives on the page itself, so it fades slowly behind whatever comes next ---- */
-body{ background:linear-gradient(to bottom, rgba(206,132,145,1) 60px, rgba(206,132,145,0.997) 88px, rgba(206,132,145,0.977) 117px, rgba(206,132,145,0.931) 145px, rgba(206,132,145,0.855) 174px, rgba(206,132,145,0.754) 202px, rgba(206,132,145,0.632) 231px, rgba(206,132,145,0.5) 260px, rgba(206,132,145,0.368) 288px, rgba(206,132,145,0.246) 317px, rgba(206,132,145,0.145) 345px, rgba(206,132,145,0.069) 374px, rgba(206,132,145,0.023) 402px, rgba(206,132,145,0.003) 431px, rgba(206,132,145,0) 460px) no-repeat top / 100% 460px, linear-gradient(to top, rgba(206,132,145,1) 150px, rgba(206,132,145,0.997) 176px, rgba(206,132,145,0.977) 202px, rgba(206,132,145,0.931) 229px, rgba(206,132,145,0.855) 255px, rgba(206,132,145,0.754) 282px, rgba(206,132,145,0.632) 308px, rgba(206,132,145,0.5) 335px, rgba(206,132,145,0.368) 361px, rgba(206,132,145,0.246) 387px, rgba(206,132,145,0.145) 414px, rgba(206,132,145,0.069) 440px, rgba(206,132,145,0.023) 467px, rgba(206,132,145,0.003) 493px, rgba(206,132,145,0) 520px) no-repeat bottom / 100% 520px, var(--cream); }
+/* heights are capped to a share of the page, so on a short page the top and bottom never run into each other */
+body{ background:linear-gradient(to bottom, rgba(218,163,172,1) 10%, rgba(218,163,172,0.997) 16.4%, rgba(218,163,172,0.977) 22.9%, rgba(218,163,172,0.931) 29.3%, rgba(218,163,172,0.855) 35.7%, rgba(218,163,172,0.754) 42.1%, rgba(218,163,172,0.632) 48.6%, rgba(218,163,172,0.5) 55.0%, rgba(218,163,172,0.368) 61.4%, rgba(218,163,172,0.246) 67.9%, rgba(218,163,172,0.145) 74.3%, rgba(218,163,172,0.069) 80.7%, rgba(218,163,172,0.023) 87.1%, rgba(218,163,172,0.003) 93.6%, rgba(218,163,172,0) 100.0%) no-repeat top / 100% min(400px, 46%), linear-gradient(to top, rgba(218,163,172,1) 26%, rgba(218,163,172,0.997) 31.3%, rgba(218,163,172,0.977) 36.6%, rgba(218,163,172,0.931) 41.9%, rgba(218,163,172,0.855) 47.1%, rgba(218,163,172,0.754) 52.4%, rgba(218,163,172,0.632) 57.7%, rgba(218,163,172,0.5) 63.0%, rgba(218,163,172,0.368) 68.3%, rgba(218,163,172,0.246) 73.6%, rgba(218,163,172,0.145) 78.9%, rgba(218,163,172,0.069) 84.1%, rgba(218,163,172,0.023) 89.4%, rgba(218,163,172,0.003) 94.7%, rgba(218,163,172,0) 100.0%) no-repeat bottom / 100% min(330px, 30%), var(--cream); }
 header{ background:none !important; padding-bottom:14px !important; } footer{ background:none !important; border-top:0 !important; margin-top:110px !important; }
-@media (min-width:1000px){ body{ background:linear-gradient(to bottom, rgba(206,132,145,1) 80px, rgba(206,132,145,0.997) 114px, rgba(206,132,145,0.977) 148px, rgba(206,132,145,0.931) 182px, rgba(206,132,145,0.855) 217px, rgba(206,132,145,0.754) 251px, rgba(206,132,145,0.632) 285px, rgba(206,132,145,0.5) 320px, rgba(206,132,145,0.368) 354px, rgba(206,132,145,0.246) 388px, rgba(206,132,145,0.145) 422px, rgba(206,132,145,0.069) 457px, rgba(206,132,145,0.023) 491px, rgba(206,132,145,0.003) 525px, rgba(206,132,145,0) 560px) no-repeat top / 100% 560px, linear-gradient(to top, rgba(206,132,145,1) 90px, rgba(206,132,145,0.997) 117px, rgba(206,132,145,0.977) 145px, rgba(206,132,145,0.931) 173px, rgba(206,132,145,0.855) 201px, rgba(206,132,145,0.754) 229px, rgba(206,132,145,0.632) 257px, rgba(206,132,145,0.5) 285px, rgba(206,132,145,0.368) 312px, rgba(206,132,145,0.246) 340px, rgba(206,132,145,0.145) 368px, rgba(206,132,145,0.069) 396px, rgba(206,132,145,0.023) 424px, rgba(206,132,145,0.003) 452px, rgba(206,132,145,0) 480px) no-repeat bottom / 100% 480px, var(--cream); } }
+@media (min-width:1000px){ body{ background-size:100% min(430px, 46%), 100% min(280px, 28%), auto; } }
 /* words that sit straight on the pink part of the page need to be dark enough to read */
 #directory-view > div > h3.nt-head{ background:none !important; color:#5e1a08 !important; -webkit-text-fill-color:#5e1a08 !important; } .sub-note, .ap-add, .clubs-popular-title + .ideas-hint, .back-btn, .context-back button, .page-info, .weekday-row{ color:#4a2420 !important; }
 /* no empty band between the header and the first title */
@@ -1321,7 +1333,7 @@ header{ background:none !important; padding-bottom:14px !important; } footer{ ba
 @keyframes bmTlPulse{0%,100%{box-shadow:0 0 10px #ce8491,0 0 0 0 rgba(206,132,145,.6)}50%{box-shadow:0 0 22px #ce8491,0 0 0 9px rgba(206,132,145,0)}}
 @media (prefers-reduced-motion:reduce){.bmTL li.now i{animation:none}}
 </style>
-<link rel="preload" href="/assets/icons.svg?v=2" as="fetch" crossorigin>
+<link rel="preload" href="/assets/icons.svg?v=3" as="fetch" crossorigin>
 </head>
 <body>
 <div id="routeCover" role="status"><svg viewBox="0 0 700 220" role="img" aria-label="loading"><defs><linearGradient id="rcg" gradientUnits="userSpaceOnUse" x1="140" x2="560" y1="0" y2="0"><stop offset="0" stop-color="#e3a3ad"/><stop offset=".38" stop-color="#ce8491"/><stop offset=".75" stop-color="#a8505f"/><stop offset="1" stop-color="#76220b"/></linearGradient></defs><text x="350" y="145" xml:space="preserve">&#160;&#160;loading&#160;&#160;</text></svg></div>
@@ -2143,12 +2155,10 @@ function autoEmoji(item){
 function emojiTitle(item){
   const title = item && item.title || '';
   if(!item || !item.section) return title;
-  // A manual "Emoji" override always wins, even if the title text already
-  // has one baked in — only skip auto-adding when there's no override AND
-  // the title already starts with an emoji.
-  if(!item.emoji && titleStartsWithEmoji(title)) return title;
-  const emoji = autoEmoji(item);
-  return emoji ? `${emoji} ${title}` : title;
+  // A manual "Emoji" override always wins; an emoji typed at the start of the title is swapped for its drawing.
+  const own = titleStartsWithEmoji(title) ? (title.trim().match(/^(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\ufe0f|\p{Emoji_Modifier}|\u200d\p{Extended_Pictographic})*)/u) || [''])[0] : '';
+  const hit = !item.emoji && !own && TITLE_INK.find(([re]) => re.test(title)), k = hit ? hit[1] : inkForEmoji(item.emoji || own || autoEmoji(item), item.section), c = categoryList.find(x => x.key === item.section);
+  return `${inkMini(k === 'tearcal' && item.section === 'functions' ? 'cake' : k, c && c.ink)}${own ? title.trim().slice(own.length).trim() : title}`;
 }
 
 function eventTimeLabel(item){
@@ -2850,8 +2860,19 @@ const categoryColors = {
 // round icons for the Directory categories, [circle colour, line colour, drawing]
 const RES_ICONS = {"all": ["#f7dfe2", "#b5626f", "street"], "cafes": ["#f6e3bd", "#a3731c", "latte"], "shops": ["#e3d2ea", "#7d5a9c", "tote"], "restaurants": ["#fbd9c6", "#b3592f", "pasta"], "beautycare": ["#fbdbe4", "#bd4c74", "mirror"], "wellness": ["#dcebcd", "#578240", "mortar"], "mentalhealth": ["#cfe8dc", "#3b7a62", "mind"], "catering": ["#fae8c4", "#a27416", "stand"], "eventservices": ["#f8ddca", "#b0602b", "balloondog"], "clothing": ["#f0d6ea", "#964b86", "dress"], "communityorg": ["#d3e2f3", "#466f9d", "dolls"], "legal": ["#dcd3f1", "#6b5aa8", "quill"]};
 // Hand-inked drawings (assets/icons.svg), same feel as the club logos: loose brush lines in one darker shade of the background. ink = colour of the lines, bg = the circle behind (hides lines that pass behind something)
-(async () => { for(let i = 0; i < 6 && !document.getElementById('inkSet'); i++){ try { const t = await (await fetch('/assets/icons.svg?v=2')).text(); if(!t.startsWith('<svg')) throw 0; const d = document.createElement('div'); d.id = 'inkSet'; d.setAttribute('aria-hidden', 'true'); d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;'; d.innerHTML = t; document.body.appendChild(d); } catch { await new Promise(r => setTimeout(r, 800 * (i + 1))); } } })(); // the drawings are put into the page once; if the first try fails it tries again
+(async () => { for(let i = 0; i < 6 && !document.getElementById('inkSet'); i++){ try { const t = await (await fetch('/assets/icons.svg?v=3')).text(); if(!t.startsWith('<svg')) throw 0; const d = document.createElement('div'); d.id = 'inkSet'; d.setAttribute('aria-hidden', 'true'); d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;'; d.innerHTML = t; document.body.appendChild(d); } catch { await new Promise(r => setTimeout(r, 800 * (i + 1))); } } })(); // the drawings are put into the page once; if the first try fails it tries again
 const inkIcon = (k, bg, ink) => `<svg class="ink" viewBox="0 0 100 100" aria-hidden="true" style="--ib:${bg || 'none'};${ink ? `color:${ink};` : ''}"><use href="#ik-${k}"/></svg>`;
+const inkMini = (k, ink) => `<svg class="ink-s" viewBox="0 0 100 100" aria-hidden="true"${ink ? ` style="color:${ink};"` : ''}><use href="#ik-${k}-s"/></svg>`;
+const inkTitle = (k, text) => `<h3 class="clubs-popular-title ink-t">${inkIcon(k, '', '#5e1a08')}<span>${text}</span></h3>`;
+// the emoji an event would get → its drawing
+const EMOJI_INK = { '🏸':'shuttle','🎾':'racket','🏓':'racket','🏒':'hockey','🏀':'hoop','⚽':'soccer','🏐':'soccer','🥊':'glove','🏃':'sneaker','👟':'sneaker','🚴':'bike','🏊':'goggles','🧘':'yoga','💪':'dumbbell','🏹':'target','🧗':'mountain','⛷':'mountain','🥾':'mountain','⛸':'skate','🌲':'tree','⛺':'tent','🧺':'basket','🍖':'pasta','🍽':'pasta','🍕':'pasta','🥣':'pasta','🧁':'cake','🎂':'cake','🛍':'tote','📖':'rehal','🎨':'brushes','🕯':'candle','🏺':'vase','📚':'bookflower','💰':'piggy','💛':'heart','💗':'heart','💕':'heart','☕':'latte','🍵':'latte','✍':'quill','🛶':'boat','🐎':'horseshoe','🎲':'dice','🎬':'clapper','🎭':'clapper','🏖':'umbrella','🌸':'flower','🏅':'trophy','🏆':'trophy','🎉':'balloondog','🎈':'balloondog','📅':'tearcal','✈':'airballoon','🕌':'masjid','💫':'pennant' };
+const SECTION_INK = { sports:'trophy', activities:'brushes', functions:'cake', trips:'airballoon', mosqueprograms:'masjid', supportprograms:'heart', clubs:'pennant' };
+// words in a title that say more than the emoji does
+const TITLE_INK = [[/basketball/i,'hoop'],[/paintball|archery/i,'target'],[/pilates|yoga|stretch|barre/i,'yoga'],[/\bruns?\b|running|\bwalk|steps/i,'sneaker'],[/fitness|boot\s?camp|\bgym\b|workout|strength/i,'dumbbell'],[/skating/i,'skate'],[/tennis|padel|pickleball/i,'racket'],[/badminton|rallies/i,'shuttle'],[/soccer|football|volleyball/i,'soccer'],[/hockey/i,'hockey'],[/swim|aqua/i,'goggles'],[/matcha|coffee|caf[eé]|chai|\btea\b/i,'latte'],[/divorce|marriage|parent|support group|grief/i,'heart'],[/book club/i,'bookflower'],[/market|bazaar|souk/i,'tote'],[/potluck|breakfast|brunch|dinner|iftar/i,'pasta'],[/crochet|craft|paint|art\b/i,'brushes'],[/workshop|lecture|seminar/i,'quill']];
+const inkForEmoji = (e, section) => { const k = String(e || '').replace(/\p{Emoji_Modifier}|\u200d.*$|\ufe0f/gu, ''); return EMOJI_INK[k] || (section === 'functions' && k === '📅' ? 'cake' : '') || SECTION_INK[section] || (/^\p{Regional_Indicator}/u.test(k) ? 'airballoon' : 'tearcal'); };
+// club logos, for the places that are about a club (steps, badminton)
+const CLUB_LOGOS = { 'club-steps':'/assets/logos/squad-steps-v4.png', 'club-badminton':'/assets/logos/squad-badminton-v4.png' };
+const clubLogoImg = (id, cls) => { const c = (typeof clubsData !== 'undefined' && clubsData || []).find(x => x.id === id), src = CLUB_LOGOS[id] || (c && c.logo) || ''; return src ? `<img class="club-li ${cls || ''}" src="${escapeCm(src)}" alt="">` : ''; };
 const inkBubble = (k, bg, ink) => `<span class="ink-b" style="background:${bg};">${inkIcon(k, bg, ink)}</span>`;
 const resIconSvg = k => { const x = RES_ICONS[k]; return x ? inkBubble(x[2], x[0], x[1]) : ''; };
 function renderResourceFilters(){
@@ -3268,6 +3289,7 @@ function setupFallQuickLoginForm(){
       : (qEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(qEmail)) ? 'Please check the email address.'
       : (qPhone && qPhone.replace(/\D/g, '').length < 7) ? 'Please check the phone number (include the area code).' : '';
     if(qErr){ statusEl.textContent = qErr; statusEl.classList.add('fall-status-error'); return; }
+    if(state.cmAdminLoggedIn !== true && !(await confirmContact({ phone: qPhone, email: qEmail }))) return;
     submitBtn.disabled = true;
     submitBtn.textContent = 'Creating your login…';
     try {
@@ -3362,6 +3384,7 @@ function setupFallSignupForm(){
       return;
     }
 
+    if(!(await confirmContact({ phone: form.whatsapp.value, email: form.elements['contactEmail'].value }))) return;
     submitBtn.disabled = true;
     submitBtn.textContent = 'Creating your account…';
 
@@ -3562,7 +3585,7 @@ const stepsBannerHtml = () => {
   // Already in? Say so, instead of asking them to sign up again.
   if(sess && !state.lbSteps && !state.stepsBannerTried){ state.stepsBannerTried = true; cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }).then(d => { state.lbSteps = d; if(state.tab === 'clubs') render(); }).catch(() => {}); }
   const L = state.lbSteps || state.stepsData, joined = !!(L && L.mine && L.mine.joined);
-  return '<a href="#/steps" class="nt-row" style="max-width:640px;margin:0 auto 12px;text-decoration:none;color:inherit;box-sizing:border-box;"><span class="nt-ic">👟</span><span class="nt-tx"><b>Steps challenge</b><small>' + (joined ? '✅ You’re signed up · see the leaderboard' : 'Leaderboard · sign up') + '</small></span><span class="nt-ch">›</span></a>';
+  return '<a href="#/steps" class="nt-row" style="max-width:640px;margin:0 auto 12px;text-decoration:none;color:inherit;box-sizing:border-box;"><span class="nt-ic">' + clubLogoImg('club-steps') + '</span><span class="nt-tx"><b>Steps challenge</b><small>' + (joined ? '✅ You’re signed up · see the leaderboard' : 'Leaderboard · sign up') + '</small></span><span class="nt-ch">›</span></a>';
 };
 function stepsWhoHtml(open){
   const ppl = (state.stepsData || {}).signedUp; if(!ppl) return '';
@@ -3580,7 +3603,7 @@ function stepsTitleCardHtml(r, noText){
   return `<div class="panel-card" style="max-width:560px;margin:0 auto 12px;padding:16px;text-align:center;"><p style="margin:0;font-weight:800;font-size:20px;">${escapeCm(r.title)}</p><p class="ideas-hint" style="margin:2px 0 0;">${escapeCm(f(r.start))} → ${escapeCm(f(r.end))}</p>${r.description && !noText ? `<p style="margin:8px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap;">${escapeCm(r.description)}</p>` : ''}${r.charity ? `<p style="margin:8px 0 0;">💛 For <strong>${escapeCm(r.charity)}</strong></p>` : ''}${r.pot && !noText ? stepsPotHtml(r.pot, false) : ''}</div>`;
 }
 function stepsStepUpPageHtml(signupOnly){
-  const head = `<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title">👟 ${signupOnly ? 'STEPS SIGN-UP' : 'STEPS CHALLENGE'}</h3>`;
+  const head = `<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title ink-t"><img class="club-li" src="/assets/logos/squad-steps-v4.png" alt=""><span>${signupOnly ? 'STEPS SIGN-UP' : 'STEPS CHALLENGE'}</span></h3>`;
   const d = state.stepsData; if(!d){ stepsLoad(); return `${head}<p class="av-msg" style="text-align:center;">Loading…</p>`; }
   const r = d.round; if(!r) return `${head}<div class="panel-card" style="max-width:560px;margin:0 auto;padding:16px;text-align:center;"><p style="margin:0;">${d.hidden ? 'Sign-ups aren’t open right now 💛' : 'The next challenge is coming soon 💛'}</p></div>`;
   return head + stepsTitleCardHtml(r, !signupOnly) + (!signupOnly && (r.board || []).length ? stepsWhoHtml(false) : '') + (signupOnly ? stepsSignupBlockHtml(r, d) + (r.tracker === 'stepup' && (r.board || []).length ? '<p style="text-align:center;margin:12px 0 0;"><a href="#/steps" class="av-link">🏆 See the leaderboard</a></p>' : '') : `<div class="sgb-wrap">${stepsGlowBoardHtml(r)}</div>`) + (getCmSession() ? '' : '<p style="text-align:center;margin:14px 0 0;"><button type="button" class="club-guide-btn stepsMemberLogin" style="min-height:48px;justify-content:center;">🔑 Log in (members and Steps leaders)</button><br><button type="button" class="av-link" id="stepsAdminLogin" style="font-size:12px;margin-top:10px;">Admin login</button></p>');
@@ -3657,7 +3680,7 @@ function stepsPageHtml(){
   const adm = state.stepsView === 'admin', chip = (k, l, on) => `<button type="button" class="filter-chip steps-view${on ? ' active' : ''}" data-view="${k}" style="flex:1;min-height:44px;">${l}</button>`;
   const tabs = `<div style="max-width:560px;margin:0 auto 10px;display:flex;gap:8px;">${chip('public', '👀 Public view', !adm)}${chip('admin', '🛠 Admin view', adm)}</div>`;
   if(!adm) return tabs + hiddenNote + stepsPublicPageHtml();
-  return `${tabs}<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title">👟 STEPS CHALLENGE · ADMIN</h3><div style="max-width:720px;margin:0 auto;">${stepsAdminHtml()}</div>`;
+  return `${tabs}<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title ink-t"><img class="club-li" src="/assets/logos/squad-steps-v4.png" alt=""><span>STEPS CHALLENGE · ADMIN</span></h3><div style="max-width:720px;margin:0 auto;">${stepsAdminHtml()}</div>`;
 }
 function stepsCountdownText(r){
   const now = Date.now(), start = new Date(r.start + 'T00:00:00').getTime(), end = new Date(r.end + 'T23:59:59').getTime(), to = now < start ? start : end;
@@ -3702,7 +3725,7 @@ async function stepsCardPay(){
 function stepsPublicPageHtml(){
   if(state.stepsData && state.stepsData.round && state.stepsData.round.tracker === 'stepup') return stepsStepUpPageHtml(false);
   const wrap = 'max-width:560px;margin:0 auto;';
-  const head = `<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title">👟 STEPS CHALLENGE</h3>`;
+  const head = `<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title ink-t"><img class="club-li" src="/assets/logos/squad-steps-v4.png" alt=""><span>STEPS CHALLENGE</span></h3>`;
   const d = state.stepsData;
   if(!d){ stepsLoad(); return `${head}<p class="av-msg" style="text-align:center;">Loading…</p>`; }
   const r = d.round, sess = getCmSession(), fmtD = k => new Date(k + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' });
@@ -6832,9 +6855,9 @@ function clubCalSectionHtml(compact){
   if(state.clubCalError && !list) body = `<p class="av-msg" style="color:#c00;text-align:center;">${escapeCm(state.clubCalError)}</p>`;
   else if(!list) body = `<p class="av-msg" style="text-align:center;">Loading events…</p>`;
   else if(!list.length && !calIsAdmin()) body = `<p class="av-msg" style="text-align:center;">${mineOn ? 'Nothing coming up for your clubs yet — switch to “All clubs” to see everything.' : 'No club events yet — check back soon!'}</p>`;
-  else body = view === 'cal' ? clubCalGridHtml(list) : `<div class="cal-list">${list.map(e => clubCalRowHtml(e, today)).join('')}</div>`;
+  else body = view === 'cal' ? clubCalGridHtml(list) : (() => { const isPast = e => (e.endDate || e.date) < today, up = list.filter(e => !isPast(e)), old = list.filter(isPast).reverse(); return `<div class="cal-list">${up.map(e => clubCalRowHtml(e, today)).join('') || '<p class="av-msg" style="text-align:center;">Nothing new on the calendar yet. Check back soon!</p>'}${old.length ? `<details class="cal-old"><summary>Past events (${old.length})</summary>${old.map(e => clubCalRowHtml(e, today)).join('')}</details>` : ''}</div>`; })();
   const tog = (v, l) => `<button type="button" class="filter-chip${view === v ? ' active' : ''}" data-calview="${v}">${l}</button>`;
-  return `<h3 class="clubs-popular-title">📅 CLUB CALENDAR</h3>
+  return `${inkTitle('tearcal', 'CLUB CALENDAR')}
     ${compact ? '' : `<p class="ideas-hint" style="text-align:center;margin:0 0 8px;">Tap an event to see details and RSVP.</p>`}
     <div style="display:flex;gap:8px;justify-content:center;margin:0 0 10px;flex-wrap:wrap;">${tog('cal', '📅 Calendar')}${tog('list', '📋 List')}${sessC ? '<button type="button" class="filter-chip" data-attended="1">🏅 I attended</button>' : ''}${canMine ? `<button type="button" class="filter-chip${mineOn ? ' active' : ''}" data-calmine="1">🙋 ${mineOn ? 'My clubs' : 'All clubs'}</button>` : ''}${calIsAdmin() ? `<button type="button" class="club-guide-btn" id="calAddBtn" style="min-height:36px;padding:4px 16px;text-align:center;background:var(--brand-rose);color:#fff;">➕ Add event</button>` : ''}</div>
     ${body}${clubCalTbdHtml()}`;
@@ -7099,21 +7122,24 @@ async function clubCalPublicCard(box, id, opt){
       if(!quick && base('pin') !== base('pin2')){ m.textContent = "The two PINs don't match."; return; }
       const chosenAddons = calAddonIds(box);
       { const pe = calPayCheck(box, d.form); if(pe){ m.textContent = pe; return; } }
-      const paidClaim = calPayClaimed(box), payHow = calPayHow(box);
-      e.target.disabled = true; m.style.color = '#776867'; m.textContent = 'Sending…';
+      const paidClaim = calPayClaimed(box), payHow = calPayHow(box), btn = e.currentTarget;
+      if(!(await confirmContact({ phone: base('phone'), email: base('email') }))){ m.textContent = 'Change it above, then tap Submit again.'; return; }
+      btn.disabled = true; m.style.color = '#776867'; m.textContent = 'Sending…';
       try {
+        const who = { name: base('name').trim(), phone: base('phone').trim(), email: base('email').trim() };
         const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/form' + qs(), { method:'POST', body: JSON.stringify(quick ? { name: base('name'), contact: base('phone'), email: base('email').trim(), answers: calFormCollect(box, d.form), addons: calAddonIds(box), paidClaim } : { name: base('name'), phone: base('phone'), email: base('email').trim(), pin: base('pin'), ref: refCode(), why: base('why'), interests: [...box.querySelectorAll('.pfClub:checked')].map(c => c.value), answers: calFormCollect(box, d.form), addons: calAddonIds(box), paidClaim }) });
         if(r && r.token){ setCmSession(r); renderNavAuth(); }
         d.myAnswers = calFormCollect(box, d.form);
         box.innerHTML = calSignedUpHtml(d, r, chosenAddons, quick) + `<div class="efLinkEnd">${calLinkRowHtml('', calFormUrl(d.slug || d.id), '🔗 Share this page:')}</div>`; wireCalCopy(box);
+        if(r.regId) calClaimMount(box, id, d, { g: r.regId, t: r.regTok }, who); else window.scrollTo({ top:0 });
         if(calCardOk(d) && payHow === 'card' && (r.eventStatus || 'going') === 'going' && (r.payId || r.token)){
           const openCard = async () => { const j = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/checkout', r.payId ? { method:'POST', body: JSON.stringify({ payId: r.payId, payTok: r.payTok }) } : { method:'POST', headers: ideaHeaders() }); if(j && j.clientSecret) await calOpenStripe(j, id, d, box, openCard); };
           try { await openCard(); }
           catch(err){ admToastLite('Payment: ' + err.message); }
           if(r.regId) calRegSave(d.id, (calRegs()[d.id] || []).concat({ g: r.regId, t: r.regTok, name: base('name').trim() }));
-        } else if(r.regId){ calRegSave(d.id, (calRegs()[d.id] || []).concat({ g: r.regId, t: r.regTok, name: base('name').trim() })); calGuestPrompt(box, id, d); }
+        } else if(r.regId) calRegSave(d.id, (calRegs()[d.id] || []).concat({ g: r.regId, t: r.regTok, name: base('name').trim() }));
         else if(r.token) openEventFormPage(id); // made an account: the signed-in page shows the same prompt
-      } catch(err){ e.target.disabled = false; m.style.color = '#c00'; m.textContent = err.message; if(/already registered/i.test(err.message)) calRegisteredPrompt({ title: d.title, heading: 'You’re already registered', onOther: () => clubCalPublicCard(box, id, { other:true }) }); }
+      } catch(err){ btn.disabled = false; m.style.color = '#c00'; m.textContent = err.message; if(/already registered/i.test(err.message)) calRegisteredPrompt({ title: d.title, heading: 'You’re already registered', onOther: () => clubCalPublicCard(box, id, { other:true }) }); }
     });
     if(!other) calGuestPrompt(box, id, d);
   } catch(err){
@@ -7226,7 +7252,7 @@ async function clubCalMemberCard(box, id){
       formBox.innerHTML = `<div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 6px;">1 · 👤 About you</h3><p style="margin:0;">✅ Signed in as <strong>${escapeCm(meName)}</strong>${missing ? ' — just add what’s missing below. We’ll remember it.' : ' — we already have your details.'}</p>${missing}</div>
       <div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 4px;">2 · 📝 Sign up</h3>${d.form.intro ? `<div style="margin:0 0 10px;">${richHtml(d.form.intro)}</div>` : ''}${calFormFieldsHtml(d.form, d.myAnswers, false, me)}
         ${calAddonsHtml(d.form, d.myAddons)}
-        ${calPayInFormHtml(d.form, calCardOk(d))}
+        ${d.paid ? calPayInFormHtml(d.form, calCardOk(d), d.myAddons).replace('class="calTip"', 'class="calTip" style="display:none"') : calPayInFormHtml(d.form, calCardOk(d), d.myAddons)}
         <button type="button" class="club-guide-btn calFormSend" ${d.closed && !d.mine ? 'disabled' : ''} style="width:100%;text-align:center;background:var(--brand-rose);color:#fff;">${d.closed && !d.mine ? '🔒 Sign-ups closed' : d.myAnswers ? 'Update my answers' : 'Submit & RSVP'}</button><div class="calFormMsg" style="font-size:13px;min-height:18px;margin-top:6px;"></div>
         <button type="button" class="club-guide-btn calCancelReg" hidden style="width:100%;min-height:46px;text-align:center;background:#fdecea;border-color:#b3261e;color:#b3261e;margin-top:4px;">❌ Cancel my registration</button>
         ${calFormFooterHtml(d.form)}<div class="calPayBox">${d.form.payment && d.myAnswers ? calPayBoxHtml(d) : ''}</div></div>`;
@@ -7617,13 +7643,33 @@ function calPayBoxHtml(d){
   const cardBtn = cardOk ? (() => { const t = calTotalFor(d.form, d.myAddons || [], d.myAnswers); return (d.claimedPaid ? '<p style="margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#fff3d6;border:2px solid #e2b24a;font-weight:700;">⏳ You chose e-Transfer but we didn’t get your payment yet. Wait for an organizer to confirm it, or pay with Apple Pay below. Please don’t double pay unless it’s confirmed.</p>' : '<p style="margin:12px 0 0;font-weight:800;">Choose one: pay by e-Transfer (above, no fee) or by card:</p>') + '<button type="button" class="club-guide-btn calStripeBtn" style="width:100%;margin-top:8px;text-align:center;background:#111;color:#fff;border-color:#111;">💳 Card · Apple Pay · Google Pay — ' + escapeCm(calMoney(t.total + calFee(t.total), t.sym)) + '</button><p class="ideas-hint" style="margin:6px 0 0;">Includes ' + escapeCm(calMoney(calFee(t.total), t.sym)) + ' Stripe processing fee. Secure payment on Stripe — you\'ll get a message here as soon as it goes through.</p>'; })() : '';
   return calPayHtml(d.form, '', d.myAddons, d.myAnswers) + cardBtn + (d.volunteer ? '<p style="margin:8px 0 0;font-weight:700;color:#2a7a4a;">🙋 Thank you for volunteering — your fee is waived!</p>' : d.paid ? '<p style="margin:8px 0 0;font-weight:700;color:#2a7a4a;">✅ Payment received — thank you!</p>' : d.claimedPaid ? '<p style="margin:8px 0 0;font-weight:700;color:#2a7a4a;">✔️ You told us you paid — the organiser will confirm it.</p>' + calPaidWaLink(d, 'calPaidAgain', '💬 Message us on WhatsApp again', 'background:#fff;color:#1c7a33;') : calPaidWaLink(d, 'calPaidBtn', '✅ I\'ve paid — confirm on WhatsApp') + '<p class="ideas-hint" style="margin:6px 0 0;">Opens WhatsApp with a message to 4DASISTAS already written — just press send.</p>');
 }
+// 💗 Signed up without an account? Offer to keep it on a 4DS profile: make one (only a PIN is missing), or log in to the one they have.
+function calClaimMount(box, id, d, reg, who){
+  const c = document.createElement('div'); c.className = 'claim'; box.prepend(c); let tab = '', busy = false, msg = '';
+  const pin = (cls, ph) => `<input class="fb-in ${cls}" type="password" inputmode="numeric" maxlength="4" placeholder="${ph}" autocomplete="${cls === 'clPin' ? 'new-password' : 'off'}">`;
+  const paint = () => { c.innerHTML = `${inkIcon('profile', '', '#a8505f')}<div class="claim-t"><h3>${tab ? tab === 'new' ? 'Make your 4DS profile' : 'Log in to your profile' : 'Keep this on a 4DS profile?'}</h3>
+    ${!tab ? `<p>See your events, change your answers, and get reminders. It’s free.</p><div class="claim-b"><button type="button" class="club-guide-btn" data-cl="new" style="background:var(--brand-rose);color:#fff;">Create my profile</button><button type="button" class="club-guide-btn" data-cl="in">I already have an account</button><button type="button" class="av-link" data-cl="no">No thanks</button></div>`
+      : tab === 'new' ? `<p><b>${escapeCm(who.name)}</b><br>${escapeCm([phoneNice(who.phone), who.email].filter(Boolean).join(' · '))}</p><p>Just pick a 4-digit PIN:</p><div class="claim-p">${pin('clPin', 'PIN')}${pin('clPin2', 'Same PIN again')}</div>`
+      : `<p>We’ll move this sign-up onto your profile.</p><div class="claim-p"><input class="fb-in clUser" placeholder="Username or phone number" autocapitalize="none" autocomplete="username" value="${escapeCm(who.user || '')}">${pin('clOld', 'Your PIN')}</div>`}
+    ${tab ? `<div class="claim-b"><button type="button" class="club-guide-btn" data-cl="go" style="background:var(--brand-rose);color:#fff;"${busy ? ' disabled' : ''}>${busy ? 'One moment…' : tab === 'new' ? 'Create and connect' : 'Log in and connect'}</button><button type="button" class="av-link" data-cl="${tab === 'new' ? 'in' : 'new'}">${tab === 'new' ? 'I already have an account' : 'I don’t have one'}</button></div>` : ''}<p class="claim-m" role="status">${escapeCm(msg)}</p></div>`; };
+  c.addEventListener('click', async e => { const b = e.target.closest('[data-cl]'); if(!b || busy) return; const a = b.dataset.cl; if(a === 'no'){ c.remove(); return; } if(a !== 'go'){ tab = a; msg = ''; paint(); const i = c.querySelector('input'); if(i) i.focus(); return; }
+    const v = k => ((c.querySelector(k) || {}).value || '').trim(); let u;
+    if(tab === 'new'){ if(!/^\d{4}$/.test(v('.clPin'))){ msg = 'Choose a 4-digit PIN.'; return paint(); } if(v('.clPin') !== v('.clPin2')){ msg = 'The two PINs don’t match.'; return paint(); } } else { who.user = v('.clUser'); if(!who.user || !/^\d{4}$/.test(v('.clOld'))){ msg = 'Type your username or phone number, and your 4-digit PIN.'; return paint(); } }
+    const p = tab === 'new' ? v('.clPin') : v('.clOld'); busy = true; msg = ''; paint();
+    try { u = tab === 'new' ? await cmApiRaw('/api/signup', { method:'POST', body: JSON.stringify({ name: who.name, phone: who.phone, email: who.email, pin: p, ref: refCode() }) }) : await cmApiRaw('/api/login', { method:'POST', body: JSON.stringify({ username: who.user, pin: p }) }); }
+    catch(err){ busy = false; msg = err.message; if(tab === 'new' && /already (have|an) an? ?account|already an account/i.test(err.message)) tab = 'in'; return paint(); }
+    setCmSession(u); renderNavAuth(); let note = '✓ Your sign-up is on your 4DS profile';
+    try { await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/claim', { method:'POST', headers: ideaHeaders(), body: JSON.stringify(reg) }); calRegSave(d.id, (calRegs()[d.id] || []).filter(x => x.g !== reg.g)); } catch(err){ note = err.message; }
+    admToastLite(note); document.querySelectorAll('.cal-corner').forEach(x => x.remove()); state.myTodo = null; openEventFormPage(id); });
+  paint(); window.scrollTo({ top:0, behavior:'smooth' });
+}
 function calSignedUpHtml(d, r, addons, quick){
   const wl = r && r.eventStatus === 'waitlist';
   return `<div style="text-align:center;padding:14px 0;"><div style="font-size:42px;">${wl ? '⏳' : '🎉'}</div><h3 style="margin:6px 0;">${wl ? "You're on the waitlist" : "You're signed up!"}</h3>
     <p class="av-msg">${wl ? `<strong>${escapeCm(d.title)}</strong> is full right now. You're in line — ${quick ? "an organiser will message you on the phone number you gave if a spot opens up." : "if someone cancels you'll be moved up automatically (and get a notification if you have the app)."}` : `Thank you — your answers for <strong>${escapeCm(d.title)}</strong> were sent.`}</p>
     ${r && r.username ? `<p class="av-msg" style="margin-top:8px;">We also created your 4DASISTAS account — your username is <strong>${escapeCm(r.username)}</strong> and your PIN is the one you just chose. You're signed in now.</p>` : ''}
     ${r && r.place && !wl ? `<p style="margin:10px 0 0;font-weight:700;">📍 ${escapeCm(r.place)}</p>${r.mapUrl ? `<p style="margin:4px 0 0;"><a href="${escapeCm(r.mapUrl)}" target="_blank" rel="noopener">Open in Google Maps →</a></p>` : ''}` : ''}
-    ${quick && !wl ? '<p class="av-msg" style="margin-top:8px;">You registered without an account, so we\'ll reach you on the phone number you gave. Screenshot this page for your records.</p>' : ''}</div>${wl || (calPriced(d.form) && !(calTotalFor(d.form, addons, d.myAnswers).total > 0)) ? '' : calPayHtml(d.form, '', addons, d.myAnswers)}`;
+    ${quick && !wl ? '<p class="av-msg" style="margin-top:8px;">Your confirmation is in your email. We\'ll reach you there or on your phone number.</p>' : ''}</div>${wl || (calPriced(d.form) && !(calTotalFor(d.form, addons, d.myAnswers).total > 0)) ? '' : calPayHtml(d.form, '', addons, d.myAnswers)}`;
 }
 function calLinkRowHtml(id, urlOverride, label){
   const url = urlOverride || calFormUrl(id);
@@ -8174,6 +8220,7 @@ function calPickedItems(form, answers){
 }
 function calTotalFor(form, ids, answers){
   const pay = form.payment || {}, picked = (pay.addons || []).filter(a => (ids || []).includes(a.id)), { base, sym } = calMoneyParts(form), items = calPickedItems(form, answers);
+  const tip = pay.tip ? Number(((ids || []).find(x => /^tip:/.test(x)) || '').slice(4)) || 0 : 0; if(tip > 0) picked.push({ label: '💝 Tip for ' + (pay.tipTo || 'the organizer'), price: tip });
   const sum = picked.concat(items).reduce((t, a) => t + a.price, 0);
   return { picked, items, total: base != null ? base + sum : (calPriced(form) || picked.length ? sum : null), sym, base };
 }
@@ -8237,12 +8284,21 @@ function wireCalAddons(root, form){
   root._calForm = form; if(!root.dataset.cartWired){ root.dataset.cartWired = '1'; root.addEventListener('change', e => { const fm = root._calForm; if(e.target.dataset && e.target.dataset.fid && calPriced(fm)) calPayLiveRefresh(root, fm); }); }
   const upd = () => { const t = root.querySelector('.calTotal'); if(!t) return; const r = calTotalFor(form, calAddonIds(root)); t.textContent = r.total != null ? 'Total: ' + calMoney(r.total, r.sym) : ''; };
   root.querySelectorAll('.calAddon').forEach(c => c.addEventListener('change', () => { upd(); calPayLiveRefresh(root, form); })); upd(); calPayLiveRefresh(root, form);
+  if(!root.dataset.tipWired){ root.dataset.tipWired = '1'; const t = e => { if(e.target.classList && (e.target.classList.contains('calTipR') || e.target.classList.contains('calTipN'))){ const fm = root._calForm || form; setTimeout(() => { calPayLiveRefresh(root, fm); const x = root.querySelector('.calTotal'); if(x){ const q = calTotalFor(fm, calAddonIds(root)); x.textContent = q.total != null ? 'Total: ' + calMoney(q.total, q.sym) : ''; } }, 0); } }; root.addEventListener('change', t); root.addEventListener('input', t); }
   if(!root.dataset.payWired){ root.dataset.payWired = '1'; root.addEventListener('change', e => { if(e.target.classList && e.target.classList.contains('calPayHow')){ calPayLiveRefresh(root, form); calSyncSendLabel(root); } }); }
 }
-function calAddonIds(root){ return [...root.querySelectorAll('.calAddon:checked')].map(c => c.value); }
+function calAddonIds(root){ const t = calTipOf(root); return [...root.querySelectorAll('.calAddon:checked')].map(c => c.value).concat(t > 0 ? ['tip:' + t] : []); }
+function calTipOf(root){ const b = root.querySelector('.calTip'); if(!b) return 0; const c = (b.querySelector('.calTipR:checked') || {}).value || '0', n = Math.round(Number(c === 'other' ? (b.querySelector('.calTipN') || {}).value : c) * 100) / 100; return n > 0 && n <= 500 ? n : 0; }
+// 💝 Optional tip, at the very end of the payment. Shown only when the admin ticked it for this event.
+function calTipHtml(form, ids){
+  const pay = (form && form.payment) || {}; if(!pay.tip) return ''; const cur = Number(((ids || []).find(x => /^tip:/.test(x)) || '').slice(4)) || 0, set = [2, 5, 10], o = (v, l, on) => `<label><input type="radio" name="calTipR" class="calTipR" value="${v}"${on ? ' checked' : ''}><span>${l}</span></label>`;
+  return `<div class="calTip"><b>💝 Add a tip for ${escapeCm(pay.tipTo || 'the organizer')}?</b><small>Optional. All of it goes to them.</small><div class="calTipB">${o(0, 'No tip', !cur)}${set.map(n => o(n, '$' + n, cur === n)).join('')}${o('other', 'Other', cur > 0 && !set.includes(cur))}</div><input type="number" class="calTipN fb-in" inputmode="decimal" min="0" max="500" step="0.01" placeholder="Tip amount ($)" value="${cur && !set.includes(cur) ? cur : ''}"${cur && !set.includes(cur) ? '' : ' hidden'}></div>`;
+}
+document.addEventListener('change', e => { if(e.target.classList && e.target.classList.contains('calTipR')){ const b = e.target.closest('.calTip'), n = b.querySelector('.calTipN'); n.hidden = e.target.value !== 'other'; if(!n.hidden) n.focus(); } });
 // The payment box INSIDE the form (just above Submit): how to pay + a tick box. Required = the tick is needed to submit.
 function calCardOk(d){ return !!(d && d.cardPay && d.form && d.form.payment && calTotalFor(d.form, []).total != null); }
-function calPayInFormHtml(form, card){
+function calPayInFormHtml(form, card, ids){ const h = calPayInFormHtml0(form, card); return h ? h + calTipHtml(form, ids) : h; }
+function calPayInFormHtml0(form, card){
   const pay = form && form.payment; if(!pay) return '';
   const cart = calPriced(form) ? '<div class="calCart"></div>' : '';
   if(card) return cart + `<div class="calPayInForm" data-card="1" style="margin-top:12px;"><div class="calPayLive"></div></div>`;
@@ -8369,7 +8425,8 @@ function openFormBuilder(initial, onDone, opts){
         <div style="margin-top:12px;"><strong style="font-size:13px;">➕ Add-ons (optional extras people can tick)</strong>
           <p class="ideas-hint" style="text-align:left;margin:2px 0 6px;">e.g. “T-shirt” +$10. The total = the amount above + the add-ons they tick.</p>
           ${((form.payment || {}).addons || []).map((a, i) => `<div class="fb-row" style="margin-top:6px;flex-wrap:nowrap;"><input type="text" class="fb-ao-label" data-i="${i}" maxlength="60" placeholder="Add-on name" value="${escapeCm(a.label)}" style="flex:1;min-width:0;"><input type="number" class="fb-ao-price" data-i="${i}" min="0" step="0.01" placeholder="Price" value="${escapeCm(a.price === undefined || a.price === '' ? '' : a.price)}" style="width:92px;flex:0 0 92px;"><button type="button" class="fb-mini fb-ao-del" data-i="${i}" aria-label="Remove add-on" style="background:#fdecea;">🗑</button></div>`).join('')}
-          <button type="button" class="fb-mini" id="fbAoAdd" style="margin-top:8px;">➕ Add an add-on</button></div></div>
+          <button type="button" class="fb-mini" id="fbAoAdd" style="margin-top:8px;">➕ Add an add-on</button></div>
+        <label class="ee-chk" style="margin:14px 0 0;font-weight:800;"><input type="checkbox" id="fbTip" ${(form.payment || {}).tip ? 'checked' : ''}> 💝 Let people add a tip for the organizer</label><input type="text" id="fbTipTo" maxlength="40" placeholder="Who gets the tips? (their name)" value="${escapeCm((form.payment || {}).tipTo || '')}" style="margin-top:6px;"></div>
       <div class="fb-card"><strong style="font-size:14px;">📝 Description at the top (optional)</strong><textarea id="fbFooter" data-rich rows="4" maxlength="3000" placeholder="Shown at the top of the form — e.g. what the day is about, refund policy, what to bring, contact…" style="margin-top:6px;">${escapeCm(form.footer || '')}</textarea></div>
       <div id="fbMsg" style="color:#c00;font-size:13px;min-height:18px;margin-bottom:8px;">${escapeCm(msg)}</div>
       <div class="fb-row">${emb ? '' : '<button type="button" class="fb-mini" id="fbPreview">👁 Preview</button>'}${form.fields.length ? '<button type="button" class="fb-mini" id="fbClear" style="background:#fdecea;">Remove the whole form</button>' : ''}</div></div>`;
@@ -8378,7 +8435,7 @@ function openFormBuilder(initial, onDone, opts){
     page.querySelector('#fbIntro').addEventListener('input', e => { form.intro = e.target.value; });
     { const np = page.querySelector('#fbNeedPhone'); if(np) np.addEventListener('change', () => { if(np.checked) form.needPhone = true; else delete form.needPhone; }); }
     { const rb = page.querySelector('#fbRsvpBy'); if(rb) rb.addEventListener('input', () => { form.rsvpBy = rb.value; }); const ed = page.querySelector('#fbEvDesc'); if(ed) ed.addEventListener('input', () => { form.desc = ed.value; }); }
-    const syncPay = () => { const p = { amount: page.querySelector('#fbPayAmt').value.trim(), link: page.querySelector('#fbPayLink').value.trim(), note: page.querySelector('#fbPayNote').value.trim() }; if(page.querySelector('#fbPayMode').value === 'required') p.required = true; const ao = (form.payment || {}).addons; if(ao && ao.length) p.addons = ao; if(p.amount || p.link || p.note || p.addons) form.payment = p; else delete form.payment; };
+    const syncPay = () => { const p = { amount: page.querySelector('#fbPayAmt').value.trim(), link: page.querySelector('#fbPayLink').value.trim(), note: page.querySelector('#fbPayNote').value.trim() }; if(page.querySelector('#fbPayMode').value === 'required') p.required = true; const ao = (form.payment || {}).addons; if(ao && ao.length) p.addons = ao; if(page.querySelector('#fbTip').checked){ p.tip = true; const tt = page.querySelector('#fbTipTo').value.trim(); if(tt) p.tipTo = tt; } if(p.amount || p.link || p.note || p.addons) form.payment = p; else delete form.payment; };
     page.querySelector('#fbAoAdd').addEventListener('click', () => { syncPay(); form.payment = form.payment || {}; (form.payment.addons = form.payment.addons || []).push({ id: nid(), label: '', price: '' }); paint(); const l = page.querySelectorAll('.fb-ao-label'); if(l.length) l[l.length - 1].focus(); });
     page.querySelectorAll('.fb-ao-label').forEach(el => el.addEventListener('input', () => { form.payment.addons[Number(el.dataset.i)].label = el.value; }));
     page.querySelectorAll('.fb-ao-price').forEach(el => el.addEventListener('input', () => { form.payment.addons[Number(el.dataset.i)].price = el.value; }));
@@ -8489,7 +8546,7 @@ async function clubCalShowResponses(ev, box){
     });
     box.querySelector('#calCsv').addEventListener('click', () => {
       const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
-      const aoLabel = r => (r.addons || []).map(id => (((d.form.payment || {}).addons || []).find(a => a.id === id) || {}).label || '').filter(Boolean).join('; ');
+      const aoLabel = r => (r.addons || []).map(id => /^tip:/.test(id) ? 'Tip $' + id.slice(4) : (((d.form.payment || {}).addons || []).find(a => a.id === id) || {}).label || '').filter(Boolean).join('; ');
       const rows = [['Name', 'Contact', 'Status'].concat(d.form.payment ? ['Paid', 'Add-ons', 'Total due'] : []).concat(d.form.fields.map(f => richPlain(f.label)))].concat(d.responses.map(r => [r.name, r.contact || '', r.status === 'waitlist' ? 'Waitlist' : r.status === 'going' ? 'Going' : (r.status || '')].concat(d.form.payment ? [r.paid ? 'Yes' : 'No', aoLabel(r), r.total != null ? r.total : ''] : []).concat(d.form.fields.map(f => fmt(f, (r.answers || {})[f.id]).replace('—', '')))));
       const blob = new Blob([rows.map(r => r.map(esc).join(',')).join('\n')], { type:'text/csv' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (ev.title || 'form').replace(/[^\w-]+/g, '_') + '-responses.csv'; a.click();
@@ -8959,7 +9016,8 @@ function calEventEditor(ev, opts){
           <details><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:6px 0;">Other ways to pay &amp; add-ons (optional)</summary>
           ${lab('Payment link (optional — PayPal, Square…)')}<input id="eePLink" type="url" inputmode="url" autocapitalize="none" maxlength="500" placeholder="https://…" value="${escapeCm(pay.link || '')}" style="${F}">
           ${lab('Other ways to pay (optional)')}<textarea id="eePNote" rows="2" maxlength="1000" placeholder="e.g. e-Transfer to pay@example.com with your name" style="${F}">${escapeCm(pay.note || '')}</textarea>
-          ${lab('Add-ons people can tick (optional)')}${pay.addons.map((a, i) => `<div style="display:flex;gap:6px;"><input class="eeAoL" data-i="${i}" maxlength="60" placeholder="e.g. T-shirt" value="${escapeCm(a.label || '')}" style="${F}flex:2;"><input class="eeAoP" data-i="${i}" type="number" min="0" step="0.01" placeholder="Price" value="${escapeCm(a.price === undefined ? '' : String(a.price))}" style="${F}flex:1;min-width:0;"><button type="button" class="fb-mini eeAoX" data-i="${i}" style="margin-bottom:8px;">✕</button></div>`).join('')}<button type="button" class="fb-mini" id="eeAoAdd">➕ Add an add-on</button></details></div>` : ''}`}`;
+          ${lab('Add-ons people can tick (optional)')}${pay.addons.map((a, i) => `<div style="display:flex;gap:6px;"><input class="eeAoL" data-i="${i}" maxlength="60" placeholder="e.g. T-shirt" value="${escapeCm(a.label || '')}" style="${F}flex:2;"><input class="eeAoP" data-i="${i}" type="number" min="0" step="0.01" placeholder="Price" value="${escapeCm(a.price === undefined ? '' : String(a.price))}" style="${F}flex:1;min-width:0;"><button type="button" class="fb-mini eeAoX" data-i="${i}" style="margin-bottom:8px;">✕</button></div>`).join('')}<button type="button" class="fb-mini" id="eeAoAdd">➕ Add an add-on</button></details>
+          <label class="ee-chk" style="margin:12px 0 0;font-weight:800;"><input type="checkbox" id="eeTip" ${pay.tip ? 'checked' : ''}> 💝 Let people add a tip for the organizer</label><p class="ideas-hint" style="text-align:left;margin:4px 0 6px;">Shows at the end of the payment: $2, $5, $10 or their own amount. Finance sends all of it to the organizer’s account.</p><input id="eeTipTo" maxlength="40" placeholder="Who gets the tips? (their name)" value="${escapeCm(pay.tipTo || '')}" style="${F}max-width:360px;"></div>` : ''}`}`;
     if(mode !== 'msg') q('#eeSu').insertAdjacentHTML('beforeend', `<div class="fb-card" style="box-shadow:none;margin-top:12px;"><label class="ee-chk" style="margin:0;font-weight:800;"><input type="checkbox" id="eeInvite" ${inviteOn ? 'checked' : ''}> 🔒 Invite only</label><p class="ideas-hint" style="text-align:left;margin:4px 0 0;">Only people with your secret invite link can sign up. Without it they see “Invite only”. You can always add people yourself under 👥 Attendees.</p><div id="eeInviteLink" style="margin-top:8px;">${inviteOn ? (ev ? '<small style="color:#776867;">Getting the link…</small>' : '<small style="color:#776867;">Save the event first — then your invite link shows up here.</small>') : ''}</div></div>`);
     if(mode !== 'msg' && inviteOn && ev){ clubCalAdminCall('/' + encodeURIComponent(ev.id) + '/invite-link', 'GET').then(j => { const b = q('#eeInviteLink'); if(b) b.innerHTML = `<div class="fb-row" style="flex-wrap:wrap;gap:6px;"><input readonly value="${escapeCm(j.link)}" style="${F}flex:1;min-width:200px;margin:0;" onclick="this.select()"><button type="button" class="fb-mini" id="eeInviteCopy">📋 Copy invite link</button></div>`; const c = q('#eeInviteCopy'); if(c) c.addEventListener('click', async () => { try { await navigator.clipboard.writeText(j.link); c.textContent = '✅ Copied'; } catch { prompt('Copy your invite link:', j.link); } }); }).catch(() => { const b = q('#eeInviteLink'); if(b) b.innerHTML = '<small style="color:#c00;">Couldn’t get the link.</small>'; }); }
     q('#eeSu').insertAdjacentHTML('beforeend', `<div class="fb-card ee-alert" style="box-shadow:none;margin-top:12px;"><b style="display:block;margin-bottom:4px;">🔴 “Spots left” alert <small style="font-weight:400;color:#776867;">(red badge, top right of the event page)</small></b>
@@ -8972,7 +9030,7 @@ function calEventEditor(ev, opts){
     if(e.target.id === 'eeAoAdd'){ syncPay(); pay.addons.push({ id: nid(), label:'', price:'' }); paintSignup2(); return; }
     const x = e.target.closest('.eeAoX'); if(x){ syncPay(); pay.addons.splice(Number(x.dataset.i), 1); paintSignup2(); }
   });
-  const syncPay = () => { pay.amount = (val('#eePrice') || '').trim(); if(!q('#eePLink')) return; pay.required = true; pay.link = val('#eePLink').trim(); pay.note = val('#eePNote').trim(); host.querySelectorAll('.eeAoL').forEach(el => { pay.addons[Number(el.dataset.i)].label = el.value; }); host.querySelectorAll('.eeAoP').forEach(el => { pay.addons[Number(el.dataset.i)].price = el.value; }); };
+  const syncPay = () => { pay.amount = (val('#eePrice') || '').trim(); if(!q('#eePLink')) return; pay.tip = q('#eeTip').checked; pay.tipTo = val('#eeTipTo').trim(); pay.required = true; pay.link = val('#eePLink').trim(); pay.note = val('#eePNote').trim(); host.querySelectorAll('.eeAoL').forEach(el => { pay.addons[Number(el.dataset.i)].label = el.value; }); host.querySelectorAll('.eeAoP').forEach(el => { pay.addons[Number(el.dataset.i)].price = el.value; }); };
   // keep spots / close date / contact when the mode is switched
   let alertMode = ev ? (ev.spotsAlert ? ev.spotsAlert.mode : '') : 'real', alertN = ev && ev.spotsAlert && ev.spotsAlert.mode === 'custom' ? String(ev.spotsAlert.n) : '';
   let showRsvp = !(ev && ev.rsvpHide);
@@ -9051,7 +9109,7 @@ function calEventEditor(ev, opts){
     const photoBlocks = groups.filter(g => g.imgs.some(Boolean)).map(g => ({ id: g.id, type: 'photos', layout: g.layout, imgs: g.imgs.filter(Boolean) }));
     const blocks = [...photoBlocks, ...oldBlocks];
     const theme = { hide: ['club'], order: ['hosts', 'title', 'date', 'price', 'rsvpby', 'place', 'map', ...photoBlocks.map(b => 'b:' + b.id), 'desc', ...oldBlocks.filter(b => b.id).map(b => 'b:' + b.id), 'spots', 'going', 'action', 'form', 'link'] };
-    const payment = mode === 'pay' || (mode !== 'msg' && qs.some(f => f.prices && Object.keys(f.prices).length)) ? (() => { const p = { amount: pay.amount, link: pay.link || '', note: pay.note || '' }; p.required = true; const ao = pay.addons.filter(a => String(a.label || '').trim() && a.price !== '' && Number.isFinite(Number(a.price))).map(a => ({ id: a.id || nid(), label: String(a.label).trim(), price: Number(a.price) })); if(ao.length) p.addons = ao; return p; })() : undefined;
+    const payment = mode === 'pay' || (mode !== 'msg' && qs.some(f => f.prices && Object.keys(f.prices).length)) ? (() => { const p = { amount: pay.amount, link: pay.link || '', note: pay.note || '' }; p.required = true; const ao = pay.addons.filter(a => String(a.label || '').trim() && a.price !== '' && Number.isFinite(Number(a.price))).map(a => ({ id: a.id || nid(), label: String(a.label).trim(), price: Number(a.price) })); if(ao.length) p.addons = ao; if(pay.tip){ p.tip = true; if(pay.tipTo) p.tipTo = pay.tipTo; } return p; })() : undefined;
     const form = mode === 'msg' ? null : calFormWithTerms({ title: form0 && form0.title, fields: qs.map(({ _rows, ...f }) => ({ ...f, label: String(f.label || '').trim() })) }, gTerms, evTerms, payment || null);
     return { title: val('#cfTitle').trim(), tbd, date: tbd ? '' : val('#cfDate'), endDate: tbd ? '' : val('#cfEndDate'), time: val('#cfTime').trim(), place: val('#cfPlace'), mapUrl: cleanMapLink(val('#cfMap') || ''), placePrivate: q('#cfPlacePriv').checked,
       spotsAlert: alertMode === 'real' ? { mode: 'real' } : alertMode === 'custom' && parseInt(alertN, 10) >= 1 ? { mode: 'custom', n: parseInt(alertN, 10) } : null,
@@ -9439,7 +9497,6 @@ function pushGateMode(){
 }
 async function maybeShowPushGate(){
   const sessNow = getCmSession();
-  if(sessNow && state.meLoadedFor === sessNow.token && state.verifyPhone){ if(!document.getElementById('codeGate')) renderCodeGate(); return; }
   if(sessNow && state.meLoadedFor === sessNow.token && state.phoneConfirmed === false){ renderPhoneGate(); return; } // members with no phone AND no email are asked for one of them (same on the website and in the app)
   const gate = document.getElementById('pushGate');
   let mode = pushGateMode();
@@ -9451,44 +9508,23 @@ async function maybeShowPushGate(){
   renderPushGate(mode);
 }
 
-// 📱 Prove the phone number is really yours: we text a 6-digit code. No access to that number? Use your email instead. (On only when the main admin switches it on in Admin → People.)
-function renderCodeGate(){
-  document.querySelectorAll('#pushGate').forEach(e => e.remove());
-  const g = document.createElement('div'); g.id = 'codeGate'; g.style.cssText = 'position:fixed;inset:0;z-index:20000;background:#fef7f4;overflow-y:auto;padding:calc(28px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;text-align:center;';
-  document.body.appendChild(g); document.body.style.overflow = 'hidden';
-  let how = 'phone', to = '', val = state.myPhone || '', wait = 0, timer = 0, msg = '', bad = false, busy = false;
-  const box = 'width:100%;padding:14px;border-radius:14px;border:2px solid #76220b;box-sizing:border-box;text-align:center;font:inherit;', btn = 'width:100%;min-height:54px;border-radius:999px;border:2px solid #76220b;background:#ce8491;color:#fff;font:700 17px Outfit,sans-serif;cursor:pointer;margin-top:10px;';
-  const post = (p, b) => cmApiRaw('/api/me/verify/' + p, { method:'POST', headers: ideaHeaders(), body: JSON.stringify(b) });
-  const paint = () => {
-    const ph = how === 'phone';
-    g.innerHTML = `<div style="max-width:440px;margin:0 auto;"><div style="font-size:44px;">${to ? '🔐' : ph ? '📱' : '✉️'}</div><h2 style="margin:8px 0 6px;color:#76220b;">${to ? 'Type your code' : ph ? 'Confirm your phone number' : 'Confirm your email'}</h2>
-      <p style="margin:0 0 14px;line-height:1.5;">${to ? `We sent a 6-digit code to <b>${escapeCm(to)}</b>. It works for 10 minutes.` : ph ? 'Organizers use it to confirm your spot and tell you about changes. Check it’s right and we’ll text you a code.' : 'We’ll email you a code. Organizers will use your email instead of a phone number.'}</p>
-      ${to ? `<input id="cgCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6-digit code" placeholder="••••••" style="${box}font-size:30px;letter-spacing:10px;font-weight:800;"><button type="button" id="cgCheck" style="${btn}"${busy ? ' disabled' : ''}>Confirm</button><p style="margin:14px 0 0;"><button type="button" class="av-link" id="cgAgain"${wait ? ' disabled' : ''}>${wait ? `Send again in ${wait}s` : 'Send a new code'}</button> <button type="button" class="av-link" id="cgBack">${ph ? 'Wrong number?' : 'Wrong email?'}</button></p>`
-        : `<input id="cgTo" type="${ph ? 'tel' : 'email'}" autocomplete="${ph ? 'tel' : 'email'}" aria-label="${ph ? 'Phone number' : 'Email'}" value="${escapeCm(val)}" placeholder="${ph ? '416-555-0123' : 'you@example.com'}" style="${box}font-size:20px;"><button type="button" id="cgSend" style="${btn}"${busy ? ' disabled' : ''}>${ph ? 'Text me the code' : 'Email me the code'}</button><p style="margin:14px 0 0;"><button type="button" class="av-link" id="cgSwap">${ph ? 'Can’t get texts? Use my email instead' : 'Use my phone number instead'}</button></p>`}
-      <div id="cgMsg" role="status" style="min-height:22px;margin-top:10px;font-size:14px;color:${bad ? '#b3261e' : '#2a7a4a'};">${escapeCm(msg)}</div><p style="font-size:13px;color:#776867;margin-top:18px;">Stuck? <a href="${IG_DM_URL}" target="_blank" rel="noopener">Message an admin</a> · <button type="button" class="av-link" id="cgOut" style="font-size:13px;">Log out</button></p></div>`;
-    const i = g.querySelector('#cgCode, #cgTo'); if(i) i.focus({ preventScroll:true });
-  };
-  const count = () => { clearInterval(timer); wait = 30; timer = setInterval(() => { wait--; const b = g.querySelector('#cgAgain'); if(b){ b.disabled = wait > 0; b.textContent = wait > 0 ? `Send again in ${wait}s` : 'Send a new code'; } if(wait <= 0) clearInterval(timer); }, 1000); };
-  const send = async () => { if(busy) return; busy = true; try { const r = await post('send', how === 'phone' ? { phone: val } : { email: val }); to = r.to; msg = 'Sent ✓'; bad = false; count(); } catch(e){ msg = e.message; bad = true; } busy = false; paint(); };
-  const check = async code => { if(busy) return; busy = true; try { const r = await post('check', { code }); clearInterval(timer); state.verifyPhone = false; state.myPhone = r.phone; g.remove(); document.body.style.overflow = ''; admToastLite('✓ Confirmed. Thank you!'); maybeShowPushGate(); return; } catch(e){ msg = e.message; bad = true; } busy = false; paint(); };
-  g.addEventListener('click', async e => { const id = (e.target.closest('button') || {}).id; if(id === 'cgSend'){ val = g.querySelector('#cgTo').value.trim(); send(); } else if(id === 'cgAgain') send(); else if(id === 'cgCheck') check(g.querySelector('#cgCode').value); else if(id === 'cgBack'){ to = ''; msg = ''; paint(); } else if(id === 'cgSwap'){ how = how === 'phone' ? 'email' : 'phone'; val = how === 'phone' ? state.myPhone || '' : ''; msg = ''; paint(); } else if(id === 'cgOut'){ clearInterval(timer); g.remove(); document.body.style.overflow = ''; state.verifyPhone = false; await cmMemberSignOut(); } });
-  g.addEventListener('input', e => { if(e.target.id === 'cgCode'){ e.target.value = e.target.value.replace(/\D/g, ''); if(e.target.value.length === 6) check(e.target.value); } });
-  g.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.id === 'cgTo') g.querySelector('#cgSend').click(); });
-  paint();
-}
-// checked as soon as 4DS opens, whichever page that is (after the welcome screen, never on top of the TV Kiosk)
-setTimeout(async () => { const s = getCmSession(); if(!s || state.verifyPhone) return; try { const me = await cmApiRaw('/api/me', { headers: ideaHeaders(), cache:'no-store' }); if(!me.verifyPhone) return; state.verifyPhone = true; state.myPhone = me.phone || ''; const show = () => { if(!state.verifyPhone || !getCmSession() || document.getElementById('codeGate') || /^bmschedule/.test(state.tab)) return; if(document.getElementById('welcomeScreen')) return setTimeout(show, 800); renderCodeGate(); }; show(); } catch {} }, 1500);
-// Admin → People → 📱 Phone number codes
-async function phoneCodesMount(){
-  const box = document.getElementById('phoneCodes'); if(!box || box.dataset.on) return; box.dataset.on = '1';
-  let d; const load = async () => { try { d = await leadApi('GET', '/api/admin/phone-verify'); paint(); } catch(e){ box.innerHTML = `<p class="av-msg">${escapeCm(e.message)}</p>`; } };
-  const paint = () => { box.innerHTML = `<div class="cp-box"><p style="margin:0 0 8px;font-size:14px;line-height:1.5;">Members with a phone number must type a code we text them before they can carry on. It’s asked once, and again only if they change the number. If they can’t get texts, they can confirm an email instead.</p>
-    ${d.ready ? `<label style="display:flex;gap:10px;align-items:center;min-height:44px;font-weight:700;"><input type="checkbox" id="pcOn" ${d.on ? 'checked' : ''} style="width:22px;height:22px;"> Ask everyone to confirm their number</label>` : '<p style="margin:0 0 8px;padding:10px 12px;border-radius:12px;background:#fff3cf;font-size:14px;"><b>Not connected yet.</b> Texts are sent by Twilio, so nothing is asked until your Twilio account is connected.</p>'}
-    <p style="margin:6px 0;font-weight:700;">✅ ${d.ok} confirmed · ⏳ ${d.todo.length} not confirmed · ${d.total - d.withPhone} without a phone</p>
-    ${d.todo.length ? `<details><summary style="cursor:pointer;font-weight:700;">Not confirmed yet${d.todo.some(x => x.odd) ? ` · ⚠️ ${d.todo.filter(x => x.odd).length} look wrong` : ''}</summary>${d.todo.map(x => `<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #f2d8d7;font-size:14px;"><span style="flex:1;min-width:0;">${x.odd ? '⚠️ ' : ''}<b>${escapeCm(x.name)}</b><br><small>${escapeCm(x.phone)}</small></span><button type="button" class="fb-mini" data-pcok="${escapeCm(x.id)}">I know it’s right</button></div>`).join('')}</details>` : ''}</div>`; };
-  box.addEventListener('change', async e => { if(e.target.id !== 'pcOn') return; const on = e.target.checked; if(on && !confirm(`Ask everyone to confirm their number? ${d.todo.length} members will see it next time they open 4DS.`)){ e.target.checked = false; return; } try { await leadApi('PUT', '/api/admin/phone-verify', { on }); } catch(er){ alert(er.message); } load(); });
-  box.addEventListener('click', async e => { const b = e.target.closest('[data-pcok]'); if(!b) return; b.disabled = true; try { await leadApi('PUT', '/api/admin/phone-verify', { userId: b.dataset.pcok, ok: true }); d.todo = d.todo.filter(x => x.id !== b.dataset.pcok); d.ok++; b.closest('div').remove(); } catch(er){ alert(er.message); b.disabled = false; } });
-  load();
+// 📞 Before an account is made: show the number and email back, big, and ask twice. Nothing is sent, so it costs nothing.
+const phoneNice = p => { const d = String(p || '').replace(/\D/g, ''), n = d.length === 11 && d[0] === '1' ? d.slice(1) : d; return n.length === 10 ? `(${n.slice(0, 3)}) ${n.slice(3, 6)}-${n.slice(6)}` : String(p || '').trim(); };
+const phoneOdd = p => { const d = String(p || '').replace(/\D/g, ''), n = d.length === 11 && d[0] === '1' ? d.slice(1) : d; return n.length < 10 ? 'This number looks too short. Did you include the area code?' : n.length === 10 && (/^[01]/.test(n) || /^(\d)\1+$/.test(n) || /^[2-9]\d\d[01]/.test(n) || n === '1234567890') ? 'This doesn’t look like a real number. Please check it.' : ''; };
+function confirmContact({ phone, email }){
+  phone = String(phone || '').trim(); email = String(email || '').trim(); if(!phone && !email) return Promise.resolve(true);
+  return new Promise(done => {
+    let step = 1; const w = document.createElement('div'); w.className = 'cc-wrap'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'Check your contact details');
+    const end = v => { w.remove(); done(v); };
+    const paint = () => { const odd = phone && phoneOdd(phone); w.innerHTML = `<div class="cc">${inkIcon('mailbox', '', '#a8505f')}<h3>${step === 1 ? 'Is this right?' : 'Last check'}</h3>
+      ${step === 1 ? `<p>Organizers will use this to reach you, so please read it slowly.</p>${phone ? `<b class="cc-n">${escapeCm(phoneNice(phone))}</b>` : ''}${email ? `<b class="cc-e">${escapeCm(email)}</b>` : ''}${odd ? `<p class="cc-w">⚠️ ${odd}</p>` : ''}` : `<p>Type the <b>last 4 digits</b> of your number.</p><input class="cc-i" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Last 4 digits of your phone number"><p class="cc-w" role="status"></p>`}
+      <div class="cc-b"><button type="button" class="cc-no">✏️ Fix it</button><button type="button" class="cc-ok">${step === 1 ? 'Yes, it’s right' : 'Confirm'}</button></div></div>`;
+      const i = w.querySelector('.cc-i'); if(i) i.focus();
+      w.querySelector('.cc-no').onclick = () => end(false);
+      const ok = () => { if(step === 1){ if(!phone) return end(true); step = 2; paint(); } else if(i.value.replace(/\D/g, '') === phone.replace(/\D/g, '').slice(-4)) end(true); else { w.querySelector('.cc-w').textContent = 'That doesn’t match the number you typed. Tap “Fix it” to change it.'; i.value = ''; i.focus(); } };
+      w.querySelector('.cc-ok').onclick = ok; if(i) i.onkeydown = e => { if(e.key === 'Enter') ok(); }; };
+    document.body.appendChild(w); paint();
+  });
 }
 // Required once for every member: confirm (or add) your phone number so it's saved on your profile.
 function renderPhoneGate(note){
@@ -9517,6 +9553,7 @@ function renderPhoneGate(note){
     if(!v && !em){ noteEl.textContent = 'Please add a phone number or an email.'; return; }
     if(v && (digits.length < 7 || digits.length > 15)){ noteEl.textContent = 'Please enter a valid phone number, with the area code.'; return; }
     if(em && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(em)){ noteEl.textContent = 'Please check the email address.'; return; }
+    if(!(await confirmContact({ phone: v, email: em }))) return;
     save.disabled = true; save.textContent = 'Saving…';
     try {
       const session = getCmSession();
@@ -9627,7 +9664,7 @@ async function refreshMe(){
     state.pushRegistered = !!me.push; state.notifOff = me.notifOff || []; state.meInvited = me.invited || 0;
     // 💌 came through someone's invite link? Credit them once (the server only accepts it for a brand-new account).
     try { const ref = localStorage.getItem('inviteRef'); if(ref){ localStorage.removeItem('inviteRef'); if(ref !== session.username) cmApiRaw('/api/me/referred-by', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + session.token }, body: JSON.stringify({ ref }) }).catch(() => {}); } } catch {}
-    state.phoneConfirmed = !!me.phoneConfirmed; state.verifyPhone = !!me.verifyPhone; state.myPhone = me.phone || ''; state.myEmail = me.email || '';
+    state.phoneConfirmed = !!me.phoneConfirmed; state.myPhone = me.phone || ''; state.myEmail = me.email || '';
     state.stayDue = !!(me.stayClubs && me.stayClubs.length && !me.stayDone);
     setCmSession(Object.assign({}, cur, { clubs: me.clubs || [], waitlist: me.waitlist || [] }));
     if(changed) state.publicIdeasAll = null;
@@ -10301,12 +10338,13 @@ function profileStatsHtml(sess){
 }
 function profilePageHtml(){
   const sess = getCmSession(), staff = state.cmAdminLoggedIn === true ? 'an admin' : (state.cmLead ? 'a club admin' : '');
-  const row = (k, ic, l) => `<button type="button" class="pf-row" data-pf="${k}"><span style="font-size:20px;width:26px;text-align:center;">${ic}</span><span style="flex:1;">${l}</span><span style="opacity:.35;">›</span></button>`;
+  const PI = { settings:'toolbox', attended:'tearcal', badges:'trophy', invite:'mailbox', how:'bookflower', week:'tearcal', clubs:'pennant', contribute:'watering', whatsnew:'megaphone', about:'dolls', privacy:'quill', report:'heart', adminpage:'toolbox', preview:'search' };
+  const row = (k, ic, l) => `<button type="button" class="pf-row" data-pf="${k}"><span class="pf-ic">${k === 'steps' ? clubLogoImg('club-steps') : k === 'badminton' ? clubLogoImg('club-badminton') : PI[k] ? inkMini(PI[k], '#a8505f') : ic}</span><span style="flex:1;">${l}</span><span style="opacity:.35;">›</span></button>`;
   const head = sess
     ? `<div style="text-align:center;padding:8px 0 16px;">${sess.photo ? `<img src="${escapeCm(sess.photo)}" alt="" style="width:92px;height:92px;border-radius:50%;object-fit:cover;border:2px solid #ce8491;">` : `<div style="width:92px;height:92px;border-radius:50%;background:#f2d8d7;color:#76220b;display:inline-flex;align-items:center;justify-content:center;font-size:38px;font-weight:800;">${escapeCm((sess.name || '?').charAt(0).toUpperCase())}</div>`}<h2 style="margin:8px 0 0;">${escapeCm(sess.name || '')}</h2><p class="ideas-hint" style="margin:2px 0 0;">@${escapeCm(sess.username || '')}</p></div>`
-    : `<div style="text-align:center;padding:14px 0;"><div style="font-size:46px;">👤</div><h2 style="margin:6px 0;">Your profile</h2><p class="ideas-hint">Log in to see your clubs, activity and settings.</p><button type="button" class="club-guide-btn" data-pf="login" style="background:var(--brand-rose);color:#fff;min-height:48px;width:min(280px,100%);">Log in</button><br><button type="button" class="club-guide-btn" data-pf="signup" style="min-height:48px;width:min(280px,100%);margin-top:8px;">Sign up</button></div>`;
+    : `<div style="text-align:center;padding:14px 0;"><p class="ideas-hint">Log in to see your clubs, activity and settings.</p><button type="button" class="club-guide-btn" data-pf="login" style="background:var(--brand-rose);color:#fff;min-height:48px;width:min(280px,100%);">Log in</button><br><button type="button" class="club-guide-btn" data-pf="signup" style="min-height:48px;width:min(280px,100%);margin-top:8px;">Sign up</button></div>`;
   const warn = staff ? `<div class="av-waitlist" style="margin:0 0 12px;text-align:center;">⚠️ You're currently logged in as ${staff}</div>` : '';
-  return `<div class="pf-wrap" style="max-width:560px;margin:0 auto;padding:6px 4px 24px;"><div class="pf-head">${head}</div><div class="pf-body">${warn}
+  return `${inkTitle('profile', 'YOUR PROFILE')}<div class="pf-wrap" style="max-width:560px;margin:0 auto;padding:6px 4px 24px;"><div class="pf-head">${head}</div><div class="pf-body">${warn}
     ${sess ? profileStatsHtml(sess) + profileBadgesHtml(sess) + profileInviteHtml(sess) : ''}
     ${sess ? `<div class="pf-card">${row('settings', '⚙️', 'Settings &amp; profile')}${row('attended', '🗓️', 'Activities I attended')}${row('badges', '🏅', 'My badges')}${row('invite', '💌', 'Invite a friend')}${row('how', '🧭', 'How 4DS works')}${row('week', '🗓️', 'This week')}${row('steps', '👟', 'Steps challenge')}${row('badminton', '🏸', 'Badminton')}${row('clubs', '🏛️', '4DS Clubs')}</div>` : `<div class="pf-card">${row('clubs', '🏛️', '4DS Clubs')}</div>`}
     <div class="pf-card">${row('contribute', '➕', 'Contribute (event or resource)')}${row('whatsnew', '✨', "What's new")}${row('about', 'ℹ️', 'About 4DS')}${row('privacy', '📄', 'Privacy &amp; help')}${row('report', '🚩', 'Report a concern')}</div>
@@ -10489,7 +10527,7 @@ function paintBmLbOne(el, lg, many){
   const pod = i => { const x = list[i]; return !x ? `<div class="spod ${cls[i]}"><div class="spav">❓</div><div class="spname">${d && d.waiting ? 'Who will it be?' : '—'}</div><div class="spbase">${med[i]}</div></div>` : `<div class="spod ${cls[i]}"><div class="spav" style="overflow:hidden;">${av(x)}</div><div class="spname">${escapeCm(x.n)}</div><div class="spbase">${med[i]}<small>${escapeCm(String(x.pts))}${x.u === undefined ? ' pts' : ''}</small></div></div>`; };
   const rest = list.slice(3);
   const row = (x, i) => `<div class="lb-row"><span>${i + 4}</span><b>${escapeCm(x.n)}</b><b>${escapeCm(String(x.pts))}${x.u === undefined ? ' pts' : ''}</b></div>`;
-  el.innerHTML = `<p class="lb-t">🏸 ${escapeCm(many ? (lg.name || 'Badminton') : 'Badminton')}</p>` + (!d ? '<p class="av-msg" style="margin:0;">Loading…</p>' : `<p class="ideas-hint" style="margin:0;text-align:left;">${lg.finished && lg.id !== 'main' ? '🏁 Finished · ' + escapeCm(lg.finished) : escapeCm(d.label || '')}</p><div class="spodium">${pod(1)}${pod(0)}${pod(2)}</div>${rest.length ? `<div class="lb-fill">${rest.map(row).join('')}</div>` : ''}<div class="lb-btns"><a href="${page}" class="club-guide-btn">View leaderboard</a>${lg.id === 'tn-mx4z7lb5' ? '<a href="#/championship-schedule" class="club-guide-btn">📅 Game schedule</a>' : ''}</div>`);
+  el.innerHTML = `<p class="lb-t">${clubLogoImg('club-badminton')} ${escapeCm(many ? (lg.name || 'Badminton') : 'Badminton')}</p>` + (!d ? '<p class="av-msg" style="margin:0;">Loading…</p>' : `<p class="ideas-hint" style="margin:0;text-align:left;">${lg.finished && lg.id !== 'main' ? '🏁 Finished · ' + escapeCm(lg.finished) : escapeCm(d.label || '')}</p><div class="spodium">${pod(1)}${pod(0)}${pod(2)}</div>${rest.length ? `<div class="lb-fill">${rest.map(row).join('')}</div>` : ''}<div class="lb-btns"><a href="${page}" class="club-guide-btn">View leaderboard</a>${lg.id === 'tn-mx4z7lb5' ? '<a href="#/championship-schedule" class="club-guide-btn">📅 Game schedule</a>' : ''}</div>`);
 }
 // Badminton standings pop-up: the current podium + everyone below it, with a link to register — no page change.
 function openBadmintonStandings(){
@@ -10518,14 +10556,14 @@ document.addEventListener('click', async e => {
 function mountLeaderboards(){
   const host = document.getElementById('directory-view'); if(!host || host.querySelector('#lbBox')) return;
   const box = document.createElement('div'); box.id = 'lbBox';
-  box.innerHTML = `<h3 class="clubs-popular-title">🏆 LEADERBOARDS</h3><div class="lb-cols">${stepsOn() ? '<div class="panel-card lb-card" id="lbSteps"><p class="lb-t">👟 Steps challenge</p><p class="av-msg" style="margin:0;">Loading…</p></div>' : ''}
+  box.innerHTML = `${inkTitle('trophy', 'LEADERBOARDS')}<div class="lb-cols">${stepsOn() ? '<div class="panel-card lb-card" id="lbSteps"><p class="lb-t">Steps challenge</p><p class="av-msg" style="margin:0;">Loading…</p></div>' : ''}
     <div id="lbBmBox"></div></div>`;
   host.appendChild(box);
   const paint = d => {
     const el = box.querySelector('#lbSteps'); if(!el) return; const r = d && d.round, lb = (d && d.leaderboard) || [];
     const upcoming = r && r.status === 'upcoming', live = lb.filter(x => x.steps > 0), cls = ['one', 'two', 'three'], med = ['🏆', '🥈', '🥉'];
     const pod = i => { const x = live[i]; return !x || upcoming ? `<div class="spod ${cls[i]}"><div class="spav">❓</div><div class="spname">${upcoming ? 'Who will it be?' : '—'}</div><div class="spbase">${med[i]}</div></div>` : `<div class="spod ${cls[i]}"><div class="spav">${x.me ? '💗' : ['💙', '💚', '🧡'][i]}</div><div class="spname">${escapeCm(x.name)}${x.me ? ' (you)' : ''}</div><div class="spbase">${med[i]}<small>${stepsFmt(x.steps)}</small></div></div>`; };
-    el.innerHTML = `<p class="lb-t">👟 Steps${r ? ' · ' + escapeCm(r.title) : ' challenge'}</p>` + (!d ? '<p class="av-msg" style="margin:0;">Loading…</p>' : !r ? '<p class="av-msg" style="margin:0;">The next challenge is coming soon 💛</p>' : `<p class="ideas-hint" style="margin:0;text-align:left;">${upcoming ? 'Starts soon — get ready!' : r.status === 'live' ? 'Live podium · ' + stepsDaysLeft(r.end) : 'Final podium'}</p><div class="spodium">${pod(1)}${pod(0)}${pod(2)}</div>` + (upcoming || live.length < 4 ? '' : '<div class="lb-fill">' + live.slice(3).map((x, i) => `<div class="lb-row"><span>${i + 4}</span><b>${escapeCm(x.name)}${x.me ? ' (you)' : ''}</b><b>${stepsFmt(x.steps)}</b></div>`).join('') + '</div>') + '<div class="lb-btns"><a href="#/steps" class="club-guide-btn">View leaderboard</a></div>');
+    el.innerHTML = `<p class="lb-t">${clubLogoImg('club-steps')} Steps${r ? ' · ' + escapeCm(r.title) : ' challenge'}</p>` + (!d ? '<p class="av-msg" style="margin:0;">Loading…</p>' : !r ? '<p class="av-msg" style="margin:0;">The next challenge is coming soon 💛</p>' : `<p class="ideas-hint" style="margin:0;text-align:left;">${upcoming ? 'Starts soon — get ready!' : r.status === 'live' ? 'Live podium · ' + stepsDaysLeft(r.end) : 'Final podium'}</p><div class="spodium">${pod(1)}${pod(0)}${pod(2)}</div>` + (upcoming || live.length < 4 ? '' : '<div class="lb-fill">' + live.slice(3).map((x, i) => `<div class="lb-row"><span>${i + 4}</span><b>${escapeCm(x.name)}${x.me ? ' (you)' : ''}</b><b>${stepsFmt(x.steps)}</b></div>`).join('') + '</div>') + '<div class="lb-btns"><a href="#/steps" class="club-guide-btn">View leaderboard</a></div>');
   };
   const ck = getCmSession() ? 'lbStepsCacheM' : 'lbStepsCache';
   paint(state.lbSteps || lbCacheGet(ck));
@@ -10562,7 +10600,7 @@ function notificationsCardHtml(){
   (td.next || []).forEach(e => rows.push(row('🎟️', `<b>${escapeCm(e.title)}</b><small>You're going · ${escapeCm(fmt(e.date))}${e.time ? ' · ' + escapeCm(e.time) : ''}</small>`, 'event:' + e.id, 'mint')));
   const today = new Date().toISOString().slice(0, 10), going = new Set((td.next || []).map(e => e.id));
   const evs = calShown(state.clubCal).filter(e => e.date && e.date >= today && !String(e.id).startsWith('idea:') && !going.has(e.id)).sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || ''))).slice(0, 5);
-  const join = !state.clubCal ? '<p class="nt-empty">Loading…</p>' : evs.length ? evs.map(e => `<button type="button" class="nt-row home-ev sky" data-calid="${escapeCm(e.id)}"><span class="nt-ic">📅</span><span class="nt-tx"><b>${escapeCm(e.title)}</b><small>${escapeCm(fmt(e.date))}${e.time ? ' · ' + escapeCm(e.time) : ''} · tap to join</small></span><span class="nt-ch">♡</span></button>`).join('') : '<p class="nt-empty">Nothing new to join right now ✨</p>';
+  const join = !state.clubCal ? '<p class="nt-empty">Loading…</p>' : evs.length ? evs.map(e => `<button type="button" class="nt-row home-ev sky" data-calid="${escapeCm(e.id)}"><span class="nt-ic">${clubLogoImg((e.clubIds || [e.clubId])[0]) || inkMini('tearcal', '#76220b')}</span><span class="nt-tx"><b>${escapeCm(e.title)}</b><small>${escapeCm(fmt(e.date))}${e.time ? ' · ' + escapeCm(e.time) : ''} · tap to join</small></span><span class="nt-ch">♡</span></button>`).join('') : '<p class="nt-empty">Nothing new to join right now ✨</p>';
   return `<div class="nt-card"><div class="nt-head">Notifications</div>
     ${rows.length ? rows.join('') : '<p class="nt-empty">You\'re all caught up, gorgeous ✨</p>'}
     <div class="nt-sub">💌 Events you can join</div>${join}</div>`;
@@ -10678,7 +10716,7 @@ function hxInner(k){
     let pub = 0; try { pub = homepageTodayItems(new Date()).length; } catch {}
     const n4 = p.today ? p.today.events : 0, chips = [p.newCount ? `🆕 <b>${p.newCount}</b> new this week` : '', (pub + n4) ? `📍 <b>${pub + n4}</b> thing${pub + n4 === 1 ? '' : 's'} on today` : '', p.today && p.today.going ? `✅ <b>${p.today.going}</b> going to 4DS events today` : ''].filter(Boolean);
     const welcome = s && (p.newNames || []).length ? `<div class="hx-sub">👋 Welcome ${p.newNames.slice(0, 4).map(escapeCm).join(', ')}${p.newCount > 4 ? ' and more' : ''}!</div>` : '';
-    return `<div class="hx-card hx-pulse">${inkIcon('dolls', '#f6d4de', '#b84f76')}<div class="hx-pt"><b class="hx-h hx-total"><span>${p.total}</span> sisters have signed up so far</b><div class="hx-chips">${chips.map(c => `<span class="hx-chip">${c}</span>`).join('')}</div>${welcome}<button type="button" class="hx-link" data-hx-act="week">See what’s on this week ›</button></div></div>`;
+    return `<div class="hx-card hx-pulse">${inkIcon('dolls', '#f6d4de', '#b84f76')}<div class="hx-pt"><b class="hx-h hx-total"><span>${p.total}</span> sisters have signed up so far</b><div class="hx-chips">${chips.map(c => `<span class="hx-chip">${c}</span>`).join('')}</div>${welcome}<button type="button" class="hx-link" data-hx-act="next4ds">See what events 4DS is hosting next ›</button></div></div>`;
   }
   if(k === 'spot'){
     const sp = d.spot; if(!sp || !sp.on) return '';
@@ -10739,7 +10777,8 @@ function hxBirthday(){
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-hx-act]'); if(!b) return; const a = b.dataset.hxAct, ph = ((state.hx || {}).wall || {}).photos || [];
-  if(a === 'week') goToTab('week'); else if(a === 'bday') hxBirthday(); else if(a === 'walladd') hxWallAdd(); else if(a === 'wallall') hxWallAll(); else if(a === 'login') goLogin();
+  if(a === 'next4ds'){ state.clubCalView = 'list'; state.clubCalMine = false; render(); setTimeout(() => { const l = document.querySelector('.cal-list') || document.querySelector('[data-calview="list"]'); if(l) l.scrollIntoView({ behavior:'smooth', block:'center' }); }, 120); }
+  else if(a === 'bday') hxBirthday(); else if(a === 'walladd') hxWallAdd(); else if(a === 'wallall') hxWallAll(); else if(a === 'login') goLogin();
   else if(a === 'wallph'){ const p = ph[Number(b.dataset.i)]; if(p) hxOpenPhoto(p); }
   else if(a === 'tour') openTour(); else if(a === 'install') openInstallHelp();
 });
@@ -10760,7 +10799,7 @@ function weekPageHtml(){
   if(!state.clubCal && !state.clubCalLoading){ clubCalLoad().then(() => { if(state.tab === 'week') render(); }); }
   const days = weekItems(), total = days.reduce((n, x) => n + x.day.length, 0), todayStr = new Date().toLocaleDateString('en-CA');
   const rows = days.map(({ ds, d, day }) => `<div class="wk-day"><div class="wk-dh">${ds === todayStr ? '⭐ Today · ' : ''}${escapeCm(d.toLocaleDateString('en-CA', { weekday:'long', month:'short', day:'numeric' }))}</div>${day.length ? day.map(x => `<button type="button" class="pf-row wk-row" ${x.kind === '4ds' ? `data-calid="${escapeCm(x.id)}"` : 'data-wkpub="1"'}><span style="min-width:62px;font-size:12px;font-weight:800;color:#ce8491;">${x.time ? escapeCm(/am|pm/i.test(x.time) ? x.time : (typeof formatTime12h === 'function' ? formatTime12h(x.time) : x.time)) : 'All day'}</span><span style="flex:1;min-width:0;"><b>${escapeCm(x.title)}</b>${x.kind === '4ds' ? ' <span class="wk-tag">4DS</span>' : ''}${x.place ? `<br><small style="color:#776867;">📍 ${escapeCm(x.place)}</small>` : ''}</span><span style="opacity:.35;">›</span></button>`).join('') : '<div class="wk-none">Nothing listed — a good day to rest 🌿</div>'}</div>`).join('');
-  return `<div style="max-width:640px;margin:0 auto;"><button type="button" class="back-btn" onclick="goToTab('home')">← Back</button><h3 class="clubs-popular-title">🗓️ THIS WEEK</h3>
+  return `<div style="max-width:640px;margin:0 auto;"><button type="button" class="back-btn" onclick="goToTab('home')">← Back</button>${inkTitle('tearcal', 'THIS WEEK')}
     <p class="ideas-hint" style="text-align:center;margin:0 0 10px;">Everything on in the next 7 days — public events and 4DS events.</p>
     ${total ? `<button type="button" class="club-guide-btn" id="wkIcs" style="width:100%;min-height:50px;text-align:center;background:var(--brand-rose);color:#fff;margin-bottom:12px;">📅 Add all ${total} to my calendar</button>` : ''}
     <div class="pf-card">${rows}</div></div>`;
@@ -10840,7 +10879,7 @@ function applyPageHtml(){
     const i = state.apI = Math.min(Math.max(state.apI || 0, 0), shown.length - 1);
     body = `<div class="ap-single">${applyCardHtml(shown[i])}<div class="ap-deck"><button type="button" class="club-guide-btn ap-step" data-d="-1"${i ? '' : ' disabled'}>‹ Back</button><small>${i + 1} of ${shown.length}</small><button type="button" class="club-guide-btn ap-step" data-d="1"${i < shown.length - 1 ? '' : ' disabled'}>Next ›</button></div><p style="text-align:center;font-size:12px;color:#776867;margin:6px 0 0;">Swipe left for the next one, right to open it</p></div>`;
   } else body = `<div class="ap-${view}">${shown.map(applyCardHtml).join('')}</div>`;
-  return `<div class="ap-wrap${view === 'grid' ? ' wide' : ''}"><h3 class="clubs-popular-title">💼 APPLY!</h3>
+  return `<div class="ap-wrap${view === 'grid' ? ' wide' : ''}">${inkTitle('typewriter', 'APPLY!')}
     <p class="ap-intro">Someone has to make a resource for all the value-aligned opportunities, no?</p><p class="ap-dua">May Allah put barakah in your fruitful journey 🤲</p>
     ${apSugHtml()}
     <input id="apSearch" type="search" value="${escapeCm(state.applyQ || '')}" placeholder="🔍 Search title, organization or city…" autocomplete="off" class="ap-search">
@@ -12588,7 +12627,7 @@ async function wireAdmForms(){
   }
   const form = d.form || ev.form, fields = ((form && form.fields) || []).filter(f => f.type !== 'agree' && f.type !== 'signature'), pay = !!(form && form.payment) /* terms & signature are required to submit, so no need to show them */, sym = pay ? calMoneyParts(form).sym : '';
   const rs = d.responses || [];
-  const aoLabel = r => (r.addons || []).map(id => (((form.payment || {}).addons || []).find(a => a.id === id) || {}).label || '').filter(Boolean).join(', ');
+  const aoLabel = r => (r.addons || []).map(id => /^tip:/.test(id) ? '💝 Tip $' + id.slice(4) : (((form.payment || {}).addons || []).find(a => a.id === id) || {}).label || '').filter(Boolean).join(', ');
   const isCx = r => r.status === 'cancelled'; // only a real cancellation says Cancelled
   const stLabel = r => r.status === 'waitlist' ? '⏳ Waitlist' : r.status === 'going' ? '✅ Going' : isCx(r) ? '❌ Cancelled' : escapeCm(r.status || '⚠️ Not on the list');
   { const going = rs.filter(r => r.status === 'going'), owed = going.reduce((t, r) => t + (Number(r.total) || 0), 0), got = going.filter(r => r.paid).reduce((t, r) => t + (Number(r.total) || 0), 0);
@@ -13990,7 +14029,6 @@ function renderClubAdminPanel(){
     <div style="margin:14px 0 26px;">${renderAdminAllMembersPanels()}</div>
     <h3 style="margin:18px 0 6px;">Tools</h3>
     ${(lead || !/[?&]importforms/.test(location.search)) ? '' : admSec('formimport', '📥 Import sign-up forms (from your email)', formImportHtml(), false)}
-    ${lead ? '' : admSec('phonecodes', '📱 Phone number codes', '<div id="phoneCodes"><p class="av-msg">Loading…</p></div>', false)}
     ${admSec('newprofile', '➕ Create a profile', `
     <div class="cp-box">
       <h4 style="margin:0 0 6px;">Create a profile</h4>
@@ -14124,7 +14162,9 @@ document.addEventListener('click', async e => {
   } catch(er){ msg.style.color = '#c00'; msg.textContent = er.message; }
   sv.disabled = false;
 });
+const FIN_JS = '/assets/admin-finance.js?v=599';
 function admGroupTilesHtml(lead, cur){
+  if(!lead && !window.__finPre && state.cmAdminLoggedIn === true){ window.__finPre = 1; setTimeout(() => loadLib(FIN_JS).then(() => window.FIN && FIN.pre && FIN.pre()).catch(() => { window.__finPre = 0; }), 400); } // fetched quietly in the background, so the Finance tab opens at once
   const tile = (id, icon, title, hint, badge) => `<button type="button" class="adm-tile${cur === id ? ' on' : ''}" data-group="${id}" aria-pressed="${cur === id}"><span class="adm-tile-ic">${icon}</span><span class="adm-tile-t">${title}</span><span class="adm-tile-h">${hint}</span>${badge ? `<span class="adm-badge adm-tile-b">${badge}</span>` : ''}</button>`;
   const n = state.admNeeds || {};
   return `<nav class="adm-tiles" aria-label="Admin sections">
@@ -14164,7 +14204,7 @@ const ADM_FIND = [
   ['Send a push notification to everyone', 'push notification announce', 'people', '', 'push', true],
   ['Badminton photos, TV Kiosk', 'badminton photos coach kiosk ipad', 'badminton', '', 'bmimport', true],
   ['Finance: money in, costs, profit, budget', 'finance money budget cost expense profit income receipt mark paid archive organizer payout reinvest', 'finance', '', '', true],
-  ['Phone number codes (texts)', 'phone number verify code sms text twilio wrong', 'people', '', 'phonecodes', true],
+
   ['TV Kiosk password', 'kiosk password change ipad', 'badminton', '', 'bmimport', true],
   ['Steps challenge rounds and pledges', 'steps challenge round pledge charity', 'steps', '', 'stepsadm', true],
   ['Public "add a resource / event" link', 'public link share resource submit event', 'resources', '', '', true],
@@ -15023,8 +15063,7 @@ function wireClubAdminPanel(){
   wireCalCopy(document);
   wireD1Admin();
   wireFormImport();
-  { const fb = document.getElementById('finBox'); if(fb) (window.mountFinance ? Promise.resolve() : loadLib('/assets/admin-finance.js?v=597')).then(() => { const b = document.getElementById('finBox'); if(b) mountFinance(b); }).catch(() => { fb.innerHTML = '<p class="av-msg">Finance couldn’t load. Refresh the page.</p>'; }); }
-  phoneCodesMount();
+  { const fb = document.getElementById('finBox'); if(fb) (window.mountFinance ? Promise.resolve() : loadLib(FIN_JS)).then(() => { const b = document.getElementById('finBox'); if(b) mountFinance(b); }).catch(() => { fb.innerHTML = '<p class="av-msg">Finance couldn’t load. Refresh the page.</p>'; }); }
   { const mb = document.getElementById('admMissingBtn'); if(mb) mb.addEventListener('click', startMissingDetailsReview); if(document.getElementById('calAddBtn') || document.querySelector('.cal-list')) wireClubCal(); }
   document.querySelectorAll('.adm-need').forEach(b => b.addEventListener('click', () => { state.admGroup = b.dataset.needgroup; render(); window.scrollTo(0, 0); }));
   document.querySelectorAll('.adm-need-refresh').forEach(b => b.addEventListener('click', () => { state.admNeeds = null; render(); }));
@@ -16280,10 +16319,10 @@ function homeStepsCardHtml(){
   if(!state.lbSteps && !state.homeStepsLoading){ state.homeStepsLoading = true; cmApiRaw('/api/me/steps', { headers: ideaHeaders(), cache:'no-store' }).then(d => { state.lbSteps = d; }).catch(() => {}).then(() => { state.homeStepsLoading = false; if(state.tab === 'home') render(); }); }
   const L = state.lbSteps, m = L && L.mine;
   const rr = L && L.round, count = L && L.signedUp ? L.signedUp.length : 0;
-  if(rr && rr.tracker === 'stepup') return '<button type="button" class="nt-row" data-gosteps="1" style="margin:0 0 12px;"><span class="nt-ic">👟</span><span class="nt-tx"><b>' + (m && m.joined ? 'Steps challenge: you’re in' : 'Join the steps challenge') + '</b><small>' + count + ' signed up · see who’s in &amp; the leaderboard</small></span><span class="nt-ch">›</span></button>';
-  if(!m || !m.joined) return state.lbSteps && state.lbSteps.round ? '<button type="button" class="nt-row" data-gosteps="1" style="margin:0 0 12px;"><span class="nt-ic">👟</span><span class="nt-tx"><b>Join the steps challenge</b><small>' + escapeCm(state.lbSteps.round.title || '') + '</small></span><span class="nt-ch">›</span></button>' : '';
+  if(rr && rr.tracker === 'stepup') return '<button type="button" class="nt-row" data-gosteps="1" style="margin:0 0 12px;"><span class="nt-ic">' + clubLogoImg('club-steps') + '</span><span class="nt-tx"><b>' + (m && m.joined ? 'Steps challenge: you’re in' : 'Join the steps challenge') + '</b><small>' + count + ' signed up · see who’s in &amp; the leaderboard</small></span><span class="nt-ch">›</span></button>';
+  if(!m || !m.joined) return state.lbSteps && state.lbSteps.round ? '<button type="button" class="nt-row" data-gosteps="1" style="margin:0 0 12px;"><span class="nt-ic">' + clubLogoImg('club-steps') + '</span><span class="nt-tx"><b>Join the steps challenge</b><small>' + escapeCm(state.lbSteps.round.title || '') + '</small></span><span class="nt-ch">›</span></button>' : '';
   const goal = m.goal || 10000, pct = Math.min(100, Math.round((m.today || 0) / goal * 100));
-  return `<button type="button" class="nt-row" data-gosteps="1" style="margin:0 0 12px;display:block;"><div style="display:flex;justify-content:space-between;align-items:baseline;"><b>👟 Today</b><span style="font-size:22px;font-weight:800;color:#76220b;">${stepsFmt(m.today)}</span></div><div style="height:8px;border-radius:99px;background:#f2d8d7;overflow:hidden;margin:6px 0 4px;"><div style="height:100%;width:${pct}%;background:#ce8491;"></div></div><small style="color:#5b4d4b;">${pct}% of ${stepsFmt(goal)} · tap for your week</small></button>`;
+  return `<button type="button" class="nt-row" data-gosteps="1" style="margin:0 0 12px;display:block;"><div style="display:flex;justify-content:space-between;align-items:baseline;"><b>${clubLogoImg('club-steps')} Today</b><span style="font-size:22px;font-weight:800;color:#76220b;">${stepsFmt(m.today)}</span></div><div style="height:8px;border-radius:99px;background:#f2d8d7;overflow:hidden;margin:6px 0 4px;"><div style="height:100%;width:${pct}%;background:#ce8491;"></div></div><small style="color:#5b4d4b;">${pct}% of ${stepsFmt(goal)} · tap for your week</small></button>`;
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-gosteps]'); if(g) location.hash = g.dataset.gosteps === 'leader' ? '#/steps/leader' : '#/steps'; });
 
@@ -16396,7 +16435,7 @@ function bmkPlayerPanel(){
   return `<div class="bmk-facts bmk-pp"><button type="button" class="bmk-fx" data-pclose="1" aria-label="Close">✕</button><h2><span class="bmk-p" style="background:${col[0]};color:${col[1]};border-color:${col[1]}">${escapeCm(bmkDisp(nm))}</span></h2>${rec}<div class="bmk-cols"><div><h3>📋 Games played</h3>${past}</div><div><h3>🗓️ Coming up</h3>${upH}</div></div></div>`;
 }
 function bmkHtml(s){
-  const hdr = `<div class="bmk-h"><div class="bmk-brand"><a href="/#/leaderboards" class="bmk-logo" aria-label="4DS leaderboards"><img src="assets/badminton/4ds-logo.png" alt="4DS"></a><button type="button" class="bmk-champ" data-stand="1">🏸 Championship <i>🏆 standings ›</i></button>${bmkStaff() ? '<button type="button" class="bmk-recbtn" data-rec="1">✅ Check in &amp; more</button>' : ''}</div><div class="bmk-mid">Court ${BMK.court} · Wednesdays 7–9 pm</div><div class="bmk-clock"><b id="bmkClock"></b><small id="bmkDay"></small></div></div>`;
+  const hdr = `<div class="bmk-h"><div class="bmk-brand"><a href="/#/leaderboards" class="bmk-logo" aria-label="4DS leaderboards"><img src="assets/badminton/4ds-logo.png" alt="4DS"></a><button type="button" class="bmk-champ" data-stand="1">🏸 Championship <i>🏆 standings ›</i></button>${bmkStaff() ? `<a class="bmk-recbtn bmk-cp" href="/badminton?league=tn-mx4z7lb5&live=${(s.cur >= 0 ? s.cur : Math.max(0, s.next || 0)) + 1}#kiosk">🔢 Count points</a><button type="button" class="bmk-recbtn" data-rec="1">✅ Check in &amp; more</button>` : ''}</div>${bmkStaff() ? '' : `<div class="bmk-mid">Court ${BMK.court} · Wednesdays 7–9 pm</div>`}<div class="bmk-clock"><b id="bmkClock"></b><small id="bmkDay"></small></div></div>`;
   let body;
   if(s.phase === 'before' || s.phase === 'live' || s.phase === 'browse'){
     const games = bmkNight(s.night), n = s.night;
@@ -16453,7 +16492,7 @@ const BMK_CSS = `
 #bmKiosk{position:fixed;inset:0;z-index:2147483200;background:var(--brand-cream,#fef7f4);color:var(--brand-brown,#76220b);font-family:'Outfit','Inter',sans-serif;display:block;padding:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;cursor:default;user-select:none;}
 #bmkTop{position:relative;height:100vh;display:flex;flex-direction:column;padding:1.3vw 3.4vw;box-sizing:border-box;overflow:hidden}
 #bmkRec{height:100vh;display:flex;flex-direction:column;background:#fff}#bmkRec .bar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:1vw;padding:.5vw 1.6vw;background:#76220b;color:#fff;font-size:1.3vw;font-weight:800}#bmkRec .bar button{border:none;border-radius:999px;background:#f2d8d7;color:#76220b;font:inherit;font-weight:800;padding:.3vw 1.2vw;cursor:pointer}#bmkRec iframe{flex:1;width:100%;border:0;background:#fef7f4}
-.bmk-recbtn{border:none;border-radius:999px;background:#76220b;color:#fff;font:inherit;font-size:1.15vw;font-weight:800;padding:.4vw 1.4vw;cursor:pointer;box-shadow:0 .3vw 1vw rgba(0,0,0,.25)}
+.bmk-clock,.bmk-recbtn{white-space:nowrap}.bmk-cp{text-decoration:none;background:#ce8491!important;white-space:nowrap}.bmk-recbtn{border:none;border-radius:999px;background:#76220b;color:#fff;font:inherit;font-size:1.15vw;font-weight:800;padding:.4vw 1.4vw;cursor:pointer;box-shadow:0 .3vw 1vw rgba(0,0,0,.25)}
 #bmKiosk.bmk-idle,#bmKiosk.bmk-idle *{cursor:none !important;}
 #bmKiosk button.bmk-champ{background:none;border:0;border-bottom:.15vw dashed rgba(118,34,11,.4);font-family:inherit;padding:0;text-align:left}.bmk-stand .bmk-sr{display:flex;align-items:center;gap:1vw;padding:.7vw .4vw;border-top:1px solid #f2d8d7;font-size:1.6vw;text-align:left}.bmk-sr>b{min-width:2.6vw;text-align:center}.bmk-sr span{flex:1;font-weight:800}.bmk-sr small{font-size:1.15vw;color:#776867;font-weight:600}.bmk-sr .p{min-width:5vw;text-align:right;color:#a8505f}
 @media(min-width:701px){#bmKiosk.bmk-pub{left:76px}}

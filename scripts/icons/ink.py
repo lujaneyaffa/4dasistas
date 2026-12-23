@@ -21,7 +21,9 @@ def ell(cx,cy,rx,ry,rot=0,a0=-100,sw=368,):
     for k in range(m+1):
         a=math.radians(a0+sw*k/m); g=1+.03*(k/m-.5); x,y=rx*g*math.cos(a),ry*g*math.sin(a); o.append((cx+x*math.cos(r)-y*math.sin(r),cy+x*math.sin(r)+y*math.cos(r)))
     return o
-def resample(p,step=2.0):
+STEP=2.5
+def resample(p,step=None):
+    step=step or STEP
     o=[p[0]]; acc=0
     for a,b in zip(p,p[1:]):
         d=math.dist(a,b)

@@ -1,6 +1,28 @@
 {
   "updates": [
     {
+      "no": 49,
+      "date": "2026-12-23",
+      "title": "Drawings on the calendar, and easier sign-ups",
+      "items": [
+        {
+          "text": "✨ Every event on the calendar now has its own little drawing."
+        },
+        {
+          "text": "✨ Signed up for an event without an account? You can now keep it on a 4DS profile, new or old, in a few taps."
+        },
+        {
+          "text": "✨ When you sign up, we show your number back to you so you can check it's right."
+        },
+        {
+          "text": "✨ On the Clubs tab, tap to see which events 4DS is hosting next."
+        },
+        {
+          "text": "✨ On a computer, the calendar has more room around it."
+        }
+      ]
+    },
+    {
       "no": 48,
       "date": "2026-12-23",
       "title": "A softer, tidier look",

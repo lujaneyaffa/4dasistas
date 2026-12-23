@@ -87,7 +87,6 @@
  *   wrangler deploy
  */
 import { financeApi, financeBackup } from "./finance.js";
-import { needsCode, memberVerifyApi, adminVerifyApi } from "./phone-verify.js";
 
 
 const SESSION_TTL = 7 * 24 * 60 * 60; // 7 days in seconds
@@ -620,7 +619,7 @@ const notifyAdminOfFormSignup = (env, ctx, ev, person, answers, sel, fb) => {
     + emailRow("Name", escapeHtml(person.name) + (person.newAccount ? ' <span style="color:#2a7a4a">(new account)</span>' : ""))
     + (person.phone ? emailRow("Phone", escapeHtml(person.phone)) : "")
     + (person.contact ? emailRow("Contact", escapeHtml(person.contact)) : "")
-    + (sel && sel.ids && sel.ids.length ? emailRow("Add-ons", escapeHtml((pay.addons || []).filter((a) => sel.ids.includes(a.id)).map((a) => a.label).join(", "))) : "")
+    + (sel && sel.ids && sel.ids.length ? emailRow("Add-ons", escapeHtml(sel.labels.join(", "))) : "")
     ;
   const qa = (form.fields || []).filter((f) => answers && answers[f.id] !== undefined).map((f) => emailAnswer(escapeHtml(calPlain(f.label)), escapeHtml(val(answers[f.id])))).join("");
   const part = ({ emoji: "📝", title: "New event sign-up", preheader: `${person.name} → ${ev.title}`,
@@ -1501,6 +1500,11 @@ const featResolve = async (env, doc, today, save) => {
 let _docReady = null;
 const docReady = (env) => _docReady || (_docReady = env.DB.prepare("CREATE TABLE IF NOT EXISTS kvdoc (k TEXT NOT NULL, i INTEGER NOT NULL, v TEXT NOT NULL, PRIMARY KEY (k, i))").run().catch((e) => { _docReady = null; throw e; }));
 const docRows = async (env, key) => ((await env.DB.prepare("SELECT v FROM kvdoc WHERE k = ? ORDER BY i").bind(key).all()).results || []);
+const docsMany = async (env, keys) => { // several documents in one go (missing ones are left out)
+  const out = new Map(); if (!keys.length) return out; await docReady(env);
+  for (let i = 0; i < keys.length; i += 80) { const part = keys.slice(i, i + 80); for (const x of (await env.DB.prepare(`SELECT k, v FROM kvdoc WHERE k IN (${part.map(() => "?").join(",")}) ORDER BY k, i`).bind(...part).all()).results || []) out.set(x.k, (out.get(x.k) || "") + x.v); }
+  return out;
+};
 const docStore = async (env, key, raw) => { // chunked (D1 caps one value at ~2 MB) and written as one transaction
   const st = [env.DB.prepare("DELETE FROM kvdoc WHERE k = ?").bind(key)];
   for (let i = 0, n = 0; i < raw.length; n++) { let end = Math.min(i + 400000, raw.length); const c = raw.charCodeAt(end - 1); if (end < raw.length && c >= 0xd800 && c <= 0xdbff) end--; st.push(env.DB.prepare("INSERT INTO kvdoc (k, i, v) VALUES (?, ?, ?)").bind(key, n, raw.slice(i, end))); i = end; }
@@ -1622,6 +1626,7 @@ const sanitizeCalForm = (f) => {
       seenA.add(id); addons.push({ id, label, price });
     }
     if (addons.length) pay.addons = addons;
+    if (f.payment.tip === true) { pay.tip = true; const tt = cleanCalText(f.payment.tipTo, 40); if (tt) pay.tipTo = tt; } // people may add a tip for the organizer
     if (f.payment.required) pay.required = true; // payment required: people must tick "I've sent my payment" to sign up
     if (pay.amount || pay.link || pay.note || pay.addons || calPriced({ fields })) out.payment = pay;
   }
@@ -1744,10 +1749,11 @@ const calAddonSelection = (form, ids, answers) => {
   const pay = (form && form.payment) || {}, list = Array.isArray(pay.addons) ? pay.addons : [];
   const picked = list.filter((a) => (Array.isArray(ids) ? ids : []).map(String).includes(a.id));
   const base = parseFloat(String(pay.amount || "").replace(/[^0-9.]/g, ""));
+  const tipId = pay.tip ? (Array.isArray(ids) ? ids : []).map(String).find((x) => /^tip:\d{1,3}(\.\d{1,2})?$/.test(x)) : "", tip = tipId ? Math.min(500, Number(tipId.slice(4))) : 0; if (tip > 0) picked.push({ id: `tip:${tip}`, label: `Tip for ${pay.tipTo || "the organizer"}: $${tip}`, price: tip });
   let sum = picked.reduce((t, a) => t + a.price, 0);
   for (const f of (form && form.fields) || []) if (f.prices) { const v = answers && answers[f.id]; for (const o of Array.isArray(v) ? v : [v]) if (typeof o === "string" && f.prices[o] > 0) sum += f.prices[o]; }
   const total = Number.isFinite(base) ? base + sum : (calPriced(form) || picked.length ? sum : null);
-  return { ids: picked.map((a) => a.id), total: total == null ? null : Math.round(total * 100) / 100 };
+  return { ids: picked.map((a) => a.id), labels: picked.map((a) => a.label), tip, total: total == null ? null : Math.round(total * 100) / 100 };
 };
 // ---- Card payments through Stripe Checkout (Stripe's own page offers Apple Pay / Google Pay). Needs the secrets STRIPE_SECRET_KEY + STRIPE_WEBHOOK_SECRET; without them the site works as before.
 // Card / Apple Pay / Google Pay ALWAYS add Stripe's fee on top so 4DS receives the full price: charged = (price + 0.30) / (1 - 2.9%). Same formula as calFee() in index.html.
@@ -3152,7 +3158,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({ error: "Not allowed" }, 405, corsHeaders);
     }
 
-    const calMatch = path.match(/^\/api\/club-calendar(?:\/([^/]+)(\/rsvp|\/form|\/mine|\/attendees|\/interest|\/paid|\/checkout)?)?\/?$/);
+    const calMatch = path.match(/^\/api\/club-calendar(?:\/([^/]+)(\/rsvp|\/form|\/mine|\/attendees|\/interest|\/paid|\/checkout|\/claim)?)?\/?$/);
     if (path === "/api/stripe/webhook" && request.method === "POST") {
       const raw = await request.text();
       if (!(await stripeVerify(env, raw, request.headers.get("Stripe-Signature")))) return jsonResponse({ error: "Bad signature" }, 400, corsHeaders);
@@ -3168,7 +3174,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           }
         } else if (s.payment_status === "paid" && md.ev && md.uid) {
           let newly = false, rr = null;
-          const upd = await calMutate(env, md.ev, (e) => { const r = (e.rsvps || []).find((x) => x.id === md.uid); if (r && !r.paid) { r.paid = true; r.paidVia = "stripe"; r.paidAt = Date.now(); r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what: "Paid by card (Stripe)" }].slice(-30); if (Number(s.amount_total) > 0) r.paidAmount = Number(s.amount_total) / 100; delete r.claimedPaid; newly = true; rr = r; } });
+          const upd = await calMutate(env, md.ev, (e) => { const r = (e.rsvps || []).find((x) => x.id === md.uid || x.was === md.uid); if (r && !r.paid) { r.paid = true; r.paidVia = "stripe"; r.paidAt = Date.now(); r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what: "Paid by card (Stripe)" }].slice(-30); if (Number(s.amount_total) > 0) r.paidAmount = Number(s.amount_total) / 100; delete r.claimedPaid; newly = true; rr = r; } });
           if (newly && upd && rr) calPaidNotify(env, ctx, upd, rr);
         }
       }
@@ -3226,6 +3232,19 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         const invOk = !ev.inviteOnly || (signedIn && signedIn.id === "admin") || url.searchParams.get("invite") === (await calInviteCode(env, ev)) || !!(signedIn && (ev.rsvps || []).some((r) => r.id === signedIn.id));
         // ?other=1 = "register someone else": handled like a visitor, so it never overwrites the signed-in person's own sign-up. The private /mine link works whoever is signed in.
         const who = url.searchParams.get("other") === "1" || calMatch[2] === "/mine" ? null : signedIn;
+        if (calMatch[2] === "/claim" && M === "POST") { // someone who signed up without an account puts that sign-up on their 4DS profile (they prove it's theirs with the private token they were given)
+          const uid = signedIn && signedIn.id.startsWith("m:") ? signedIn.id.slice(2) : ""; if (!uid) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
+          let b = {}; try { b = await request.json(); } catch {} const gid = String(b.g || "");
+          if (!/^g:[\w-]{4,20}$/.test(gid) || !sameSig(String(b.t || ""), await calGuestPayTok(env, ev.id, gid))) return jsonResponse({ error: "That sign-up couldn't be matched to you" }, 403, corsHeaders);
+          const mineG = (ev.rsvps || []).find((x) => x.id === gid), u = await readUser(env, uid); if (!u) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
+          if (!mineG) return (ev.rsvps || []).some((x) => x.was === gid && x.id === uid) ? jsonResponse({ ok: true }, 200, corsHeaders) : jsonResponse({ error: "We couldn't find that sign-up. It may have been cancelled." }, 404, corsHeaders);
+          if ((ev.rsvps || []).some((x) => x.id === uid)) return jsonResponse({ error: "Your profile was already signed up for this event, so both sign-ups were kept.", already: true }, 409, corsHeaders);
+          const done = await calMutate(env, ev.id, (e) => { const r = (e.rsvps || []).find((x) => x.id === gid); if (!r) return; r.id = uid; r.was = gid; r.name = u.name; delete r.guest; r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what: "Added to their 4DS profile" }].slice(-30); }, (e) => (e.rsvps || []).some((x) => x.id === uid));
+          if (!done) return jsonResponse({ error: "That didn't save. Please try again." }, 503, corsHeaders);
+          const f = await readForm(env, ev.id); if (f[gid]) { const { guest, contact, ...rest } = f[gid]; if (!f[uid]) f[uid] = { ...rest, name: u.name }; delete f[gid]; await writeForm(env, ev.id, f); }
+          await calMovePicks(env, ev.id, gid, uid); try { if (await spotsEnsure(env)) await env.DB.prepare("UPDATE OR REPLACE cal_spots SET pid = ? WHERE event_id = ? AND pid = ?").bind(uid, ev.id, gid).run(); } catch {}
+          return jsonResponse({ ok: true }, 200, corsHeaders);
+        }
         if (!invOk && M === "POST" && (calMatch[2] === "/form" || calMatch[2] === "/rsvp")) return jsonResponse({ error: "This event is invite only — ask the organizers for your invite link." }, 403, corsHeaders);
         if (!who || !(who.id.startsWith("m:") || (who.id === "admin" && M === "GET" && !calMatch[2]))) { // (the main admin without a member login fills forms like anyone else)
           // A PUBLICIZED event (publicForm): anyone can open its form straight away and submit it with just a name — no account needed.
@@ -3236,6 +3255,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             if (!/^g:[\w-]{4,20}$/.test(gid) || !sameSig(tok, await calGuestPayTok(env, ev.id, gid))) return jsonResponse({ error: "This link isn't valid — use the link from your confirmation email." }, 403, corsHeaders);
             let gmap = {}; try { gmap = (await readForm(env, ev.id)) || {}; } catch {}
             const ge = gmap[gid], gr = (ev.rsvps || []).find((x) => x.id === gid);
+            if (!gr && (ev.rsvps || []).some((x) => x.was === gid)) return jsonResponse({ error: "This registration is on your 4DS profile now. Log in to see or change it." }, 404, corsHeaders);
             if (!ge || !gr) return jsonResponse({ error: "We couldn't find your registration — it may have been cancelled. Please sign up again." }, 404, corsHeaders);
             if (M === "GET") return jsonResponse({ ok: true, name: ge.name, status: gr.status, answers: ge.answers || {}, form: await calFormWithLeft(env, ev), event: { title: ev.title, date: ev.date, time: ev.time || "" }, past: (ev.endDate || ev.date) < new Date().toISOString().slice(0, 10) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
             if (!ideaRateOk(ideaIp)) return jsonResponse({ error: "Slow down a little — try again in a minute" }, 429, corsHeaders);
@@ -3277,7 +3297,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
                 const st0 = await calSpotStatus(env, ev, made.user.id);
                 { const c0 = await calAddRsvp(env, ev.id, { id: made.user.id, name: made.user.name, email: made.user.email || "", status: st0, at: Date.now(), viaForm: true, ...(fb.paidClaim === true && ev.form.payment ? { claimedPaid: Date.now() } : {}) }); if (c0) ev.rsvps = c0.rsvps; }
                 notifyAdminOfFormSignup(env, ctx, ev, { name: made.user.name, phone: made.user.phone, contact: made.user.email || "", newAccount: true }, chk0.answers, calAddonSelection(ev.form, fb.addons, chk0.answers), fb);
-                { const sel = calAddonSelection(ev.form, fb.addons, chk0.answers); calConfirmEmail(env, ctx, ev, { answers: chk0.answers, name: made.user.name, email: made.user.email, status: st0, total: sel.total, addons: ((ev.form.payment || {}).addons || []).filter((a) => sel.ids.includes(a.id)).map((a) => a.label) }); }
+                { const sel = calAddonSelection(ev.form, fb.addons, chk0.answers); calConfirmEmail(env, ctx, ev, { answers: chk0.answers, name: made.user.name, email: made.user.email, status: st0, total: sel.total, addons: sel.labels }); }
                 return jsonResponse({ ok: true, created: true, eventStatus: st0, ...(ev.placePrivate && st0 === "going" ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}), token: made.token, ...publicUser(made.user), clubs: [], waitlist: [] }, 201, corsHeaders);
               }
               const nm = sanitizePersonName(fb && fb.name);
@@ -3297,7 +3317,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               const stG = await calSpotStatus(env, ev, gid);
               await calAddRsvp(env, ev.id, { id: gid, name: nm, email: gEmail, status: stG, at: Date.now(), guest: true, viaForm: true, ...(fb.paidClaim === true && ev.form.payment ? { claimedPaid: Date.now() } : {}) }); // shows in the attendee list too
               notifyAdminOfFormSignup(env, ctx, ev, { name: nm, contact: contact + (gEmail ? " · " + gEmail : "") }, chk.answers, calAddonSelection(ev.form, fb && fb.addons, chk.answers), fb);
-              { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { gid, answers: chk.answers, name: nm, email: gEmail, status: stG, total: sel.total, addons: ((ev.form.payment || {}).addons || []).filter((a) => sel.ids.includes(a.id)).map((a) => a.label) }); }
+              { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { gid, answers: chk.answers, name: nm, email: gEmail, status: stG, total: sel.total, addons: sel.labels }); }
               return jsonResponse({ ok: true, regId: gid, regTok: await calGuestPayTok(env, ev.id, gid), eventStatus: stG, ...(ev.form.payment && stG === "going" ? { payId: gid, payTok: await calGuestPayTok(env, ev.id, gid) } : {}), ...(ev.placePrivate && stG === "going" ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}) }, 200, corsHeaders);
             }
             if (calMatch[2] === "/checkout" && M === "POST") { // a guest (no account) paying right after signing up
@@ -3353,7 +3373,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             status = await calSpotStatus(env, ev, uid); // a form sign-up is open to everyone: filling it in IS the RSVP (past the limit = waitlist)
             { const c1 = await calAddRsvp(env, ev.id, { id: uid, name: who.name, ...(mEmail ? { email: mEmail } : {}), status, at: Date.now(), viaForm: true, ...(fb.paidClaim === true && ev.form.payment ? { claimedPaid: Date.now() } : {}) }); if (c1) ev.rsvps = c1.rsvps; }
             notifyAdminOfFormSignup(env, ctx, ev, { name: who.name, contact: mEmail || "", newAccount: false }, chk.answers, calAddonSelection(ev.form, fb && fb.addons, chk.answers), fb);
-            { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { answers: chk.answers, name: who.name, email: mEmail, status, total: sel.total, addons: ((ev.form.payment || {}).addons || []).filter((a) => sel.ids.includes(a.id)).map((a) => a.label) }); }
+            { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { answers: chk.answers, name: who.name, email: mEmail, status, total: sel.total, addons: sel.labels }); }
           }
           return jsonResponse({ ok: true, answers: chk.answers, addons: (map[uid] || {}).addons || [], total: (map[uid] || {}).total ?? null, mine: status, waitPos: status === "waitlist" ? calWaitPos(ev, uid) : 0, going: (ev.rsvps || []).filter((r) => r.status === "going").length, claimedPaid: !!(fb && fb.paidClaim === true && ev.form.payment) || !!(wasIn && wasIn.claimedPaid) }, 200, corsHeaders);
         }
@@ -3896,11 +3916,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       ctx.waitUntil(sendPushToUser(env, refId, { title: "Your invite worked! 💌", body: `${String(me.name || "Someone").split(/\s+/)[0]} just joined 4DS through your link. You've brought ${ref.invitedIds.length} sister${ref.invitedIds.length === 1 ? "" : "s"}!`, url: "/#/profile" }).catch(() => {}));
       return jsonResponse({ ok: true }, 200, corsHeaders);
     }
-    if ((path === "/api/me/verify/send" || path === "/api/me/verify/check") && request.method === "POST") {
-      const vid = await memberIdFromRequest();
-      return memberVerifyApi(request, env, path, (o, st = 200) => jsonResponse(o, st, corsHeaders), vid ? await readUser(env, vid) : null, { okEmail, sanitizePhone, sha256Hex, writeUser,
-        sendCode: async (email, code) => { if (!env.RESEND_API_KEY) return false; const r = await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [email], subject: `${code} is your 4DS code`, html: emailShell(env, { emoji: "🔐", title: "Your 4DS code", preheader: "It works for 10 minutes", body: `<p style="font-size:34px;font-weight:800;letter-spacing:8px;text-align:center;margin:10px 0">${code}</p><p style="text-align:center">Type it in 4DS to confirm your email. It works for 10 minutes. If you didn't ask for it, ignore this email.</p>` }) }).catch(() => null); return !!(r && r.ok); } });
-    }
     if (path === "/api/me/contact" && request.method === "GET") { // what we already know about the signed-in person, so forms only ask for what's missing
       const cid = await memberIdFromRequest(); const cu = cid ? await readUser(env, cid) : null;
       if (!cu) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
@@ -3915,7 +3930,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const clubs = await allClubIdsContaining(env, me.id);
       let notices = [];
       try { notices = JSON.parse((await env.SITE_DATA.get(`notice:${me.id}`)) || "[]"); } catch {}
-      return jsonResponse({ ...publicUser(me), invited: Array.isArray(me.invitedIds) ? me.invitedIds.length : 0, clubs, pending: await pendingClubIdsFor(env, me.id), waitlist: visibleWaitlist(me, clubs), notices, push: (await readPushSubs(env, me.id)).length > 0, notifOff: Array.isArray(me.notifOff) ? me.notifOff : [], phone: me.phone || "", phoneConfirmed: !!(me.phone || okEmail(me.email)), verifyPhone: await needsCode(env, me), ...(await (async () => {
+      return jsonResponse({ ...publicUser(me), invited: Array.isArray(me.invitedIds) ? me.invitedIds.length : 0, clubs, pending: await pendingClubIdsFor(env, me.id), waitlist: visibleWaitlist(me, clubs), notices, push: (await readPushSubs(env, me.id)).length > 0, notifOff: Array.isArray(me.notifOff) ? me.notifOff : [], phone: me.phone || "", phoneConfirmed: !!(me.phone || okEmail(me.email)), ...(await (async () => {
         // Squads became clubs: which of the four new clubs this person was in as a squad, and whether they've confirmed yet (the /stay page)
         return { stayClubs: await legacySquadClubsOf(env, me.id), stayDone: !!me.stayConfirmedAt };
       })()) }, 200, corsHeaders);
@@ -5195,7 +5210,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
 
     // ---- Auth guard for editor and writes ----
 
-    const requiresAuth = path === "/editor" || (path.startsWith("/api/data/") && request.method === "POST") || path.startsWith("/api/admin/club-members") || path.startsWith("/api/admin/join-requests") || path.startsWith("/api/admin/event-suggestions") || path.startsWith("/api/admin/resource-suggestions") || path.startsWith("/api/admin/club-events") || path.startsWith("/api/admin/club-cal") || path.startsWith("/api/admin/event-form") || path === "/api/admin/users" || path.startsWith("/api/admin/users/") || path.startsWith("/api/admin/import-phones") || path.startsWith("/api/admin/push") || path.startsWith("/api/admin/reminders") || path.startsWith("/api/admin/calendar-event") || path.startsWith("/api/admin/resource") || path.startsWith("/api/admin/sitetext") || path.startsWith("/api/admin/club-ideas") || path.startsWith("/api/admin/reviews") || path.startsWith("/api/admin/app-config") || path.startsWith("/api/admin/clubs") || path.startsWith("/api/admin/club-leads") || path.startsWith("/api/admin/labels") || path.startsWith("/api/admin/d1-") || path.startsWith("/api/admin/backup") || path.startsWith("/api/admin/wa-templates") || path.startsWith("/api/admin/email-preview") || path.startsWith("/api/admin/albums") || path.startsWith("/api/admin/spotlight") || path.startsWith("/api/admin/apply") || path.startsWith("/api/admin/reports") || path.startsWith("/api/admin/finance") || path.startsWith("/api/admin/phone-verify");
+    const requiresAuth = path === "/editor" || (path.startsWith("/api/data/") && request.method === "POST") || path.startsWith("/api/admin/club-members") || path.startsWith("/api/admin/join-requests") || path.startsWith("/api/admin/event-suggestions") || path.startsWith("/api/admin/resource-suggestions") || path.startsWith("/api/admin/club-events") || path.startsWith("/api/admin/club-cal") || path.startsWith("/api/admin/event-form") || path === "/api/admin/users" || path.startsWith("/api/admin/users/") || path.startsWith("/api/admin/import-phones") || path.startsWith("/api/admin/push") || path.startsWith("/api/admin/reminders") || path.startsWith("/api/admin/calendar-event") || path.startsWith("/api/admin/resource") || path.startsWith("/api/admin/sitetext") || path.startsWith("/api/admin/club-ideas") || path.startsWith("/api/admin/reviews") || path.startsWith("/api/admin/app-config") || path.startsWith("/api/admin/clubs") || path.startsWith("/api/admin/club-leads") || path.startsWith("/api/admin/labels") || path.startsWith("/api/admin/d1-") || path.startsWith("/api/admin/backup") || path.startsWith("/api/admin/wa-templates") || path.startsWith("/api/admin/email-preview") || path.startsWith("/api/admin/albums") || path.startsWith("/api/admin/spotlight") || path.startsWith("/api/admin/apply") || path.startsWith("/api/admin/reports") || path.startsWith("/api/admin/finance");
 
     if (requiresAuth && !leadCtx) {
       const token = getSessionToken(request);
@@ -5987,11 +6002,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (admRepMatch && request.method === "DELETE") { if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders); await env.SITE_DATA.delete(`report:${admRepMatch[1]}`); return jsonResponse({ ok: true }, 200, corsHeaders); }
     if (path === "/api/admin/finance" || path.startsWith("/api/admin/finance/")) {
       if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
-      return financeApi(request, env, path, (o, st = 200) => jsonResponse(o, st, { ...corsHeaders, "Cache-Control": "no-store" }), { readClubCal, readForm, calPriced, calAddonSelection, leagues: bmReadLeagues, stepsEnsure, readStepRounds, stepPot, users: request.method === "GET" ? await listAllUsers(env) : [] });
-    }
-    if (path === "/api/admin/phone-verify") {
-      if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
-      return adminVerifyApi(request, env, (o, st = 200) => jsonResponse(o, st, { ...corsHeaders, "Cache-Control": "no-store" }), { listAllUsers, readUser, writeUser });
+      return financeApi(request, env, path, (o, st = 200) => jsonResponse(o, st, { ...corsHeaders, "Cache-Control": "no-store" }), { readClubCal, readForm, calPriced, calAddonSelection, leagues: bmReadLeagues, stepsEnsure, readStepRounds, stepPot, docsMany, userNames: async () => ((await env.DB.prepare("SELECT id, name FROM users").all()).results || []) });
     }
     const adminCalRespMatch = path.match(/^\/api\/admin\/club-cal\/([^/]+)\/responses\/?$/);
     if (adminCalRespMatch && request.method === "GET") {

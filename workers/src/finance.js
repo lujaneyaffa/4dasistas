@@ -21,33 +21,37 @@ const payment = (r, due) => {
   return { state: r.claimedPaid || r.claimed ? "waiting" : "owed", cents: due, via: "" };
 };
 
+const tipOf = (ids) => { const t = (Array.isArray(ids) ? ids : []).map(String).find((x) => /^tip:/.test(x)); return t ? cents(t.slice(4)) : 0; };
 async function activities(env, d, meta) {
   const out = [];
   // an amount the admin typed for someone replaces the worked-out one (and counts as paid if there was no fee to begin with)
   const typed = (key, people) => { const A = (meta[key] || {}).amounts || {}; for (const p of people) if (A[p.id] !== undefined) { p.was = p.cents; p.cents = A[p.id]; p.typed = true; if (!p.state && p.cents > 0) { p.state = "paid"; p.via = "e-Transfer / cash"; } else if (p.state === "free" && p.cents > 0) p.state = "paid"; } };
-  const add = (key, icon, title, date, people, auto) => { typed(key, people); const sum = (s) => people.filter((p) => p.state === s).reduce((t, p) => t + p.cents, 0);
-    out.push({ key, icon, title, date, going: people.length, paid: sum("paid"), waiting: sum("waiting"), owed: sum("owed"), paidCount: people.filter((p) => p.state === "paid").length, people: people.sort((a, b) => a.name.localeCompare(b.name)), autoCosts: auto || [], priced: people.some((p) => p.cents > 0) }); };
-  const evs = (await d.readClubCal(env)).filter((e) => e && !e.tbd && DAY.test(e.date || "") && e.kind !== "idea");
+  const add = (key, icon, title, date, people, auto, tipTo) => { typed(key, people); const sum = (s) => people.filter((p) => p.state === s).reduce((t, p) => t + p.cents, 0);
+    out.push({ key, icon, title, date, going: people.length, paid: sum("paid"), waiting: sum("waiting"), owed: sum("owed"), paidCount: people.filter((p) => p.state === "paid").length, people: people.sort((a, b) => a.name.localeCompare(b.name)), autoCosts: auto || [], tips: people.filter((p) => p.state === "paid").reduce((t, p) => t + Math.min(p.tip || 0, p.cents), 0), tipTo: tipTo || "", priced: people.some((p) => p.cents > 0) }); };
+  // everything is fetched side by side, and only the sign-up forms that involve money are opened
+  const [cal, lgs, userRows, stepsOk] = await Promise.all([d.readClubCal(env), d.leagues(env), d.userNames(), d.stepsEnsure(env).catch(() => false)]);
+  const evs = cal.filter((e) => e && !e.tbd && DAY.test(e.date || "") && e.kind !== "idea"), paysFor = (e) => !!(e.form && (e.form.payment || d.calPriced(e.form)));
+  const docs = await d.docsMany(env, evs.filter(paysFor).map((e) => `calform:${e.id}`));
   const leagues = new Map();
   for (const e of evs) {
-    const hasPay = !!(e.form && (e.form.payment || d.calPriced(e.form))), anyPaid = (e.rsvps || []).some((r) => Number(r.paidAmount) > 0);
+    const hasPay = paysFor(e), anyPaid = (e.rsvps || []).some((r) => Number(r.paidAmount) > 0);
     if (e.bmLeague && !hasPay && !anyPaid) { const l = leagues.get(e.bmLeague) || { first: e.date, title: e.title }; if (e.date < l.first) l.first = e.date; leagues.set(e.bmLeague, l); continue; } // weekly game nights count as one activity
-    const answers = hasPay ? (await d.readForm(env, e.id).catch(() => null)) || {} : {}, people = [];
+    let answers = {}; const people = []; if (hasPay) { const raw = docs.get(`calform:${e.id}`); try { answers = raw ? JSON.parse(raw) : raw === undefined ? await d.readForm(env, e.id) : {}; } catch {} }
     for (const r of e.rsvps || []) {
       if (!["going", "pending"].includes(r.status) && !r.paid) continue;
       const a = answers[r.id] || {}, t = a.total != null ? Number(a.total) : hasPay ? d.calAddonSelection(e.form, a.addons, a.answers).total : null;
-      people.push({ id: r.id, name: String(r.name || "Guest"), ...(payment(r, cents(t)) || { state: "", cents: 0 }) });
+      people.push({ id: r.id, name: String(r.name || "Guest"), ...(payment(r, cents(t)) || { state: "", cents: 0 }), tip: tipOf(a.addons) });
     }
-    add("ev:" + e.id, "🗓️", e.title, e.date, people);
+    add("ev:" + e.id, "🗓️", e.title, e.date, people, null, ((e.form || {}).payment || {}).tipTo);
   }
-  const names = new Map((await d.leagues(env)).map((l) => [l.id, l.name]));
+  const names = new Map(lgs.map((l) => [l.id, l.name]));
   for (const [id, l] of leagues) add("bm:" + id, "🏸", id === "main" ? "Thursday Rallies" : names.get(id) || l.title, l.first, []);
   try {
-    if (await d.stepsEnsure(env)) for (const r of await d.readStepRounds(env)) {
-      const fee = cents(String(((r.form || {}).payment || {}).amount || "").replace(/[^0-9.]/g, "")), people = [], who = new Map(d.users.map((u) => [u.id, u.name]));
-      for (const x of (await env.DB.prepare("SELECT user_id, pay FROM step_participants WHERE round_id = ?").bind(r.id).all()).results || []) { let p = null; try { p = JSON.parse(x.pay || "null"); } catch {} people.push({ id: x.user_id, name: who.get(x.user_id) || "Member", ...(payment(p || {}, p && p.total != null ? cents(p.total) : fee) || { state: "", cents: 0 }) }); }
+    if (stepsOk) for (const r of await d.readStepRounds(env)) {
+      const fee = cents(String(((r.form || {}).payment || {}).amount || "").replace(/[^0-9.]/g, "")), people = [], who = new Map(userRows.map((u) => [u.id, u.name]));
+      for (const x of (await env.DB.prepare("SELECT user_id, pay FROM step_participants WHERE round_id = ?").bind(r.id).all()).results || []) { let p = null; try { p = JSON.parse(x.pay || "null"); } catch {} people.push({ id: x.user_id, name: who.get(x.user_id) || "Member", ...(payment(p || {}, p && p.total != null ? cents(p.total) : fee) || { state: "", cents: 0 }), tip: tipOf(p && p.addons) }); }
       const pot = await d.stepPot(env, r), auto = r.winnerPct && pot.confirmed ? [{ label: `Winner's prize (${r.winnerPct}% of sign-up fees)`, cents: Math.round(cents(pot.confirmed) * r.winnerPct / 100) }] : [];
-      add("steps:" + r.id, "👟", "Steps: " + (r.title || "challenge"), r.start, people, auto);
+      add("steps:" + r.id, "👟", "Steps: " + (r.title || "challenge"), r.start, people, auto, ((r.form || {}).payment || {}).tipTo);
     }
   } catch (e) { console.error("finance steps", e); }
   return out.sort((a, b) => b.date.localeCompare(a.date));
@@ -58,9 +62,10 @@ export async function financeApi(request, env, path, json, d) {
   await ensure(env);
   const M = request.method, sub = path.replace(/^\/api\/admin\/finance\/?/, "").replace(/\/$/, "");
   if (!sub && M === "GET") {
-    const meta = {}; for (const r of (await env.DB.prepare("SELECT k, v FROM fin_meta").all()).results || []) { try { meta[r.k] = JSON.parse(r.v); } catch {} }
+    const [mr, er] = await Promise.all([env.DB.prepare("SELECT k, v FROM fin_meta").all(), env.DB.prepare("SELECT * FROM fin_entries ORDER BY day DESC, at DESC").all()]);
+    const meta = {}; for (const r of mr.results || []) { try { meta[r.k] = JSON.parse(r.v); } catch {} }
     const settings = meta._settings || {}; delete meta._settings;
-    return json({ activities: await activities(env, d, meta), entries: (await env.DB.prepare("SELECT * FROM fin_entries ORDER BY day DESC, at DESC").all()).results || [], meta, settings });
+    return json({ activities: await activities(env, d, meta), entries: er.results || [], meta, settings });
   }
   if (sub.startsWith("entry/") && M === "DELETE") { await env.DB.prepare("DELETE FROM fin_entries WHERE id = ?").bind(decodeURIComponent(sub.slice(6))).run(); return json({ ok: true }); }
   let b; try { b = await request.json(); } catch { return json({ error: "Invalid request" }, 400); }
