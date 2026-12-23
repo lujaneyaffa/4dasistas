@@ -21,10 +21,12 @@ const payment = (r, due) => {
   return { state: r.claimedPaid || r.claimed ? "waiting" : "owed", cents: due, via: "" };
 };
 
-async function activities(env, d) {
+async function activities(env, d, meta) {
   const out = [];
-  const add = (key, icon, title, date, people, auto) => { const sum = (s) => people.filter((p) => p.state === s).reduce((t, p) => t + p.cents, 0);
-    out.push({ key, icon, title, date, going: people.length, paid: sum("paid"), waiting: sum("waiting"), owed: sum("owed"), paidCount: people.filter((p) => p.state === "paid").length, people: people.filter((p) => p.state).sort((a, b) => a.name.localeCompare(b.name)), autoCosts: auto || [], priced: people.some((p) => p.cents > 0) }); };
+  // an amount the admin typed for someone replaces the worked-out one (and counts as paid if there was no fee to begin with)
+  const typed = (key, people) => { const A = (meta[key] || {}).amounts || {}; for (const p of people) if (A[p.id] !== undefined) { p.was = p.cents; p.cents = A[p.id]; p.typed = true; if (!p.state && p.cents > 0) { p.state = "paid"; p.via = "e-Transfer / cash"; } else if (p.state === "free" && p.cents > 0) p.state = "paid"; } };
+  const add = (key, icon, title, date, people, auto) => { typed(key, people); const sum = (s) => people.filter((p) => p.state === s).reduce((t, p) => t + p.cents, 0);
+    out.push({ key, icon, title, date, going: people.length, paid: sum("paid"), waiting: sum("waiting"), owed: sum("owed"), paidCount: people.filter((p) => p.state === "paid").length, people: people.sort((a, b) => a.name.localeCompare(b.name)), autoCosts: auto || [], priced: people.some((p) => p.cents > 0) }); };
   const evs = (await d.readClubCal(env)).filter((e) => e && !e.tbd && DAY.test(e.date || "") && e.kind !== "idea");
   const leagues = new Map();
   for (const e of evs) {
@@ -58,7 +60,7 @@ export async function financeApi(request, env, path, json, d) {
   if (!sub && M === "GET") {
     const meta = {}; for (const r of (await env.DB.prepare("SELECT k, v FROM fin_meta").all()).results || []) { try { meta[r.k] = JSON.parse(r.v); } catch {} }
     const settings = meta._settings || {}; delete meta._settings;
-    return json({ activities: await activities(env, d), entries: (await env.DB.prepare("SELECT * FROM fin_entries ORDER BY day DESC, at DESC").all()).results || [], meta, settings });
+    return json({ activities: await activities(env, d, meta), entries: (await env.DB.prepare("SELECT * FROM fin_entries ORDER BY day DESC, at DESC").all()).results || [], meta, settings });
   }
   if (sub.startsWith("entry/") && M === "DELETE") { await env.DB.prepare("DELETE FROM fin_entries WHERE id = ?").bind(decodeURIComponent(sub.slice(6))).run(); return json({ ok: true }); }
   let b; try { b = await request.json(); } catch { return json({ error: "Invalid request" }, 400); }
@@ -69,6 +71,13 @@ export async function financeApi(request, env, path, json, d) {
     if (!DAY.test(e.day)) return json({ error: "Pick a date" }, 400);
     await env.DB.prepare("INSERT OR REPLACE INTO fin_entries (id, kind, act, cat, label, cents, day, monthly, until, planned, note, at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").bind(e.id, e.kind, e.act, e.cat, e.label, e.cents, e.day, e.monthly, e.until, e.planned, e.note, e.at).run();
     return json({ entry: e });
+  }
+  if (sub === "amount" && M === "PUT") { // what one person paid (or owes). An empty amount goes back to the worked-out one
+    const key = text(b.key, 80), id = String(b.id || "").slice(0, 80); if (!KEY.test(key) || !/^[\w:.-]+$/.test(id)) return json({ error: "Unknown person" }, 400);
+    const row = await env.DB.prepare("SELECT v FROM fin_meta WHERE k = ?").bind(key).first(), m = row ? JSON.parse(row.v) : {}, blank = b.amount === "" || b.amount == null, c = cents(b.amount);
+    if (!blank && (!Number.isFinite(Number(b.amount)) || c < 0 || c > 10000000)) return json({ error: "Enter an amount of $0 or more" }, 400);
+    m.amounts = { ...(m.amounts || {}) }; if (blank) delete m.amounts[id]; else m.amounts[id] = c;
+    await env.DB.prepare("INSERT OR REPLACE INTO fin_meta (k, v) VALUES (?, ?)").bind(key, JSON.stringify(m)).run(); return json({ ok: true });
   }
   if (sub === "archive" && M === "POST") { // hides activities in Finance only (the calendar and sign-ups are untouched)
     const keys = (Array.isArray(b.keys) ? b.keys : []).map((k) => text(k, 80)).filter((k) => KEY.test(k)).slice(0, 500), on = b.on !== false;

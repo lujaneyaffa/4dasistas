@@ -1293,6 +1293,7 @@ const mergeAccounts = async (env, groups) => {
     for (const t of ["steps_daily", "step_participants", "step_sources", "device_tokens", "event_reviews", "biz_reviews", "step_pledges"]) await run(`UPDATE OR IGNORE ${t} SET user_id = ? WHERE user_id = ?`, k, d);
     for (const t of ["cal_spots", "cal_picks"]) { await run(`UPDATE OR IGNORE ${t} SET pid = ? WHERE pid = ?`, k, d); await run(`DELETE FROM ${t} WHERE pid = ?`, d); }
     for (const t of ["steps_daily", "step_participants", "step_sources", "device_tokens", "event_reviews", "biz_reviews", "badge_counts", "member_seen"]) await run(`DELETE FROM ${t} WHERE user_id = ?`, d);
+    await run("UPDATE fin_meta SET v = replace(v, ?, ?) WHERE instr(v, ?) > 0", `"${d}"`, `"${k}"`, `"${d}"`); // amounts typed in Finance
     if (await env.SITE_DATA.get(pushKey(d))) await env.SITE_DATA.delete(pushKey(d));
     await deleteUser(env, d);
   }
