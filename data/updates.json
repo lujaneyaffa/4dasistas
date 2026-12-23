@@ -1,6 +1,34 @@
 {
   "updates": [
     {
+      "no": 48,
+      "date": "2026-12-23",
+      "title": "A softer, tidier look",
+      "items": [
+        {
+          "text": "✨ New hand-drawn icons on Home, the calendar and the directory."
+        },
+        {
+          "text": "✨ The calendar types are now little floating bubbles. Tap one to filter."
+        },
+        {
+          "text": "✨ Home shows how many sisters have signed up so far."
+        },
+        {
+          "text": "✨ Every leaderboard has its own card, side by side."
+        },
+        {
+          "text": "✨ Directory cards all look the same now, with the buttons in one place."
+        },
+        {
+          "text": "✨ Postings: Volunteer is now one of the types you can pick."
+        },
+        {
+          "text": "🔧 Fixed: long postings no longer spill out of their card."
+        }
+      ]
+    },
+    {
       "no": 47,
       "date": "2026-12-23",
       "title": "A bigger, better 4DS",

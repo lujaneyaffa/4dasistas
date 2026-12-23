@@ -588,7 +588,14 @@ const applyRead = async (env) => {
   });
 };
 
+// Something the main admin sent in herself: no "submitted" / "accepted" emails. Recognised by her admin login, a team email, or her own member account (KV owner:members).
+const isOwnSubmission = async (env, request, memberId, email) => {
+  const e = String(email || "").toLowerCase().trim(); if (e && [CAL_ADMIN_MAIL, String(env.ADMIN_NOTIFY_EMAIL || "").toLowerCase()].includes(e)) return true;
+  if (await isAdminRequest(env, request)) return true;
+  if (!memberId) return false; try { return JSON.parse((await env.SITE_DATA.get("owner:members")) || "[]").includes(memberId); } catch { return false; }
+};
 const notifyAdminOfSuggestion = async (env, ctx, kind, sug) => {
+  if (sug.own) return;
   if (!env.RESEND_API_KEY || !env.ADMIN_NOTIFY_EMAIL) return;
   const isEvent = kind === "event";
   const rows = isEvent
@@ -628,7 +635,7 @@ const emailSubmitterDecision = async (env, kind, rawOrSug, outcome, reason) => {
   try {
     const sug = typeof rawOrSug === "string" ? JSON.parse(rawOrSug) : rawOrSug;
     const to = okEmail(sug && sug.email);
-    if (!to || !env.RESEND_API_KEY) return;
+    if (!to || !env.RESEND_API_KEY || sug.own || [CAL_ADMIN_MAIL, String(env.ADMIN_NOTIFY_EMAIL || "").toLowerCase()].includes(to.toLowerCase())) return;
     const isEvent = kind === "event", what = isEvent ? "event" : "resource", name = isEvent ? sug.name : sug.title;
     const origin = env.SITE_ORIGIN || "https://4dasistas.ca", ok = outcome === "accepted";
     const body = ok
@@ -673,17 +680,11 @@ const weekStreak = (dates, todayT) => {
   return { streak, best };
 };
 // how many different members opened 4DS since midnight (Toronto): counted live from member_seen
-let _hereMemo = { at: 0, n: null };
-const hereToday = async (env) => {
-  if (Date.now() - _hereMemo.at < 30000) return _hereMemo.n;
-  let n = null; try { if (await seenEnsure(env)) { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hourCycle: "h23", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date()).map((x) => [x.type, x.value])); const since = Date.now() - ((Number(p.hour) % 24) * 3600 + Number(p.minute) * 60 + Number(p.second)) * 1000; n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM member_seen WHERE seen_at >= ?").bind(since).first()).n; } } catch {}
-  _hereMemo = { at: Date.now(), n }; return n;
-};
 let _pulseMemo = { at: 0, data: null }, _wallMemo = { at: 0, data: null };
 const homePulseData = async (env) => {
   if (_pulseMemo.data && Date.now() - _pulseMemo.at < 120000) return _pulseMemo.data;
   const todayT = torontoToday(), md = todayT.slice(5), cy = Number(todayT.slice(0, 4));
-  const users = (await listAllUsers(env)).filter((u) => u && u.name && u.username && !(u.archived && u.archived.reason !== "travelling"));
+  const users = (await listAllUsers(env)).filter((u) => u && u.name && u.username && u.username !== "test" && !(u.archived && u.archived.reason !== "travelling"));
   const wk = Date.now() - 7 * 86400000, fresh = users.filter((u) => u.createdAt && u.createdAt >= wk).sort((a, b) => b.createdAt - a.createdAt);
   const annivs = []; for (const u of users) { if (!u.createdAt) continue; const cd = new Date(u.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }); if (cd.slice(5) === md && cy > Number(cd.slice(0, 4))) annivs.push({ name: pubName(u.name, u.username), years: cy - Number(cd.slice(0, 4)) }); }
   let eventsToday = 0, goingToday = 0; try { for (const e of await readClubCal(env)) if (!e.tbd && e.date === todayT && e.kind !== "idea") { eventsToday++; goingToday += (e.rsvps || []).filter((r) => r.status === "going").length; } } catch {}
@@ -920,7 +921,6 @@ const stepsPublicData = async (env) => {
   return data;
 };
 // ---- Badminton (merged in from the old Supabase "ladies-badminton" site). Rows are stored as the original JSON so the points logic ports unchanged; `uid` links a player to a 4DS account. ----
-// phone digits -> username (memoised ~10 min; refreshed at most once a minute on a miss). "ambiguous" when two accounts share a number.
 // PHONE INDEX: KV `phoneidx:<last-10-digits>` -> [user ids]. Logging in by phone used to scan EVERY account (17 s); now it's two reads. Kept up to date by writeUser; rebuilt by the daily cron / on first use.
 let _phoneMap = { at: 0, map: null }; // (legacy memo reset — harmless)
 const phoneIdxKey = (d) => `phoneidx:${d}`;
@@ -1232,6 +1232,55 @@ const reserveUsername = async (env, username, userId) => {
 
 const releaseUsername = async (env, username) => {
   await env.SITE_DATA.delete(usernameKey(username));
+};
+
+// ---- Duplicate accounts ----
+// Same name = the same person, unless their phone numbers or emails disagree. The copy that's actually used is the one kept.
+const findDupes = async (env) => {
+  const norm = (n) => String(n || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""), ph = (u) => bmDigits(u.phone).slice(-10), em = (u) => String(u.email || "").toLowerCase().trim(), one = (l, f) => new Set(l.map(f).filter(Boolean)).size < 2;
+  const users = (await listAllUsers(env)).filter((u) => u && u.name && norm(u.name)), by = new Map(), rows = async (q) => new Set(((await env.DB.prepare(q).all().catch(() => ({}))).results || []).map((r) => r.id));
+  const seen = await rows("SELECT user_id AS id FROM member_seen"), bm = await rows("SELECT uid AS id FROM bm_players WHERE uid IS NOT NULL");
+  for (const u of users) by.set(norm(u.name), [...(by.get(norm(u.name)) || []), u]);
+  const score = (u) => (seen.has(u.id) ? 100 : 0) + (u.photo ? 20 : 0) + (em(u) ? 10 : 0) + (bm.has(u.id) ? 8 : 0) + (ph(u) ? 4 : 0) + (u.username ? 2 : 0), groups = [], maybe = [];
+  for (const l of by.values()) if (l.length > 1) { if (one(l, ph) && one(l, em) && l.filter((u) => seen.has(u.id)).length < 2) { l.sort((a, b) => score(b) - score(a) || (a.createdAt || 0) - (b.createdAt || 0)); groups.push({ keep: l[0], drops: l.slice(1), used: seen.has(l[0].id) }); } else maybe.push(l); }
+  const done = new Set(groups.flatMap((g) => g.drops.map((d) => d.id))), left = users.filter((u) => !done.has(u.id)), short = (u) => { const w = u.name.toLowerCase().replace(/[^a-z ]/g, "").trim().split(/\s+/); return w.length > 1 ? w[0] + " " + w[w.length - 1][0] : ""; };
+  for (const f of [ph, short]) { const m = new Map(); for (const u of left) if (f(u)) m.set(f(u), [...(m.get(f(u)) || []), u]); for (const l of m.values()) if (l.length > 1 && (f === ph || one(l, ph)) && !maybe.some((x) => x[0].id === l[0].id)) maybe.push(l); }
+  return { groups, maybe };
+};
+// Folds each group's extra accounts into the kept one: profile details, clubs, squads, availability, event sign-ups, steps, badminton. Every removed account is first copied to merged_accounts.
+const mergeAccounts = async (env, groups) => {
+  const to = new Map(); for (const g of groups) for (const d of g.drops) if (d.id !== g.keep.id) to.set(d.id, g.keep.id); if (!to.size) return 0;
+  const swap = (ids) => [...new Set(ids.map((x) => to.get(x) || x))], hit = (ids) => ids.some((x) => to.has(x));
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS merged_accounts (id TEXT PRIMARY KEY, keep_id TEXT, data TEXT, at INTEGER)").run();
+  const all = groups.flatMap((g) => g.drops.map((d) => [d, g.keep])); for (let i = 0; i < all.length; i += 40) await env.DB.batch(all.slice(i, i + 40).map(([d, k]) => env.DB.prepare("INSERT OR REPLACE INTO merged_accounts (id, keep_id, data, at) VALUES (?, ?, ?, ?)").bind(d.id, k.id, JSON.stringify(d), Date.now())));
+  const empty = (v) => v == null || v === "" || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
+  for (const g of groups) { const K = g.keep, names = [K, ...g.drops].map((u) => u.username).filter(Boolean);
+    for (const D of g.drops) for (const [k, v] of Object.entries(D)) if (!["id", "username", "pinHash", "token", "archived", "phoneIdx", "createdAt", "mustChangePin"].includes(k) && empty(K[k]) && !empty(v)) K[k] = v;
+    if (!K.username || g.used === false) K.username = [...names].sort((a, b) => a.length - b.length || a.localeCompare(b))[0] || K.username; // nobody logged in yet: use the plain username, not "name2"
+    await writeUser(env, K); for (const n of new Set(names)) await reserveUsername(env, n, K.id); } // the old usernames keep working
+  for (const c of await clubIdList(env)) { const ids = await readClubMemberIds(env, c); if (hit(ids)) await writeClubMemberIds(env, c, swap(ids)); }
+  for (const s of Object.keys(SQUAD_TITLES)) { const ids = await readSquadMemberIds(env, s); if (hit(ids)) await writeSquadMemberIds(env, s, swap(ids)); }
+  for (const [d, k] of to) { const raw = await readIaDoc(env, `m:${d}`); if (raw) { if (!(await readIaDoc(env, `m:${k}`))) await writeIaDoc(env, `m:${k}`, raw); await deleteIaDoc(env, `m:${d}`); } }
+  _ideaAvailMemo = { at: 0, people: null };
+  for (const c of await clubIdList(env)) for (const ev of await readClubEvents(env, c).catch(() => [])) { const key = clubEventResponsesKey(c, ev.id), raw = await env.SITE_DATA.get(key); if (!raw) continue; let r; try { r = JSON.parse(raw); } catch { continue; } const ids = Object.keys(r).filter((x) => to.has(x)); if (!ids.length) continue; for (const d of ids) { if (!r[to.get(d)]) r[to.get(d)] = r[d]; delete r[d]; } await env.SITE_DATA.put(key, JSON.stringify(r)); }
+  for (const ev of await readClubCal(env)) { const ids = (ev.rsvps || []).map((r) => r.id).filter((x) => to.has(x)); if (!ids.length) continue; // event sign-ups + their form answers and spot
+    const f = await readForm(env, ev.id); for (const d of ids) if (f[d]) { if (!f[to.get(d)]) f[to.get(d)] = f[d]; delete f[d]; } await writeForm(env, ev.id, f);
+    await calMutate(env, ev.id, (e) => { for (const d of ids) { const k = to.get(d), r = (e.rsvps || []).find((x) => x.id === d); if (!r) continue; if (e.rsvps.some((x) => x.id === k)) e.rsvps = e.rsvps.filter((x) => x.id !== d); else r.id = k; } }); }
+  const run = async (sql, ...a) => { try { await env.DB.prepare(sql).bind(...a).run(); } catch {} };
+  for (const [d, k] of to) {
+    const pk = await env.DB.prepare("SELECT id FROM bm_players WHERE uid = ?").bind(k).first().catch(() => null), pd = await env.DB.prepare("SELECT id FROM bm_players WHERE uid = ?").bind(d).first().catch(() => null);
+    if (pk && pd && pk.id !== pd.id) { try { if (await bmMerge(env, pk.id, pd.id)) { const lgs = await bmReadLeagues(env); let ch = false; for (const L of lgs) if (Array.isArray(L.players) && L.players.includes(pd.id)) { L.players = [...new Set(L.players.map((x) => (x === pd.id ? pk.id : x)))]; ch = true; } if (ch) await env.SITE_DATA.put("bm:leagues", JSON.stringify(lgs)); } } catch (e) { console.error("merge badminton", String(e)); } }
+    else if (pd) await run("UPDATE bm_players SET uid = ? WHERE uid = ?", k, d);
+    for (const t of ["steps_daily", "step_participants", "step_sources", "device_tokens", "event_reviews", "biz_reviews", "step_pledges"]) await run(`UPDATE OR IGNORE ${t} SET user_id = ? WHERE user_id = ?`, k, d);
+    for (const t of ["cal_spots", "cal_picks"]) { await run(`UPDATE OR IGNORE ${t} SET pid = ? WHERE pid = ?`, k, d); await run(`DELETE FROM ${t} WHERE pid = ?`, d); }
+    for (const t of ["steps_daily", "step_participants", "step_sources", "device_tokens", "event_reviews", "biz_reviews", "badge_counts", "member_seen"]) await run(`DELETE FROM ${t} WHERE user_id = ?`, d);
+    if (await env.SITE_DATA.get(pushKey(d))) await env.SITE_DATA.delete(pushKey(d));
+    await deleteUser(env, d);
+  }
+  for (const pre of ["joinreq:", "squadreq:"]) for (const k of (await env.SITE_DATA.list({ prefix: pre })).keys) if (to.has(k.name.split(":")[2])) await env.SITE_DATA.delete(k.name);
+  _memberSearchCache = null; _stepsPublicMemo = { at: 0, data: null }; _pulseMemo = { at: 0, data: null };
+  for (const p of new Set(all.map(([d]) => bmDigits(d.phone)).filter((x) => x.length >= 7))) { try { const cur = JSON.parse((await env.SITE_DATA.get(phoneIdxKey(p))) || "[]"); if (hit(cur)) await env.SITE_DATA.put(phoneIdxKey(p), JSON.stringify(swap(cur))); } catch {} }
+  return to.size;
 };
 
 // ---- Member sessions (device sign-in tokens, scoped to a user, not a club) ----
@@ -3524,7 +3573,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     }
     // ---- 💛 Home extras: community pulse, birthdays & anniversaries, member spotlight, photo wall ----
     if (path === "/api/home/pulse" && request.method === "GET") {
-      const me = await memberIdFromRequest(); if (me) await touchMember(env, me, false); const d = await homePulseData(env), out = { here: await hereToday(env), total: d.total, newCount: d.newCount, today: d.today };
+      const me = await memberIdFromRequest(); if (me) await touchMember(env, me, false); const d = await homePulseData(env), out = { total: d.total, newCount: d.newCount, today: d.today };
       if (me) {
         out.newNames = d.newNames; out.bdays = d.bdays; out.annivs = d.annivs;
         const u = await readUser(env, me);
@@ -3556,7 +3605,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if ((await env.SITE_DATA.list({ prefix: "apsug:", limit: 101 })).keys.length > 100) return jsonResponse({ error: "The submission box is full right now, please try again later" }, 503, corsHeaders);
       await env.SITE_DATA.put(rateKey, String(used + 1), { expirationTtl: 3700 });
       await env.SITE_DATA.put(`apsug:${item.id}`, JSON.stringify(item));
-      if (env.RESEND_API_KEY && env.ADMIN_NOTIFY_EMAIL) sendAdminEmail(env, ctx, `Posting submitted: ${item.title} (${item.org})`, emailShell(env, { emoji: "💼", title: "New posting submitted", preheader: `${item.title} · ${item.org}`,
+      if (env.RESEND_API_KEY && env.ADMIN_NOTIFY_EMAIL && !(await isOwnSubmission(env, request, await memberIdFromRequest().catch(() => null), ""))) sendAdminEmail(env, ctx, `Posting submitted: ${item.title} (${item.org})`, emailShell(env, { emoji: "💼", title: "New posting submitted", preheader: `${item.title} · ${item.org}`,
         body: emailTable(emailRow("Role", escapeHtml(item.title)) + emailRow("Organization", escapeHtml(item.org)) + emailRow("Link", `<a href="${escapeHtml(item.link)}">${escapeHtml(item.link)}</a>`)), footer: "Approve or reject it on the Postings page while logged in as admin." }));
       return jsonResponse({ ok: true }, 200, corsHeaders);
     }
@@ -3701,6 +3750,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const sug = { id: `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, link, name, date, city, virtual, genre, genreOther, audience, ...more, comments, email, at: Date.now(), key: crypto.randomUUID() };
       { try { const mid = await memberIdFromRequest(); if (mid) { const u = await readUser(env, mid); if (u) sug.by = { id: u.id, name: u.name || "", username: u.username || "", phone: u.phone || "" }; } } catch {} }
       { const cfg = await readEventFormCfg(); if (cfg.form) { const chk = checkCalAnswers(cfg.form, body.extra); if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders); sug.extra = cfg.form.fields.filter((f) => chk.answers[f.id] !== undefined).map((f) => ({ label: f.label, value: Array.isArray(chk.answers[f.id]) ? chk.answers[f.id].join(", ") : (chk.answers[f.id] && typeof chk.answers[f.id] === "object" ? String(chk.answers[f.id].address || "") : String(chk.answers[f.id])) })); } }
+      if (await isOwnSubmission(env, request, sug.by && sug.by.id, email)) sug.own = true;
       await env.SITE_DATA.put(`eventsug:${sug.id}`, JSON.stringify(sug));
       notifyAdminOfEventSuggestion(env, ctx, sug);
       if (old) await env.SITE_DATA.delete(old);
@@ -3779,6 +3829,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       await env.SITE_DATA.put(dayKey, String(dayCount + 1), { expirationTtl: 172800 });
       const comments = String(body.comments || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, " ").trim().slice(0, 600);
       const sug = { id: `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, title, type, typeOther, link, city, virtual, comments, email, at: Date.now(), key: crypto.randomUUID() };
+      if (await isOwnSubmission(env, request, await memberIdFromRequest().catch(() => null), email)) sug.own = true;
       await env.SITE_DATA.put(`ressug:${sug.id}`, JSON.stringify(sug));
       notifyAdminOfResourceSuggestion(env, ctx, sug);
       if (old) await env.SITE_DATA.delete(old);
@@ -5588,6 +5639,13 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({ app: await read("meta:lastRemind:app"), push: await read("meta:lastRemind:push") }, 200, corsHeaders);
     }
     // Admin: delete a whole profile (not just one club membership): memberships, join requests, availability, username.
+    // Admin: every account that shares its exact name with another one, and merging them all.
+    if (path === "/api/admin/users-dupes") {
+      if (!(await isAdminRequest(env, request))) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
+      const { groups, maybe } = await findDupes(env);
+      if (request.method === "POST") return jsonResponse({ ok: true, merged: await mergeAccounts(env, groups) }, 200, corsHeaders);
+      return jsonResponse({ groups: groups.map((g) => ({ name: g.keep.name, phone: g.keep.phone || (g.drops.find((d) => d.phone) || {}).phone || "", n: g.drops.length + 1 })), maybe: maybe.map((m) => m.map((u) => ({ name: u.name, username: u.username || "" }))) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+    }
     // Admin: merge two accidental duplicate accounts. Without confirm it only previews; with confirm the account with more info is kept and the other is folded into it.
     if (path === "/api/admin/users-merge" && request.method === "POST") {
       if (!(await isAdminRequest(env, request))) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders); // main admin only
@@ -5603,40 +5661,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (![A.id, B.id].includes(keepId)) return jsonResponse({ error: "keep must be one of the two accounts" }, 400, corsHeaders);
       const K = keepId === A.id ? A : B, D = keepId === A.id ? B : A, iK = keepId === A.id ? iA : iB, iD = keepId === A.id ? iB : iA;
       if (!b.confirm) return jsonResponse({ preview: true, keep: iK, drop: iD }, 200, corsHeaders);
-      // 1. fill every empty field on the kept profile from the other one
-      for (const [k, v] of Object.entries(D)) { if (["id", "username", "pinHash", "token", "archived"].includes(k)) continue; const cur = K[k]; const empty = cur == null || cur === "" || (Array.isArray(cur) && !cur.length) || (typeof cur === "object" && !Array.isArray(cur) && !Object.keys(cur).length); if (empty && v != null && v !== "") K[k] = v; }
-      await writeUser(env, K);
-      // 2. clubs: union
-      for (const c of iD.clubs) { const ids = await readClubMemberIds(env, c); if (!ids.includes(K.id)) { ids.push(K.id); } await writeClubMemberIds(env, c, ids.filter((x) => x !== D.id)); }
-      // 3. availability: keep theirs, else take the other's
-      if (!iK.hasAvail) { const raw = await readIaDoc(env, `m:${D.id}`); if (raw) await writeIaDoc(env, `m:${K.id}`, raw); }
-      // 4. club-event answers
-      for (const c of await clubIdList(env)) { for (const ev of await readClubEvents(env, c).catch(() => [])) { const key = clubEventResponsesKey(c, ev.id), raw = await env.SITE_DATA.get(key); if (!raw) continue; let r; try { r = JSON.parse(raw); } catch { continue; } if (r[D.id]) { if (!r[K.id]) r[K.id] = r[D.id]; delete r[D.id]; await env.SITE_DATA.put(key, JSON.stringify(r)); } } }
-      // 5. D1 rows that point at a user
-      const mv = async (sql, ...args) => { try { await env.DB.prepare(sql).bind(...args).run(); } catch {} };
-      await mv("UPDATE OR IGNORE steps_daily SET user_id = ? WHERE user_id = ?", K.id, D.id);
-      await mv("UPDATE OR IGNORE step_participants SET user_id = ? WHERE user_id = ?", K.id, D.id);
-      await mv("UPDATE OR IGNORE step_sources SET user_id = ? WHERE user_id = ?", K.id, D.id);
-      await mv("UPDATE step_pledges SET user_id = ? WHERE user_id = ?", K.id, D.id);
-      await mv("UPDATE OR IGNORE device_tokens SET user_id = ? WHERE user_id = ?", K.id, D.id);
-      await mv("UPDATE OR IGNORE event_reviews SET user_id = ? WHERE user_id = ?", K.id, D.id);
-      { // badminton: if both accounts had a badminton profile, merge those too (games, attendance, leaderboards), keeping the kept account's one
-        try {
-          const pk = await env.DB.prepare("SELECT id FROM bm_players WHERE uid = ?").bind(K.id).first(), pd = await env.DB.prepare("SELECT id FROM bm_players WHERE uid = ?").bind(D.id).first();
-          if (pk && pd && pk.id !== pd.id && (await bmMerge(env, pk.id, pd.id))) { const lgs = await bmReadLeagues(env); let ch = false; for (const L of lgs) if (Array.isArray(L.players) && L.players.includes(pd.id)) { L.players = [...new Set(L.players.map((x) => (x === pd.id ? pk.id : x)))]; ch = true; } if (ch) await env.SITE_DATA.put("bm:leagues", JSON.stringify(lgs)); }
-        } catch {}
-      }
-      await mv("UPDATE bm_players SET uid = ? WHERE uid = ?", K.id, D.id);
-      for (const t of ["steps_daily", "step_participants", "step_sources", "device_tokens", "event_reviews", "badge_counts", "member_seen"]) await mv(`DELETE FROM ${t} WHERE user_id = ?`, D.id);
-      // 6. squads, push, requests, then remove the duplicate
-      for (const sid of Object.keys(SQUAD_TITLES)) { const ids = await readSquadMemberIds(env, sid); if (ids.includes(D.id)) await writeSquadMemberIds(env, sid, [...new Set(ids.map((x) => (x === D.id ? K.id : x)))]); await env.SITE_DATA.delete(squadReqKey(sid, D.id)); }
-      const reqKeys = await env.SITE_DATA.list({ prefix: "joinreq:" });
-      for (const k of reqKeys.keys) if (k.name.split(":")[2] === D.id) await env.SITE_DATA.delete(k.name);
-      await deleteIaDoc(env, `m:${D.id}`); _ideaAvailMemo = { at: 0, people: null };
-      await env.SITE_DATA.delete(pushKey(D.id));
-      await releaseUsername(env, D.username);
-      await deleteUser(env, D.id);
-      _memberSearchCache = null; _stepsPublicMemo = { at: 0, data: null };
+      await mergeAccounts(env, [{ keep: K, drops: [D] }]);
       return jsonResponse({ ok: true, kept: { id: K.id, name: K.name, username: K.username }, merged: { id: D.id, username: D.username } }, 200, corsHeaders);
     }
     const adminUserDeleteMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/?$/);
@@ -6755,6 +6780,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
   async scheduled(controller, env, ctx) {
     if (controller.cron === "*/5 * * * *") {
       ctx.waitUntil(adminQFlush(env).catch((e) => console.log("admin emails failed", String(e && e.message))));
+      ctx.waitUntil((async () => { if ((await env.SITE_DATA.get("job:mergedupes")) !== "run") return; await env.SITE_DATA.put("job:mergedupes", "started"); const n = await mergeAccounts(env, (await findDupes(env)).groups); await env.SITE_DATA.put("job:mergedupes", `done ${n}`); })().catch((e) => console.error("merge duplicates failed", String(e && e.stack || e))));
       if (new Date(controller.scheduledTime || Date.now()).getUTCMinutes() !== 25) return;
       // hourly: event reminders (a few people per run)
       ctx.waitUntil(calSendReminders(env, ctx).catch((e) => console.log("event reminders failed", String(e && e.message))));
