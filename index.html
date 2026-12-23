@@ -242,7 +242,6 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .filter-select{ font-family:'Outfit','Inter',sans-serif; font-size:12.5px; font-weight:600; padding:7px 12px; border-radius:999px; border:1.5px solid rgba(33,30,28,0.25); background:white; color:var(--charcoal); }
   .event-sort-label{ display:inline-flex; align-items:center; gap:8px; font-family:'Outfit','Inter',sans-serif; font-size:13px; font-weight:700; color:var(--charcoal); }
   .event-sort-select{ appearance:none; -webkit-appearance:none; font-family:'Outfit','Inter',sans-serif; font-size:13px; font-weight:700; padding:9px 34px 9px 14px; border-radius:999px; border:2px solid var(--charcoal); background:var(--card); color:var(--charcoal); cursor:pointer; background-image:linear-gradient(45deg,transparent 50%,var(--charcoal) 50%),linear-gradient(135deg,var(--charcoal) 50%,transparent 50%); background-position:calc(100% - 16px) 14px,calc(100% - 11px) 14px; background-size:5px 5px,5px 5px; background-repeat:no-repeat; }
-  .sort-dir-btn{ font-size:15px; padding:6px 10px; border-radius:999px; border:1.5px solid rgba(33,30,28,0.25); background:white; cursor:pointer; }
   .sub-note{ font-size:11.5px; color:var(--muted); width:100%; margin-top:2px; text-align:center; }
 
   main{ max-width:760px; margin:0 auto; padding:6px 20px 20px; }
@@ -341,11 +340,6 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
     .week-pill{ font-size:13px; padding:8px 9px; }
 
     .pwr-btn{ width:44px; height:44px; top:calc(10px + env(safe-area-inset-top, 0px)); right:calc(12px + env(safe-area-inset-right, 0px)); }
-    .home-tile{ padding:20px 54px 20px 18px; }
-    .home-tile-title{ font-size:19px; padding-right:48px; }
-    .home-tile[data-hometab="homescreen"] .home-tile-title{ padding-left:44px; padding-right:44px; }
-    .home-tile-desc{ font-size:13px; max-width:78%; }
-    .home-tile[data-hometab="homescreen"] .home-tile-desc{ max-width:100%; padding-left:44px; padding-right:44px; }
     .today-list{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
     .today-event{ display:block; min-width:0; }
     .today-event-time{ min-height:32px; padding:7px 5px; border-right:0; border-bottom:1px solid rgba(33,30,28,0.12); font-size:10px; }
@@ -353,14 +347,12 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
     .today-event-info strong{ font-size:12px; line-height:1.2; }
     .today-event-info span{ font-size:10px; line-height:1.25; margin-top:3px; }
     .rules-content{ padding:20px 16px; }
-    .club-guide-actions, .home-tiles{ grid-template-columns:1fr; }
-    .home-tile[data-hometab="homescreen"]{ grid-column:1 / -1; width:100%; justify-self:center; }
+    .club-guide-actions{ grid-template-columns:1fr; }
     .cat-filter-btn{ padding:12px 20px; font-size:13px; }
     .pwr-btn svg{ width:20px; height:20px; }
     header{ padding-top:calc(18px + env(safe-area-inset-top, 0px)); }
     .header-disclaimer{ font-size:10.5px; padding:0 30px; }
     .resource-map{ height:52vh; min-height:340px; }
-    .ig-grid{ grid-template-columns:repeat(2, 1fr); gap:12px; }
     .panel-card{ padding:17px 16px; }
     .club-card .panel-top{ padding:0 2px; }
     .club-card .panel-top h4{ font-size:14px; }
@@ -397,12 +389,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
     .small-business-grid .panel-links .link-btn{ width:100%; padding:7px 5px; font-size:10px; text-align:center; }
   }
 
-  .ongoing-note{ font-size:13px; color:var(--muted); margin:20px 0 8px; }
-
   /* ---- directory tabs (Clubs / Resources) ---- */
-  .cat-block{ margin-bottom:26px; }
-  .cat-block h3{ font-family:'Outfit','Inter',sans-serif; font-size:17px; margin-bottom:4px; }
-  .cat-block .cat-desc{ font-size:13.5px; color:var(--muted); margin-bottom:14px; }
 
 .clubs-grid{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px; }
 .clubs-grid-row{ display:flex; gap:14px; overflow-x:auto; padding-bottom:6px; -webkit-overflow-scrolling:touch; }
@@ -460,30 +447,11 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .fb-q{ margin:0 0 12px; } .fb-q > label{ display:block; font-weight:700; margin:0 0 4px; white-space:pre-wrap; overflow-wrap:break-word; } .fb-q .req{ color:#b3261e; } .fb-q > label.fbRich{ font-weight:400; }
   .fb-opt{ display:flex; align-items:center; gap:8px; padding:4px 0; }
   .fbPicks{ display:flex; flex-wrap:wrap; gap:8px; } .fbPick{ position:relative; margin:0 !important; cursor:pointer; } .fbPick input{ position:absolute; opacity:0; width:1px !important; height:1px; } .fbPick span{ display:flex; align-items:center; justify-content:center; min-width:48px; min-height:48px; box-sizing:border-box; padding:6px 10px; border-radius:14px; border:2px solid #e2cfcb; background:#fff; font-weight:800; font-size:16px; } .fbPick input:checked + span{ background:#ce8491; border-color:#76220b; color:#fff; } .fbPick input:focus-visible + span{ box-shadow:0 0 0 4px rgba(206,132,145,.35); } .fbPick.taken{ cursor:not-allowed; } .fbPick.taken span{ background:#f1eceb; color:#a99b99; text-decoration:line-through; }
-  .mini-cal{ max-width:420px; margin:0 auto; padding:10px 10px 12px; border:2px solid var(--brand-brown); border-radius:18px; background:#fff; box-shadow:3px 3px 0 var(--brand-brown); }
-  .mc-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; font-size:15px; }
-  .mc-nav{ width:32px; height:32px; border-radius:50%; border:2px solid var(--brand-brown); background:var(--brand-blush,#f2d8d7); font-size:18px; line-height:1; cursor:pointer; color:var(--brand-brown); }
-  .mc-week, .mc-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:3px; text-align:center; }
-  .mc-week span{ font-size:11px; font-weight:700; color:var(--muted); padding:2px 0; }
-  .mc-day{ min-height:46px; min-width:0; height:auto; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:1px; border:0; border-radius:10px; background:transparent; font:inherit; font-size:13px; color:var(--charcoal); padding:0; }
-  .mc-n{ font-size:12px; line-height:1.1; text-align:center; }
-  .mc-day em{ display:block; font-style:normal; font-size:8.5px; line-height:1.15; font-weight:700; border:1px solid; border-radius:4px; padding:1px 2px; white-space:normal; overflow-wrap:anywhere; text-align:left; } /* full title, wrapped (never cut off) */
-  .mc-day b{ font-size:8px; line-height:1; }
-  .mc-agenda{ margin-top:10px; display:flex; flex-direction:column; gap:6px; border-top:2px dashed #f2d8d7; padding-top:8px; }
+  .mini-cal{ max-width:420px; margin:0 auto; padding:10px 10px 12px; border:2px solid var(--brand-brown); border-radius:18px; background:#fff; box-shadow:3px 3px 0 var(--brand-brown); } /* full title, wrapped (never cut off) */
   .mc-ev{ display:flex; align-items:center; gap:8px; text-align:left; border:0; background:transparent; padding:2px 0; font:inherit; color:inherit; cursor:pointer; }
-  .mc-ev-d{ flex:0 0 74px; text-align:center; border-radius:9px; padding:6px 2px; font-weight:800; font-size:12px; line-height:1.15; }
-  .mc-ev-t{ display:flex; flex-direction:column; min-width:0; } .mc-ev-t small{ color:var(--muted); font-size:12px; }
-  .mc-day.has{ background:#fdf0f2; font-weight:800; cursor:pointer; }
-  .mc-day.today{ outline:2px solid var(--brand-rose); }
   @media (min-width:900px){
     .mini-cal{ max-width:min(1000px,92%); padding:20px 22px 24px; border-radius:24px; box-shadow:5px 5px 0 var(--brand-brown); }
-    .mc-head{ font-size:24px; margin-bottom:14px; } .mc-nav{ width:44px; height:44px; font-size:24px; }
-    .mc-week, .mc-grid{ gap:6px; } .mc-week span{ font-size:14px; padding:6px 0; }
-    .mc-day{ min-height:104px; font-size:15px; padding:4px 5px; border-radius:12px; } .mc-day.has{ background:#fdf0f2; }
-    .mc-n{ font-size:16px; text-align:left; margin-bottom:3px; }
-    .mc-day em{ font-size:12px; padding:2px 5px; border-radius:6px; margin-top:2px; } .mc-day b{ font-size:12px; }
   }
-  .mc-dots{ display:flex; gap:2px; height:6px; align-items:center; } .mc-dots i{ width:6px; height:6px; border-radius:50%; display:block; } .mc-dots b{ font-size:9px; line-height:6px; }
   .cal-list{ max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:8px; }
   .cal-row{ display:flex; align-items:center; gap:10px; padding:8px 10px; border:2px solid; border-radius:14px; background:var(--card); cursor:pointer; text-align:left; font:inherit; color:inherit; }
   .cal-date{ flex:0 0 78px; text-align:center; border-radius:10px; padding:8px 4px; font-weight:800; font-size:13px; line-height:1.2; }
@@ -494,9 +462,6 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .clubs-big-btn{ min-height:118px !important; }
   .clubs-big-btn:nth-child(2){ background:#f2d8d7; color:var(--brand-brown); }
   .clubs-big-btn:nth-child(3){ background:var(--brand-blush); color:var(--brand-brown); }
-  .clubs-big-btn .cbb-emoji{ font-size:36px; line-height:1; }
-  .clubs-big-btn .cbb-label{ font-size:clamp(10px,3vw,22px); font-size:clamp(13px,4vw,18px); white-space:normal; overflow-wrap:break-word; word-break:normal; text-align:center; line-height:1.15; font-weight:800; letter-spacing:.01em; text-transform:uppercase; }
-  .clubs-big-btn .cbb-sub{ font-size:11.5px; font-size:12px; line-height:1.3; text-align:center; font-weight:600; opacity:.9; overflow-wrap:normal; text-wrap:balance; }
   .club-bubbles{ --ds:.5; --bs:min(176px, calc((100vw - 76px) / 3)); width:100%; box-sizing:border-box; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; padding:8px 4px 10px; margin:0 auto 4px; max-width:560px; }
   .club-bubble{ flex:0 0 calc((100% - 16px) / 3); min-width:0; aspect-ratio:1; border-radius:50%; border:2px solid; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:6px; box-sizing:border-box; cursor:pointer; font-family:'Outfit','Inter',sans-serif; font-weight:800; text-align:center; animation:clubBubbleFloat var(--dur,9s) ease-in-out var(--delay,0s) infinite alternate; will-change:transform; transition:translate .5s cubic-bezier(.2,.8,.2,1), scale .3s cubic-bezier(.2,.8,.2,1); -webkit-tap-highlight-color:transparent; }
   .club-bubble:hover{ scale:1.1; }
@@ -536,19 +501,6 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .adm-sec-body .cp-box{ border:none; box-shadow:none; background:none; padding:0; margin:0 0 6px; }
   .adm-sec:not(.flat) .adm-sec-body .cp-box > h4:first-child{ display:none; }
   .adm-badge{ background:#d93025; color:#fff; border-radius:999px; padding:1px 8px; font-size:12px; margin-left:8px; }
-  .home-tiles{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
-  .home-tile{ display:block; width:100%; text-align:left; border:2px solid var(--charcoal); border-radius:18px; padding:24px 22px; cursor:pointer; box-shadow:4px 4px 0 var(--charcoal); transition:transform 0.12s ease, box-shadow 0.12s ease; font-family:'Outfit','Inter',sans-serif; position:relative; }
-  .home-tile[data-hometab="homescreen"]{ padding-top:8px; padding-bottom:8px; min-height:auto; align-self:center; justify-self:center; width:100%; grid-column:1 / -1; box-shadow:none; border-color:rgba(55,61,59,0.2); }
-  .home-tile[data-hometab="homescreen"]:hover{ box-shadow:2px 2px 0 rgba(55,61,59,0.2); }
-  .home-tile[data-hometab="homescreen"] .home-tile-title,
-  .home-tile[data-hometab="homescreen"] .home-tile-desc{ width:100%; padding-right:44px; text-align:center; }
-  .home-tile[data-hometab="homescreen"] .home-tile-title{ font-size:14px; margin-bottom:2px; }
-  .home-tile[data-hometab="homescreen"] .home-tile-desc{ max-width:100%; margin:0 auto; font-size:11px; opacity:0.7; }
-  .home-tile[data-hometab="homescreen"] .home-tile-arrow{ width:22px; height:22px; font-size:14px; top:50%; transform:translateY(-50%); }
-  .home-tile:hover{ transform:translate(-2px,-2px); box-shadow:6px 6px 0 var(--charcoal); }
-  .home-tile-title{ font-family:'Outfit','Inter',sans-serif; font-weight:700; font-size:22px; margin-bottom:6px; padding-right:40px; }
-  .home-tile-desc{ font-size:14px; max-width:85%; opacity:0.9; }
-  .home-tile-arrow{ position:absolute; top:18px; right:18px; width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:rgba(255,255,255,0.55); font-size:20px; font-weight:700; }
   .today-section{ margin:0 0 30px; }
   .today-heading{ display:flex; align-items:center; justify-content:center; gap:12px; }
   .today-section h3{ font-family:'Outfit','Inter',sans-serif; font-size:22px; margin-bottom:4px; text-align:center; }
@@ -621,34 +573,13 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .av-waitlist{ font-size:13px; line-height:1.45; padding:10px 12px; margin:0 0 12px; border-radius:12px; background:#fdf1d6; border:1.5px solid #d9b25c; }
   .fall-login-box{ border:2px dashed var(--charcoal); border-radius:14px; padding:12px; }
   body.av-editing{ overflow:hidden; }
-  .av-overlay{ position:fixed; inset:0; z-index:200; background:var(--cream); overflow-y:auto; -webkit-overflow-scrolling:touch; padding:calc(64px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)); box-sizing:border-box; }
-  .av-overlay.has-sheet{ padding-bottom:340px; }
-  .av-overlay-inner{ max-width:640px; margin:0 auto; }
-  .av-overlay-title{ margin:0 0 8px; font-size:17px; font-weight:700; }
-  .av-overlay-title small{ display:block; font-size:12px; font-weight:500; color:var(--muted); }
-  .av-exit{ position:fixed; top:calc(12px + env(safe-area-inset-top, 0px)); right:calc(14px + env(safe-area-inset-right, 0px)); z-index:230; min-height:44px; padding:0 18px; border:2px solid var(--charcoal); border-radius:999px; background:var(--charcoal); color:var(--cream); font-family:'Outfit','Inter',sans-serif; font-size:15px; font-weight:700; cursor:pointer; box-shadow:2px 2px 0 rgba(0,0,0,0.2); }
-  .mem-section{ margin-top:22px; padding-top:14px; border-top:1.5px dashed rgba(55,61,59,0.3); }
-  .mem-title{ margin:0 0 10px; font-size:16px; }
-  .mem-filter{ display:block; font-size:13px; margin-bottom:10px; }
-  .mem-filter select{ padding:8px 10px; border-radius:10px; border:1.5px solid var(--charcoal); font-family:'Outfit','Inter',sans-serif; font-size:14px; background:#fff; }
-  .mem-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px; }
-  .mem-card{ display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px 6px; border:1.5px solid rgba(55,61,59,0.3); border-radius:12px; background:#fff; font-family:'Outfit','Inter',sans-serif; cursor:pointer; text-align:center; }
-  .mem-avatar{ width:42px; height:42px; border-radius:50%; background:#c9aaad; color:var(--charcoal); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:18px; }
-  .mem-avatar-big{ width:84px; height:84px; font-size:34px; margin:0 auto; }
-  .mem-name{ font-weight:700; font-size:14px; line-height:1.2; word-break:break-word; }
-  .mem-clubs{ font-size:11px; color:var(--muted); line-height:1.25; }
   .mem-pop{ position:fixed; inset:0; z-index:300; background:rgba(33,30,28,0.5); display:flex; align-items:center; justify-content:center; padding:calc(20px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px)); }
   .mem-pop-card{ max-height:calc(100vh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); max-height:calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y:auto; -webkit-overflow-scrolling:touch; }
   .mem-pop-card{ position:relative; width:min(340px,100%); background:var(--cream); border:2px solid var(--charcoal); border-radius:18px; padding:22px 18px 18px; text-align:center; }
   .mem-pop-close{ position:sticky; top:0; float:right; z-index:6; width:38px; height:38px; margin:-14px -8px 0 8px; border:none; background:var(--cream); border-radius:50%; font-size:20px; line-height:1; cursor:pointer; box-shadow:0 0 0 3px var(--cream); }
-  .mem-pop-photo{ width:110px; height:110px; border-radius:50%; object-fit:cover; border:2px solid var(--charcoal); }
-  .mem-pop-clubs{ display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
   .cp-box{ border:2px dashed var(--charcoal); border-radius:14px; padding:12px; margin:14px 0; }
   .cp-clubs{ display:flex; flex-wrap:wrap; gap:6px 14px; }
   .cp-club{ font-size:13px; display:flex; align-items:center; gap:6px; }
-  .av-headrow{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
-  .av-headrow .av-heading{ flex:1; margin:0 0 12px; }
-  .av-signout{ flex-shrink:0; border:1.5px solid var(--charcoal); border-radius:999px; background:transparent; color:var(--charcoal); padding:7px 14px; font-family:'Outfit','Inter',sans-serif; font-size:13px; font-weight:600; cursor:pointer; }
   .ideas-wrap{ max-width:640px; margin:0 auto; }
   .ideas-title{ font-family:'Amiri',Georgia,serif; font-size:27px; font-weight:700; text-align:center; margin:8px 0 4px; }
   h2.club-name, h3.club-name{ font-family:'Lacquer','Outfit',system-ui,sans-serif !important; font-weight:400 !important; text-transform:uppercase; letter-spacing:.03em; font-size:34px; line-height:1.1; text-align:center; }
@@ -688,47 +619,8 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .ideas-empty{ text-align:center; padding:26px 0; font-size:14px; color:var(--muted); }
   .ideas-empty-circle{ display:inline-flex; align-items:center; justify-content:center; width:96px; height:96px; border-radius:50%; border:3px dashed #d46a86; background:#ffe0e6; font-size:38px; font-weight:700; color:#d46a86; }
   /* "Add your availability" — a 15-day week grid under each club's idea board */
-  .iav-wrap{ margin-top:22px; padding-top:18px; border-top:1.5px dashed rgba(55,61,59,0.25); }
-  .iav-title{ font-family:'Outfit','Inter',sans-serif; font-size:16px; margin:0 0 8px; }
-  .iav-status{ min-height:18px; text-align:center; font-size:12px; color:var(--muted); margin-bottom:4px; }
   /* Two 5-day rows stacked (not one endlessly-scrolling 10-wide row) so the whole thing fits a phone screen at once. */
-  .iav-grid-rows{ display:flex; flex-direction:column; gap:10px; }
-  .iav-grid{ display:grid; grid-template-columns:44px repeat(5, minmax(0,1fr)); gap:4px; }
-  .iav-corner{ min-height:1px; }
-  .iav-daylabel{ font-size:10px; font-weight:700; text-align:center; line-height:1.15; padding:2px 0; color:var(--charcoal); }
-  .iav-daylabel.today{ color:var(--rose-deep); }
-  .iav-rowlabel{ font-size:10px; font-weight:700; color:var(--muted); display:flex; align-items:center; padding-right:2px; }
-  .iav-cell{ min-height:48px; border:1.5px solid rgba(55,61,59,0.25); border-radius:6px; background:#fff; padding:0; cursor:pointer; touch-action:pan-y; -webkit-tap-highlight-color:transparent; }
-  .iav-cell.iav-na{ background:repeating-linear-gradient(45deg,#f3eeeb,#f3eeeb 4px,#faf6f3 4px,#faf6f3 8px); border-style:dashed; cursor:default; }
-  .iav-cell.iav-readonly{ touch-action:auto; }
-  .iav-cell.iav-unset{ background:#fff3cf; border-color:#e6cf86; }
-  .iav-cell.on{ background:#d9f0d8; border-color:#4f9a4b; }
-  .iav-cell.iav-full{ background:#d9f0d8; border-color:#4f9a4b; }
-  .iav-cell.iav-busy{ background:#f9dcdc; border-color:#e8b4b4; }
-  .iav-cell.iav-readonly{ cursor:default; }
-  .iav-allday{ min-height:48px; touch-action:manipulation; border:1.5px solid rgba(55,61,59,0.25); border-radius:8px; background:#fff; font-weight:700; font-size:16px; cursor:pointer; color:var(--muted); }
-  .iav-allday-none{ background:#fff3cf; border-color:#e6cf86; }
-  .iav-allday-avail{ background:#d9f0d8; border-color:#4f9a4b; color:#2a7a4a; }
-  .iav-allday-busy{ background:#f9dcdc; border-color:#e8b4b4; color:#b3261e; }
-  .iav-allday.iav-readonly{ cursor:default; }
-  .iav-edit-btn{ display:block; width:100%; margin-top:10px; padding:13px; border-radius:12px; border:2px solid var(--charcoal); background:var(--pink); color:var(--charcoal); font-family:'Outfit','Inter',sans-serif; font-weight:700; font-size:15px; cursor:pointer; }
-  .iav-done-btn{ display:block; width:100%; margin-bottom:10px; padding:11px; border-radius:12px; border:2px solid var(--charcoal); background:var(--charcoal); color:var(--cream); font-family:'Outfit','Inter',sans-serif; font-weight:700; font-size:14px; cursor:pointer; }
   /* "Everyone's availability" — read-only heatmap, 5 days per row so it never needs horizontal scroll on a phone */
-  .eav-grid{ display:grid; grid-template-columns:44px repeat(5, minmax(0,1fr)); gap:3px; margin-bottom:8px; }
-  .eav-cell{ min-height:34px; border:1.5px solid rgba(55,61,59,0.2); border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:var(--charcoal); background:#fff; }
-  .eav-cell.eav-tappable{ cursor:pointer; }
-  .eav-cell.iav-na{ background:repeating-linear-gradient(45deg,#f3eeeb,#f3eeeb 4px,#faf6f3 4px,#faf6f3 8px); border-style:dashed; }
-  .eav-tier-1{ background:#e9f5e6; border-color:#c3e0bc; }
-  .eav-tier-2{ background:#c6e6bd; border-color:#9ecf90; }
-  .eav-tier-3{ background:#93cf85; border-color:#6fb35e; }
-  .eav-tier-4{ background:#57a851; border-color:#3d8a3a; color:#f6f3ea; }
-  .eav-tier-5{ background:#276b34; border-color:#1a4f26; color:#f6f3ea; }
-  .eav-legend{ display:flex; justify-content:center; align-items:center; gap:14px; flex-wrap:wrap; font-size:12px; margin:2px 0 10px; }
-  .eav-legend span{ display:flex; align-items:center; gap:5px; }
-  .eav-sw{ display:inline-block; width:15px; height:15px; border-radius:4px; border:1.5px solid rgba(55,61,59,0.3); }
-  .eav-sw-0{ background:#fff; }
-  .eav-sw-mid{ background:#93cf85; border-color:#6fb35e; }
-  .eav-sw-max{ background:#276b34; border-color:#1a4f26; }
   .idea-pop-card{ text-align:left; max-height:88vh; overflow-y:auto; }
   .mem-pop-card.adm-wide{ width:min(900px,100%); padding:26px 24px 22px; font-size:16px; }
   .mem-pop-card.adm-wide h3{ font-size:24px; }
@@ -749,10 +641,8 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .hf-hosts{ display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin:6px 0 2px; } .hf-host{ display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; background:#fff; border:1.5px solid #f2d8d7; overflow:hidden; font-size:15px; flex:none; } .hf-host img{ width:100%; height:100%; object-fit:contain; } .hf-hostn{ font-size:12px; color:#776867; font-weight:600; margin-left:2px; }
   .hf-ig{ width:100%; flex:1 1 auto; min-height:0; border:0; border-radius:10px; margin:2px 0; background:#fff; display:block; }
   .hf-igp{ display:flex; flex-direction:column; gap:6px; margin-top:6px; width:100%; } .hf-igph a{ font-size:12px; font-weight:700; color:var(--brand-brown); text-decoration:none; } .hf-igpg{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; } .hf-igpg a{ position:relative; display:block; aspect-ratio:1; border-radius:10px; overflow:hidden; background:#f3eeeb; } .hf-igpg img{ width:100%; height:100%; object-fit:cover; display:block; } .hf-igpg i{ position:absolute; right:5px; top:4px; font-style:normal; font-size:12px; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.6); }
-  .hf-igslot{ display:contents; } .hf-tall.hf-hasig{ justify-content:flex-start; padding:10px 10px 8px; gap:3px; } .hf-tall.hf-hasig .hf-when{ white-space:nowrap !important; overflow:hidden; text-overflow:ellipsis; max-width:100%; } .hf-tall.hf-hasig strong{ font-size:17px !important; } .hf-tall.hf-hasig > *:not(.hf-igslot){ flex-shrink:0; } .hf-tall.hf-hasig .hf-ig{ flex:1 1 0; min-height:120px; } .hf-tall.hf-hasig strong{ -webkit-line-clamp:1 !important; } .hf-hasig .hf-links{ margin-top:2px; }
-  .hf-tall.hf-hasig{ height:auto !important; flex:0 0 auto !important; } .hf-tall.hf-hasig .hf-ig, .hf-hasig .hf-ig{ flex:0 0 auto !important; height:640px; min-height:640px; } /* the profile embed needs its full height or you only see a sliver of the header */
-  @media (max-width:799px){ .hf-tall.hf-hasig .hf-ig{ height:600px; min-height:600px; } }
-  @media (min-width:800px){ .hf-tall.hf-hasig{ height:488px !important; flex:0 0 488px !important; overflow:hidden; } .hf-tall.hf-hasig .hf-ig, .hf-hasig .hf-ig{ height:396px !important; min-height:0 !important; } } /* desktop: the Instagram card is exactly as tall as the two event cards beside it (it used to be double) */
+  .hf-igslot{ display:contents; } .hf-hasig .hf-links{ margin-top:2px; } .hf-hasig .hf-ig{ flex:0 0 auto !important; height:640px; min-height:640px; } /* the profile embed needs its full height or you only see a sliver of the header */
+  @media (min-width:800px){ .hf-hasig .hf-ig{ height:396px !important; min-height:0 !important; } } /* desktop: the Instagram card is exactly as tall as the two event cards beside it (it used to be double) */
   .hf-card.hf-biz2{ justify-content:flex-start; gap:4px; padding:9px 11px; } .hf-card.hf-biz2 > *{ flex-shrink:0; } .hf-biz2 .hf-igpg a{ aspect-ratio:1.25; } .hf-biz2 .hf-igp{ margin-top:2px; gap:4px; } .hf-biz2 .hf-links{ gap:5px 6px; } .hf-biz2 .hf-links a{ font-size:11.5px; } .hf-biz2 .hf-links{ margin-top:auto; } .hf-biz2 .hf-links a{ padding:3px 9px; border:2px solid var(--brand-brown,#76220b); border-radius:999px; text-decoration:none; font-size:12px; } .hf-biz2 .hf-clamp{ -webkit-line-clamp:3; } .hf-biz2.hf-hasposts strong{ -webkit-line-clamp:1; } @media (min-width:800px){ .hf-card.hf-biz2{ height:239px; flex:0 0 239px; } } /* two businesses = the same height as 3 hosted cards / the globe */
   @media (min-width:900px){
     .efPage{ max-width:960px !important; padding:44px 64px 52px !important; border:none !important; border-radius:28px !important; box-shadow:0 18px 60px rgba(118,34,11,.10) !important; background:#fff !important; }
@@ -775,14 +665,12 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   }
   .cal-corner{ position:fixed; top:calc(10px + env(safe-area-inset-top, 0px)); right:calc(10px + env(safe-area-inset-right, 0px)); z-index:6000; display:flex; gap:6px; }
   .cal-corner button{ min-height:40px; padding:8px 14px; border-radius:999px; border:2px solid var(--brand-brown); background:#fff; color:var(--brand-brown); font:inherit; font-weight:800; font-size:14px; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.12); }
-  .cal-corner .ccS{ background:var(--brand-rose); color:#fff; }
   .cal-corner .ccHeart{ width:48px; height:48px; min-height:0 !important; padding:0 !important; border-radius:50%; font-size:26px !important; line-height:1 !important; display:flex; align-items:center; justify-content:center; background:#fff; color:#ce8491; border-color:#ce8491; }
   .cal-cmenu{ position:absolute; top:56px; right:0; min-width:210px; background:#fff; border:2px solid #f2d8d7; border-radius:16px; box-shadow:0 8px 26px rgba(0,0,0,.18); padding:8px; display:flex; flex-direction:column; gap:6px; z-index:3; } .cal-cmenu[hidden]{ display:none; } .cal-cmenu button{ border:none; background:#fef7f4; color:#76220b; font:inherit; font-weight:800; font-size:15px; text-align:left; padding:12px 14px; border-radius:12px; cursor:pointer; } .cal-cmenu button.pri{ background:#ce8491; color:#fff; }
   .cal-corner .ccHeart:hover{ background:#ce8491; color:#fff; }
   .cal-alert{ position:fixed; right:calc(10px + env(safe-area-inset-right, 0px)); z-index:5999; background:#d4261c; color:#fff; font-weight:800; font-size:15px; letter-spacing:.01em; padding:9px 16px; border-radius:999px; box-shadow:0 4px 14px rgba(180,20,10,.38); animation:calAlertPulse 2.2s ease-in-out infinite; pointer-events:none; }
   @keyframes calAlertPulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.06); } }
-  @media (max-width:520px){ .cal-alert{ font-size:13px; padding:7px 12px; right:calc(6px + env(safe-area-inset-right, 0px)); } }
-  .cal-corner .ccNarrow{ display:none; } @media (max-width:520px){ .cal-corner{ top:calc(6px + env(safe-area-inset-top, 0px)); right:calc(6px + env(safe-area-inset-right, 0px)); } .cal-corner .ccS, .cal-corner .ccWide{ display:none; } .cal-corner .ccNarrow{ display:inline; } .cal-corner button{ font-size:12px; line-height:1.15; padding:6px 10px; min-height:0; } }
+  @media (max-width:520px){ .cal-alert{ font-size:13px; padding:7px 12px; right:calc(6px + env(safe-area-inset-right, 0px)); } } @media (max-width:520px){ .cal-corner{ top:calc(6px + env(safe-area-inset-top, 0px)); right:calc(6px + env(safe-area-inset-right, 0px)); } .cal-corner button{ font-size:12px; line-height:1.15; padding:6px 10px; min-height:0; } }
   .alb-adm{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; } .alb-adm-c{ display:flex; flex-direction:column; gap:4px; padding:6px; border-radius:12px; border:1.5px solid #e6d6d3; background:#fff; } .alb-adm-c img{ width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:8px; }
   .alb-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:6px; margin-top:6px; } .alb-ph{ padding:0; border:none; background:#eee; border-radius:10px; overflow:hidden; aspect-ratio:1/1; cursor:pointer; } .alb-ph img{ width:100%; height:100%; object-fit:cover; display:block; }
   .fy{ margin:0 0 14px; padding:12px; border-radius:18px; background:#fff; border:2px solid #f2d8d7; }
@@ -856,63 +744,11 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .idea-pop-admin{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:14px; }
   .idea-edit-l{ display:block; font-size:12px; font-weight:700; margin-bottom:8px; }
   .idea-edit-l input{ display:block; width:100%; box-sizing:border-box; margin-top:3px; padding:10px; border-radius:10px; border:2px solid var(--charcoal); font-family:'Outfit','Inter',sans-serif; font-size:14px; background:#fff; }
-  .av-heading{ font-size:17px; margin:0 0 12px; }
-  .av-clubs{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
   .av-club-chip{ border:1.5px solid var(--charcoal); border-radius:999px; padding:8px 14px; background:transparent; font-family:'Outfit','Inter',sans-serif; font-size:13px; cursor:pointer; }
   .av-club-chip.active{ background:var(--charcoal); color:var(--cream); }
   .av-msg{ font-size:14px; margin:8px 0; }
-  .av-steps{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:0 0 12px; }
-  .av-step{ display:flex; flex-direction:column; align-items:center; text-align:center; gap:5px; font-size:12px; line-height:1.25; padding:8px 4px; border-radius:12px; background:var(--brand-blush); }
-  .av-step b{ width:24px; height:24px; border-radius:50%; background:var(--charcoal); color:var(--cream); display:flex; align-items:center; justify-content:center; font-size:13px; }
-  .av-legend{ display:flex; justify-content:center; gap:16px; flex-wrap:wrap; font-size:12px; margin-bottom:10px; }
-  .av-legend span{ display:flex; align-items:center; gap:6px; }
-  .av-sw{ display:inline-block; width:16px; height:16px; border-radius:5px; border:1.5px solid rgba(55,61,59,0.35); }
-  .av-sw-morning{ background:#ffe27a; border-color:#d9b92e; }
-  .av-sw-afternoon{ background:#ffb066; border-color:#e08a2e; }
-  .av-sw-night{ background:#8fb8ff; border-color:#5a8ddb; }
-  .av-sw-busy{ background:#f9dcdc; border-color:#e3a3a3; }
-  .av-default-note{ font-size:12px; text-align:center; margin:0 0 10px; color:var(--muted); }
-  .av-cell.av-busy{ background:#f9dcdc; border-color:#e8b4b4; }
-  .av-month-head{ display:flex; align-items:center; justify-content:space-between; margin:6px 0 8px; }
-  .av-month-title{ font-family:'Outfit','Inter',sans-serif; font-weight:700; font-size:20px; }
-  .av-nav{ width:44px; height:44px; border:1.5px solid var(--charcoal); border-radius:50%; background:transparent; font-size:24px; line-height:1; cursor:pointer; }
-  .av-nav[disabled]{ opacity:0.25; cursor:default; }
-  .av-weekdays, .av-grid{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
-  .av-weekdays div{ text-align:center; font-size:11px; font-weight:700; color:var(--muted); padding-bottom:3px; }
-  .av-cell{ position:relative; min-height:104px; border:1.5px solid rgba(55,61,59,0.25); border-radius:10px; background:#fff; padding:4px 3px; display:flex; flex-direction:column; align-items:stretch; gap:2px; font-family:'Outfit','Inter',sans-serif; color:var(--charcoal); cursor:pointer; text-align:center; overflow:hidden; scroll-margin-top:96px; -webkit-tap-highlight-color:transparent; }
-  .av-cell.av-empty{ border:none; background:transparent; cursor:default; }
-  .av-cell.av-past{ opacity:0.4; cursor:default; }
-  .av-cell.av-today{ border-color:var(--charcoal); border-width:2px; }
-  .av-cell.av-selected{ box-shadow:0 0 0 3px var(--charcoal); }
-  .av-num{ position:relative; z-index:2; font-size:14px; line-height:1.1; font-weight:700; text-align:left; padding-left:2px; }
-  .av-full{ border-color:#c9a25a; }
-  .av-full-label{ position:relative; z-index:2; margin:auto 0; font-size:clamp(10px,2.6vw,13px); font-weight:700; background:rgba(255,255,255,0.78); border-radius:6px; padding:2px 4px; }
-  .av-part{ border-color:#c9a25a; }
-  .av-segs{ position:absolute; inset:0; display:flex; flex-direction:column; }
-  .av-seg{ flex:1; display:flex; align-items:flex-end; justify-content:center; padding-bottom:2px; font-size:clamp(9px,2.3vw,11px); font-weight:700; line-height:1.1; overflow:hidden; }
-  .av-seg-busy{ background:#f9dcdc; }
-  .av-b-morning{ background:#ffe27a; } .av-b-afternoon{ background:#ffb066; } .av-b-night{ background:#8fb8ff; }
-  .av-short{ display:none; }
-  @media (max-width:560px){ .av-long{ display:none; } .av-short{ display:inline; } }
-  .av-note{ font-size:12px; line-height:1.6; text-align:center; margin:12px 0 6px; padding:8px 10px; border-radius:10px; background:var(--brand-blush); }
-  .av-status-line{ min-height:22px; text-align:center; font-size:13px; }
+  @media (max-width:560px){ .av-long{ display:none; } }
   .av-link{ background:none; border:none; padding:6px 0; font-family:'Outfit','Inter',sans-serif; font-size:13px; text-decoration:underline; cursor:pointer; color:var(--charcoal); }
-  .av-sheet{ position:fixed; left:0; right:0; bottom:0; z-index:60; max-width:640px; margin:0 auto; padding:16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background:var(--cream); border:2px solid var(--charcoal); border-bottom:none; border-radius:20px 20px 0 0; box-shadow:0 -8px 28px rgba(0,0,0,0.22); }
-  .av-sheet-title{ font-weight:700; font-size:18px; }
-  .av-sheet-sub{ font-size:13px; color:var(--muted); margin:2px 0 12px; }
-  .av-big, .av-opt{ font-family:'Outfit','Inter',sans-serif; border:2px solid var(--charcoal); border-radius:14px; background:#fff; color:var(--charcoal); cursor:pointer; -webkit-tap-highlight-color:transparent; }
-  .av-big{ width:100%; min-height:54px; font-size:17px; font-weight:700; margin-bottom:8px; }
-  .av-row{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-  .av-opt{ min-height:62px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:6px 2px; }
-  .av-opt span{ font-size:15px; font-weight:700; }
-  .av-opt small{ font-size:11px; opacity:0.75; }
-  .av-big.on{ background:linear-gradient(to right,#ffe27a 0 33.4%,#ffb066 33.4% 66.7%,#8fb8ff 66.7% 100%); box-shadow:inset 0 0 0 2px var(--charcoal); }
-  .av-opt.on{ box-shadow:inset 0 0 0 2px var(--charcoal); }
-  .av-o-morning.on{ background:#ffe27a; } .av-o-afternoon.on{ background:#ffb066; } .av-o-night.on{ background:#8fb8ff; }
-  .av-sheet-foot{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; }
-  .av-sheet-foot .av-status{ flex:1; text-align:center; font-size:12px; }
-  .av-clear{ background:none; border:none; padding:10px 0; font-family:'Outfit','Inter',sans-serif; font-size:13px; text-decoration:underline; cursor:pointer; color:var(--charcoal); }
-  .av-done{ border:none; background:var(--charcoal); color:var(--cream); border-radius:999px; min-height:46px; padding:0 30px; font-family:'Outfit','Inter',sans-serif; font-size:16px; font-weight:700; cursor:pointer; }
   .clubs-top-actions{ display:flex; align-items:stretch; justify-content:center; gap:10px; margin-bottom:14px; }
   .clubs-top-actions .fall-cta-btn.join-club-btn{ flex:0 0 auto; width:min(100%,340px); aspect-ratio:auto; height:auto; padding:13px 20px; font-size:15px; font-weight:700; letter-spacing:0.04em; }
   .clubs-top-actions .club-guide-btn, .clubs-top-actions .fall-cta-btn{ flex:0 0 110px; width:110px; aspect-ratio:1; margin-bottom:0; text-align:center; padding:8px; font-size:13px; display:flex; align-items:center; justify-content:center; }
@@ -931,7 +767,6 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .fall-section textarea{ width:100%; margin-top:12px; border:2px solid rgba(55,61,59,0.15); border-radius:14px; padding:12px 14px; font-family:'Outfit','Inter',sans-serif; font-size:14px; resize:vertical; background:var(--cream); }
   .fall-text-input{ width:100%; border:2px solid rgba(55,61,59,0.15); border-radius:14px; padding:12px 14px; font-family:'Outfit','Inter',sans-serif; font-size:14px; background:var(--cream); }
   .fall-section > h3 + .fall-text-input{ margin-top:12px; }
-  .fall-other-input{ margin-top:8px; }
   .fall-checkbox-grid{ display:flex; flex-direction:column; gap:10px; margin-top:14px; }
   .fall-option{ display:flex; align-items:flex-start; gap:12px; border:2px solid rgba(55,61,59,0.12); border-radius:16px; padding:13px 14px; cursor:pointer; transition:border-color 0.12s ease, background 0.12s ease; background:var(--cream); }
   .fall-option:has(input:checked){ border-color:var(--brand-rose); background:var(--blush); }
@@ -952,7 +787,6 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .fall-submit-btn:disabled{ opacity:0.6; cursor:not-allowed; }
   .fall-submit-status{ text-align:center; font-size:13px; color:var(--rose-deep); margin-top:10px; min-height:1em; }
   .fall-submit-status.fall-status-error{ color:#b3423a; font-weight:600; }
-  .fall-option-wrap{ display:flex; flex-direction:column; }
   .fall-thankyou{ text-align:center; background:var(--card); border-radius:20px; padding:40px 24px; box-shadow:0 4px 16px rgba(55,61,59,0.08); }
   .fall-thankyou-emoji{ font-size:40px; margin-bottom:14px; }
   .fall-thankyou p{ font-size:15.5px; font-weight:600; color:var(--charcoal); max-width:360px; margin:0 auto; line-height:1.5; }
@@ -1004,18 +838,11 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .travel-earth-layout .travel-map{ min-width:0; width:100%; overflow:hidden; }
   .resource-side-list{ width:280px; max-height:65vh; overflow-y:auto; border:2px solid var(--charcoal); border-radius:14px; background:var(--card); padding:12px; display:block; }
   .resource-side-list h4{ font-family:'Outfit','Inter',sans-serif; font-size:15px; margin:0 0 10px; }
-  .resource-side-list .side-list-close{ background:none; border:none; font-size:18px; cursor:pointer; float:right; line-height:1; }
   .resource-side-list .side-item{ padding:8px; border-bottom:1px solid rgba(33,30,28,0.08); cursor:pointer; }
   .resource-side-list .side-item:last-child{ border-bottom:none; }
   .resource-side-list .side-item strong{ display:block; font-size:13px; margin-bottom:2px; }
   .resource-side-list .side-item span{ font-size:12px; color:var(--muted); }
   .resource-side-list .side-number{ display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; margin-right:6px; border-radius:50%; color:var(--charcoal); font-size:11px; font-weight:700; }
-  .unmapped-resource-list{ margin-top:14px; padding:12px; border:2px solid var(--charcoal); border-radius:14px; background:var(--card); }
-  .unmapped-resource-list h4{ font-family:'Outfit','Inter',sans-serif; font-size:15px; margin-bottom:8px; }
-  .unmapped-resource-list .side-item{ padding:8px 0; border-bottom:1px solid rgba(33,30,28,0.08); }
-  .unmapped-resource-list .side-item:last-child{ border-bottom:0; }
-  .unmapped-resource-list .side-item strong{ display:block; font-size:13px; }
-  .unmapped-resource-list .side-item span{ display:block; font-size:12px; color:var(--muted); }
   .resource-number-icon{ background:transparent; border:0; }
   .resource-number-icon span{ display:flex; align-items:center; justify-content:center; width:26px; height:26px; border:2px solid var(--charcoal); border-radius:50%; color:var(--charcoal); font-size:11px; font-weight:700; box-shadow:1px 1px 0 var(--charcoal); }
 
@@ -1026,11 +853,6 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
     .travel-earth-layout{ grid-template-columns:1fr; }
     .travel-trip-list{ width:100%; max-height:260px; order:2; }
   }
-
-  .ig-grid{ display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; }
-  .ig-tile{ display:flex; flex-direction:column; align-items:center; gap:8px; text-decoration:none; color:var(--charcoal); }
-  .ig-tile-icon{ width:100%; aspect-ratio:1; border-radius:16px; border:2px solid var(--charcoal); display:flex; align-items:center; justify-content:center; font-family:'Outfit','Inter',sans-serif; font-weight:700; font-size:26px; box-shadow:3px 3px 0 var(--charcoal); }
-  .ig-tile-name{ font-size:11.5px; font-weight:600; text-align:center; line-height:1.3; }
   .map-legend{ display:flex; flex-wrap:wrap; gap:14px; justify-content:center; margin-top:12px; font-size:12.5px; font-weight:600; color:var(--charcoal); }
   .map-legend span{ display:inline-flex; align-items:center; gap:6px; }
   .map-legend i{ display:inline-block; width:12px; height:12px; border-radius:50%; border:1.5px solid var(--charcoal); }
@@ -1124,7 +946,6 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .resource-owner strong{ color:var(--charcoal); font-family:'Outfit','Inter',sans-serif; }
   .disclaimer{ font-size:11px; color:#fff7e6; max-width:440px; margin:0 auto; line-height:1.5; }
   .page-disclaimer{ max-width:760px; margin:20px auto 0; padding:0 20px; font-size:11px; color:var(--muted); line-height:1.5; text-align:center; }
-  .footer-logo{ display:block; width:min(300px,80vw); height:120px; margin:0 auto; object-fit:cover; object-position:center 68%; image-rendering:auto; }
   /* landing page boxes; no tab bar until you leave Home */
  /* visitors: no tab bar on the landing page; signed-in people keep it */
   body.on-home:not(.signed-in){ padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px)) !important; }
@@ -1187,7 +1008,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .hf-col{ min-width:0; display:flex; flex-direction:column; gap:10px; }
   .hf-col h4{ margin:0; height:22px; line-height:22px; font-size:15px; text-align:center; color:var(--brand-brown,#76220b); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .hf-trips h4 a{ color:inherit; text-decoration:underline; text-underline-offset:3px; }
-  .hf-globeslot{ height:322px; } @media (min-width:800px){ .hf-tall{ height:488px; flex-basis:488px; } }
+  .hf-globeslot{ height:322px; }
   .hf-globe{ position:relative; width:100%; height:100%; overflow:hidden; border-radius:16px; border:2px solid var(--brand-brown,#76220b); box-shadow:3px 3px 0 var(--brand-brown,#76220b); background:radial-gradient(circle at 50% 45%,#fdeef0,#f1c3cb 60%,#e6a7b3); box-sizing:border-box; }
   .hf-gcanvas{ width:100%; height:100%; cursor:grab; }
   .hf-gmsg{ margin:0; padding:140px 12px 0; text-align:center; color:var(--brand-brown,#76220b); font-size:14px; } .hf-gmsg a{ color:inherit; }
@@ -1199,17 +1020,15 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   @media (max-width:799px){ .hf-globeslot{ height:300px; } } @media (min-width:800px){ .hf-globeslot{ height:488px; } } /* 3 hosted cards: 3×156 + 2×10 gap */
   .hf-card{ display:flex; flex-direction:column; gap:3px; width:100%; height:156px; flex:0 0 156px; overflow:hidden; text-align:left; margin:0; padding:12px 14px; border-radius:16px; background:#fff; border:2px solid var(--brand-brown,#76220b); box-shadow:3px 3px 0 var(--brand-brown,#76220b); font:inherit; color:inherit; cursor:pointer; box-sizing:border-box; }
   .hf-card strong{ font-size:16px; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-  @media (max-width:799px){ .home-feat{ margin-bottom:14px; } .home-feat > h3{ margin-bottom:6px; font-size:20px; } .hf-grid{ gap:10px; } .hf-col{ gap:6px; } .hf-col h4{ height:auto; line-height:1.2; font-size:14px; text-align:left; padding:0 2px; } .hf-card{ height:auto; flex:0 0 auto; min-height:0; padding:9px 12px; box-shadow:2px 2px 0 var(--brand-brown,#76220b); } .hf-card strong{ font-size:15px; } .hf-card.hf-tall{ height:auto; flex-basis:auto; } .hf-ph{ padding:6px 12px; font-size:13px; } .hf-links{ margin-top:2px; } .hf-add{ margin-top:2px; } }
+  @media (max-width:799px){ .home-feat{ margin-bottom:14px; } .home-feat > h3{ margin-bottom:6px; font-size:20px; } .hf-grid{ gap:10px; } .hf-col{ gap:6px; } .hf-col h4{ height:auto; line-height:1.2; font-size:14px; text-align:left; padding:0 2px; } .hf-card{ height:auto; flex:0 0 auto; min-height:0; padding:9px 12px; box-shadow:2px 2px 0 var(--brand-brown,#76220b); } .hf-card strong{ font-size:15px; } .hf-ph{ padding:6px 12px; font-size:13px; } .hf-links{ margin-top:2px; } }
   .hf-when, .hf-sub:not(.hf-clamp){ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .hf-ph{ align-items:center; justify-content:center; text-align:center; background:#fdf6f4; border-style:dashed; box-shadow:none; cursor:default; color:#776867; font-size:14px; }
   .hf-when{ font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:#a8505f; }
   .hf-sub{ font-size:13px; color:#555; }
   .hf-clamp{ display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-  .hf-more{ margin-top:auto; font-size:13px; font-weight:800; color:var(--brand-brown,#76220b); } .hf-biz{ cursor:default; } .hf-card .hf-clamp{ -webkit-line-clamp:2; flex:0 0 auto; } .hf-tall{ height:322px; flex-basis:322px; justify-content:center; align-items:center; text-align:center; gap:10px; padding:20px 18px; } .hf-tall strong{ font-size:22px !important; } .hf-tall .hf-when{ white-space:normal; text-align:center; } .hf-tall .hf-sub{ font-size:15px; } .hf-tall .hf-links{ justify-content:center; margin-top:6px; } .hf-tall .hf-links a{ padding:8px 16px; border:2px solid var(--brand-brown,#76220b); border-radius:999px; text-decoration:none; } .hf-tall .hf-clamp{ -webkit-line-clamp:6; }
+  .hf-more{ margin-top:auto; font-size:13px; font-weight:800; color:var(--brand-brown,#76220b); } .hf-biz{ cursor:default; } .hf-card .hf-clamp{ -webkit-line-clamp:2; flex:0 0 auto; }
   .hf-links{ display:flex; flex-wrap:wrap; gap:6px 12px; margin-top:6px; font-size:13px; font-weight:700; }
   .hf-links a{ color:var(--brand-brown,#76220b); }
-  .hf-empty{ text-align:center; font-size:13px; color:#776867; margin:0; }
-  .hf-add{ display:block; margin:8px auto 0; width:auto; min-width:0; min-height:36px; padding:6px 16px; text-align:center; background:transparent; color:var(--brand-brown,#76220b); border:1.5px solid var(--brand-brown,#76220b); box-shadow:none; font-size:14px; font-weight:700; }
   @media (max-width:699px){ .home-bubble .hb-l{ font-size:clamp(8px,2.3vw,12px); letter-spacing:0; max-width:88%; } } /* phones: LEADERBOARDS must fit inside the circle, never get cut off */
   .home-bubbles[style*="--per"]{ gap:10px; } .home-bubbles[style*="--per"] .home-bubble{ flex-basis:calc((100% - 10px * (var(--per-m) - 1)) / var(--per-m)); }
   @media (min-width:700px){ .home-bubbles[style*="--per"]{ gap:18px; } .home-bubbles[style*="--per"] .home-bubble{ flex-basis:calc((100% - 18px * (var(--per) - 1)) / var(--per)); } }
@@ -1227,14 +1046,11 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   main{ min-width:0; width:100%; box-sizing:border-box; } /* a flex child must not grow to the width of a scrolling row inside it */
   body > footer{ margin-top:auto !important; }
   /* a much shorter footer: icons, one row of buttons, a small logo */
-  footer{ padding-top:10px !important; padding-bottom:calc(8px + env(safe-area-inset-bottom)) !important; margin-top:8px !important; }
-  footer .footer-logo{ height:120px !important; width:min(300px,80vw) !important; object-fit:cover !important; object-position:center 68% !important; margin:0 auto !important; } /* the original, readable size */
+  footer{ padding-top:10px !important; padding-bottom:calc(8px + env(safe-area-inset-bottom)) !important; margin-top:8px !important; } /* the original, readable size */
   footer .footer-admin-corner{ display:flex !important; } footer .footer-admin-corner #footerSubmitEvent, footer .footer-admin-corner #footerAddResource{ display:none !important; } /* staff buttons (Admin page / New event / Needs details) are back; Contribute lives in the + menu */
   footer .footer-btns{ display:flex !important; align-items:center; flex-wrap:wrap; gap:10px; justify-content:center; } footer .find-us{ width:100%; text-align:center; font:700 13px 'Outfit',sans-serif; letter-spacing:.08em; text-transform:uppercase; color:#fef7f4; margin:0 0 2px; opacity:.9; }
   .mail-btn{ display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:50%; background:#76220b; border:none; } .mail-btn svg{ width:17px; height:17px; }
   footer .footer-btns{ margin:8px 0 4px !important; } footer .footer-btns .wa-btn, footer .footer-btns .ig-btn, footer .footer-btns .tiktok-btn{ width:36px !important; height:36px !important; } footer .footer-btns .wa-btn svg, footer .footer-btns .ig-btn svg, footer .footer-btns .tiktok-btn svg{ width:17px !important; height:17px !important; }
-
-  .suggest-btn{ display:inline-block; font-family:'Outfit','Inter',sans-serif; font-weight:600; font-size:13px; background:var(--blush); border:1.5px solid var(--charcoal); color:var(--charcoal); padding:9px 18px; border-radius:999px; cursor:pointer; margin-bottom:2px; text-decoration:none; }
   .hp-field{ position:absolute; left:-9999px; }
 /* Event-types multi-select dropdown */
 .type-multi-wrap{position:relative}
@@ -1258,14 +1074,11 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
 .tiktok-btn{ display:inline-flex; align-items:center; justify-content:center; gap:9px; font-family:'Outfit','Inter',sans-serif; font-weight:700; font-size:14px; line-height:1; background:#000; color:white; width:44px; height:44px; padding:0; border-radius:999px; text-decoration:none; }
 .tiktok-btn svg{ width:20px; height:20px; flex-shrink:0; display:block; }
 /* Mental Health support-groups CTA centered across the grid */
-.mh-support-cta{ grid-column:1/-1; display:flex; justify-content:center; margin-top:4px; }
 /* Tapping ANYWHERE in a calendar day cell opens that day's schedule -
    including on top of event pips. Event details open from the day popup. */
 .month-grid .day-pip{ pointer-events:none; }
 /* Keeps the Add-to-Homescreen tile clearly separated from What's On Today
    no matter how long the day's list grows. */
-.home-tiles.bottom-row{ margin-top:36px; clear:both; }
-#homescreenSlot .home-tiles.bottom-row{ margin-top:0; }
 
   /* ---- Phone usability (iPhone + Android): finger-sized tap targets, and 16px text in fields so iOS
      doesn't zoom the page when one is tapped. Measured against real rendered sizes, not guessed. ---- */
@@ -1325,8 +1138,6 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
 .club-guide-btn{ border-color:var(--brand-brown); box-shadow:3px 3px 0 var(--brand-brown); color:var(--brand-brown); }
 .club-guide-btn:hover{ box-shadow:4px 4px 0 var(--brand-brown); }
 .fall-cta-btn{ color:var(--brand-brown); }
-.iav-edit-btn{ background:var(--brand-pink); border-color:var(--brand-brown); color:var(--brand-brown); }
-.iav-done-btn{ background:var(--brand-brown); border-color:var(--brand-brown); color:var(--brand-cream); }
 .subscribe-btn{ background:var(--brand-brown); color:var(--brand-cream); }
 .view-toggle{ border-color:var(--brand-brown); }
 .view-toggle button{ color:var(--brand-brown); }
@@ -1341,7 +1152,6 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
 .link-btn.secondary{ color:var(--brand-brown); }
 .add-resource-pill{ border-color:var(--brand-brown); color:var(--brand-brown); box-shadow:3px 3px 0 var(--brand-brown); }
 .add-resource-pill:hover{ box-shadow:4px 4px 0 var(--brand-brown); }
-.av-signout{ border-color:var(--brand-brown); color:var(--brand-brown); }
 .av-link{ color:var(--brand-brown); }
 .back-btn{ color:var(--brand-brown); }
 .ideas-join input, .ideas-form input{ border-color:var(--brand-brown); }
@@ -1388,9 +1198,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
     .category-row > :first-child{ margin-left:auto; } .category-row > :last-child{ margin-right:auto; }
     .controls{ flex-wrap:wrap; overflow:visible; justify-content:center; row-gap:10px; }
     .club-card h4{ font-size:clamp(12px,3.6vw,16px); letter-spacing:0; max-width:100%; overflow-wrap:anywhere; hyphens:auto; } /* a long club name must stay inside its bubble */
-    .clubs-big-btn .cbb-label, .clubs-big-btn .cbb-sub{ overflow-wrap:anywhere; }
     body{ padding-bottom:calc(66px + env(safe-area-inset-bottom, 0px)); }
-    .av-sheet{ bottom:calc(64px + env(safe-area-inset-bottom, 0px)); }
     .update-banner{ bottom:calc(76px + env(safe-area-inset-bottom, 0px)); }
   }
 
@@ -2216,10 +2024,6 @@ function formatTime12h(time24){
   return `${hour}:${minute} ${period}`;
 }
 
-function locationLabel(item){
-  if(item.virtual) return item.location ? `Online · ${item.location}` : 'Online';
-  return item.location || 'Location TBA';
-}
 
 const KNOWN_GTA_CITIES = ['Mississauga','Toronto','Oakville','North York','Scarborough','Etobicoke','Milton','Brampton','Markham','Vaughan','East York','Richmond Hill','Pickering','Ajax','Whitby','Oshawa','Burlington','Hamilton','Niagara Falls'];
 function cityLabel(item){
@@ -3893,7 +3697,6 @@ function stepsPageHtml(){
   if(!adm) return tabs + hiddenNote + stepsPublicPageHtml();
   return `${tabs}<button type="button" class="back-btn" onclick="goBackFromSub('steps')">← Back</button><h3 class="clubs-popular-title">👟 STEPS CHALLENGE · ADMIN</h3><div style="max-width:720px;margin:0 auto;">${stepsAdminHtml()}</div>`;
 }
-const stepsAgo = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + (m === 1 ? ' minute ago' : ' minutes ago') : m < 1440 ? Math.floor(m / 60) + (m < 120 ? ' hour ago' : ' hours ago') : Math.floor(m / 1440) + (m < 2880 ? ' day ago' : ' days ago'); };
 function stepsCountdownText(r){
   const now = Date.now(), start = new Date(r.start + 'T00:00:00').getTime(), end = new Date(r.end + 'T23:59:59').getTime(), to = now < start ? start : end;
   if(now > end) return '';
@@ -6541,13 +6344,6 @@ function resetUserScopedState(){
     ideas:null, ideasError:'', ideasStatus:'',
   });
 }
-function ideaOwnerKey(){
-  const sess = getCmSession();
-  if(sess) return 'm:' + sess.id;
-  const g = ideaGuest();
-  if(g) return 'g:' + g.id;
-  return state.cmAdminLoggedIn === true ? 'admin' : '';
-}
 function setCmSession(session){
   const prev = getCmSession();
   if(!prev || (session && prev.id !== session.id)) resetUserScopedState(); // a different person signed in on this browser
@@ -6598,25 +6394,11 @@ async function cmApi(pathSuffix, opts){
    private per-member, per-club doc on the Worker
    (GET/PUT /api/clubs/:clubId/availability/:userId).
    ============================================================ */
-const AV_PARTS = [['morning','Morning'],['afternoon','Afternoon'],['night','Night']];
-const AV_SHORT = {morning:'Morn', afternoon:'Aft', night:'Night'};
-const AV_RANGES = {morning:'before 12 PM', afternoon:'12 – 5 PM', night:'after 5 PM'};
-const AV_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 function avClubTitle(id){
   const c = clubsData.find(x => x.id === id);
   const t = c ? c.title : id;
   return /club$/i.test(t) ? t : t + ' Club';
-}
-function avYmd(y, m, d){ return y + '-' + String(m + 1).padStart(2,'0') + '-' + String(d).padStart(2,'0'); }
-function avToday(){ const t = new Date(); return avYmd(t.getFullYear(), t.getMonth(), t.getDate()); }
-// Earliest month = this month (nothing in the past); latest = 11 months ahead (server keeps ~400 days).
-function avMonthIndex(y, m){ return y * 12 + m; }
-function avMonthBounds(){ const t = new Date(); const min = avMonthIndex(t.getFullYear(), t.getMonth()); return { min, max: min + 11 }; }
-function avSummary(parts){
-  if(!parts.length) return 'busy';
-  if(parts.length === 3) return 'free all day';
-  return 'free in the ' + parts.join(' and ');
 }
 
 // Just the one-time notices from a fresh signup (username reminder / waitlist / a failed-send warning) —
@@ -6671,71 +6453,9 @@ async function cmChoosePin(){
 /* ---- Members directory: signed-in members can browse every profile ---- */
 function cmAuthHeaders(){ const sess = getCmSession(); return { 'Content-Type':'application/json', 'Authorization':'Bearer ' + (sess ? sess.token : '') }; }
 
-async function membersLoad(){
-  if(state.membersLoading || state.membersList) return;
-  state.membersLoading = true; state.membersError = '';
-  try {
-    const data = await cmApiRaw('/api/members', { headers: cmAuthHeaders() });
-    state.membersList = data.members || [];
-  } catch(err){
-    state.membersError = /not signed in/i.test(err.message) ? 'Please sign in again to see profiles.' : err.message;
-  }
-  state.membersLoading = false;
-  if(state.tab === 'clubs') render();
-}
 
-function renderMembersDirectory(){
-  if(!getCmSession()) return '';
-  let body;
-  if(state.membersError) body = `<p class="av-msg" style="color:#c00;">${escapeCm(state.membersError)}</p>`;
-  else if(!state.membersList) body = `<p class="av-msg">Loading profiles…</p>`;
-  else {
-    const usedClubIds = [...new Set(state.membersList.flatMap(mm => mm.clubs))];
-    const list = state.membersFilter === 'all' ? state.membersList : state.membersList.filter(mm => mm.clubs.includes(state.membersFilter));
-    body = `
-      <label class="mem-filter">Show: <select id="memFilter">
-        <option value="all">Everyone (${state.membersList.length})</option>
-        ${usedClubIds.map(id => `<option value="${escapeCm(id)}" ${state.membersFilter === id ? 'selected' : ''}>${escapeCm(avClubTitle(id))}</option>`).join('')}
-      </select></label>
-      <div class="mem-grid">${list.map(mm => `
-        <button type="button" class="mem-card" data-memid="${escapeCm(mm.id)}">
-          <span class="mem-avatar">${escapeCm((mm.name || '?').trim().charAt(0).toUpperCase())}</span>
-          <span class="mem-name">${escapeCm(mm.name)}</span>
-          <span class="mem-clubs">${mm.clubs.map(id => escapeCm(avClubTitle(id).replace(/ Club$/, ''))).join(' · ')}</span>
-        </button>`).join('') || '<p class="av-msg">Nobody here yet.</p>'}</div>`;
-  }
-  return `<div class="mem-section"><h3 class="mem-title">Community profiles</h3>${body}</div>`;
-}
 
-async function openMemberProfile(id){
-  const wrap = document.createElement('div');
-  wrap.className = 'mem-pop';
-  wrap.innerHTML = `<div class="mem-pop-card"><button type="button" class="mem-pop-close" aria-label="Close">✕</button><p class="av-msg">Loading…</p></div>`;
-  document.body.appendChild(wrap);
-  const close = () => wrap.remove();
-  wrap.addEventListener('click', e => { if(e.target === wrap || e.target.closest('.mem-pop-close')) close(); });
-  try {
-    const p = await cmApiRaw('/api/members/' + encodeURIComponent(id), { headers: cmAuthHeaders() });
-    const photo = p.photo && /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(p.photo)
-      ? `<img class="mem-pop-photo" src="${p.photo}" alt="">`
-      : `<span class="mem-avatar mem-avatar-big">${escapeCm((p.name || '?').trim().charAt(0).toUpperCase())}</span>`;
-    wrap.querySelector('.mem-pop-card').innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button>
-      ${photo}<h3 style="margin:10px 0 6px;">${escapeCm(p.name)}</h3>
-      <div class="mem-pop-clubs">${(p.clubs || []).map(cid => `<span class="av-club-chip active">${escapeCm(avClubTitle(cid))}</span>`).join('') || '<span class="av-msg">Not in a club yet</span>'}</div>
-      ${(getCmSession() || {}).id !== p.id ? `<div style="display:flex;gap:12px;justify-content:center;margin-top:12px;"><button type="button" class="av-link mpRep" style="font-size:13px;">🚩 Report</button><button type="button" class="av-link mpBlk" style="font-size:13px;">🚫 Block</button></div>` : ''}`;
-    { const r = wrap.querySelector('.mpRep'); if(r) r.addEventListener('click', () => openReport('member', p.id, 'Member: ' + p.name)); const b = wrap.querySelector('.mpBlk'); if(b) b.addEventListener('click', () => blockMember({ uid: p.id }, p.name, () => { close(); render(); })); }
-  } catch(err){
-    wrap.querySelector('.mem-pop-card').innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button><p class="av-msg" style="color:#c00;">${escapeCm(err.message)}</p>`;
-  }
-}
 
-function wireMembersDirectory(){
-  if(!document.querySelector('.mem-section')) return;
-  if(!state.membersList && !state.membersLoading && !state.membersError) membersLoad();
-  const filter = document.getElementById('memFilter');
-  if(filter) filter.addEventListener('change', () => { state.membersFilter = filter.value; render(); });
-  document.querySelectorAll('[data-memid]').forEach(btn => btn.addEventListener('click', () => openMemberProfile(btn.dataset.memid)));
-}
 
 async function cmMemberSignOut(){
   rememberLastLogin(getCmSession());
@@ -6777,7 +6497,6 @@ function clubsForGrid(){ return clubsData; }
 function clubLink(id){ return location.origin + '/clubs/' + clubSlug(id); }
 
 const IDEA_FILLS = ['#ffe0e6','#ffe9c7','#fff6bf','#d9f0d8','#d3ecf7','#e2dcf7','#fbd9ef','#dcefe6'];
-const IDEA_LINES = ['#d46a86','#e0982b','#c9ae1f','#4f9a4b','#3f95c2','#7a63c9','#c85aa3','#3f9a78'];
 
 function ideaColorIndex(id){ let h = 0; for(let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return h % IDEA_FILLS.length; }
 
@@ -6926,7 +6645,7 @@ function safeMapUrl(u){
 }
 
 // --- who is voting: a signed-in member, or a guest who only gave a name ---
-function ideaGuest(){ try { localStorage.removeItem('ideaGuest'); } catch {} return null; /* name-only guests can no longer vote or add ideas (members only), and a leftover guest identity was what kept old votes highlighted after logging out */ } function __oldIdeaGuest(){ try { const g = JSON.parse('null'); return g && g.id && g.name ? g : null; } catch { return null; } }
+function ideaGuest(){ try { localStorage.removeItem('ideaGuest'); } catch {} return null; /* name-only guests can no longer vote or add ideas (members only), and a leftover guest identity was what kept old votes highlighted after logging out */ } 
 function ideaNewId(){
   if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
   return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12);
@@ -7297,13 +7016,6 @@ async function clubCalOpen(id){
   let hasForm = ev ? !!(ev.hasForm || ev.form || ev.publicForm) : null;
   if(hasForm === null){ try { const d0 = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id), { headers: ideaHeaders() }); hasForm = !!d0.form; } catch { hasForm = false; } }
   openEventFormPage(id); // every event (with a form or without) opens as the same full page
-}
-// A PUBLICIZED event's form for someone who isn't logged in: opens at once, needs just a name (and optional contact).
-function clubCalPublicPopup(id){
-  const { wrap } = ideaPopup('<p class="av-msg">Loading…</p>');
-  const box = document.createElement('div'); wrap.querySelector('.idea-pop-card').appendChild(box);
-  wrap.querySelector('.idea-pop-card .av-msg').remove();
-  clubCalPublicCard(box, id);
 }
 function calCornerLogin(id){ // not signed in on an event page: Log in / Sign up sits in the top-right corner
   document.querySelectorAll('.cal-corner').forEach(x => x.remove()); if(getCmSession()) return;
@@ -8164,8 +7876,6 @@ function richToolbarInit(root){
     document.addEventListener('selectionchange', mark);
   });
 }
-const CAL_FONTS = { serif:"Georgia,'Times New Roman',serif", rounded:"'Nunito','Trebuchet MS',ui-rounded,sans-serif", mono:"ui-monospace,Menlo,monospace" };
-const calHex = v => /^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v) : '';
 function calTitleStyle(d){ return ''; } // (no more custom title colour / alignment)
 function calCoverHtml(d){ return ''; } // (cover photos were removed)
 function calBlocksHtml(d){
@@ -8246,7 +7956,7 @@ function calDesigner(initial, opts, onDone){
   let preview = false, msg = '';
   const finish = () => { if(emb) return; page.remove(); document.body.style.overflow = prevOv; };
   const ctx = opts || {};
-  const swatches = ['#ce8491', '#76220b', '#2a7a4a', '#1a5fb4', '#7b3f8c', '#373d3b'], tints = [['', 'None'], ['#fef7f4', 'Cream'], ['#f2d8d7', 'Blush'], ['#eaf5ee', 'Mint'], ['#eaf1fb', 'Sky']];
+  
   const upload = async (files, onId) => {
     for(const f of files){
       msg = 'Uploading ' + f.name + '…'; const m = page.querySelector('#dsMsg'); if(m) m.textContent = msg;
@@ -9466,7 +9176,6 @@ function setClubsPage(page){
 // Quran, Badminton, Cowork and Steps are community groups (chat + events), NOT idea / vote / availability clubs.
 const COMMUNITY_CLUB_IDS = ['club-quran', 'club-badminton', 'club-cowork', 'club-steps'];
 const isCommunityClub = id => COMMUNITY_CLUB_IDS.includes(id);
-function hasVotingClub(){ return ((getCmSession() || {}).clubs || []).some(id => !isCommunityClub(id)); }
 function openCommunityClub(id){
   const c = clubsData.find(x => x.id === id); if(!c) return;
   const col = clubCol(id), today = new Date().toISOString().slice(0, 10);
@@ -9767,6 +9476,7 @@ function pushGateMode(){
 }
 async function maybeShowPushGate(){
   const sessNow = getCmSession();
+  if(sessNow && state.meLoadedFor === sessNow.token && state.verifyPhone){ if(!document.getElementById('codeGate')) renderCodeGate(); return; }
   if(sessNow && state.meLoadedFor === sessNow.token && state.phoneConfirmed === false){ renderPhoneGate(); return; } // members with no phone AND no email are asked for one of them (same on the website and in the app)
   const gate = document.getElementById('pushGate');
   let mode = pushGateMode();
@@ -9778,6 +9488,45 @@ async function maybeShowPushGate(){
   renderPushGate(mode);
 }
 
+// 📱 Prove the phone number is really yours: we text a 6-digit code. No access to that number? Use your email instead. (On only when the main admin switches it on in Admin → People.)
+function renderCodeGate(){
+  document.querySelectorAll('#pushGate').forEach(e => e.remove());
+  const g = document.createElement('div'); g.id = 'codeGate'; g.style.cssText = 'position:fixed;inset:0;z-index:20000;background:#fef7f4;overflow-y:auto;padding:calc(28px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;text-align:center;';
+  document.body.appendChild(g); document.body.style.overflow = 'hidden';
+  let how = 'phone', to = '', val = state.myPhone || '', wait = 0, timer = 0, msg = '', bad = false, busy = false;
+  const box = 'width:100%;padding:14px;border-radius:14px;border:2px solid #76220b;box-sizing:border-box;text-align:center;font:inherit;', btn = 'width:100%;min-height:54px;border-radius:999px;border:2px solid #76220b;background:#ce8491;color:#fff;font:700 17px Outfit,sans-serif;cursor:pointer;margin-top:10px;';
+  const post = (p, b) => cmApiRaw('/api/me/verify/' + p, { method:'POST', headers: ideaHeaders(), body: JSON.stringify(b) });
+  const paint = () => {
+    const ph = how === 'phone';
+    g.innerHTML = `<div style="max-width:440px;margin:0 auto;"><div style="font-size:44px;">${to ? '🔐' : ph ? '📱' : '✉️'}</div><h2 style="margin:8px 0 6px;color:#76220b;">${to ? 'Type your code' : ph ? 'Confirm your phone number' : 'Confirm your email'}</h2>
+      <p style="margin:0 0 14px;line-height:1.5;">${to ? `We sent a 6-digit code to <b>${escapeCm(to)}</b>. It works for 10 minutes.` : ph ? 'Organizers use it to confirm your spot and tell you about changes. Check it’s right and we’ll text you a code.' : 'We’ll email you a code. Organizers will use your email instead of a phone number.'}</p>
+      ${to ? `<input id="cgCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6-digit code" placeholder="••••••" style="${box}font-size:30px;letter-spacing:10px;font-weight:800;"><button type="button" id="cgCheck" style="${btn}"${busy ? ' disabled' : ''}>Confirm</button><p style="margin:14px 0 0;"><button type="button" class="av-link" id="cgAgain"${wait ? ' disabled' : ''}>${wait ? `Send again in ${wait}s` : 'Send a new code'}</button> <button type="button" class="av-link" id="cgBack">${ph ? 'Wrong number?' : 'Wrong email?'}</button></p>`
+        : `<input id="cgTo" type="${ph ? 'tel' : 'email'}" autocomplete="${ph ? 'tel' : 'email'}" aria-label="${ph ? 'Phone number' : 'Email'}" value="${escapeCm(val)}" placeholder="${ph ? '416-555-0123' : 'you@example.com'}" style="${box}font-size:20px;"><button type="button" id="cgSend" style="${btn}"${busy ? ' disabled' : ''}>${ph ? 'Text me the code' : 'Email me the code'}</button><p style="margin:14px 0 0;"><button type="button" class="av-link" id="cgSwap">${ph ? 'Can’t get texts? Use my email instead' : 'Use my phone number instead'}</button></p>`}
+      <div id="cgMsg" role="status" style="min-height:22px;margin-top:10px;font-size:14px;color:${bad ? '#b3261e' : '#2a7a4a'};">${escapeCm(msg)}</div><p style="font-size:13px;color:#776867;margin-top:18px;">Stuck? <a href="${IG_DM_URL}" target="_blank" rel="noopener">Message an admin</a> · <button type="button" class="av-link" id="cgOut" style="font-size:13px;">Log out</button></p></div>`;
+    const i = g.querySelector('#cgCode, #cgTo'); if(i) i.focus({ preventScroll:true });
+  };
+  const count = () => { clearInterval(timer); wait = 30; timer = setInterval(() => { wait--; const b = g.querySelector('#cgAgain'); if(b){ b.disabled = wait > 0; b.textContent = wait > 0 ? `Send again in ${wait}s` : 'Send a new code'; } if(wait <= 0) clearInterval(timer); }, 1000); };
+  const send = async () => { if(busy) return; busy = true; try { const r = await post('send', how === 'phone' ? { phone: val } : { email: val }); to = r.to; msg = 'Sent ✓'; bad = false; count(); } catch(e){ msg = e.message; bad = true; } busy = false; paint(); };
+  const check = async code => { if(busy) return; busy = true; try { const r = await post('check', { code }); clearInterval(timer); state.verifyPhone = false; state.myPhone = r.phone; g.remove(); document.body.style.overflow = ''; admToastLite('✓ Confirmed. Thank you!'); maybeShowPushGate(); return; } catch(e){ msg = e.message; bad = true; } busy = false; paint(); };
+  g.addEventListener('click', async e => { const id = (e.target.closest('button') || {}).id; if(id === 'cgSend'){ val = g.querySelector('#cgTo').value.trim(); send(); } else if(id === 'cgAgain') send(); else if(id === 'cgCheck') check(g.querySelector('#cgCode').value); else if(id === 'cgBack'){ to = ''; msg = ''; paint(); } else if(id === 'cgSwap'){ how = how === 'phone' ? 'email' : 'phone'; val = how === 'phone' ? state.myPhone || '' : ''; msg = ''; paint(); } else if(id === 'cgOut'){ clearInterval(timer); g.remove(); document.body.style.overflow = ''; state.verifyPhone = false; await cmMemberSignOut(); } });
+  g.addEventListener('input', e => { if(e.target.id === 'cgCode'){ e.target.value = e.target.value.replace(/\D/g, ''); if(e.target.value.length === 6) check(e.target.value); } });
+  g.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.id === 'cgTo') g.querySelector('#cgSend').click(); });
+  paint();
+}
+// checked as soon as 4DS opens, whichever page that is (after the welcome screen, never on top of the TV Kiosk)
+setTimeout(async () => { const s = getCmSession(); if(!s || state.verifyPhone) return; try { const me = await cmApiRaw('/api/me', { headers: ideaHeaders(), cache:'no-store' }); if(!me.verifyPhone) return; state.verifyPhone = true; state.myPhone = me.phone || ''; const show = () => { if(!state.verifyPhone || !getCmSession() || document.getElementById('codeGate') || /^bmschedule/.test(state.tab)) return; if(document.getElementById('welcomeScreen')) return setTimeout(show, 800); renderCodeGate(); }; show(); } catch {} }, 1500);
+// Admin → People → 📱 Phone number codes
+async function phoneCodesMount(){
+  const box = document.getElementById('phoneCodes'); if(!box || box.dataset.on) return; box.dataset.on = '1';
+  let d; const load = async () => { try { d = await leadApi('GET', '/api/admin/phone-verify'); paint(); } catch(e){ box.innerHTML = `<p class="av-msg">${escapeCm(e.message)}</p>`; } };
+  const paint = () => { box.innerHTML = `<div class="cp-box"><p style="margin:0 0 8px;font-size:14px;line-height:1.5;">Members with a phone number must type a code we text them before they can carry on. It’s asked once, and again only if they change the number. If they can’t get texts, they can confirm an email instead.</p>
+    ${d.ready ? `<label style="display:flex;gap:10px;align-items:center;min-height:44px;font-weight:700;"><input type="checkbox" id="pcOn" ${d.on ? 'checked' : ''} style="width:22px;height:22px;"> Ask everyone to confirm their number</label>` : '<p style="margin:0 0 8px;padding:10px 12px;border-radius:12px;background:#fff3cf;font-size:14px;"><b>Not connected yet.</b> Texts are sent by Twilio, so nothing is asked until your Twilio account is connected.</p>'}
+    <p style="margin:6px 0;font-weight:700;">✅ ${d.ok} confirmed · ⏳ ${d.todo.length} not confirmed · ${d.total - d.withPhone} without a phone</p>
+    ${d.todo.length ? `<details><summary style="cursor:pointer;font-weight:700;">Not confirmed yet${d.todo.some(x => x.odd) ? ` · ⚠️ ${d.todo.filter(x => x.odd).length} look wrong` : ''}</summary>${d.todo.map(x => `<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #f2d8d7;font-size:14px;"><span style="flex:1;min-width:0;">${x.odd ? '⚠️ ' : ''}<b>${escapeCm(x.name)}</b><br><small>${escapeCm(x.phone)}</small></span><button type="button" class="fb-mini" data-pcok="${escapeCm(x.id)}">I know it’s right</button></div>`).join('')}</details>` : ''}</div>`; };
+  box.addEventListener('change', async e => { if(e.target.id !== 'pcOn') return; const on = e.target.checked; if(on && !confirm(`Ask everyone to confirm their number? ${d.todo.length} members will see it next time they open 4DS.`)){ e.target.checked = false; return; } try { await leadApi('PUT', '/api/admin/phone-verify', { on }); } catch(er){ alert(er.message); } load(); });
+  box.addEventListener('click', async e => { const b = e.target.closest('[data-pcok]'); if(!b) return; b.disabled = true; try { await leadApi('PUT', '/api/admin/phone-verify', { userId: b.dataset.pcok, ok: true }); d.todo = d.todo.filter(x => x.id !== b.dataset.pcok); d.ok++; b.closest('div').remove(); } catch(er){ alert(er.message); b.disabled = false; } });
+  load();
+}
 // Required once for every member: confirm (or add) your phone number so it's saved on your profile.
 function renderPhoneGate(note){
   // Shown only to members we have NO phone and NO email for: organizers need one way to confirm spots and send changes. Same on the website and in the app.
@@ -9915,7 +9664,7 @@ async function refreshMe(){
     state.pushRegistered = !!me.push; state.notifOff = me.notifOff || []; state.meInvited = me.invited || 0;
     // 💌 came through someone's invite link? Credit them once (the server only accepts it for a brand-new account).
     try { const ref = localStorage.getItem('inviteRef'); if(ref){ localStorage.removeItem('inviteRef'); if(ref !== session.username) cmApiRaw('/api/me/referred-by', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + session.token }, body: JSON.stringify({ ref }) }).catch(() => {}); } } catch {}
-    state.phoneConfirmed = !!me.phoneConfirmed; state.myPhone = me.phone || '';
+    state.phoneConfirmed = !!me.phoneConfirmed; state.verifyPhone = !!me.verifyPhone; state.myPhone = me.phone || ''; state.myEmail = me.email || '';
     state.stayDue = !!(me.stayClubs && me.stayClubs.length && !me.stayDone);
     setCmSession(Object.assign({}, cur, { clubs: me.clubs || [], waitlist: me.waitlist || [] }));
     if(changed) state.publicIdeasAll = null;
@@ -10198,8 +9947,8 @@ function renderMyClubsSectionHtml(){
   }
   if(state.clubsPage === 'cal') return `<button type="button" class="back-btn" data-clubspage="">← Back</button>
     ${clubCalSectionHtml()}`;
-  const bigBtn = (page, emoji, label, sub) => `<button type="button" class="club-guide-btn clubs-big-btn" data-clubspage="${page}"><span class="cbb-emoji">${emoji}</span><span class="cbb-label">${label}</span><span class="cbb-sub">${sub}</span></button>`;
-  let annBanner = '';
+  
+  
   const stayBanner = state.stayDue ? `<div class="av-waitlist" style="max-width:520px;margin:0 auto 14px;text-align:center;">🪁 Squads are now clubs! <button type="button" class="club-guide-btn" onclick="location.hash='#/stay'" style="margin-top:6px;">Choose which to stay in →</button></div>` : '';
   return `${topRow}${pendingBanner}${stayBanner}${myTodoHtml()}
     <h3 class="clubs-popular-title" style="margin:16px 0 2px;">CLUBS YOU'RE IN</h3>
@@ -10378,7 +10127,6 @@ function renderClubIdeas(el){
 
 
 /* ---- 🏠 The signed-in member's own home page: their clubs (always shown) plus extras they can hide. Choices are saved on their account. ---- */
-const HOME_SECTIONS = [['todo', '✨ For you (what needs your attention)'], ['minical', '🗓️ Mini calendar of my clubs'], ['events', '📋 Coming up in my clubs (list)'], ['steps', '👟 Steps challenge'], ['badminton', '🏸 Badminton leaderboard'], ['pulse', '💛 Who’s here today'], ['spotlight', '⭐ Member spotlight'], ['wall', '📸 Photo wall'], ['links', '🔗 Travel · Add to Home Screen · About']];
 function homeHidden(k){
   return false; // (the Customize switches were removed: Home always shows the same sections)
   if(!getCmSession()) return false;
@@ -10387,19 +10135,6 @@ function homeHidden(k){
 }
 async function homePrefsLoad(){
   try { const d = await cmApiRaw('/api/me/prefs', { headers: ideaHeaders(), cache:'no-store' }); state.homeHidden = d.hidden || []; try { localStorage.setItem('homeHidden', JSON.stringify(state.homeHidden)); } catch {} if(state.tab === 'home') render(); } catch {}
-}
-function homeCustomize(){
-  const hidden = new Set(state.homeHidden || []);
-  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">Customize my home</h3><p class="ideas-hint" style="text-align:left;margin:0 0 8px;">Your clubs always show. Choose which extras you want:</p>
-    <label style="display:flex;gap:10px;align-items:center;min-height:44px;opacity:.6;"><input type="checkbox" checked disabled style="width:22px;height:22px;"> 🏛️ My clubs (always shown)</label>
-    ${HOME_SECTIONS.filter(([k]) => k !== 'steps' || stepsOn()).map(([k, l]) => `<label style="display:flex;gap:10px;align-items:center;min-height:44px;"><input type="checkbox" class="home-pref" value="${k}" ${hidden.has(k) ? '' : 'checked'} style="width:22px;height:22px;"> ${l}</label>`).join('')}
-    <button type="button" class="club-guide-btn" id="homePrefSave" style="width:100%;margin-top:10px;text-align:center;background:var(--brand-rose);color:#fff;min-height:44px;">Save</button>`);
-  wrap.querySelector('#homePrefSave').addEventListener('click', async () => {
-    state.homeHidden = [...wrap.querySelectorAll('.home-pref')].filter(c => !c.checked).map(c => c.value);
-    try { localStorage.setItem('homeHidden', JSON.stringify(state.homeHidden)); } catch {}
-    close(); render();
-    try { await cmApiRaw('/api/me/prefs', { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ hidden: state.homeHidden }) }); } catch {}
-  });
 }
 // The landing page: a short About, the search bar, and floating bubbles for every main area. The tab bar is hidden here (body.on-home) and appears once you open one.
 function homeIsSignedIn(){ return !!getCmSession() || state.cmAdminLoggedIn === true || !!state.cmLead; }
@@ -10416,18 +10151,6 @@ function homeGridHtml(){
   return `${authBtns}
     ${getCmSession() ? '' : `<div class="home-about"><p style="margin:0;"><strong>4DASISTAS</strong> is a community connector for Muslim women in the GTA — find events and trips, join clubs, discover women-owned businesses, and plan things together. 💛</p></div>`}
     ${getCmSession() ? '' : `<div class="home-bubbles" style="--per:${Math.ceil(items.length / 2)};--per-m:${items.length % 3 === 0 ? 3 : 4}">${bubbles}</div><div style="max-width:560px;margin:0 auto;">${hxSlot('pulse')}${hxSlot('spot')}<button type="button" class="hx-card" data-hx-act="tour" style="width:100%;font:inherit;font-weight:800;cursor:pointer;text-align:center;">🧭 How 4DS works — 4 quick cards</button>${hxSlot('wall')}${hxInstallSlot()}</div>${homeFeaturedHtml()}`}`;
-}
-// ---- "Featured Today" for visitors: 2 public events, 2 upcoming 4DS-hosted events, the business of the day, and an "Add more" button ----
-function homeFeaturedEvents(){
-  const out = [], seen = new Set(), start = new Date(today);
-  for(let i = 0; i < 30 && out.length < 2; i++){
-    const d = new Date(start); d.setDate(start.getDate() + i);
-    for(const it of homepageTodayItems(d)){
-      if(seen.has(it.id)) continue; seen.add(it.id); out.push({ item: it, when: i === 0 ? 'Today' : calDateLabel(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`) });
-      if(out.length >= 2) break;
-    }
-  }
-  return out;
 }
 function homeFeaturedHosted(){
   const t = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
@@ -10535,14 +10258,6 @@ function hfIgMount(){
     // Fit the profile embed to what it really shows (header + 2 rows of 3 posts) so there's no big empty gap under the posts.
     { const fr = sl.querySelector('iframe'); if(fr){ const fit = () => { if(!fr.isConnected){ window.removeEventListener('resize', fit); return; } const w = fr.clientWidth || 300; fr.style.setProperty('height', (window.matchMedia('(min-width:800px)').matches ? Math.min(396, Math.round(140 + 2 * (w / 3) + 30)) : Math.round(140 + 2 * (w / 3) + 30)) + 'px', 'important'); fr.style.setProperty('min-height', '0', 'important'); }; fit(); window.addEventListener('resize', fit); } }
   });
-}
-function homeFeatPubEntry(id){
-  const item = [...sportsData, ...gatheringsData, ...dayActivitiesData, ...mosqueGatheringsData, ...tripsData].find(x => String(x.id) === String(id)); if(!item) return null;
-  for(let i = 0; i < 120; i++){
-    const d = new Date(today); d.setDate(today.getDate() + i);
-    if(occurrencesInMonth(item, d.getFullYear(), d.getMonth()).includes(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`)) return { item, when: i === 0 ? 'Today' : calDateLabel(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`) };
-  }
-  return { item, when: item.eventDate ? calDateLabel(item.eventDate) : 'Coming up' };
 }
 async function homeFeaturedLoad(){
   if(state.featuredAt && Date.now() - state.featuredAt < 120000) return; state.featuredAt = Date.now();
@@ -10831,24 +10546,6 @@ function bmNextSession(){
   const i = BM_SESSIONS.findIndex(a => `${a[0]}-${pad(a[1])}-${pad(a[2])}` >= today);
   return i < 0 ? null : { week: i + 1, date: `${BM_SESSIONS[i][0]}-${pad(BM_SESSIONS[i][1])}-${pad(BM_SESSIONS[i][2])}` };
 }
-async function bmRsvpLoad(week){
-  const sess = getCmSession(); state.bmRsvp = state.bmRsvp || {}; if(state.bmRsvp.loading) return; state.bmRsvp.loading = true; state.bmRsvp.week = week; // (set first, so a failed load can never loop)
-  try {
-    const r = await fetch('/api/bm/q', { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ table:'session_rsvps', op:'select', filters:[{ op:'eq', col:'week_number', val: week }] }) }), j = await r.json();
-    const rows = Array.isArray(j.data) ? j.data : []; const c = { yes:0, maybe:0, no:0 }; rows.forEach(x => { if(c[x.status] !== undefined) c[x.status]++; });
-    state.bmRsvp.week = week; state.bmRsvp.counts = c; state.bmRsvp.mine = (rows.find(x => x.username === (sess && sess.username)) || {}).status || '';
-  } catch {}
-  state.bmRsvp.loading = false; if(state.tab === 'home') render();
-}
-function homeBadmintonRsvpHtml(){
-  const sess = getCmSession(); if(!sess || !(sess.clubs || []).includes('club-badminton')) return '';
-  const n = bmNextSession(); if(!n) return '';
-  if(!state.bmRsvp || state.bmRsvp.week !== n.week){ bmRsvpLoad(n.week); }
-  const r = state.bmRsvp || {}, c = r.counts || { yes:0, maybe:0, no:0 }, mine = r.week === n.week ? r.mine : '';
-  const day = new Date(n.date + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'long', month:'short', day:'numeric' });
-  const btn = (k, l) => `<button type="button" data-bmrsvp="${k}" style="flex:1;min-height:46px;border-radius:14px;border:2px solid #76220b;font:800 14px Outfit,system-ui,sans-serif;cursor:pointer;background:${mine === k ? '#ce8491' : '#fff'};color:${mine === k ? '#fff' : '#76220b'};">${l}</button>`;
-  return `<div class="nt-row" style="display:block;margin:0 0 12px;cursor:default;"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;"><b>🏸 Coming to badminton?</b><small style="color:#5b4d4b;">${escapeCm(day)}</small></div><div style="display:flex;gap:8px;margin:8px 0 6px;">${btn('yes', '✓ Yes')}${btn('maybe', '? Maybe')}${btn('no', '✕ No')}</div><small style="color:#5b4d4b;">${c.yes} coming · ${c.maybe} maybe · ${c.no} no</small></div>`;
-}
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-bmrsvp]'); if(!b) return; const n = bmNextSession(); if(!n) return;
   b.disabled = true;
@@ -10994,16 +10691,8 @@ function submitKindHtml(kind){
 }
 document.addEventListener('change', e => { const sel = e.target.closest && e.target.closest('.submitKindSel'); if(!sel || !sel.value) return; if(sel.value === 'job' || sel.value === 'volunteer'){ const k = sel.value; sel.value = ''; applyEditor(null); const kk = document.getElementById('apK'); if(kk) kk.value = k; return; } goToTab(sel.value === 'event' ? 'submitevent' : 'submitresource'); });
 function openContributeChooser(){ goToTab('submit'); }
-function openContributeChooserOld(){
-  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 4px;text-align:center;">Add more</h3><p class="ideas-hint" style="text-align:center;margin:0 0 10px;">Add to the 4DS calendar or directory 💛</p>
-    <button type="button" class="club-guide-btn" id="hsEvent" style="width:100%;min-height:52px;margin-bottom:8px;text-align:center;">📅 Add an event to the calendar</button>
-    <button type="button" class="club-guide-btn" id="hsRes" style="width:100%;min-height:52px;text-align:center;">🏪 Add a business or resource to the directory</button>`);
-  wrap.querySelector('#hsEvent').addEventListener('click', () => { close(); goToTab('submitevent'); });
-  wrap.querySelector('#hsRes').addEventListener('click', () => { close(); goToTab('submitresource'); });
-}
 document.addEventListener('click', e => { if(e.target.closest('#homeSubmitTile, [data-contribute]')) openContributeChooser(); if(e.target.closest('#homeLoginBig')) goLogin(); if(e.target.closest('#homeSignupBig')) goSignup(); });
 const WAVE_TONES = ['', '\u{1F3FB}', '\u{1F3FC}', '\u{1F3FD}', '\u{1F3FE}', '\u{1F3FF}'];
-function waveEmoji(){ let i = 0; try { i = Number(localStorage.getItem('waveTone') || 0) || 0; } catch {} return '\u{1F44B}' + (WAVE_TONES[i] || ''); }
 // ===== 💛 Home extras: community pulse, birthdays & anniversaries, member spotlight, photo wall, "This week", how-it-works tour, install banner =====
 function hxWho(){ const s = getCmSession(); return s ? (s.token || s.username || 'x') : ''; }
 async function hxLoad(){
@@ -11481,11 +11170,6 @@ function cleanMapLink(raw){
     if(m2) t = 'https://' + m2[0];
   }
   return t.replace(/^http:\/\//i, 'https://');
-}
-function ideasNeedName(){
-  ideasSetStatus('Enter your name above to vote — no password needed.');
-  const inp = document.getElementById('ideaNameInput');
-  if(inp){ inp.focus(); inp.scrollIntoView({ block:'center' }); }
 }
 
 function wireIdeaAddForm(mode){
@@ -12323,24 +12007,6 @@ async function cmAdminLoadLeads(){
     state.cmLeads = r.ok ? ((await r.json()).leads || []) : [];
   } catch { state.cmLeads = []; }
 }
-// ---- Availability period (main admin only): the fixed block of dates members fill in; the same dates show everywhere ----
-// ---- Database (D1): status + the one-time move of profiles & availability off KV ----
-async function loadD1Status(){
-  try { const r = await fetch('/api/admin/d1-status', { credentials:'include' }); state.d1 = r.ok ? await r.json() : { error:'Could not read the database status.' }; }
-  catch { state.d1 = { error:'Could not reach the server.' }; }
-  render();
-}
-function d1AdminHtml(){
-  const d = state.d1;
-  if(!d){ if(!state.d1Loading){ state.d1Loading = true; loadD1Status(); } return '<p class="av-msg">Checking the database…</p>'; }
-  if(d.error) return `<p style="color:#c00;font-size:13px;">${escapeCm(d.error)}</p><button type="button" class="club-guide-btn" id="d1Refresh">↻ Check again</button>`;
-  const line = d.migrated ? `<div style="padding:10px 12px;border-radius:12px;background:#d9f0d8;color:#2a7a4a;font-weight:700;">✅ Profiles and availability are stored in D1 (${d.users} profiles, ${d.availability} availability records). The free daily Cloudflare limits that caused the outage no longer apply to them.</div>`
-    : !d.bound ? '<div style="padding:10px 12px;border-radius:12px;background:#fff3cf;color:#6b5210;">The D1 database isn\'t attached to the site yet.</div>'
-    : `<div style="padding:10px 12px;border-radius:12px;background:#fff3cf;color:#6b5210;line-height:1.5;">D1 is attached but not in use yet. Profiles and availability still live in KV (the free plan that ran out). Press the button below <strong>once</strong> to copy everything into D1 and switch. Nothing is deleted from KV — it stays as a backup.</div>
-      <button type="button" class="club-guide-btn" id="d1Migrate" style="margin-top:10px;background:#ce8491;color:#fff;width:100%;">🗄️ Move profiles &amp; availability to D1</button>`;
-  const backups = `<div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#fef7f4;border:2px solid #76220b22;font-size:13px;line-height:1.5;"><strong>🛟 Backups</strong><br>A full backup (profiles, availability, clubs, squads) is <strong>emailed to you every day</strong> (~9 AM Toronto). You can also get one right now:<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><a class="club-guide-btn" href="/api/admin/backup" style="padding:8px 14px;font-size:13px;text-decoration:none;">⬇️ Download backup</a><button type="button" class="club-guide-btn" id="backupEmail" style="padding:8px 14px;font-size:13px;">✉️ Email me a backup now</button></div></div>`;
-  return `<div class="cp-box">${line}${backups}<span id="d1Status" style="display:block;font-size:12px;margin-top:8px;"></span>${d.migrated ? '<button type="button" class="club-guide-btn" id="d1Rollback" style="margin-top:8px;padding:6px 14px;font-size:12px;">Switch back to KV (emergency)</button>' : ''}</div>`;
-}
 function wireD1Admin(){
   const st = () => document.getElementById('d1Status');
   const mig = document.getElementById('d1Migrate');
@@ -12390,18 +12056,6 @@ async function loadLabels(){
     if(r.ok){ const d = await r.json(); LABELS.resource = d.resource || {}; LABELS.event = d.event || {}; LABELS.resourceCustom = d.resourceCustom || []; LABELS.resourceHidden = d.resourceHidden || []; }
   } catch {}
   applyLabels();
-}
-function labelsAdminHtml(which){
-  applyLabels();
-  const inp = 'padding:9px;border-radius:10px;border:2px solid var(--brand-brown);width:100%;box-sizing:border-box;font-size:15px;';
-  const row = (grp, key, def) => `<label style="display:block;font-size:11px;color:#776867;margin-top:6px;">${escapeCm(def)}<input class="lbl-in" data-grp="${grp}" data-key="${escapeCm(key)}" value="${escapeCm(LABELS[grp][key] || '')}" placeholder="${escapeCm(def)}" maxlength="40" style="${inp}"></label>`;
-  return `<div class="cp-box">
-    <h4 style="margin:0 0 4px;">${which === 'resource' ? 'Names of resource categories' : 'Names of event genres'}</h4>
-    <p style="font-size:11px;color:#776867;margin:0 0 8px;">Type a new name to rename it everywhere on the site (tabs, filters, submit forms, editors). Leave blank to keep the original.</p>
-    ${which === 'resource' ? Object.keys(LABEL_DEFAULTS.resource).map(k => row('resource', k, LABEL_DEFAULTS.resource[k])).join('') : Object.keys(LABEL_DEFAULTS.event).map(k => row('event', k, LABEL_DEFAULTS.event[k])).join('')}
-    <button type="button" class="club-guide-btn" id="lblSave" style="margin-top:12px;background:var(--blush);">Save names</button>
-    <span id="lblStatus" style="font-size:12px;margin-left:8px;"></span>
-  </div>`;
 }
 function wireLabelsAdmin(){
   const btn = document.getElementById('lblSave'); if(!btn) return;
@@ -12494,9 +12148,6 @@ function admEvResultsHtml(){
   const hits = admEvEditable().filter(e => `${e.title} ${e.location || ''} ${e.organizedBy || ''} ${e.city || ''}`.toLowerCase().includes(q)).slice(0, 25);
   if(!hits.length) return '<p class="av-msg" style="margin:6px 0 0;">No event matches.</p>';
   return hits.map(e => `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(0,0,0,.1);"><span style="flex:1;min-width:0;"><strong>${escapeCm(e.title)}</strong><br><small style="color:#776867;">${escapeCm(e.calDate || e.eventDate || e.date || 'recurring')} · ${escapeCm(e.section || '')}${e.location ? ' · ' + escapeCm(String(e.location).slice(0, 40)) : ''}</small></span><button type="button" class="club-guide-btn adm-ev-edit" data-evid="${escapeCm(e.id)}" style="padding:6px 14px;min-height:0;text-align:center;">✏️ Edit</button></div>`).join('');
-}
-function admEvSearchHtml(){
-  return `<div class="cp-box"><input id="admEvQ" type="search" placeholder="Search events by name or place…" value="${escapeCm(state.admEvQ || '')}" autocomplete="off" style="width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;"><div id="admEvResults">${admEvResultsHtml()}</div></div>`;
 }
 function admEvMiniHtml(mode){ // the SAME month view as the public calendar (every event: dated, repeating, 4DS activities), but tapping opens the editor
   const m = state.admEvMonth || new Date().toISOString().slice(0, 7); state.admEvMonth = m;
@@ -14272,21 +13923,6 @@ async function openClubAdminPopup(clubId){
 }
 document.addEventListener('click', e => { const c = e.target.closest('.adm-club'); if(c) openClubAdminPopup(c.dataset.admclub); });
 document.addEventListener('click', e => { const a = e.target.closest('.ca-steps'); if(a){ rememberOrigin('steps'); const x = a.closest('.mem-pop-card').querySelector('.mem-pop-close'); if(x) x.click(); } });
-function clubDirListHtml(){
-  return `<h3>Club Directory</h3>
-    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
-      ${clubsData.map(c => `
-        <div style="display:flex;justify-content:space-between;align-items:center;border:2px solid var(--brand-brown);border-radius:10px;padding:10px;gap:10px;">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            ${c.logo ? `<img src="${c.logo}" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;">` : ''}
-            <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeCm(c.title)}</strong>
-          </div>
-          <button class="cd-edit-btn" data-club-id="${c.id}" style="padding:6px 10px;font-size:12px;border-radius:8px;border:2px solid var(--brand-brown);background:transparent;cursor:pointer;flex:none;">Edit</button>
-        </div>`).join('')}
-    </div>
-    <button class="club-guide-btn" id="cdAddBtn" style="width:100%;">+ Add a new club</button>
-    ${clubDirEditFormHtml()}`;
-}
 
 function renderClubAdminPanel(){
   if(!state.cmAdminOpen) return '';
@@ -14304,7 +13940,7 @@ function renderClubAdminPanel(){
   // Old tab names still land somewhere sensible (the admin page used to have 8 tabs; it now has 6)
   const OLD_GROUPS = { team:'settings', directory:'resources', programs:'badminton', profiles:'people', featured:'settings' };
   const grp = OLD_GROUPS[state.admGroup] || state.admGroup;
-  const allowedGroups = lead ? ['clubs', 'events', 'people'] : ['todo', 'events', 'calendar', 'resources', 'clubs', 'people', 'badminton', 'steps', 'settings'];
+  const allowedGroups = lead ? ['clubs', 'events', 'people'] : ['todo', 'events', 'calendar', 'resources', 'clubs', 'people', 'badminton', 'steps', 'finance', 'settings'];
   const gsel = allowedGroups.includes(grp) ? grp : (lead ? 'clubs' : 'todo');
   // Club events + quick member (per club) — lives in the Clubs grid
   const clubToolsHtml = `
@@ -14390,6 +14026,7 @@ function renderClubAdminPanel(){
     <div style="margin:14px 0 26px;">${renderAdminAllMembersPanels()}</div>
     <h3 style="margin:18px 0 6px;">Tools</h3>
     ${(lead || !/[?&]importforms/.test(location.search)) ? '' : admSec('formimport', '📥 Import sign-up forms (from your email)', formImportHtml(), false)}
+    ${lead ? '' : admSec('phonecodes', '📱 Phone number codes', '<div id="phoneCodes"><p class="av-msg">Loading…</p></div>', false)}
     ${admSec('newprofile', '➕ Create a profile', `
     <div class="cp-box">
       <h4 style="margin:0 0 6px;">Create a profile</h4>
@@ -14416,7 +14053,7 @@ function renderClubAdminPanel(){
     ${lead ? `<p style="font-size:12px;color:#776867;margin:6px 0 0;">You manage: <strong>${adminClubs().map(c => escapeCm(c.title)).join(', ') || 'no clubs yet'}</strong>. Reminders only go to your clubs' members. Use "➕ New event" at the bottom of the page to add an official event.</p>` : ''}
     ${lead ? '' : admNeedsHtml()}
     ${admFinderHtml(lead)}
-    ${gsel === 'todo' ? todoGrid : gsel === 'clubs' ? clubsGrid : gsel === 'events' ? eventsGrid : gsel === 'calendar' ? calendarTabGrid : gsel === 'resources' ? admResourcesHtml() : gsel === 'featured' ? featuredGrid : gsel === 'forms' ? admFormsHtml() : gsel === 'settings' ? settingsGrid : gsel === 'badminton' ? badmintonGrid : gsel === 'steps' ? stepsGrid : profilesGrid}
+    ${gsel === 'todo' ? todoGrid : gsel === 'clubs' ? clubsGrid : gsel === 'events' ? eventsGrid : gsel === 'calendar' ? calendarTabGrid : gsel === 'resources' ? admResourcesHtml() : gsel === 'featured' ? featuredGrid : gsel === 'forms' ? admFormsHtml() : gsel === 'settings' ? settingsGrid : gsel === 'badminton' ? badmintonGrid : gsel === 'steps' ? stepsGrid : gsel === 'finance' ? '<div id="finBox"><p class="av-msg">Loading…</p></div>' : profilesGrid}
   </div>`;
 }
 // ⭐ Featured on Home: pin specific events / businesses for as long as you like; anything left empty is picked automatically each day (no repeats until everything has had a turn).
@@ -14535,6 +14172,7 @@ function admGroupTilesHtml(lead, cur){
     ${tile('people', '👥', 'People', lead ? 'Profiles' : 'Profiles · messages', '')}
     ${lead ? '' : tile('badminton', '🏸', 'Badminton', 'Leaderboards · players · kiosk', '')}
     ${lead ? '' : tile('steps', '👟', 'Steps', 'Rounds · pledges · leaderboard', n.stepsStuck || '')}
+    ${lead ? '' : tile('finance', '💰', 'Finance', 'Money in · costs · profit · budget', '')}
     ${lead ? '' : tile('settings', '⚙️', 'Site settings', 'Club requests · sign-up form · featured · links', admJoinCount())}
   </nav>`;
 }
@@ -14561,6 +14199,9 @@ const ADM_FIND = [
   ['Change my WhatsApp wording', 'whatsapp template wording message', 'people', '', 'watpl'],
   ['Send a push notification to everyone', 'push notification announce', 'people', '', 'push', true],
   ['Badminton photos, TV Kiosk', 'badminton photos coach kiosk ipad', 'badminton', '', 'bmimport', true],
+  ['Finance: money in, costs, profit, budget', 'finance money budget cost expense profit income receipt', 'finance', '', '', true],
+  ['Phone number codes (texts)', 'phone number verify code sms text twilio wrong', 'people', '', 'phonecodes', true],
+  ['TV Kiosk password', 'kiosk password change ipad', 'badminton', '', 'bmimport', true],
   ['Steps challenge rounds and pledges', 'steps challenge round pledge charity', 'steps', '', 'stepsadm', true],
   ['Public "add a resource / event" link', 'public link share resource submit event', 'resources', '', '', true],
   ['Add or edit a business', 'business resource directory add edit listing shop', 'resources', '', 'bizlist', true],
@@ -14828,7 +14469,6 @@ async function clubDirDelete(){
 }
 
 
-let _admWin = null, _admWinDay = '';
 
 
 
@@ -14865,7 +14505,7 @@ function bmImportHtml(){
     <div id="bmMatchBox" style="margin-top:8px;"></div>
     ${st.photosToCopy ? `<p style="font-size:13px;margin:0 0 6px;">🖼️ ${st.photosToCopy} profile photo(s) still live on the old site. <button type="button" class="club-guide-btn" id="bmPhotos" style="padding:4px 12px;">Copy them over</button></p>` : ''}
     <hr style="border:none;border-top:1px solid rgba(0,0,0,.1);margin:10px 0;">
-    <p style="margin:0 0 4px;font-weight:700;">📺 TV Kiosk</p><p style="font-size:12px;color:#776867;margin:0 0 6px;">Open <b>4dasistas.ca/badminton#kiosk</b>. While you’re logged in as the main admin it opens by itself. On any other iPad, type the TV Kiosk password. Everyone else only sees the schedule and standings.</p>
+    <p style="margin:0 0 4px;font-weight:700;">📺 TV Kiosk</p><p style="font-size:12px;color:#776867;margin:0 0 6px;">Open <b>4dasistas.ca/badminton#kiosk</b>. While you’re logged in as the main admin it opens by itself. On any other iPad, type the TV Kiosk password. Everyone else only sees the schedule and standings.</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;"><input id="bmKioskPw" type="text" autocomplete="off" autocapitalize="none" placeholder="New password (6+ letters or numbers)" style="${inp}flex:1;min-width:200px;"><button type="button" class="club-guide-btn" id="bmKioskPwSave" style="padding:6px 14px;">Change password</button></div><div id="bmKioskPwMsg" style="font-size:13px;min-height:16px;"></div>
     <hr style="border:none;border-top:1px solid rgba(0,0,0,.1);margin:10px 0;">
     <p style="margin:0 0 4px;font-weight:700;">👥 Players <span id="bmPlCount" style="font-weight:600;color:#776867;"></span></p><p style="font-size:12px;color:#776867;margin:0 0 6px;">Tap a name to open their badminton profile — the same one as on the badminton site (stats, wins, attendance). “4DS profile” opens their 4DS account.</p>
     <input id="bmPlSearch" type="search" placeholder="🔍 Search players…" autocomplete="off" style="${inp}width:100%;margin-bottom:6px;"><div id="bmPlBox" style="max-height:320px;overflow:auto;"><p class="av-msg">Loading…</p></div>
@@ -14952,32 +14592,6 @@ async function bmMatchLoad(){
       document.getElementById('bmCopyPins').addEventListener('click', async e => { try { await navigator.clipboard.writeText(res.created.map(p => `${p.name}\t${p.username}\t${p.pin}\t${p.phone}`).join('\n')); e.target.textContent = 'Copied ✓'; } catch { window.prompt('Copy:', res.created.map(p => `${p.name} ${p.username} ${p.pin}`).join('\n')); } });
     }
   });
-}
-// 🏆 Leaderboards (groups): name, day, time, place, dates and a kiosk password for each. Saved to /api/admin/badminton/leagues.
-function lgAllDates(l){ // same as the server: typed dates + weekly repeat − skipped
-  const out = new Set(l.dates || []), r = l.repeat;
-  if(r && /^\d{4}-\d{2}-\d{2}$/.test(r.from || '')){ const d = new Date(r.from + 'T12:00:00'), end = /^\d{4}-\d{2}-\d{2}$/.test(r.until || '') ? r.until : new Date(d.getTime() + 365 * 864e5).toLocaleDateString('en-CA'); for(let i = 0; i < 60; i++){ const k = d.toLocaleDateString('en-CA'); if(k > end) break; out.add(k); d.setDate(d.getDate() + 7); } }
-  const skip = new Set(l.skip || []); return [...out].filter(x => !skip.has(x)).sort();
-}
-function lgDatesHtml(l){
-  const inp = 'padding:8px;border-radius:8px;border:2px solid var(--brand-brown);font-size:14px;box-sizing:border-box;';
-  const all = lgAllDates(l), ss = l.sessions || {}, rep = l.repeat || null, todayK = new Date().toLocaleDateString('en-CA');
-  return `<div style="font-size:13px;font-weight:800;margin:10px 0 4px;">📅 Game nights (${all.length})${l.id === 'main' && !all.length ? ' <span style="font-weight:400;color:#776867;">— empty = keeps this season\'s schedule</span>' : ''}</div>
-    <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0;"><input type="checkbox" class="lgRep"${rep ? ' checked' : ''} style="width:20px;height:20px;"> <b>🔁 Repeats every week</b></label>
-    ${rep ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;"><label style="font-size:12px;flex:1;min-width:130px;">Starting<input class="lgRepFrom" type="date" value="${escapeCm(rep.from || '')}" style="${inp}width:100%;"></label><label style="font-size:12px;flex:1;min-width:130px;">Until <span style="color:#776867;">(empty = keeps going)</span><input class="lgRepUntil" type="date" value="${escapeCm(rep.until || '')}" style="${inp}width:100%;"></label></div>` : ''}
-    <div style="display:flex;gap:6px;align-items:end;margin-bottom:6px;flex-wrap:wrap;"><label style="font-size:12px;flex:1;min-width:130px;">Add one date<input class="lgOne" type="date" style="${inp}width:100%;"></label><button type="button" class="fb-mini lgAddOne">➕ Add</button>${all.length ? '<button type="button" class="fb-mini lgClear">Clear all dates</button>' : ''}</div>
-    ${all.length ? `<details class="lgNights"${l._open ? ' open' : ''}><summary style="cursor:pointer;font-weight:700;font-size:13px;padding:6px 0;">✏️ Change any night — its own title, time, place or note (${all.length})</summary>
-      ${all.map(d => { const o = ss[d] || {}; return `<div class="lgNight" data-d="${d}" style="border:1.5px solid rgba(118,34,11,.25);border-radius:12px;padding:8px;margin:6px 0;${d < todayK ? 'opacity:.6;' : ''}">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><b style="font-size:14px;">${escapeCm(calDateLabel(d))}${d === todayK ? ' · today' : ''}</b><button type="button" class="fb-mini lgX" data-d="${d}" style="color:#b3261e;">✕ No game this night</button></div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-top:6px;">
-          <input class="lnTitle" maxlength="60" placeholder="Title, e.g. Week 2 / Final" value="${escapeCm(o.title || '')}" style="${inp}">
-          <input class="lnStart" type="time" title="Starts" value="${escapeCm(o.start || '')}" style="${inp}">
-          <input class="lnEnd" type="time" title="Ends" value="${escapeCm(o.end || '')}" style="${inp}">
-          <input class="lnPlace" maxlength="120" placeholder="Different place?" value="${escapeCm(o.place || '')}" style="${inp}">
-        </div>
-        <input class="lnNote" maxlength="300" placeholder="Note / caption for this night (optional)" value="${escapeCm(o.note || '')}" style="${inp}width:100%;margin-top:6px;">
-      </div>`; }).join('')}
-      <p style="font-size:11px;color:#776867;margin:4px 0;">Empty boxes use the leaderboard's normal time and place.</p></details>` : ''}`;
 }
 // ⚙️ Tournament settings, right on the admin page (name, ranking system, schedule, players, kiosk password, sign-up form, finish / reopen).
 const BM_SCORING = { winpct:['🏆 Win percentage','Ranked by win % (games won ÷ games played). If tied, more wins first. No points for showing up.'], points:['🏸 Game points + attendance','Every game you get your side’s score, and 10 points for showing up (once a night).'], margin:['🥇 Win points + attendance','2 points for a win, 3 points for winning by 10 or more, and 1 point for showing up (once a night). A loss gets 0.'] };
@@ -15153,9 +14767,10 @@ function wireBmImport(){
   if(!document.getElementById('bmLgBox')) return;
   const go = document.getElementById('bmDirect');
   bmLeaguesMount();
+  const kp = document.getElementById('bmKioskPwSave'); if(kp) kp.addEventListener('click', async () => { const i = document.getElementById('bmKioskPw'), m = document.getElementById('bmKioskPwMsg'); try { await leadApi('PUT', '/api/admin/badminton/kiosk-key', { value: i.value }); i.value = ''; m.style.color = '#2a7a4a'; m.textContent = '✓ Changed. The old password no longer works on any iPad.'; } catch(e){ m.style.color = '#c00'; m.textContent = e.message; } });
   const mg = document.getElementById('bmMatchGo'); if(mg) mg.addEventListener('click', bmMatchLoad);
   const setMsg = document.getElementById('bmSetMsg');
-  const setSecret = async (path, inputId) => { const v = document.getElementById(inputId).value; try { const r = await fetch(path, { method:'PUT', credentials:'include', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ value: v }) }); const d = await r.json().catch(() => ({})); if(!r.ok) throw new Error(d.error || 'Failed'); setMsg.style.color = '#2a7a4a'; setMsg.textContent = 'Saved ✓'; document.getElementById(inputId).value = ''; state.bmStatus = null; } catch(e){ setMsg.style.color = '#c00'; setMsg.textContent = e.message; } };
+  
   bmPlayersLoad();
   const ph = document.getElementById('bmPhotos'); if(ph) ph.addEventListener('click', async () => { const msg = document.getElementById('bmMsg'); msg.style.color = '#776867'; msg.textContent = 'Copying photos…'; try { await bmCopyPhotos(msg); state.bmStatus = null; render(); } catch(e){ msg.style.color = '#c00'; msg.textContent = e.message; } });
   if(go) go.addEventListener('click', async () => {
@@ -15417,22 +15032,6 @@ function wireStepsAdmin(){
 }
 // Squads → clubs: the link to send, and who has / hasn't confirmed yet (with a one-tap WhatsApp reminder each).
 const STAY_LINK = 'https://4dasistas.ca/#/stay';
-async function loadStayAdmin(){
-  if(state.stayAdminLoading) return; state.stayAdminLoading = true;
-  try { const r = await fetch('/api/admin/stay-status', { credentials:'include', cache:'no-store' }); state.stayStatus = r.ok ? (await r.json()).people || [] : []; } catch { state.stayStatus = []; }
-  state.stayAdminLoading = false; if(state.tab === 'admin') render();
-}
-function stayAdminHtml(){
-  if(!state.stayStatus){ if(!state.stayAdminLoading) loadStayAdmin(); return '<p class="av-msg">Loading…</p>'; }
-  const ppl = state.stayStatus, done = ppl.filter(p => p.confirmedAt), todo = ppl.filter(p => !p.confirmedAt);
-  const row = p => `<div style="display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid rgba(0,0,0,.1);font-size:14px;"><span style="flex:1;min-width:0;"><button type="button" class="adm-profile-link" data-user-id="${escapeCm(p.id)}" style="border:none;background:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;">${escapeCm(p.name)}</button><br><small style="color:#776867;">was in: ${escapeCm(p.had.join(', '))}${p.confirmedAt ? ' · chose: ' + escapeCm(p.chose.join(', ') || 'none') : ''}</small></span>${p.confirmedAt ? '<span style="color:#2a7a4a;font-weight:700;">✓</span>' : `<button type="button" class="club-guide-btn stay-wa" data-stayid="${escapeCm(p.id)}" style="padding:6px 10px;font-size:13px;">💬 Remind</button>`}</div>`;
-  return `<div class="cp-box"><p style="font-size:13px;margin:0 0 8px;line-height:1.5;">Send this link to everyone who was in a squad. They log in, then pick which of the new clubs (Quran, Badminton, Cowork, Steps) they want to stay in or join. Clubs they were already in are confirmed right away.</p>
-    <div style="display:flex;gap:6px;"><input readonly id="stayLinkBox" value="${STAY_LINK}" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);font-size:14px;"><button type="button" class="club-guide-btn" id="stayLinkCopy" style="padding:6px 14px;">Copy</button></div>
-    <p style="font-size:12px;color:#776867;margin:10px 0 4px;">Set each new club's WhatsApp group link under 🔗 Club links so confirmed members get it.</p>
-    <p style="margin:10px 0 2px;font-weight:700;">⏳ Not confirmed yet (${todo.length})</p>${todo.map(row).join('') || '<p class="av-msg">Everyone has confirmed 🎉</p>'}
-    <p style="margin:12px 0 2px;font-weight:700;">✅ Confirmed (${done.length})</p>${done.map(row).join('') || '<p class="av-msg">Nobody yet.</p>'}
-    <button type="button" class="club-guide-btn" id="stayRefresh" style="margin-top:10px;padding:6px 14px;font-size:13px;">↻ Refresh</button></div>`;
-}
 function wireStayAdmin(){
   const cp = document.getElementById('stayLinkCopy');
   if(cp) cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(STAY_LINK); cp.textContent = 'Copied ✓'; } catch { window.prompt('Copy this link:', STAY_LINK); } });
@@ -15464,6 +15063,8 @@ function wireClubAdminPanel(){
   wireCalCopy(document);
   wireD1Admin();
   wireFormImport();
+  { const fb = document.getElementById('finBox'); if(fb) (window.mountFinance ? Promise.resolve() : loadLib('/assets/admin-finance.js?v=592')).then(() => { const b = document.getElementById('finBox'); if(b) mountFinance(b); }).catch(() => { fb.innerHTML = '<p class="av-msg">Finance couldn’t load. Refresh the page.</p>'; }); }
+  phoneCodesMount();
   { const mb = document.getElementById('admMissingBtn'); if(mb) mb.addEventListener('click', startMissingDetailsReview); if(document.getElementById('calAddBtn') || document.querySelector('.cal-list')) wireClubCal(); }
   document.querySelectorAll('.adm-need').forEach(b => b.addEventListener('click', () => { state.admGroup = b.dataset.needgroup; render(); window.scrollTo(0, 0); }));
   document.querySelectorAll('.adm-need-refresh').forEach(b => b.addEventListener('click', () => { state.admNeeds = null; render(); }));
@@ -15958,16 +15559,6 @@ document.getElementById('tabs').addEventListener('click', e => {
   if(btn.dataset.tab === 'events' && window.matchMedia('(max-width:700px)').matches){ state.view = 'calendar'; state.calViewMode = 'month'; } // phones open on the month grid
   goToTab(btn.dataset.tab);
 });
-// Signed in: the Calendar tab first asks which calendar you mean — what's on today, or the 4DS clubs' own calendar.
-function openCalendarChooser(){
-  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 10px;text-align:center;">📅 Calendar</h3>
-    <button type="button" class="club-guide-btn" id="ccToday" style="width:100%;min-height:64px;margin-bottom:10px;text-align:center;font-size:17px;">☀️ What's on today</button>
-    <button type="button" class="club-guide-btn" id="ccClubs" style="width:100%;min-height:64px;margin-bottom:10px;text-align:center;font-size:17px;background:var(--brand-rose);color:#fff;">🏛️ 4DS clubs calendar</button>
-    <button type="button" class="club-guide-btn" id="ccAll" style="width:100%;min-height:50px;text-align:center;">🗓️ All events</button>`);
-  wrap.querySelector('#ccToday').addEventListener('click', () => { close(); state.view = 'calendar'; state.calViewMode = 'day'; goToTab('events'); });
-  wrap.querySelector('#ccClubs').addEventListener('click', () => { close(); state.clubsPage = ''; goToTab('clubs'); state.clubsPage = 'cal'; render(); });
-  wrap.querySelector('#ccAll').addEventListener('click', () => { close(); goToTab('events'); });
-}
 
 document.getElementById('viewToggle').addEventListener('click', e => {
   const btn = e.target.closest('button');

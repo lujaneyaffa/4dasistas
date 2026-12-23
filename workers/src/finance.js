@@ -1,0 +1,85 @@
+// 💰 Finance (main admin only): what each activity brought in is worked out from the real sign-ups and payments; costs, other income, budgets and goals are typed in by the admin.
+// Money is handled in cents. Tables: fin_entries (costs / other income), fin_meta (one JSON per activity + "_settings").
+const cents = (n) => Math.round((Number(n) || 0) * 100);
+const afterStripe = (gross) => Math.max(0, gross - Math.round(gross * 0.029) - 30); // same 2.9% + 30¢ the payer covers on top
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const text = (v, n) => String(v == null ? "" : v).replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, n);
+let ready = null;
+const ensure = (env) => ready || (ready = env.DB.batch([
+  env.DB.prepare("CREATE TABLE IF NOT EXISTS fin_entries (id TEXT PRIMARY KEY, kind TEXT NOT NULL, act TEXT, cat TEXT, label TEXT NOT NULL, cents INTEGER NOT NULL, day TEXT NOT NULL, monthly INTEGER NOT NULL DEFAULT 0, until TEXT, planned INTEGER NOT NULL DEFAULT 0, note TEXT, at INTEGER)"),
+  env.DB.prepare("CREATE TABLE IF NOT EXISTS fin_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)"),
+]).catch((e) => { ready = null; throw e; }));
+
+export const financeBackup = async (env) => { await ensure(env); return { entries: (await env.DB.prepare("SELECT * FROM fin_entries").all()).results || [], meta: (await env.DB.prepare("SELECT * FROM fin_meta").all()).results || [] }; };
+
+// One person's payment → { state: paid | waiting | owed | free, cents, via }
+const payment = (r, due) => {
+  if (r.volunteer) return { state: "free", cents: 0, via: "volunteer" };
+  if (r.paid) { const got = cents(r.paidAmount); return { state: "paid", cents: r.paidVia === "stripe" && got ? afterStripe(got) : got || due, via: r.paidVia === "stripe" ? "card" : "e-Transfer / cash" }; }
+  if (!due) return null;
+  return { state: r.claimedPaid || r.claimed ? "waiting" : "owed", cents: due, via: "" };
+};
+
+async function activities(env, d) {
+  const out = [];
+  const add = (key, icon, title, date, people, auto) => { const sum = (s) => people.filter((p) => p.state === s).reduce((t, p) => t + p.cents, 0);
+    out.push({ key, icon, title, date, going: people.length, paid: sum("paid"), waiting: sum("waiting"), owed: sum("owed"), paidCount: people.filter((p) => p.state === "paid").length, people: people.filter((p) => p.state).sort((a, b) => a.name.localeCompare(b.name)), autoCosts: auto || [], priced: people.some((p) => p.cents > 0) }); };
+  const evs = (await d.readClubCal(env)).filter((e) => e && !e.tbd && DAY.test(e.date || "") && e.kind !== "idea");
+  const leagues = new Map();
+  for (const e of evs) {
+    const hasPay = !!(e.form && (e.form.payment || d.calPriced(e.form))), anyPaid = (e.rsvps || []).some((r) => Number(r.paidAmount) > 0);
+    if (e.bmLeague && !hasPay && !anyPaid) { const l = leagues.get(e.bmLeague) || { first: e.date, title: e.title }; if (e.date < l.first) l.first = e.date; leagues.set(e.bmLeague, l); continue; } // weekly game nights count as one activity
+    const answers = hasPay ? (await d.readForm(env, e.id).catch(() => null)) || {} : {}, people = [];
+    for (const r of e.rsvps || []) {
+      if (!["going", "pending"].includes(r.status) && !r.paid) continue;
+      const a = answers[r.id] || {}, t = a.total != null ? Number(a.total) : hasPay ? d.calAddonSelection(e.form, a.addons, a.answers).total : null;
+      people.push({ name: String(r.name || "Guest"), ...(payment(r, cents(t)) || { state: "", cents: 0 }) });
+    }
+    add("ev:" + e.id, "🗓️", e.title, e.date, people);
+  }
+  const names = new Map((await d.leagues(env)).map((l) => [l.id, l.name]));
+  for (const [id, l] of leagues) add("bm:" + id, "🏸", id === "main" ? "Thursday Rallies" : names.get(id) || l.title, l.first, []);
+  try {
+    if (await d.stepsEnsure(env)) for (const r of await d.readStepRounds(env)) {
+      const fee = cents(String(((r.form || {}).payment || {}).amount || "").replace(/[^0-9.]/g, "")), people = [], who = new Map(d.users.map((u) => [u.id, u.name]));
+      for (const x of (await env.DB.prepare("SELECT user_id, pay FROM step_participants WHERE round_id = ?").bind(r.id).all()).results || []) { let p = null; try { p = JSON.parse(x.pay || "null"); } catch {} people.push({ name: who.get(x.user_id) || "Member", ...(payment(p || {}, p && p.total != null ? cents(p.total) : fee) || { state: "", cents: 0 }) }); }
+      const pot = await d.stepPot(env, r), auto = r.winnerPct && pot.confirmed ? [{ label: `Winner's prize (${r.winnerPct}% of sign-up fees)`, cents: Math.round(cents(pot.confirmed) * r.winnerPct / 100) }] : [];
+      add("steps:" + r.id, "👟", "Steps: " + (r.title || "challenge"), r.start, people, auto);
+    }
+  } catch (e) { console.error("finance steps", e); }
+  return out.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export async function financeApi(request, env, path, json, d) {
+  if (!env.DB) return json({ error: "The database isn't connected" }, 503);
+  await ensure(env);
+  const M = request.method, sub = path.replace(/^\/api\/admin\/finance\/?/, "").replace(/\/$/, "");
+  if (!sub && M === "GET") {
+    const meta = {}; for (const r of (await env.DB.prepare("SELECT k, v FROM fin_meta").all()).results || []) { try { meta[r.k] = JSON.parse(r.v); } catch {} }
+    const settings = meta._settings || {}; delete meta._settings;
+    return json({ activities: await activities(env, d), entries: (await env.DB.prepare("SELECT * FROM fin_entries ORDER BY day DESC, at DESC").all()).results || [], meta, settings });
+  }
+  if (sub.startsWith("entry/") && M === "DELETE") { await env.DB.prepare("DELETE FROM fin_entries WHERE id = ?").bind(decodeURIComponent(sub.slice(6))).run(); return json({ ok: true }); }
+  let b; try { b = await request.json(); } catch { return json({ error: "Invalid request" }, 400); }
+  if (sub === "entry" && M === "POST") {
+    const e = { id: /^[\w-]{6,40}$/.test(String(b.id || "")) ? b.id : crypto.randomUUID(), kind: b.kind === "income" ? "income" : "cost", act: text(b.act, 80), cat: text(b.cat, 40) || "Other", label: text(b.label, 120), cents: cents(b.amount), day: String(b.day || ""), monthly: b.monthly ? 1 : 0, until: DAY.test(String(b.until || "")) ? b.until : "", planned: b.planned ? 1 : 0, note: text(b.note, 300), at: Date.now() };
+    if (!e.label) return json({ error: "Write what it was for" }, 400);
+    if (!(e.cents > 0) || e.cents > 100000000) return json({ error: "Enter an amount above $0" }, 400);
+    if (!DAY.test(e.day)) return json({ error: "Pick a date" }, 400);
+    await env.DB.prepare("INSERT OR REPLACE INTO fin_entries (id, kind, act, cat, label, cents, day, monthly, until, planned, note, at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").bind(e.id, e.kind, e.act, e.cat, e.label, e.cents, e.day, e.monthly, e.until, e.planned, e.note, e.at).run();
+    return json({ entry: e });
+  }
+  if (sub === "activity" && M === "PUT") {
+    const key = text(b.key, 80); if (!/^(ev|bm|steps):[\w-]+$/.test(key)) return json({ error: "Unknown activity" }, 400);
+    const v = { budget: Math.max(0, cents(b.budget)), goalType: b.goalType === "money" ? "money" : "pct", goal: Math.max(0, Math.min(1000000, Number(b.goal) || 0)), adjust: cents(b.adjust), adjustNote: text(b.adjustNote, 120), people: Math.max(0, Math.min(5000, parseInt(b.people, 10) || 0)) };
+    await env.DB.prepare("INSERT OR REPLACE INTO fin_meta (k, v) VALUES (?, ?)").bind(key, JSON.stringify(v)).run(); return json({ meta: v });
+  }
+  if (sub === "settings" && M === "PUT") {
+    const budgets = {}; for (const [y, m] of Object.entries(b.budgets || {}).slice(0, 20)) if (/^\d{4}$/.test(y)) { budgets[y] = {}; for (const [c, n] of Object.entries(m || {}).slice(0, 40)) if (cents(n) > 0) budgets[y][text(c, 40)] = cents(n); }
+    const split = (Array.isArray(b.split) ? b.split : []).slice(0, 8).map((x) => ({ name: text(x && x.name, 40), pct: Math.max(0, Math.min(100, Number(x && x.pct) || 0)) })).filter((x) => x.name);
+    if (split.reduce((t, x) => t + x.pct, 0) > 100.01) return json({ error: "The shares add up to more than 100%" }, 400);
+    const v = { budgets, split, cats: [...new Set((Array.isArray(b.cats) ? b.cats : []).map((c) => text(c, 40)).filter(Boolean))].slice(0, 30) };
+    await env.DB.prepare("INSERT OR REPLACE INTO fin_meta (k, v) VALUES ('_settings', ?)").bind(JSON.stringify(v)).run(); return json({ settings: v });
+  }
+  return json({ error: "Not found" }, 404);
+}

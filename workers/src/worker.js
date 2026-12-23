@@ -86,6 +86,9 @@
  * Deploy:
  *   wrangler deploy
  */
+import { financeApi, financeBackup } from "./finance.js";
+import { needsCode, memberVerifyApi, adminVerifyApi } from "./phone-verify.js";
+
 
 const SESSION_TTL = 7 * 24 * 60 * 60; // 7 days in seconds
 const MEMBER_SESSION_TTL = 180 * 24 * 60 * 60; // 180 days — club members stay signed in on their own device
@@ -479,7 +482,8 @@ const buildBackup = async (env) => {
   const settings = {};
   for (const k of ["clubRoster", "clubcal", "labels", "evsubform", "availperiod", "availperiods", "availperiodsHidden", "watemplates", "steprounds", SUBSCRIBER_INDEX_KEY]) settings[k] = await safe(`setting ${k}`, () => env.SITE_DATA.get(k), null);
   const counts = { users: users.length, availability: Object.keys(availability).length, clubs: clubIds.length, joinRequests: Object.keys(joinRequests).length, squadRequests: Object.keys(squadRequests).length, eventSubmissions: Object.keys(eventSubmissions).length, resourceSubmissions: Object.keys(resourceSubmissions).length, clubAdmins: Object.keys(clubAdmins).length };
-  return { version: 2, at: new Date().toISOString(), storage: (await d1On(env)) ? "d1" : "kv", counts, warnings, users, availability, clubMembers, ideas, clubEvents, clubEventResponses, calForms, squads, steps, joinRequests, squadRequests, eventSubmissions, resourceSubmissions, clubAdmins, pushSubscriptions, settings };
+  const finance = await safe("finance", () => (env.DB ? financeBackup(env) : null), null);
+  return { version: 2, finance, at: new Date().toISOString(), storage: (await d1On(env)) ? "d1" : "kv", counts, warnings, users, availability, clubMembers, ideas, clubEvents, clubEventResponses, calForms, squads, steps, joinRequests, squadRequests, eventSubmissions, resourceSubmissions, clubAdmins, pushSubscriptions, settings };
 };
 // The daily cron fired twice a few seconds apart (two near-identical emails). Whoever claims today's slot first sends; the other stops.
 // D1 gives an atomic "first one wins" (INSERT OR IGNORE); without D1 it falls back to a best-effort KV marker.
@@ -686,7 +690,6 @@ const homePulseData = async (env) => {
   const data = { total: users.length, newCount: fresh.length, newNames: fresh.slice(0, 6).map((u) => pubName(u.name, u.username)), bdays: users.filter((u) => u.bday === md && u.bdayShow).map((u) => pubName(u.name, u.username)).slice(0, 10), annivs: annivs.slice(0, 10), today: { events: eventsToday, going: goingToday } };
   _pulseMemo = { at: Date.now(), data }; return data;
 };
-const maskPublic = (n) => { const t = String(n || "").trim(); return t.length > 3 ? t.slice(0, -3) + "***" : "***"; };
 const firstNameOnly = (n) => String(n || "").trim().split(/\s+/)[0].slice(0, 30) || "Member";
 // A brand-new member created from an event FORM (the base fields every form asks logged-out people for: name, phone, a 4-digit PIN).
 // 💌 Invites: a new account made from someone's invite link remembers who invited them (for the inviter's count + badge).
@@ -841,8 +844,6 @@ const stepsEnsure = async (env) => {
   await _stepsReady;
   return true;
 };
-// The last thing that happened when this person's steps tried to sync (shown to them and to the admin, so a silent failure is never invisible).
-const stepDiag = async (env, userId, ok, msg) => { try { await env.DB.prepare("INSERT INTO step_diag (user_id, at, ok, msg) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET at = excluded.at, ok = excluded.ok, msg = excluded.msg").bind(userId, Date.now(), ok ? 1 : 0, String(msg || "").slice(0, 240)).run(); } catch {} };
 const STEP_ROUNDS_KEY = "steprounds", STEP_MAX_PER_DAY = 60000;
 const readStepRounds = async (env) => { try { const a = JSON.parse((await env.SITE_DATA.get(STEP_ROUNDS_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
 const stepsPublished = async (env) => (await env.SITE_DATA.get("steps:public")) === "1";
@@ -855,7 +856,6 @@ const STEPS_HIDDEN_MSG = "The steps challenge isn't available right now";
 const stepSignupForm = (f) => { const c = sanitizeCalForm(f); if (!c) return null; if (!isValidDateString(String(c.rsvpBy || ""))) delete c.rsvpBy; delete c.desc; if (c.payment) { delete c.payment.link; if (!c.payment.amount && !c.payment.note && !c.payment.addons && !calPriced(c)) delete c.payment; } return c.fields.length || c.payment || c.rsvpBy ? c : null; }; // steps fees are e-Transfer or Stripe only — never an outside payment link
 // A challenge gets one extra day for phones to send their last steps; after that its days are frozen so announced results can't change.
 const stepNextDay = (d) => new Date(Date.parse(d + "T12:00:00Z") + 86400000).toISOString().slice(0, 10);
-const stepDayFrozen = (rounds, day, today) => { const hit = rounds.filter((r) => r.start <= day && day <= r.end); return hit.length > 0 && hit.every((r) => today > stepNextDay(r.end)); };
 const stepPayRead = (t) => { try { return t ? JSON.parse(t) : null; } catch { return null; } };
 const cleanStepRound = (r) => {
   if (!r || !isValidDateString(r.start) || !isValidDateString(r.end) || r.end < r.start) return null;
@@ -1114,7 +1114,7 @@ const bmPlayerFor = async (env, user) => {
   bmCacheClear();
   return { id: data.id, data };
 };
-// The iPad kiosk: the main group uses one fixed password (4ds1234, any capitalisation). Each extra leaderboard group
+// The iPad kiosk: every leaderboard group, the main one included
 // ("league") has its own kiosk password, set by the main admin and stored hashed in KV bm:lgkey:<id>.
 const bmKioskNorm = (k) => String(k || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 // A leaderboard's game nights: the dates typed in + (if it repeats) every week from "from" to "until" (or a year), minus skipped ones.
@@ -1183,8 +1183,7 @@ const bmCalLinks = async (env, all) => {
 const bmReadLeagues = async (env) => { try { const l = JSON.parse((await env.SITE_DATA.get("bm:leagues")) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
 const bmKioskLeague = async (env, key) => {
   const k = bmKioskNorm(key); if (!k) return null;
-  if (k === "4DS1234") return "main";
-  for (const l of await bmReadLeagues(env)) { const h = await env.SITE_DATA.get(`bm:lgkey:${l.id}`); if (h && h === (await sha256Hex(`bmlg:${l.id}:${k}`))) return l.id; }
+  for (const l of [{ id: "main" }, ...(await bmReadLeagues(env)).filter((x) => x.id !== "main")]) { const h = await env.SITE_DATA.get(`bm:lgkey:${l.id}`); if (h && h === (await sha256Hex(`bmlg:${l.id}:${k}`))) return l.id; }
   return null;
 };
 const bmKioskOk = async (env, key) => !!(await bmKioskLeague(env, key));
@@ -1274,130 +1273,11 @@ const sanitizeCuisine = (input) => String(input || "").replace(/[\x00-\x1f\x7f<>
 const sanitizeIdeaEmoji = (input) => { const t = String(input || "").replace(/[\x00-\x1f\x7f<>]/g, "").trim(); return t && t.length <= 8 && /[^\x00-\x7f]/.test(t) ? t : ""; };
 const sanitizePrice = (input) => String(input || "").replace(/[\x00-\x1f\x7f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 20);
 
-// ---- "Add your availability" on each club's idea-board page: a light, 10-day version of the month-view
-// calendar, open to anyone who can vote there (a signed-in member OR a name-only guest), not just full club
-// members. One private document per person per club: { "YYYY-MM-DD": "busy" | ["morning","afternoon","evening"] }.
-// "busy" = the whole day painted red by the Busy-all-day button; an array = only those segments are marked
-// available (an array of all 3 = the same as the Available-all-day button, painted green).
-const IDEA_AVAIL_PARTS = ["morning", "afternoon", "evening"];
 // One availability record per person, shared across every club — not a separate one per
 // club someone belongs to. Being free Tuesday evening doesn't depend on which club's page
 // you're looking at it from.
 const ideaAvailKey = (personId) => `ideaavail:${personId}`;
-// Stored idea-availability docs are either the legacy bare days-map, or {name, days} (added so an admin
-// overview can show WHO is free, not just a count — a guest's name only ever otherwise exists in their own
-// browser's localStorage, never server-side, so it has to be captured at save time).
-const parseIdeaAvailDoc = (raw) => {
-  const empty = { name: "", days: {}, no: {}, submitted: false };
-  if (!raw) return empty;
-  let parsed;
-  try { parsed = JSON.parse(raw); } catch { return empty; }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return empty;
-  const isDoc = parsed.days && typeof parsed.days === "object";
-  const rawDays = isDoc ? parsed.days : parsed;
-  const out = { name: isDoc ? String(parsed.name || "") : "", days: {}, no: {}, submitted: isDoc || Object.keys(rawDays).length > 0 };
-  for (const [date, v] of Object.entries(rawDays)) {
-    if (v === "busy") out.no[date] = allowedAvailParts(date); // legacy whole-day "busy" = every slot red
-    else if (Array.isArray(v)) out.days[date] = v;
-  }
-  if (isDoc && parsed.no && typeof parsed.no === "object") for (const [date, v] of Object.entries(parsed.no)) if (Array.isArray(v)) out.no[date] = v;
-  return out;
-};
 let _ideaAvailMemo = { at: 0, people: null };
-const readIdeaAvailPeople = async (env) => {
-  if (_ideaAvailMemo.people && Date.now() - _ideaAvailMemo.at < 45000) return _ideaAvailMemo.people.map((p) => ({ ...p })); // fewer KV reads: 45s per server instance
-  let people;
-  try {
-    people = await readIdeaAvailPeopleFresh(env);
-    saveSnapshot(env, "snap:iaPeople", people);
-  } catch (e) {
-    const snap = await readSnapshot(env, "snap:iaPeople"); // a quota/limit problem: show the last good copy instead of nothing
-    if (!snap || !Array.isArray(snap.data)) throw e;
-    people = snap.data;
-  }
-  _ideaAvailMemo = { at: Date.now(), people };
-  return people.map((p) => ({ ...p }));
-};
-const readIdeaAvailPeopleFresh = async (env) => {
-  if (await d1On(env)) {
-    const rows = ((await env.DB.prepare("SELECT person_id, data FROM ideaavail").all()).results || []);
-    const names = new Map(((await env.DB.prepare("SELECT id, name FROM users").all()).results || []).map((r) => [r.id, r.name]));
-    const people = [];
-    for (const r of rows) {
-      if (!/^(m:|g:|admin$)/.test(r.person_id)) continue;
-      const { name, days, no, submitted } = parseIdeaAvailDoc(r.data);
-      if (!submitted) continue;
-      let resolvedName = name;
-      if (r.person_id.startsWith("m:")) { const n = names.get(r.person_id.slice(2)); if (n === undefined) continue; resolvedName = sanitizePersonName(n) || resolvedName; }
-      people.push({ id: r.person_id, name: resolvedName || "Someone", days, no });
-    }
-    return people;
-  }
-  let ids = await readIndex(env, IA_INDEX_KEY);
-  if (!ids) { // built from a list once, then maintained on every save
-    try {
-      ids = (await env.SITE_DATA.list({ prefix: `ideaavail:` })).keys.map((k) => k.name.slice(`ideaavail:`.length)).filter((id) => /^(m:|g:|admin$)/.test(id));
-      await env.SITE_DATA.put(IA_INDEX_KEY, JSON.stringify(ids)).catch(() => {});
-    } catch (e) { ids = (await idsFromClubMembers(env)).map((id) => `m:${id}`).concat(["admin"]); } // list not possible right now: everyone in a club, via plain GETs
-  }
-  const people = [];
-  for (const personId of ids) {
-    const k = { name: `ideaavail:${personId}` };
-    // Skip LEGACY per-club records (`ideaavail:club-xxx:<person>`, from before availability became one global record):
-    // nothing writes them any more, but they were still being listed — that's why someone in 4 clubs showed up 4 times.
-    if (!/^(m:|g:|admin$)/.test(personId)) continue;
-    const { name, days, no, submitted } = parseIdeaAvailDoc(await env.SITE_DATA.get(k.name));
-    // Anyone who submitted counts as a respondent - even with an empty grid (= available everywhere, no preferred times).
-    if (!submitted) continue;
-    let resolvedName = name;
-    if (personId.startsWith("m:")) {
-      // a record whose profile was deleted (or never existed) must not keep showing up; and use the profile's CURRENT name
-      const user = await readUser(env, personId.slice(2));
-      if (!user) continue;
-      resolvedName = sanitizePersonName(user.name) || resolvedName;
-    }
-    people.push({ id: personId, name: resolvedName || "Someone", days, no });
-  }
-  return people;
-};
-// Weekday mornings aren't offered (work/school) - mornings exist for Sat/Sun only.
-const isWeekendDate = (date) => { const d = new Date(date + "T12:00:00Z").getUTCDay(); return d === 0 || d === 6; };
-const allowedAvailParts = (date) => (isWeekendDate(date) ? IDEA_AVAIL_PARTS : IDEA_AVAIL_PARTS.filter((p) => p !== "morning"));
-// Per slot a person is GREEN (preferred = in `days`), RED (can't = in `no`) or unset (counts as available, just not
-// preferred). Returns {days, no}; a slot can never be both.
-const sanitizeIdeaAvailDays = (input) => {
-  const out = {};
-  if (!input || typeof input !== "object" || Array.isArray(input)) return out;
-  const today = new Date();
-  const minDate = new Date(today.getTime() - 3 * 86400000).toISOString().slice(0, 10);
-  const maxDate = new Date(today.getTime() + 45 * 86400000).toISOString().slice(0, 10);
-  for (const [date, val] of Object.entries(input)) {
-    if (Object.keys(out).length >= 60) break;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < minDate || date > maxDate) continue;
-    if (Number.isNaN(Date.parse(date + "T00:00:00Z"))) continue;
-    if (Array.isArray(val)) {
-      const clean = allowedAvailParts(date).filter((p) => val.includes(p));
-      if (clean.length) out[date] = clean;
-    }
-  }
-  return out;
-};
-const sanitizeIdeaAvail = (body) => {
-  const raw = body && typeof body === "object" ? body : {};
-  const noInput = {};
-  const daysInput = {};
-  if (raw.days && typeof raw.days === "object" && !Array.isArray(raw.days)) {
-    for (const [d, v] of Object.entries(raw.days)) { if (v === "busy") noInput[d] = IDEA_AVAIL_PARTS; else daysInput[d] = v; }
-  }
-  if (raw.no && typeof raw.no === "object" && !Array.isArray(raw.no)) for (const [d, v] of Object.entries(raw.no)) noInput[d] = v;
-  const days = sanitizeIdeaAvailDays(daysInput);
-  const no = sanitizeIdeaAvailDays(noInput);
-  for (const [d, parts] of Object.entries(no)) {
-    const rest = parts.filter((p) => !(days[d] || []).includes(p));
-    if (rest.length) no[d] = rest; else delete no[d];
-  }
-  return { days, no };
-};
 const readClubIdeas = async (env, clubId) => {
   const raw = await env.SITE_DATA.get(clubIdeasKey(clubId));
   try { const d = raw ? JSON.parse(raw) : {}; return Array.isArray(d.ideas) ? d.ideas : []; } catch { return []; }
@@ -1476,25 +1356,6 @@ const ideaRateOk = (ip) => {
   return e.n <= 40;
 };
 
-// ---- Month-view availability: one private document per member per club ----
-const AVAILABILITY_PARTS = ["morning", "afternoon", "night"];
-const clubAvailabilityKey = (clubId, userId) => `clubavailability:${clubId}:${userId}`;
-const sanitizeAvailabilityDays = (input) => {
-  const out = {};
-  if (!input || typeof input !== "object" || Array.isArray(input)) return out;
-  const today = new Date();
-  const minDate = new Date(today.getTime() - 60 * 86400000).toISOString().slice(0, 10);
-  const maxDate = new Date(today.getTime() + 400 * 86400000).toISOString().slice(0, 10);
-  for (const [date, parts] of Object.entries(input)) {
-    if (Object.keys(out).length >= 500) break;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < minDate || date > maxDate) continue;
-    if (Number.isNaN(Date.parse(date + "T00:00:00Z"))) continue;
-    if (!Array.isArray(parts)) continue;
-    const clean = AVAILABILITY_PARTS.filter((p) => parts.includes(p));
-    if (clean.length) out[date] = clean;
-  }
-  return out;
-};
 
 const readClubEvents = async (env, clubId) => {
   const raw = await env.SITE_DATA.get(clubEventsKey(clubId));
@@ -3965,6 +3826,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       ctx.waitUntil(sendPushToUser(env, refId, { title: "Your invite worked! 💌", body: `${String(me.name || "Someone").split(/\s+/)[0]} just joined 4DS through your link. You've brought ${ref.invitedIds.length} sister${ref.invitedIds.length === 1 ? "" : "s"}!`, url: "/#/profile" }).catch(() => {}));
       return jsonResponse({ ok: true }, 200, corsHeaders);
     }
+    if ((path === "/api/me/verify/send" || path === "/api/me/verify/check") && request.method === "POST") {
+      const vid = await memberIdFromRequest();
+      return memberVerifyApi(request, env, path, (o, st = 200) => jsonResponse(o, st, corsHeaders), vid ? await readUser(env, vid) : null, { okEmail, sanitizePhone, sha256Hex, writeUser,
+        sendCode: async (email, code) => { if (!env.RESEND_API_KEY) return false; const r = await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [email], subject: `${code} is your 4DS code`, html: emailShell(env, { emoji: "🔐", title: "Your 4DS code", preheader: "It works for 10 minutes", body: `<p style="font-size:34px;font-weight:800;letter-spacing:8px;text-align:center;margin:10px 0">${code}</p><p style="text-align:center">Type it in 4DS to confirm your email. It works for 10 minutes. If you didn't ask for it, ignore this email.</p>` }) }).catch(() => null); return !!(r && r.ok); } });
+    }
     if (path === "/api/me/contact" && request.method === "GET") { // what we already know about the signed-in person, so forms only ask for what's missing
       const cid = await memberIdFromRequest(); const cu = cid ? await readUser(env, cid) : null;
       if (!cu) return jsonResponse({ error: "Please log in first" }, 401, corsHeaders);
@@ -3979,7 +3845,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const clubs = await allClubIdsContaining(env, me.id);
       let notices = [];
       try { notices = JSON.parse((await env.SITE_DATA.get(`notice:${me.id}`)) || "[]"); } catch {}
-      return jsonResponse({ ...publicUser(me), invited: Array.isArray(me.invitedIds) ? me.invitedIds.length : 0, clubs, pending: await pendingClubIdsFor(env, me.id), waitlist: visibleWaitlist(me, clubs), notices, push: (await readPushSubs(env, me.id)).length > 0, notifOff: Array.isArray(me.notifOff) ? me.notifOff : [], phone: me.phone || "", phoneConfirmed: !!(me.phone || okEmail(me.email)), ...(await (async () => {
+      return jsonResponse({ ...publicUser(me), invited: Array.isArray(me.invitedIds) ? me.invitedIds.length : 0, clubs, pending: await pendingClubIdsFor(env, me.id), waitlist: visibleWaitlist(me, clubs), notices, push: (await readPushSubs(env, me.id)).length > 0, notifOff: Array.isArray(me.notifOff) ? me.notifOff : [], phone: me.phone || "", phoneConfirmed: !!(me.phone || okEmail(me.email)), verifyPhone: await needsCode(env, me), ...(await (async () => {
         // Squads became clubs: which of the four new clubs this person was in as a squad, and whether they've confirmed yet (the /stay page)
         return { stayClubs: await legacySquadClubsOf(env, me.id), stayDone: !!me.stayConfirmedAt };
       })()) }, 200, corsHeaders);
@@ -4477,18 +4343,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({ ok: true, counts, matched: matched.length, unmatched }, 200, corsHeaders);
     }
     // Admin: who was in a squad and has / hasn't confirmed yet (to chase on WhatsApp)
-    if (path === "/api/admin/stay-status" && request.method === "GET") {
-      const roster = await readClubRoster(env), seen = new Map();
-      for (const sid of Object.keys(SQUAD_TITLES)) for (const uid of await readSquadMemberIds(env, sid)) seen.set(uid, [...(seen.get(uid) || []), SQUAD_TO_CLUB[sid]]);
-      const people = [];
-      for (const [uid, had] of seen) {
-        const u = await readUser(env, uid); if (!u) continue;
-        const title = (id) => (roster.find((c) => c.id === id) || {}).title || id;
-        people.push({ id: u.id, name: u.name, username: u.username, phone: u.phone || "", had: had.map(title), confirmedAt: u.stayConfirmedAt || 0, chose: (u.stayChoices || []).map(title) });
-      }
-      people.sort((a, b) => (a.confirmedAt ? 1 : 0) - (b.confirmedAt ? 1 : 0) || String(a.name).localeCompare(String(b.name)));
-      return jsonResponse({ people }, 200, corsHeaders);
-    }
     // A member logs out: invalidate their token on the server too (clearing it in the browser alone left it valid).
     if (path === "/api/logout" && request.method === "POST") {
       const authHeader = request.headers.get("Authorization") || "";
@@ -4550,30 +4404,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!ids.includes(meId)) return jsonResponse({ ok: true, clubs: await allClubIdsContaining(env, meId) }, 200, corsHeaders);
       await writeClubMemberIds(env, clubId, ids.filter((id) => id !== meId));
       return jsonResponse({ ok: true, clubs: await allClubIdsContaining(env, meId) }, 200, corsHeaders);
-    }
-    const membersListMatch = path === "/api/members" || path === "/api/members/";
-    const memberProfileMatch = path.match(/^\/api\/members\/([^/]+)\/?$/);
-    if ((membersListMatch || memberProfileMatch) && request.method === "GET") {
-      if (!(await memberIdFromRequest())) return jsonResponse({ error: "Not signed in" }, 401, corsHeaders);
-      if (memberProfileMatch) {
-        const id = decodeURIComponent(memberProfileMatch[1]);
-        const user = await readUser(env, id);
-        if (!user) return jsonResponse({ error: "Not found" }, 404, corsHeaders);
-        const clubs = await allClubIdsContaining(env, id);
-        return jsonResponse({ id: user.id, name: user.name, photo: user.photo || null, clubs }, 200, corsHeaders);
-      }
-      const clubsByUser = {};
-      for (const clubId of await clubIdList(env)) {
-        for (const id of await readClubMemberIds(env, clubId)) (clubsByUser[id] = clubsByUser[id] || []).push(clubId);
-      }
-      const members = [], meB = await readUser(env, await memberIdFromRequest()), blockedSet = new Set((meB && meB.blocked) || []);
-      for (const u of await listAllUsers(env)) {
-        if (!clubsByUser[u.id] || !u.name) continue; // profiles with no club aren't listed
-        if (blockedSet.has(u.id)) continue; // people you blocked aren't shown to you
-        members.push({ id: u.id, name: u.name, hasPhoto: !!u.photo, clubs: clubsByUser[u.id] });
-      }
-      members.sort((a, b) => a.name.localeCompare(b.name));
-      return jsonResponse({ members }, 200, corsHeaders);
     }
 
 
@@ -4702,7 +4532,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (path === "/api/admin/badminton/status" && request.method === "GET") {
         const t = async (k) => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${BM_TBL[k]}`).first()).n;
         const left = (await env.DB.prepare("SELECT COUNT(*) AS n FROM bm_players WHERE json_extract(data, '$.avatar_url') LIKE 'https://%supabase.co/%' AND json_extract(data, '$._cf') IS NULL").first()).n;
-        return jsonResponse({ coachSet: !!(await env.SITE_DATA.get("bm:coachpw")), kioskSet: !!(await env.SITE_DATA.get("bm:kioskkey")), photosToCopy: left, counts: { players: await t("players"), games: await t("games"), attendance: await t("attendance"), past_points: await t("past_points"), session_rsvps: await t("session_rsvps"), tournament_interest: await t("tournament_interest") } }, 200, corsHeaders);
+        return jsonResponse({ kioskSet: !!(await env.SITE_DATA.get("bm:lgkey:main")), photosToCopy: left, counts: { players: await t("players"), games: await t("games"), attendance: await t("attendance"), past_points: await t("past_points"), session_rsvps: await t("session_rsvps"), tournament_interest: await t("tournament_interest") } }, 200, corsHeaders);
       }
       // TV schedule: the main admin can move names around for one night (late, no-show...). Everyone's TV reads it.
       if (path === "/api/admin/badminton/schedule" && request.method === "PUT") {
@@ -4752,7 +4582,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           }
           out.push({ ...(faqOut ? { faq: faqOut } : {}), ...(slug ? { slug } : {}), ...(oldSlugs.length ? { oldSlugs } : {}), ...(scoring ? { scoring } : {}), ...(signupEvent ? { signupEvent } : {}), id, name, day: cl(raw.day, 20), start: t(raw.start), end: t(raw.end), place: cl(raw.place, 120), dates, players, rotation, ...(repeat ? { repeat } : {}), ...(skip.length ? { skip } : {}), ...(Object.keys(sessions).length ? { sessions } : {}), ...(caption ? { caption } : {}), ...(emoji ? { emoji } : {}), ...(finished ? { finished } : {}) });
           const pw = bmKioskNorm(raw.kioskPassword);
-          if (raw.kioskPassword && id !== "main") { if (pw.length < 4) return jsonResponse({ error: `TV Kiosk password for ${name}: use at least 4 letters or numbers` }, 400, corsHeaders); if (pw === "4DS1234") return jsonResponse({ error: "That password belongs to the main group's kiosk — pick a different one" }, 400, corsHeaders); await env.SITE_DATA.put(`bm:lgkey:${id}`, await sha256Hex(`bmlg:${id}:${pw}`)); }
+          if (raw.kioskPassword && id !== "main") { if (pw.length < 4) return jsonResponse({ error: `TV Kiosk password for ${name}: use at least 4 letters or numbers` }, 400, corsHeaders); if ((await env.SITE_DATA.get("bm:lgkey:main")) === (await sha256Hex(`bmlg:main:${pw}`))) return jsonResponse({ error: "That password belongs to the main TV Kiosk. Pick a different one" }, 400, corsHeaders); await env.SITE_DATA.put(`bm:lgkey:${id}`, await sha256Hex(`bmlg:${id}:${pw}`)); }
         }
         await env.SITE_DATA.put("bm:leagues", JSON.stringify(out));
         let calendar = null; try { calendar = await bmSyncCalendar(env, before, out); } catch (e) { calendar = { error: String((e && e.message) || e).slice(0, 160) }; }
@@ -4776,12 +4606,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         const withKiosk = []; for (const l of out) withKiosk.push({ ...l, hasKiosk: l.id === "main" || !!(await env.SITE_DATA.get(`bm:lgkey:${l.id}`)) });
         return jsonResponse({ leagues: withKiosk }, 200, corsHeaders);
       }
-      if ((path === "/api/admin/badminton/coach-password" || path === "/api/admin/badminton/kiosk-key") && request.method === "PUT") {
+      if (path === "/api/admin/badminton/kiosk-key" && request.method === "PUT") { // the main TV Kiosk password (stored scrambled)
         let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-        const v = String(b.value || "").trim();
-        if (v.length < 6 || v.length > 60) return jsonResponse({ error: "Use 6–60 characters" }, 400, corsHeaders);
-        if (path.endsWith("coach-password")) await env.SITE_DATA.put("bm:coachpw", await sha256Hex("bmcoach:" + v)); else await env.SITE_DATA.put("bm:kioskkey", await sha256Hex("bmkiosk:" + v));
-        return jsonResponse({ ok: true }, 200, corsHeaders);
+        const v = bmKioskNorm(b.value); if (v.length < 6 || v.length > 40) return jsonResponse({ error: "Use at least 6 letters or numbers" }, 400, corsHeaders);
+        const used = await bmKioskLeague(env, v); if (used && used !== "main") return jsonResponse({ error: "Another tournament already uses that password" }, 400, corsHeaders);
+        await env.SITE_DATA.put("bm:lgkey:main", await sha256Hex(`bmlg:main:${v}`)); return jsonResponse({ ok: true }, 200, corsHeaders);
       }
       if (path === "/api/admin/badminton/players" && request.method === "GET") {
         const players = await bmLoadRows(env, "players"), games = await bmLoadRows(env, "games");
@@ -5292,7 +5121,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
 
     // ---- Auth guard for editor and writes ----
 
-    const requiresAuth = path === "/editor" || (path.startsWith("/api/data/") && request.method === "POST") || path.startsWith("/api/admin/club-members") || path.startsWith("/api/admin/join-requests") || path.startsWith("/api/admin/event-suggestions") || path.startsWith("/api/admin/resource-suggestions") || path.startsWith("/api/admin/club-events") || path.startsWith("/api/admin/club-cal") || path.startsWith("/api/admin/event-form") || path === "/api/admin/users" || path.startsWith("/api/admin/users/") || path.startsWith("/api/admin/import-phones") || path.startsWith("/api/admin/remind-availability") || path.startsWith("/api/admin/push") || path.startsWith("/api/admin/reminders") || path.startsWith("/api/admin/squad") || path.startsWith("/api/admin/calendar-event") || path.startsWith("/api/admin/resource") || path.startsWith("/api/admin/sitetext") || path.startsWith("/api/admin/club-ideas") || path.startsWith("/api/admin/idea-availability") || path.startsWith("/api/admin/reviews") || path.startsWith("/api/admin/app-config") || path.startsWith("/api/admin/clubs") || path.startsWith("/api/admin/club-leads") || path.startsWith("/api/admin/labels") || path.startsWith("/api/admin/avail-period") || path.startsWith("/api/admin/d1-") || path.startsWith("/api/admin/backup") || path.startsWith("/api/admin/wa-templates") || path.startsWith("/api/admin/email-preview") || path.startsWith("/api/admin/albums") || path.startsWith("/api/admin/spotlight") || path.startsWith("/api/admin/apply") || path.startsWith("/api/admin/reports") || path.startsWith("/api/admin/verify");
+    const requiresAuth = path === "/editor" || (path.startsWith("/api/data/") && request.method === "POST") || path.startsWith("/api/admin/club-members") || path.startsWith("/api/admin/join-requests") || path.startsWith("/api/admin/event-suggestions") || path.startsWith("/api/admin/resource-suggestions") || path.startsWith("/api/admin/club-events") || path.startsWith("/api/admin/club-cal") || path.startsWith("/api/admin/event-form") || path === "/api/admin/users" || path.startsWith("/api/admin/users/") || path.startsWith("/api/admin/import-phones") || path.startsWith("/api/admin/push") || path.startsWith("/api/admin/reminders") || path.startsWith("/api/admin/calendar-event") || path.startsWith("/api/admin/resource") || path.startsWith("/api/admin/sitetext") || path.startsWith("/api/admin/club-ideas") || path.startsWith("/api/admin/reviews") || path.startsWith("/api/admin/app-config") || path.startsWith("/api/admin/clubs") || path.startsWith("/api/admin/club-leads") || path.startsWith("/api/admin/labels") || path.startsWith("/api/admin/d1-") || path.startsWith("/api/admin/backup") || path.startsWith("/api/admin/wa-templates") || path.startsWith("/api/admin/email-preview") || path.startsWith("/api/admin/albums") || path.startsWith("/api/admin/spotlight") || path.startsWith("/api/admin/apply") || path.startsWith("/api/admin/reports") || path.startsWith("/api/admin/finance") || path.startsWith("/api/admin/phone-verify");
 
     if (requiresAuth && !leadCtx) {
       const token = getSessionToken(request);
@@ -5921,14 +5750,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse(r, r.ok ? 200 : 500, corsHeaders);
     }
     // ---- Admin: D1 database status + the ONE-TIME move of profiles and availability from KV into D1 (idempotent, KV copies are kept as a backup) ----
-    if (path === "/api/admin/d1-status" && request.method === "GET") {
-      if (!env.DB) return jsonResponse({ bound: false, migrated: false }, 200, corsHeaders);
-      await d1Ensure(env);
-      const m = await env.DB.prepare("SELECT v FROM meta WHERE k = 'migrated'").first();
-      const u = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
-      const a = await env.DB.prepare("SELECT COUNT(*) AS n FROM ideaavail").first();
-      return jsonResponse({ bound: true, migrated: !!(m && m.v === "1"), users: u ? u.n : 0, availability: a ? a.n : 0 }, 200, corsHeaders);
-    }
     if (path === "/api/admin/d1-migrate" && request.method === "POST") {
       if (!env.DB) return jsonResponse({ error: "No D1 database is attached to the Worker yet." }, 400, corsHeaders);
       await d1Ensure(env);
@@ -6115,6 +5936,14 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     }
     const admRepMatch = path.match(/^\/api\/admin\/reports\/([\w-]+)\/?$/);
     if (admRepMatch && request.method === "DELETE") { if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders); await env.SITE_DATA.delete(`report:${admRepMatch[1]}`); return jsonResponse({ ok: true }, 200, corsHeaders); }
+    if (path === "/api/admin/finance" || path.startsWith("/api/admin/finance/")) {
+      if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
+      return financeApi(request, env, path, (o, st = 200) => jsonResponse(o, st, { ...corsHeaders, "Cache-Control": "no-store" }), { readClubCal, readForm, calPriced, calAddonSelection, leagues: bmReadLeagues, stepsEnsure, readStepRounds, stepPot, users: request.method === "GET" ? await listAllUsers(env) : [] });
+    }
+    if (path === "/api/admin/phone-verify") {
+      if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
+      return adminVerifyApi(request, env, (o, st = 200) => jsonResponse(o, st, { ...corsHeaders, "Cache-Control": "no-store" }), { listAllUsers, readUser, writeUser });
+    }
     const adminCalRespMatch = path.match(/^\/api\/admin\/club-cal\/([^/]+)\/responses\/?$/);
     if (adminCalRespMatch && request.method === "GET") {
       const ev = (await readClubCal(env)).find((e) => e.id === adminCalRespMatch[1]);
