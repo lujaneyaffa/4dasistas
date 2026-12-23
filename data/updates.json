@@ -1,6 +1,16 @@
 {
   "updates": [
     {
+      "no": 51,
+      "date": "2026-12-23",
+      "title": "See where to send your e-Transfer",
+      "items": [
+        {
+          "text": "✨ Paid events now show where to send your e-Transfer, with a button to copy the address."
+        }
+      ]
+    },
+    {
       "no": 50,
       "date": "2026-12-23",
       "title": "Paying by e-Transfer is clearer",

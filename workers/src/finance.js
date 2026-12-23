@@ -88,12 +88,20 @@ export async function financeApi(request, env, path, json, d) {
     if (keys.length) await env.DB.batch(keys.map((k) => env.DB.prepare("INSERT INTO fin_meta (k, v) VALUES (?1, json_object('archived', ?2)) ON CONFLICT(k) DO UPDATE SET v = json_set(v, '$.archived', ?2)").bind(k, on ? 1 : 0)));
     return json({ ok: true });
   }
-  if (sub === "profit" && M === "PUT") { // where an activity's profit goes: kept by 4DS, or a share to its organizer
-    const key = text(b.key, 80), org = text(b.org, 60), toOrg = b.to === "org"; if (!KEY.test(key)) return json({ error: "Unknown activity" }, 400);
-    if (toOrg && !org) return json({ error: "Type the organizer's name" }, 400);
-    const pct = toOrg ? Math.max(1, Math.min(100, Number(b.pct) || 100)) : 0;
-    await env.DB.prepare("INSERT INTO fin_meta (k, v) VALUES (?1, json_object('org', ?2, 'orgPct', ?3)) ON CONFLICT(k) DO UPDATE SET v = json_set(v, '$.org', ?2, '$.orgPct', ?3)").bind(key, toOrg ? org : "", pct).run();
-    return json({ org: toOrg ? org : "", orgPct: pct });
+  if (sub === "profit" && M === "PUT") { // who an activity's profit goes to: any number of people, each a fixed amount or a percent. 4DS keeps the rest (keep = the part she typed for 4DS, if any)
+    const key = text(b.key, 80); if (!KEY.test(key)) return json({ error: "Unknown activity" }, 400);
+    const split = [], seen = new Set();
+    for (const x of (Array.isArray(b.split) ? b.split : []).slice(0, 30)) {
+      const n = text(x && x.n, 60), t = x && x.t === "pct" ? "pct" : "amt", v = t === "pct" ? Math.round(Number(x.v) * 100) / 100 : Math.round(Number(x && x.v));
+      if (!n) return json({ error: "Type a name for each person" }, 400);
+      if (seen.has(n.toLowerCase())) return json({ error: `${n} is in the list twice` }, 400); seen.add(n.toLowerCase());
+      if (!(v > 0) || v > (t === "pct" ? 100 : 100000000)) return json({ error: `Type how much ${n} gets` }, 400);
+      split.push({ n, t, v });
+    }
+    if (split.reduce((t, x) => t + (x.t === "pct" ? x.v : 0), 0) > 100) return json({ error: "The percents add up to more than 100%" }, 400);
+    const k = b.keep === null || b.keep === undefined || b.keep === "" ? null : Math.round(Number(b.keep)), keep = split.length && Number.isFinite(k) && k >= 0 ? k : null;
+    await env.DB.prepare("INSERT INTO fin_meta (k, v) VALUES (?1, json_object('split', json(?2), 'keep', ?3, 'org', '')) ON CONFLICT(k) DO UPDATE SET v = json_set(v, '$.split', json(?2), '$.keep', ?3, '$.org', '')").bind(key, JSON.stringify(split), keep).run();
+    return json({ split, keep, org: "" });
   }
   if (sub === "settings" && M === "PUT") {
     const budgets = {}; for (const [y, m] of Object.entries(b.budgets || {}).slice(0, 20)) if (/^\d{4}$/.test(y)) { budgets[y] = {}; for (const [c, n] of Object.entries(m || {}).slice(0, 40)) if (cents(n) > 0) budgets[y][text(c, 40)] = cents(n); }
