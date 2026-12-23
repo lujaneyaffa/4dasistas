@@ -4894,7 +4894,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           const list = await bmReadLeagues(env);
           if (!list.some((l) => l.id === "main")) list.unshift({ id: "main", name: "Ladies Badminton" });
           const evs = list.some((l) => l.signupEvent) ? await readClubCal(env) : [];
-          const signupLink = (l) => { const e = l.signupEvent && evs.find((x) => x.id === l.signupEvent); return e && !l.finished ? `/#/form/${e.slug || e.id}` : ""; };
+          const signupLink = (l) => { const e = l.signupEvent && evs.find((x) => x.id === l.signupEvent); if (!e || l.finished || calClosed(e)) return ""; const first = bmLeagueDates(l)[0] || e.date || ""; if (!e.rsvpBy && l.id !== "main" && first && bmToronto() >= first) return ""; /* no deadline set: the button goes away on the first game day */ return `/#/form/${e.slug || e.id}`; };
           return jsonResponse({ leagues: list.map((l) => ({ faq: l.faq, slug: l.id === "main" ? "" : l.slug || slugify(l.name).slice(0, 60), oldSlugs: l.oldSlugs || [], scoring: bmScoring(l), signupLink: signupLink(l), signupEvent: l.signupEvent || "", id: l.id, name: l.name || "", day: l.day || "", start: l.start || "", end: l.end || "", place: l.place || "", dates: bmLeagueDates(l), players: l.players || [], rotation: !!l.rotation, caption: l.caption || "", emoji: l.emoji || "", sessions: l.sessions || {}, finished: l.finished || "" })) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
         }
         if (path === "/api/bm/session" && request.method === "POST") {
