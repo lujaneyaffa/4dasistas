@@ -4852,7 +4852,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         }
         if (path === "/api/bm/schedule" && request.method === "GET") {
           let all = {}; try { all = JSON.parse((await env.SITE_DATA.get("bm:schedule")) || "{}") || {}; } catch { all = {}; }
-          let live = null; try { live = JSON.parse((await env.SITE_DATA.get("bm:live")) || "null"); } catch { live = null; }
+          let live = null; try { const r = await env.DB.prepare("SELECT data FROM bm_live WHERE id = 'champ'").first(); live = r ? JSON.parse(r.data) : null; } catch { live = null; }
           return jsonResponse({ nights: all, live: live && live.d === bmToronto() ? live : null }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
         }
         if (path === "/api/bm/leagues" && request.method === "GET") {
@@ -5062,7 +5062,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             // Championship live court: which game is being played right now, and tonight's names if they were changed on the court
             if (fn === "kiosk_live") {
               if (kLg !== "tn-mx4z7lb5") return bmErr("Only for the Championship");
-              const today = bmToronto(), now = Date.now(), slot = Number(a.p_slot), end = Number(a.p_end) || 0, t = Number(a.p_t) || now;
+              const today = bmToronto(), now = Date.now(), v = a.p_live && typeof a.p_live === "object" ? a.p_live : {}, slot = Number(v.g), num = (x, m) => Math.max(0, Math.min(m, Math.round(Number(x)) || 0)), nm = (x) => String(x || "").replace(/[\x00-\x1f\x7f<>]/g, " ").trim().slice(0, 40);
               if (!Number.isInteger(slot) || slot < -1 || slot > 5) return bmErr("Bad game number");
               if (Array.isArray(a.p_games)) {
                 const gs = a.p_games.map((g) => (Array.isArray(g) ? g : []).slice(0, 4).map((x) => String(x || "").replace(/[\x00-\x1f\x7f<>]/g, " ").trim().slice(0, 40)).filter(Boolean));
@@ -5070,7 +5070,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
                 let all = {}; try { all = JSON.parse((await env.SITE_DATA.get("bm:schedule")) || "{}") || {}; } catch { all = {}; }
                 all[today] = gs; await env.SITE_DATA.put("bm:schedule", JSON.stringify(all));
               }
-              await env.SITE_DATA.put("bm:live", JSON.stringify({ d: today, g: slot, end: end > now && end < now + 7200000 ? end : 0, t: Math.abs(t - now) < 300000 ? t : now }), { expirationTtl: 86400 });
+              const by = nm(v.by).slice(0, 12), end = Number(v.end) || 0, t = Number(v.t) || now;
+              if (a.p_soft) { const r = await env.DB.prepare("SELECT data FROM bm_live WHERE id = 'champ'").first(); let old = null; try { old = r && JSON.parse(r.data); } catch {} if (old && old.d === today && old.by !== by && old.g >= 0 && now - (old.at || 0) < 120000) return jsonResponse({ data: false, error: null }, 200, corsHeaders); } // another device is counting: an open court here doesn't take over
+              const live = { d: today, g: slot, end: end > now - 60000 && end < now + 7200000 ? end : 0, left: num(v.left, 7200000), s: Array.isArray(v.s) ? [num(v.s[0], 99), num(v.s[1], 99)] : [0, 0], p: (Array.isArray(v.p) ? v.p : []).slice(0, 4).map(nm).filter(Boolean), t: Math.abs(t - now) < 300000 ? t : now, at: now, by };
+              await env.DB.prepare("INSERT INTO bm_live (id, data) VALUES ('champ', ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data").bind(JSON.stringify(live)).run();
               return jsonResponse({ data: true, error: null }, 200, corsHeaders);
             }
             if (fn === "kiosk_check_in") {
