@@ -604,7 +604,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .hf-hosts{ display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin:6px 0 2px; } .hf-host{ display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; background:#fff; border:1.5px solid #f2d8d7; overflow:hidden; font-size:15px; flex:none; } .hf-host img{ width:100%; height:100%; object-fit:contain; } .hf-hostn{ font-size:12px; color:#776867; font-weight:600; margin-left:2px; }
   .hf-ig{ width:100%; flex:1 1 auto; min-height:0; border:0; border-radius:10px; margin:2px 0; background:#fff; display:block; }
   .hf-igp{ display:flex; flex-direction:column; gap:6px; margin-top:6px; width:100%; } .hf-igph a{ font-size:12px; font-weight:700; color:var(--brand-brown); text-decoration:none; } .hf-igpg{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; } .hf-igpg a{ position:relative; display:block; aspect-ratio:1; border-radius:10px; overflow:hidden; background:#f3eeeb; } .hf-igpg img{ width:100%; height:100%; object-fit:cover; display:block; } .hf-igpg i{ position:absolute; right:5px; top:4px; font-style:normal; font-size:12px; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.6); }
-  .hf-igslot{ display:contents; } .hf-hasig .hf-links{ margin-top:2px; } .hf-hasig .hf-ig{ flex:0 0 auto !important; height:640px; min-height:640px; } /* the profile embed needs its full height or you only see a sliver of the header */
+  .hf-igslot{ display:contents; } .detail-ig .hf-igp{ margin:0 0 16px; } .detail-ig .hf-igph a{ font-size:13.5px; } .detail-ig .hf-ig{ border:1px solid #e8d5d2; margin:0 0 14px; } .hf-hasig .hf-links{ margin-top:2px; } .hf-hasig .hf-ig{ flex:0 0 auto !important; height:640px; min-height:640px; } /* the profile embed needs its full height or you only see a sliver of the header */
   @media (min-width:800px){ .hf-hasig .hf-ig{ height:396px !important; min-height:0 !important; } } /* desktop: the Instagram card is exactly as tall as the two event cards beside it (it used to be double) */
   .hf-card.hf-biz2{ justify-content:flex-start; gap:4px; padding:9px 11px; } .hf-card.hf-biz2 > *{ flex-shrink:0; } .hf-biz2 .hf-igpg a{ aspect-ratio:1.25; } .hf-biz2 .hf-igp{ margin-top:2px; gap:4px; } .hf-biz2 .hf-links{ gap:5px 6px; } .hf-biz2 .hf-links a{ font-size:11.5px; } .hf-biz2 .hf-links{ margin-top:auto; } .hf-biz2 .hf-links a{ padding:3px 9px; border:2px solid var(--brand-brown,#76220b); border-radius:999px; text-decoration:none; font-size:12px; } .hf-biz2 .hf-clamp{ -webkit-line-clamp:3; } .hf-biz2.hf-hasposts strong{ -webkit-line-clamp:1; } @media (min-width:800px){ .hf-card.hf-biz2{ height:239px; flex:0 0 239px; } } /* two businesses = the same height as 3 hosted cards / the globe */
   @media (min-width:900px){
@@ -856,7 +856,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
     #detail-view.is-form .back-btn{ font-size:16px; padding:8px 0; margin-bottom:8px; }
     #detail-view.is-form .link-btn{ min-height:46px; }
   }
-  .audience-pill-group{ position:absolute; top:14px; right:14px; display:flex; flex-direction:column; align-items:flex-end; gap:5px; max-width:55%; }
+  .detail-tags{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding-right:24px; }
   .audience-pill{ background:var(--pink); color:var(--charcoal); font-family:'Outfit','Inter',sans-serif; font-size:11px; font-weight:700; padding:5px 12px; border-radius:999px; border:1.5px solid var(--charcoal); white-space:nowrap; }
   .detail-card h2{ font-family:'Outfit','Inter',sans-serif; font-size:23px; margin:10px 0 4px; }
   .detail-date{ font-size:14px; color:var(--rose-deep); font-weight:600; margin-bottom:12px; }
@@ -1258,7 +1258,7 @@ small{ font-size:12px; }
 @media (min-width:760px){ .cat-bub{ flex:0 0 104px; animation-delay:calc(var(--w) * -.55s); } .cat-bub span{ width:78px; height:78px; } #categoryRow{ gap:12px 10px; } }
 @media (prefers-reduced-motion:reduce){ .cat-bub{ animation:none; } }
 .home-bubble .hb-ic > .ink{ width:1.9em; height:1.9em; margin:-.12em 0 -.14em; } @media (max-width:699px){ .home-bubble .hb-ic > .ink{ width:1.65em; height:1.65em; margin:-.14em 0 -.16em; } .home-bubble{ gap:0; } } .hx-total{ font-size:18px; } .hx-total span{ font-size:34px; font-weight:900; color:#76220b; line-height:1; }
-.hx-pulse{ display:flex; align-items:center; gap:14px; max-width:1200px; margin:0 auto 14px; background:#f6d4de; border-color:#b84f76; box-sizing:border-box; } .hx-pulse > .ink{ flex:none; width:112px; height:112px; margin:-8px 0 -8px -6px; } .hx-pt{ min-width:0; flex:1; } .hx-pulse .hx-chip{ background:#fff; } .hx-pulse .hx-sub{ margin:8px 0 0; } @media (max-width:600px){ .hx-pulse > .ink{ width:78px; height:78px; align-self:flex-start; } .hx-total{ font-size:16px; } }
+.hx-pulse{ display:flex; align-items:center; gap:14px; max-width:1200px; margin:0 auto 14px; background:linear-gradient(120deg,#fef7f4,#f2d8d7); border-color:#ce8491; box-sizing:border-box; } .hx-pulse > .ink{ flex:none; width:112px; height:112px; margin:-8px 0 -8px -6px; } .hx-pt{ min-width:0; flex:1; } .hx-pulse .hx-chip{ background:#fff; } .hx-pulse .hx-sub{ margin:8px 0 0; } @media (max-width:600px){ .hx-pulse > .ink{ width:78px; height:78px; align-self:flex-start; } .hx-total{ font-size:16px; } }
 /* the logo gets a touch lighter so it still stands out on the softer pink */
 .wordmark-img{ filter:brightness(1.12) contrast(1.02); }
 /* desktop calendars: smaller squares with room around them */
@@ -1431,8 +1431,8 @@ header{ background:none !important; padding-bottom:14px !important; } footer{ ba
   </a>
 </header>
 
-<script src="/assets/board-share.js?v=589" defer></script>
-<script src="/assets/bm-fair.js?v=612" defer></script>
+<script src="/assets/board-share.js?v=614" defer></script>
+<script src="/assets/bm-fair.js?v=614" defer></script>
 <nav class="tabs" id="tabs">
   <a class="tab-btn active" data-tab="home" href="/" aria-label="Home"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.8 12 3.6l8.5 7.2V20a1 1 0 0 1-1 1H15v-6.2H9V21H4.5a1 1 0 0 1-1-1z"/></svg><span class="tl">Home</span></a>
   <a class="tab-btn" data-tab="events" href="#/calendar" aria-label="Calendar"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="tl"><span class="the">The </span>Calendar</span></a>
@@ -5077,15 +5077,17 @@ function renderDetail(id){
   // links, so only embed when the URL is actually shaped like one.
   const igPostUrl = [e.instagramPost, e.instagram, e.link].find(u => u && /instagram\.com\/(?:[^/?#]+\/)?(p|reel)\//.test(u));
   const igEmbed = igPostUrl ? `<blockquote class="instagram-media" data-instgrm-permalink="${igPostUrl}" data-instgrm-version="14" style="margin:0 0 14px;width:100%;"></blockquote>` : '';
+  // only a profile link: show its newest posts (or the profile itself) instead of just a button
+  const igProfile = igPostUrl ? '' : [e.instagram, e.link, e.website, firstUrl(e.registration)].map(u => (/instagram\.com\/([A-Za-z0-9._]{2,30})\/?(?:[?#]|$)/.exec(String(u || '')) || [])[1]).find(u => u && !/^(p|reel|reels|stories|explore|tv)$/i.test(u)) || '';
+  const igPreview = igEmbed || (igProfile ? `<div class="detail-ig hf-igslot" data-ig="${escapeCm(igProfile.toLowerCase())}" data-t="${escapeCm(e.title || '')}"></div>` : '');
 
   document.getElementById('detailCard').innerHTML = `
-    ${(Array.isArray(e.audienceType) ? e.audienceType : (e.audienceType ? [e.audienceType] : [])).length ? `<div class="audience-pill-group">${(Array.isArray(e.audienceType) ? e.audienceType : [e.audienceType]).map(a => `<span class="audience-pill">${a}</span>`).join('')}</div>` : ''}
-    <span class="tag ${tagClass(e)}"${clubTint(e)}>${e.clubCal ? escapeCm(String(e.location || '').replace(/ club$/, '') || eventTypeLabel(e)) : eventTypeLabel(e)}</span>
+    <div class="detail-tags"><span class="tag ${tagClass(e)}"${clubTint(e)}>${e.clubCal ? escapeCm(String(e.location || '').replace(/ club$/, '') || eventTypeLabel(e)) : eventTypeLabel(e)}</span>${(Array.isArray(e.audienceType) ? e.audienceType : (e.audienceType ? [e.audienceType] : [])).map(a => `<span class="audience-pill">${a}</span>`).join('')}</div>
     <h2>${emojiTitle(e)}</h2>
     ${e.organizedBy ? `<div class="event-organizer">${e.organizedBy}</div>` : ''}
     <div class="detail-date">${e.date}</div>
     <div class="detail-desc">${e.desc || ''}</div>
-    ${igEmbed}
+    ${igPreview}
     <div class="detail-facts">${facts}</div>
     ${mapEmbed}
     <div class="detail-links">${links}</div>
@@ -5093,6 +5095,7 @@ function renderDetail(id){
     ${(state.cmAdminLoggedIn && isResource) ? `<button type="button" class="link-btn secondary" id="detailEditResourceBtn" style="margin-top:10px;">✏️ Edit listing</button>` : ''}
   `;
 
+  if(igProfile) hfIgMount();
   if(igPostUrl){
     if(window.instgrm && window.instgrm.Embeds) window.instgrm.Embeds.process();
     else document.querySelector('script[src*="instagram.com/embed.js"]')?.addEventListener('load', () => {
@@ -10193,7 +10196,7 @@ function homeGridHtml(){
   const authBtns = (!homeIsSignedIn() && isNativeApp()) ? `<div class="home-auth" style="display:flex;flex-direction:column;gap:10px;max-width:440px;margin:6px auto 14px;"><button type="button" class="club-guide-btn" id="homeLoginBig" style="min-height:58px;font-size:18px;background:var(--brand-rose);color:#fff;border-color:var(--brand-brown);text-align:center;justify-content:center;width:100%;">Log in</button><button type="button" class="club-guide-btn" id="homeSignupBig" style="min-height:58px;font-size:18px;background:#fff;color:var(--brand-brown);text-align:center;justify-content:center;width:100%;">Create an account</button></div>` : '';
   return `${authBtns}
     ${getCmSession() ? '' : `<div class="home-about"><p style="margin:0;"><strong>4DASISTAS</strong> is a community connector for Muslim women in the GTA — find events and trips, join clubs, discover women-owned businesses, and plan things together. 💛</p></div>`}
-    ${getCmSession() ? '' : `<div class="home-bubbles" style="--per:${Math.ceil(items.length / 2)};--per-m:${items.length % 3 === 0 ? 3 : 4}">${bubbles}</div><div style="max-width:560px;margin:0 auto;">${hxSlot('spot')}<button type="button" class="hx-card" data-hx-act="tour" style="width:100%;font:inherit;font-weight:800;cursor:pointer;text-align:center;">🧭 How 4DS works — 4 quick cards</button>${hxSlot('wall')}${hxInstallSlot()}</div>${homeFeaturedHtml()}`}`;
+    ${getCmSession() ? '' : `<div class="home-bubbles" style="--per:${Math.ceil(items.length / 2)};--per-m:${items.length % 3 === 0 ? 3 : 4}">${bubbles}</div><div style="max-width:560px;margin:0 auto;">${hxSlot('spot')}${hxSlot('wall')}${hxInstallSlot()}</div>${homeFeaturedHtml()}`}`;
 }
 function homeFeaturedHosted(){
   const t = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
@@ -10759,7 +10762,7 @@ function hxInner(k){
     let pub = 0; try { pub = homepageTodayItems(new Date()).length; } catch {}
     const n4 = p.today ? p.today.events : 0, chips = [p.newCount ? `🆕 <b>${p.newCount}</b> new this week` : '', (pub + n4) ? `📍 <b>${pub + n4}</b> thing${pub + n4 === 1 ? '' : 's'} on today` : '', p.today && p.today.going ? `✅ <b>${p.today.going}</b> going to 4DS events today` : ''].filter(Boolean);
     const welcome = s && (p.newNames || []).length ? `<div class="hx-sub">👋 Welcome ${p.newNames.slice(0, 4).map(escapeCm).join(', ')}${p.newCount > 4 ? ' and more' : ''}!</div>` : '';
-    return `<div class="hx-card hx-pulse">${inkIcon('dolls', '#f6d4de', '#b84f76')}<div class="hx-pt"><b class="hx-h hx-total"><span>${p.total}</span> sisters have signed up so far</b><div class="hx-chips">${chips.map(c => `<span class="hx-chip">${c}</span>`).join('')}</div>${welcome}<button type="button" class="hx-link" data-hx-act="next4ds">See what events 4DS is hosting next ›</button></div></div>`;
+    return `<div class="hx-card hx-pulse">${inkIcon('dolls', '#f2d8d7', '#76220b')}<div class="hx-pt"><b class="hx-h hx-total"><span>${p.total}</span> sisters have signed up so far</b><div class="hx-chips">${chips.map(c => `<span class="hx-chip">${c}</span>`).join('')}</div>${welcome}<button type="button" class="hx-link" data-hx-act="next4ds">See what events 4DS is hosting next ›</button></div></div>`;
   }
   if(k === 'spot'){
     const sp = d.spot; if(!sp || !sp.on) return '';
@@ -11522,6 +11525,7 @@ async function nativeOfferFace(username, pin){
     if(confirm('Use ' + (info.type === 'touchID' ? 'Touch ID' : 'Face ID') + ' to sign in to 4DS next time? Your PIN stays safely on this iPhone.')) await N.saveLogin({ username, pin });
   } catch {}
 }
+document.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing && e.target && e.target.id === 'clubsLoginPin'){ e.preventDefault(); cmGeneralLogin(); } }); // Enter = Sign in
 async function cmGeneralLogin(){
   const username = document.getElementById('clubsLoginUsername').value.trim();
   const pin = document.getElementById('clubsLoginPin').value.trim();
@@ -15778,6 +15782,7 @@ const RETURN_KEY = 'returnAfterLogin';
 function rememberReturn(){ const h = location.hash || ''; if(!/^#\/(steps|form|event)(\/|$)/.test(h) && !/^#\/clubs\/(?!join$|quicklogin$|calendar$|vote$|availability$)[^/]+/.test(h)) return; try { sessionStorage.setItem(RETURN_KEY, JSON.stringify({ h, at: Date.now() })); } catch {} }
 function returnAfterLogin(){
   let v = null; try { v = JSON.parse(sessionStorage.getItem(RETURN_KEY) || 'null'); sessionStorage.removeItem(RETURN_KEY); } catch {}
+  if(v && /^\/(#\/|badminton)/.test(v.u || '') && Date.now() - v.at < 20 * 60000){ location.replace(v.u); return; } // from the badminton kiosk: straight back to it
   if(!v || !v.h || Date.now() - v.at > 20 * 60000) return;
   setTimeout(() => { if(location.hash !== v.h) location.hash = v.h; else { state.stepsData = null; state.stepsLeader = null; render(); } window.scrollTo(0, 0); }, 500); // after the sign-in screen has finished its own navigation
 }
@@ -15858,6 +15863,8 @@ async function wnLoad(){
 }
 function wnSeen(key){ try { return Number(localStorage.getItem('wnSeen:' + key) || 0); } catch { return 0; } }
 function wnMarkSeen(key, no){ try { localStorage.setItem('wnSeen:' + key, String(no)); } catch {} }
+// several updates on the same day = one card, under one title (the newest one's)
+function wnByDay(list){ const out = []; list.forEach(e => { const d = out.find(x => x.date === e.date); if(d) d.items = d.items.concat(e.items || []); else out.push(Object.assign({}, e, { items: (e.items || []).slice() })); }); return out; }
 function wnEntryHtml(e, first){
   const items = wnItems(e); if(!items.length) return '';
   const d = new Date(e.date + 'T12:00:00').toLocaleDateString('en-CA', { month:'short', day:'numeric' });
@@ -15885,7 +15892,7 @@ async function showWhatsNew(all){
     <div style="text-align:center;font-size:30px;margin-bottom:2px;">✨🎉✨</div>
     <h3 style="margin:0 0 4px;text-align:center;">${all ? "What's new" : "Something's new!"}</h3>
     <p class="av-msg" style="text-align:center;margin:0 0 12px;">${all ? 'Every update so far, newest first — and how the site started.' : `You're on update <strong>#${latest}</strong>. Here's what changed:`}</p>
-    <div style="max-height:52vh;overflow-y:auto;padding-right:4px;">${shown.map((e, i) => wnEntryHtml(e, i === 0)).join('')}${all ? wnEarlierHtml() : ''}</div>
+    <div style="max-height:52vh;overflow-y:auto;padding-right:4px;">${wnByDay(shown).map((e, i) => wnEntryHtml(e, i === 0)).join('')}${all ? wnEarlierHtml() : ''}</div>
     <button type="button" id="wnOk" class="club-guide-btn" style="width:100%;margin-top:14px;min-height:48px;background:#ce8491;color:#fff;">Got it ✨</button>`);
   const done = () => { if(key && !all) wnMarkSeen(key, latest); close(); };
   wrap.querySelector('#wnOk').addEventListener('click', done);
@@ -16376,12 +16383,12 @@ document.addEventListener('click', e => { const g = e.target.closest('[data-gost
    (America/Toronto) every second, so it never goes stale. Test any moment with  #/badminton-schedule?at=2026-12-30T19:25
    ====================================================================== */
 const BMK = {
-  start: 19 * 60, slot: 20, play: 15, games: 6, court: 12,
+  start: 19 * 60, slot: 15, play: 12, games: 8, court: 12, // from Dec 30: 8 games of 12 minutes + 3 to change over. The first night was planned as 6 games, 20 minutes apart
   A: ['Raisa R.', 'Saher Khimani', 'Fatima Patel', 'Zainab Al-Rawi'],
   B: ['Dheman A.', 'Afaf Naseem', 'Haniya Kashif', 'Zohaa Zafar'],
   org: 'Lujane',
   nights: [
-    { date: '2026-12-23', wk: 1, guest: 'Sannah A.',    outA: ['Fatima', 'Zainab'], outB: ['Haniya', 'Zohaa'] },
+    { date: '2026-12-23', wk: 1, slot: 20, play: 15, games: 6, guest: 'Sannah A.',    outA: ['Fatima', 'Zainab'], outB: ['Haniya', 'Zohaa'] },
     { date: '2026-12-30', wk: 2, guest: 'Sannah A.',    outA: ['Raisa', 'Saher'],   outB: ['Dheman', 'Afaf'] },
     { date: '2027-01-06', wk: 3, guest: 'Sannah A.',    outA: ['Raisa', 'Fatima'],  outB: ['Dheman', 'Haniya'] },
     { date: '2027-01-13', wk: 4, guest: 'Alishba Adil', outA: ['Saher', 'Zainab'],  outB: ['Afaf', 'Zohaa'] },
@@ -16394,20 +16401,22 @@ const BMK = {
          'Dheman A.': ['#e4d4f6', '#4b2a7a'], 'Afaf Naseem': ['#c5f0e4', '#0d5c49'], 'Haniya Kashif': ['#fbd5c4', '#8a2f0d'], 'Zohaa Zafar': ['#fff2a8', '#6b5a00'],
          'Lujane': ['#f3dca0', '#5c3c00'], 'Sannah A.': ['#d7e3ff', '#27407a'], 'Alishba Adil': ['#ffd9e8', '#8a1f55'] }
 };
+const bmkSl = n => (n && n.slot) || BMK.slot, bmkLn = n => (n && n.games) || BMK.games;
 const bmkRoster = n => BMK.A.concat(BMK.B, [BMK.org], n.guest ? [n.guest] : []);
 const bmkDisp = nm => { const x = String(nm || '').trim(); if(x === BMK.org) return 'Lujane Y.'; const p = x.split(/\s+/); if(p.length < 2) return x; const l = p[p.length - 1]; return p[0] + ' ' + (l.endsWith('.') ? l : l[0].toUpperCase() + '.'); };
 // Fair rotation, no squads, worked out once for the whole season (numbers = place in BMK_WHO; players 1+2 play 3+4). The SAME table is CH.nights in badminton.html: change both together.
-// Rules: nobody waits more than ONE game between two of her games, never 3 in a row, 2 back-to-backs a night at most (1 on trophy night, the fewest possible) and 1-2 per person all season,
-// nobody's first game is after 8:00, 17 games each for the season (guests 7-8), and partners and opponents spread as evenly as possible.
+// The first night is the original 6-game plan. From Dec 30: 8 games of 12 minutes, worked out from what was really played on Dec 23 (partners, opponents, scores).
+// Rules: 3 or 4 games each a night (guests 3), 19-20 each over the 6 nights; never 3 in a row, at most 2 back-to-backs a night; nobody's first game is after 8:00;
+// waits are ONE game at most, except 2 people a night who sit out two (1 on trophy night): with 10 people and 8 games it can't be fewer. New partners first, repeats spread evenly, teams level on paper.
 const BMK_WHO = BMK.A.concat(BMK.B, [BMK.org, 'Sannah A.', 'Alishba Adil']);
 const BMK_PLAN = [
   [[8,4,2,0],[7,4,6,2],[0,8,9,3],[6,1,7,5],[9,0,8,3],[5,6,1,7]],
-  [[8,9,5,1],[7,3,8,5],[6,9,4,1],[3,0,2,7],[9,4,6,1],[3,2,0,7]],
-  [[3,0,5,9],[1,9,4,3],[7,6,0,5],[1,4,8,2],[5,7,0,6],[2,4,1,8]],
-  [[7,3,1,10],[2,1,7,6],[5,4,10,3],[2,8,6,0],[10,4,5,3],[0,2,8,6]],
-  [[2,5,10,8],[4,8,7,10],[6,2,5,3],[4,0,7,1],[3,2,6,5],[7,0,4,1]],
-  [[6,10,0,1],[6,4,8,0],[10,2,3,1],[5,4,8,7],[3,10,2,1],[5,8,4,7]],
-  [[2,0,5,1],[3,1,8,6],[4,2,0,5],[6,3,8,7],[5,2,0,4],[8,3,7,6]]
+  [[2,8,7,1],[6,8,9,1],[2,7,4,9],[6,0,8,1],[2,4,5,3],[6,7,0,9],[2,5,3,4],[6,3,5,0]],
+  [[4,7,8,5],[1,5,3,7],[4,0,2,8],[1,3,7,5],[6,2,9,8],[4,1,0,3],[6,9,2,0],[4,9,1,6]],
+  [[7,4,6,3],[0,4,1,3],[7,6,5,2],[0,1,3,4],[7,10,8,6],[0,2,5,1],[7,2,8,10],[0,10,8,5]],
+  [[5,7,8,6],[0,2,6,7],[5,8,3,1],[0,6,2,7],[5,10,4,8],[0,3,1,2],[5,0,4,10],[4,1,10,3]],
+  [[0,8,5,4],[7,3,0,5],[4,6,8,1],[7,0,3,5],[4,2,1,10],[7,8,3,6],[7,1,10,2],[3,2,6,10]],
+  [[4,6,8,3],[5,6,1,2],[4,3,8,7],[5,2,1,6],[8,0,7,3],[4,2,5,1],[8,2,0,7],[4,5,1,0]]
 ];
 let _bmkPlan = null;
 const bmkPlan = () => _bmkPlan || (_bmkPlan = Object.fromEntries(BMK.nights.map((n, i) => [n.date, BMK_PLAN[i].map(g => g.map(x => BMK_WHO[x]))])));
@@ -16419,7 +16428,7 @@ const bmkSrv = l => Date.now() + (l && l.at ? _bmk.skew || 0 : 0);
 function bmkOn(){ const l = _bmk.live; return l && l.d === bmkClock().date && l.g >= 0 && bmkSrv(l) - (l.at || l.t) < ((l.s && (l.s[0] || l.s[1])) || l.end || l.left ? 45 : 2.5) * 60000 ? l : null; }
 function bmkNight(n){
   const ov = (_bmk.draft && _bmk.draft[n.date]) || (_bmk.over && _bmk.over[n.date]), roster = bmkRoster(n), pl0 = bmkPlan()[n.date];
-  const l = bmkOn(), len = Math.min(15, Math.max(pl0.length, ov ? ov.length : 0, l && l.d === n.date ? l.g + 1 : 0, ...(_bmk.res || []).filter(r => r.slot > 5 && new Date(r.t).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }) === n.date).map(r => r.slot + 1))); // more than 6 = extra games added that night
+  const l = bmkOn(), len = Math.min(15, Math.max(pl0.length, ov ? ov.length : 0, l && l.d === n.date ? l.g + 1 : 0, ...(_bmk.res || []).filter(r => r.slot >= pl0.length && new Date(r.t).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }) === n.date).map(r => r.slot + 1))); // more than planned = extra games added that night
   return Array.from({ length: len }, (_, i) => pl0[i] || []).map((g, i) => { const pl = bmkReal(n, i) || bmkCourtNames(n, i) || (ov && Array.isArray(ov[i]) ? ov[i] : g); return { label: 'Game ' + (i + 1), tag: '', players: pl, rest: roster.filter(x => !pl.includes(x)) }; });
 }
 function bmkClock(){ // "now" in Toronto (or the ?at= test moment)
@@ -16431,7 +16440,7 @@ function bmkClock(){ // "now" in Toronto (or the ?at= test moment)
 }
 const bmkDays = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
 const bmkT = m => { const h = Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + ':' + String(mm).padStart(2, '0'); };
-const bmkTm = i => i < BMK.games ? bmkT(BMK.start + i * BMK.slot) : 'Extra';
+const bmkTm = (i, n) => i < bmkLn(n) ? bmkT(BMK.start + i * bmkSl(n)) : 'Extra';
 const bmkDate = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-CA', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
 const bmkPhone = () => window.matchMedia('(max-width:700px)').matches;
 // the night whose final standings are shown: tonight once the games are over, and all of the next day
@@ -16453,8 +16462,8 @@ function bmkState(){
     if(!c.test && on < 0 && ci >= gl) return { phase: 'browse', all: gl, night: tonight, cur: -1, next: -1, c, idx: BMK.nights.indexOf(tonight) }; // every game is saved
     if(!c.test && (on >= 0 || ci > 0)) return { phase: 'live', lv: true, night: tonight, cur: ci, next: ci + 1 < gl ? ci + 1 : -1, playing: on >= 0, score: on >= 0 && lv.s && lv.s.length === 2 ? lv.s : null, left: on >= 0 && (lv.end || lv.left) ? Math.max(0, lv.end ? (lv.end - bmkSrv(lv)) / 1000 : lv.left / 1000) : null, c };
     if(now < BMK.start) return { phase: 'before', night: tonight, cur: -1, next: 0, left: (BMK.start - now) * 60, c };
-    const i = Math.min(BMK.games - 1, Math.floor((now - BMK.start) / BMK.slot)), into = now - (BMK.start + i * BMK.slot);
-    return { phase: 'live', night: tonight, cur: i, next: i + 1 < BMK.games ? i + 1 : -1, playing: into < BMK.play, left: (BMK.start + (i + 1) * BMK.slot - now) * 60, c };
+    const sl = bmkSl(tonight), ln = bmkLn(tonight), i = Math.min(ln - 1, Math.floor((now - BMK.start) / sl)), into = now - (BMK.start + i * sl);
+    return { phase: 'live', night: tonight, cur: i, next: i + 1 < ln ? i + 1 : -1, playing: into < (tonight.play || BMK.play), left: (BMK.start + (i + 1) * sl - now) * 60, c };
   }
   if(tonight && !nextNight) return { phase: 'done', c, night: tonight };
   const up = tonight ? nextNight : BMK.nights.find(n => n.date > c.date);
@@ -16470,7 +16479,7 @@ const bmkF = n => String(n || '').trim().split(/\s+/)[0].toLowerCase();
 function bmkPlayerPanel(){
   const nm = _bmk.player, f = bmkF(nm), now = bmkClock(), col = BMK.col[nm] || ['#eee', '#373d3b'];
   const fmt = (d, o) => new Date(d).toLocaleString('en-CA', Object.assign({ timeZone: 'America/Toronto' }, o));
-  const up = []; BMK.nights.forEach(n => { if(n.date < now.date) return; bmkNight(n).forEach((g, i) => { if(!g.players.includes(nm)) return; const st = BMK.start + i * BMK.slot; if(n.date === now.date && st + BMK.slot <= now.min) return; up.push({ n, g, i, st }); }); });
+  const up = []; BMK.nights.forEach(n => { if(n.date < now.date) return; bmkNight(n).forEach((g, i) => { if(!g.players.includes(nm)) return; const st = BMK.start + i * bmkSl(n); if(n.date === now.date && st + bmkSl(n) <= now.min) return; up.push({ n, g, i, st }); }); });
   const upH = up.length ? up.map(u => `<div class="bmk-pg"><b>${bmkDate(u.n.date)} · ${bmkT(u.st)} ${u.st >= 720 ? 'PM' : 'AM'}</b><span>Game ${u.i + 1}</span><small>With ${u.g.players.filter(x => x !== nm).map(x => escapeCm(x.split(' ')[0])).join(', ')}</small></div>`).join('') : '<p class="bmk-pn">No more games scheduled.</p>';
   let past = '<p class="bmk-pn">Loading…</p>', rec = '';
   if(_bmk.pdata){
@@ -16501,17 +16510,26 @@ const bmkAsk = (m, html) => bmkDlg(m, html || '', [['y', 'Yes'], ['n', 'No, go b
 const bmkTell = (m, html) => bmkDlg(m, html || '', [['y', 'OK']]);
 // keep the page lined up when the screen size changes (turning full screen on or off, the keyboard, rotating)
 const bmkSnap = () => { const el = _bmk.el; if(!el || bmkPhone()) return; const go = () => { if(_bmk.el) _bmk.el.scrollTop = _bmk.low ? _bmk.top.offsetHeight : 0; }; go(); setTimeout(go, 150); setTimeout(go, 500); };
-const bmkAwake = () => { try { if(navigator.wakeLock && !document.hidden && _bmk.el) navigator.wakeLock.request('screen').then(l => { _bmk.lock = l; }).catch(() => {}); } catch {} };
+const bmkAwake = () => { if(_bmk.el && !document.hidden) bmkAdmin(); try { if(navigator.wakeLock && !document.hidden && _bmk.el) navigator.wakeLock.request('screen').then(l => { _bmk.lock = l; }).catch(() => {}); } catch {} };
 const bmkFsSync = () => { _bmk.sig = ''; bmkTick(); bmkSnap(); bmkAwake(); };
 // ⚖️ same fairness check as the live court (assets/bm-fair.js), by first name
 const bmkCap = k => { const x = BMK_WHO.find(q => bmkF(q) === k) || k; return String(x).split(' ')[0]; };
 function bmkCtx(n, i){ const day = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }), G = (_bmk.res || []).filter(x => x.w.length === 2 && x.l.length === 2).map(x => ({ a: x.w.map(bmkF), b: x.l.map(bmkF), as: +x.ws, bs: +x.ls, t: +new Date(x.t), n: Number.isInteger(x.slot) ? x.slot + 1 : 0, d: day(x.t) })), away = ((_bmk.live && _bmk.live.d === n.date && _bmk.live.away) || []).map(bmkF), g = bmkNight(n);
   if(i !== undefined) g.forEach((x, k) => { if(k >= i || x.players.length !== 4 || G.some(q => q.d === n.date && q.n === k + 1)) return; if(n.date === bmkClock().date && G.some(q => q.d === n.date && q.n > k + 1)) return; const p = x.players.map(bmkF); G.push({ a: p.slice(0, 2), b: p.slice(2), plan: true, n: k + 1, d: n.date }); });
+  { const t0 = bmkClock().date; BMK.nights.forEach(m => { if(m.date >= n.date || m.date < t0 || G.some(q => q.d === m.date && !q.plan)) return; bmkNight(m).forEach((x, k) => { if(x.players.length !== 4) return; const p = x.players.map(bmkF); G.push({ a: p.slice(0, 2), b: p.slice(2), plan: true, n: k + 1, d: m.date }); }); }); } // nights still to come before this one count as planned
   const pl = G.filter(q => q.d === n.date && !q.plan), on = new Set(pl.flatMap(q => q.a.concat(q.b))), pool = [...new Set(bmkRoster(n).map(bmkF).concat([...on]))].filter(p => !away.includes(p) && (pl.length < 4 || on.has(p)));
   return { G: G.filter(q => !(i !== undefined && q.d === n.date && q.n === i + 1) && q.d <= n.date), day: n.date, nm: bmkCap, away, pool }; }
-function bmkIssues(n, i){ try { const p = bmkNight(n)[i].players; return window.BmFair && p.length === 4 ? BmFair.check(p.map(bmkF), bmkCtx(n, i)) : []; } catch { return []; } }
+function bmkIssues(n, i){ try { const p = bmkNight(n)[i].players; const L = window.BmFair && p.length === 4 ? BmFair.check(p.map(bmkF), bmkCtx(n, i)) : []; if(String(p) === String(bmkPlan()[n.date][i])) L.forEach(x => { if(x.old) x.red = false; }); return L; } // the plan already spreads repeats over the season: only a changed line-up is questioned about them
+  catch { return []; } }
 const bmkIssHtml = l => l.map(x => `<div class="bmk-iss${x.red ? ' red' : ''}"><b><i class="bmk-dot">●</i> ${escapeCm(x.x)}</b>${x.s.map(z => `<small>${escapeCm(z)}</small>`).join('')}</div>`).join('');
 const bmkBefore = n => { const d = _bmk.draft[n.date]; delete _bmk.draft[n.date]; const g = bmkNight(n).map(x => x.players.slice()); if(d) _bmk.draft[n.date] = d; return g; };
+// every pair that already played together, on any night. New pairs always come first; if we ever run out, reuse from the top (fairest games first)
+function bmkPairs(o){ const by = {}; o.G.forEach(g => { if(g.plan) return; [g.a, g.b].forEach((t, w) => { const k = t.slice().sort().join('+'), x = by[k] = by[k] || { t, L: [] }; x.L.push({ g, m: g.as - g.bs, won: !w }); }); });
+  const L = Object.values(by).sort((a, b) => a.L.length - b.L.length || Math.max(...a.L.map(x => x.m)) - Math.max(...b.L.map(x => x.m))), d = x => new Date(x + 'T12:00:00Z').toLocaleDateString('en-CA', { timeZone: 'UTC', month: 'short', day: 'numeric' }); if(!L.length) return '';
+  return `<b class="fs-h">⛔ Don’t put together again</b><p style="margin:0 0 .3em">These already played together this season. New pairs always come first. If we run out, start from the top: fairest first, most one-sided last.</p>${L.map((x, i) => `<div class="fs-r"><b>${i + 1}</b><span><b>${x.t.map(p => escapeCm(bmkCap(p))).join(' &amp; ')}</b><small>${x.L.map(q => `${d(q.g.d)}, Game ${q.g.n || '?'}: ${q.won ? 'won' : 'lost'} ${q.won ? q.g.as + '–' + q.g.bs : q.g.bs + '–' + q.g.as}`).join(' · ')}${x.L.some(q => q.m >= 10) ? ' <em>one-sided</em>' : ''}</small></span></div>`).join('')}`; }
+// 💡 why each planned game has these teams
+function bmkWhy(n){ const G = bmkNight(n), L = G.map((g, i) => { if(g.players.length !== 4 || bmkResult(n, g, i)) return ''; const w = BmFair.explain(g.players.map(bmkF), bmkCtx(n, i)), nm = l => l.map(x => escapeCm(String(x).split(' ')[0])).join(' &amp; '); return `<div class="fs-w"><b>${bmkTm(i, n)} · Game ${i + 1}: ${nm(g.players.slice(0, 2))} <em>vs</em> ${nm(g.players.slice(2))}</b>${w.map(x => `<small>${escapeCm(x)}</small>`).join('')}</div>`; }).join('');
+  return L ? `<b class="fs-h">💡 Why these teams</b>${L}` : ''; }
 function bmkMore(){ _bmk.more = !_bmk.more; }
 // what staff need at a glance: who plays next, what not to repeat, who has played least
 function bmkQuick(n){ if(!window.BmFair) return ''; try {
@@ -16519,7 +16537,8 @@ function bmkQuick(n){ if(!window.BmFair) return ''; try {
   const by = {}; Object.keys(c).filter(p => !o.away.includes(p)).forEach(p => (by[c[p]] = by[c[p]] || []).push(escapeCm(bmkCap(p))));
   return `<b class="fs-h">⭐ Who should play next</b>${S.map((x, i) => `<div class="fs-n"><i>${i + 1}</i><b>${nm(x.t.slice(0, 2))} <em>vs</em> ${nm(x.t.slice(2))}</b><small>${x.why.join(' · ')}</small></div>`).join('') || '<p>Not enough players here for a game.</p>'}
   <b class="fs-h">⚖️ Games played ${n.date === bmkClock().date ? 'tonight' : 'that night'}</b>${Object.keys(by).sort((a, b) => a - b).map((k, i) => `<div class="fs-r"><b>${k}</b><span>${by[k].join(', ')}${i ? '' : ' <em>← should play first</em>'}</span></div>`).join('')}
-  ${T.length ? `<b class="fs-h">⛔ Don’t put together again tonight</b>${T.slice().sort((a, b) => (b.as - b.bs) - (a.as - a.bs)).map(g => `<div class="fs-r"><span><b>${nm(g.a)}</b> · <b>${nm(g.b)}</b><small>${escapeCm(BmFair.src(g, o))}${g.as - g.bs >= 10 ? ' <em>one-sided</em>' : ''}</small></span></div>`).join('')}` : ''}${o.away.length ? `<b class="fs-h">🚪 Left / not here</b><p>${o.away.map(p => escapeCm(bmkCap(p))).join(', ')}</p>` : ''}`; } catch(e){ return ''; } }
+  ${bmkWhy(n)}
+  ${bmkPairs(o)}${o.away.length ? `<b class="fs-h">🚪 Left / not here</b><p>${o.away.map(p => escapeCm(bmkCap(p))).join(', ')}</p>` : ''}`; } catch(e){ return ''; } }
 // 📋 Fact sheet, like the November tournament's: who has partnered whom, who has met whom, who plays twice in a row. Counts saved games from earlier nights plus tonight's line-up (with every change made so far). Also shown under "Tonight's games" on the kiosk page.
 function bmkSheet(){
   const c = bmkClock(), n = BMK.nights.find(x => x.date >= c.date); if(!n) return '';
@@ -16527,7 +16546,7 @@ function bmkSheet(){
   const play = (a, b) => { [a, b].forEach(t => { t.forEach(p => add(cnt, bmkF(p))); if(t.length === 2) add(par, key(t[0], t[1])); }); a.forEach(x => b.forEach(y => add(opp, key(x, y)))); };
   (_bmk.res || []).forEach(x => { if(new Date(x.t).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }) < n.date) play(x.w, x.l); });
   const times = k => k === 1 ? 'once' : k === 2 ? 'twice' : k + ' times';
-  const rows = G.map((g, i) => { const a = g.players.slice(0, 2), b = g.players.slice(2), say = t => { const k = t.length === 2 ? par[key(t[0], t[1])] || 0 : 0; return `<b>${t.map(f1).join(' + ')}</b> ${k ? 'already partnered ' + times(k) : 'first time as partners'}`; }, h = `<li><b>${bmkTm(i)} · Game ${i + 1}</b><br>${say(a)}<br>${say(b)}</li>`; play(a, b); return h; }).join('');
+  const rows = G.map((g, i) => { const a = g.players.slice(0, 2), b = g.players.slice(2), say = t => { const k = t.length === 2 ? par[key(t[0], t[1])] || 0 : 0; return `<b>${t.map(f1).join(' + ')}</b> ${k ? 'already partnered ' + times(k) : 'first time as partners'}`; }, h = `<li><b>${bmkTm(i, n)} · Game ${i + 1}</b><br>${say(a)}<br>${say(b)}</li>`; play(a, b); return h; }).join('');
   const tn = p => G.filter(g => g.players.some(x => bmkF(x) === bmkF(p))).length, two = R.filter(p => G.some((g, i) => i && g.players.includes(p) && G[i - 1].players.includes(p)));
   const pairs = []; R.forEach((a, i) => R.slice(i + 1).forEach(b => pairs.push([a, b]))); const top = o => { const m = Math.max(0, ...pairs.map(p => o[key(p[0], p[1])] || 0)); return { m, l: pairs.filter(p => (o[key(p[0], p[1])] || 0) === m) }; }, names = l => l.slice(0, 5).map(p => p.map(f1).join(' &amp; ')).join(', ') + (l.length > 5 ? ' and ' + (l.length - 5) + ' more' : '');
   const by = {}; R.forEach(p => { (by[tn(p)] = by[tn(p)] || []).push(f1(p)); }); const P = top(par), O = top(opp), noP = pairs.filter(p => !par[key(p[0], p[1])]), noO = pairs.filter(p => !opp[key(p[0], p[1])]);
@@ -16546,12 +16565,12 @@ function bmkHtml(s){
       const st = i === s.cur ? 'cur' : i === s.next ? 'next' : (s.cur >= 0 && i < s.cur) ? 'past' : '';
       const res = _bmk.edit ? null : bmkResult(n, g, i);
       const pill = res ? '✓ DONE' : st === 'cur' ? (s.playing ? BMK_DOT + ' NOW PLAYING' : s.lv ? '⏭ STARTING NEXT' : BMK_DOT + ' NOW · CHANGEOVER') : st === 'next' ? '⏭ UP NEXT' : st === 'past' ? (s.lv ? 'NOT YET' : '✓ DONE') : '';
-      return `<div class="bmk-g ${st}" data-g="${i}"><div class="bmk-gt"><b>${bmkTm(i)}</b><span>${g.label}</span></div>${bmkStaff() && !res && n.date >= s.c.date && bmkIssues(n, i).some(x => x.red) ? `<button type="button" class="bmk-warn" data-warn="${i}">${BMK_DOT} Check teams</button>` : ''}${pill ? `<div class="bmk-pill"${res && !st ? ' style="background:#fef7f4"' : ''}>${pill}</div>` : ''}<div class="bmk-ps">${g.players.slice(0, 2).map(bmkChip).join('')}${g.players.length > 2 ? '<div class="bmk-vs">VS</div>' : ''}${g.players.slice(2).map(bmkChip).join('')}</div>${res ? `<div class="bmk-res">🏆 ${res.w.map(x => escapeCm(x.split(' ')[0])).join(' &amp; ')} won <b>${res.ws}–${res.ls}</b></div>` : st === 'cur' && s.score ? `<div class="bmk-res bmk-now">${BMK_DOT} Live score <b>${+s.score[0]}–${+s.score[1]}</b></div>` : `<div class="bmk-rest">Resting: ${g.rest.length ? g.rest.map(x => x.split(' ')[0]).join(', ') : 'nobody'}</div>`}${bmkStaff() && res && n.date === s.c.date ? '<button type="button" class="bmk-score bmk-fix" data-rec="1" data-fix="' + escapeCm(res.id || '') + '">✏️ Fix or delete</button>' : bmkStaff() && !_bmk.edit && n.date === s.c.date ? `<div class="bmk-two"><a class="bmk-score bmk-fix" href="/badminton?league=tn-mx4z7lb5&rec=${i + 1}#kiosk">📝 Record</a><a class="bmk-score" href="/badminton?league=tn-mx4z7lb5&live=${i + 1}#kiosk">🏸 Live court</a></div>` : ''}</div>`;
+      return `<div class="bmk-g ${st}" data-g="${i}"><div class="bmk-gt"><b>${bmkTm(i, n)}</b><span>${g.label}</span></div>${bmkStaff() && !res && n.date >= s.c.date && bmkIssues(n, i).some(x => x.red) ? `<button type="button" class="bmk-warn" data-warn="${i}">${BMK_DOT} Check teams</button>` : ''}${pill ? `<div class="bmk-pill"${res && !st ? ' style="background:#fef7f4"' : ''}>${pill}</div>` : ''}<div class="bmk-ps">${g.players.slice(0, 2).map(bmkChip).join('')}${g.players.length > 2 ? '<div class="bmk-vs">VS</div>' : ''}${g.players.slice(2).map(bmkChip).join('')}</div>${res ? `<div class="bmk-res">🏆 ${res.w.map(x => escapeCm(x.split(' ')[0])).join(' &amp; ')} won <b>${res.ws}–${res.ls}</b> <small>${bmkAt(res.t)}</small></div>` : st === 'cur' && s.score ? `<div class="bmk-res bmk-now">${BMK_DOT} Live score <b>${+s.score[0]}–${+s.score[1]}</b></div>` : `<div class="bmk-rest">Resting: ${g.rest.length ? g.rest.map(x => x.split(' ')[0]).join(', ') : 'nobody'}</div>`}${bmkStaff() && res && n.date === s.c.date ? '<button type="button" class="bmk-score bmk-fix" data-rec="1" data-fix="' + escapeCm(res.id || '') + '">✏️ Fix or delete</button>' : bmkStaff() && !_bmk.edit && n.date === s.c.date ? `<div class="bmk-two"><a class="bmk-score bmk-fix" href="/badminton?league=tn-mx4z7lb5&rec=${i + 1}#kiosk">📝 Record</a><a class="bmk-score" href="/badminton?league=tn-mx4z7lb5&live=${i + 1}#kiosk">🏸 Live court</a></div>` : ''}</div>`;
     }).join('');
     let status;
     if(s.phase === 'browse'){ const d = s.c.date, rel = n.date < d ? 'Played' : n.date > d ? 'Coming up' : 'Tonight'; status = `<span class="bmk-l">${rel}</span><b>${bmkDate(n.date)}</b><span class="bmk-sub">7:00 – 9:00 pm${n.trophy ? ' · 🏆 Trophy night' : ''}</span>${_bmk.view != null ? `<button type="button" class="bmk-live" data-live="1">${bmkOver(s.c) ? '🏆 Back to the results' : '● Back to live'}</button>` : ''}`; }
     else if(s.phase === 'before') status = `<span class="bmk-l">First game</span><b>${games[0].label}</b><span class="bmk-sub">starts at 7:00</span><div class="bmk-cd"><small>starts in</small><b id="bmkCd"></b></div>`;
-    else status = `<span class="bmk-l">${s.playing ? (s.lv ? BMK_DOT + ' ' : '') + 'On court now' : s.lv ? 'Starting next' : 'Changeover'}</span><b>${games[s.cur].label}</b><span class="bmk-sub">${s.next >= 0 ? 'Next: ' + games[s.next].label + (s.lv ? '' : ' at ' + bmkT(BMK.start + s.next * BMK.slot)) : 'Last game of the night'}</span>${s.lv && s.left == null ? '' : `<div class="bmk-cd"><small>${s.lv ? 'time left' : s.next >= 0 ? 'next game in' : 'night ends in'}</small><b id="bmkCd"></b></div>`}`;
+    else status = `<span class="bmk-l">${s.playing ? (s.lv ? BMK_DOT + ' ' : '') + 'On court now' : s.lv ? 'Starting next' : 'Changeover'}</span><b>${games[s.cur].label}</b><span class="bmk-sub">${s.next >= 0 ? 'Next: ' + games[s.next].label + (s.lv ? '' : ' at ' + bmkTm(s.next, n)) : 'Last game of the night'}</span>${s.lv && s.left == null ? '' : `<div class="bmk-cd"><small>${s.lv ? 'time left' : s.next >= 0 ? 'next game in' : 'night ends in'}</small><b id="bmkCd"></b></div>`}`;
     body = `<div class="bmk-st">${status}<div class="bmk-wk">${n.trophy ? '🏆 TROPHY NIGHT' : 'Week ' + n.wk + ' of 7'}</div></div><p class="bmk-hint">👆 Tap your name to see all your games and times</p><div class="bmk-grid${games.length > 6 ? ' more m' + (games.length > 10 ? 15 : games.length > 8 ? 10 : 8) : ''}">${cards}</div>${_bmk.edit ? `<div class="bmk-tray" data-tray="1"><b>${_bmk.msg ? _bmk.msg : _bmk.draft[n.date] ? '● Unsaved changes — press Save' : '✏️ Drag a name onto another name to swap · onto a game to add · back here to remove'}</b>${bmkRoster(n).map(bmkChip).join('')}<span class="bmk-acts"><button type="button" class="bmk-live bmk-sec" data-undo="1"${_bmk.undo.length ? '' : ' disabled'}>↩ Undo</button><button type="button" class="bmk-live" data-save="1"${_bmk.draft[n.date] ? '' : ' disabled'}>💾 Save</button><button type="button" class="bmk-live bmk-sec" data-reset="1">↺ Reset night</button></span></div>` : '<div class="bmk-bar"><i id="bmkBar"></i></div>'}`;
   } else if(s.phase === 'results'){
     body = bmkResultsHtml(s);
@@ -16565,7 +16584,7 @@ function bmkHtml(s){
 // TV Kiosk = one page. Main admin (or an iPad with the password) can edit and record; everyone else sees the schedule and the standings.
 // ⚖️ Keep it fair: how many games everyone has tonight and over the whole season (as scheduled, with every change made so far)
 function bmkCounts(n){ const season = {}, tonight = {}, b2b = new Set(); BMK.nights.forEach(x => bmkNight(x).forEach(g => g.players.forEach(p => { season[p] = (season[p] || 0) + 1; }))); const G = bmkNight(n); G.forEach((g, i) => g.players.forEach(p => { tonight[p] = (tonight[p] || 0) + 1; if(i && G[i - 1].players.includes(p)) b2b.add(p); })); return { season, tonight, b2b }; }
-const bmkNowGame = n => { const c = bmkClock(); return n.date === c.date && c.min >= BMK.start ? Math.min(BMK.games - 1, Math.floor((c.min - BMK.start) / BMK.slot)) : 0; };
+const bmkNowGame = n => { const c = bmkClock(); return n.date === c.date && c.min >= BMK.start ? Math.min(bmkLn(n) - 1, Math.floor((c.min - BMK.start) / bmkSl(n))) : 0; };
 // how many waits longer than one game p would have if she also played game i
 const bmkLong = (games, i, p) => { const at = games.map((g, k) => k === i || g.includes(p) ? k : -1).filter(k => k >= 0); return at.filter((k, j) => j && k - at[j - 1] > 2).length; };
 // someone can't play: every game she still has tonight goes to whoever has played least (and isn't already in that game, avoiding back-to-back and repeat partners)
@@ -16596,16 +16615,17 @@ async function bmkStandLoad(){ _bmk.standAt = Date.now(); const q = async t => {
 const BMK_BEST = 5, BMK_GUESTS = ['Sannah A.', 'Alishba Adil'];
 function bmkStandHtml(){ const R = _bmk.standRows; return `<div class="bmk-facts bmk-stand"><button type="button" class="bmk-fx" data-stand="1" aria-label="Close">✕</button><h2>🏆 Standings</h2><p class="m">Best ${BMK_BEST} nights out of ${BMK.nights.length} count</p>${!R ? '<p>Loading…</p>' : R.map((x, i) => `<div class="bmk-sr"><b>${x.guest ? '–' : R[0].pts > 0 && i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</b><span>${escapeCm(bmkDisp(x.n))}${x.guest ? ' <small>guest</small>' : ''}</span><small>${x.w}W · ${x.g} game${x.g === 1 ? '' : 's'}</small><b class="p">${x.pts} pt${x.pts === 1 ? '' : 's'}</b></div>`).join('')}</div>`; }
 // 🏆 what everyone sees when the night is over: podium, that night's standings and every score
+const bmkAt = t => new Date(t).toLocaleTimeString('en-CA', { timeZone: 'America/Toronto', hour: 'numeric', minute: '2-digit' }).replace(/\./g, '');
 function bmkResultsHtml(s){
   const n = s.night, tn = n.date === s.c.date, R = (_bmk.standRows || []).filter(x => x.nights[n.date]).map(x => ({ n: x.n, guest: x.guest, o: x.nights[n.date] })).sort((a, b) => a.guest - b.guest || b.o.pts - a.o.pts || b.o.w - a.o.w || b.o.df - a.o.df || a.n.localeCompare(b.n)), G = (_bmk.res || []).filter(x => new Date(x.t).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }) === n.date), nm = l => l.map(x => escapeCm(x.split(' ')[0])).join(' &amp; '), pts = k => k + ' pt' + (k === 1 ? '' : 's');
   const pod = [1, 0, 2].map(i => R[i] && !R[i].guest ? `<div class="p${i + 1}"><i>${['🏆', '🥈', '🥉'][i]}</i><b>${escapeCm(bmkDisp(R[i].n))}</b><span>${i + 1}<small>${pts(R[i].o.pts)}</small></span></div>` : '').join('');
   return `<div class="bmk-st"><span class="bmk-l">${tn ? 'Tonight’s' : 'Final'} standings</span><b>${bmkDate(n.date)}</b><span class="bmk-sub" style="white-space:nowrap">${G.length ? G.length + ' games' : ''}</span>${s.up ? `<button type="button" class="bmk-live" data-d="1">📅 Next games: ${new Date(s.up.date + 'T12:00:00Z').toLocaleDateString('en-CA', { timeZone: 'UTC', month: 'short', day: 'numeric' })}</button>` : ''}</div>
-  <div class="bmk-fin">${!_bmk.standRows || !_bmk.res ? '<p class="ld">Loading the results…</p>' : `<div class="fp"><div class="pod">${pod}</div></div><div class="fl">${R.map((x, i) => `<div class="bmk-sr"><b>${x.guest ? '–' : i + 1}</b><span>${escapeCm(bmkDisp(x.n))}${x.guest ? ' <small>guest</small>' : ''}</span><small>${x.o.w} win${x.o.w === 1 ? '' : 's'} · ${x.o.g} game${x.o.g === 1 ? '' : 's'}</small><b class="p">${pts(x.o.pts)}</b></div>`).join('')}</div><div class="fg"><h3>🏸 All the scores</h3>${G.map((x, i) => `<div><small>${Number.isInteger(x.slot) ? 'Game ' + (x.slot + 1) : 'Game'}</small><span><b>🏆 ${nm(x.w)}</b> beat ${nm(x.l)}</span><b class="s">${+x.ws}–${+x.ls}</b></div>`).join('')}</div>`}</div>`;
+  <div class="bmk-fin">${!_bmk.standRows || !_bmk.res ? '<p class="ld">Loading the results…</p>' : `<div class="fp"><div class="pod">${pod}</div></div><div class="fl">${R.map((x, i) => `<div class="bmk-sr"><b>${x.guest ? '–' : i + 1}</b><span>${escapeCm(bmkDisp(x.n))}${x.guest ? ' <small>guest</small>' : ''}</span><small>${x.o.w} win${x.o.w === 1 ? '' : 's'} · ${x.o.g} game${x.o.g === 1 ? '' : 's'}</small><b class="p">${pts(x.o.pts)}</b></div>`).join('')}</div><div class="fg"><h3>🏸 All the scores</h3>${G.map((x, i) => `<div><small>${Number.isInteger(x.slot) ? 'Game ' + (x.slot + 1) : 'Game'}</small><span><b>🏆 ${nm(x.w)}</b> beat ${nm(x.l)}<i class="at">recorded ${bmkAt(x.t)}</i></span><b class="s">${+x.ws}–${+x.ls}</b></div>`).join('')}</div>`}</div>`;
 }
 function bmkFactsHtml(){
   if(bmkStaff()) return `<div class="bmk-facts"><button type="button" class="bmk-fx" data-facts="1" aria-label="Close">✕</button><div style="font-size:1.4vw" class="bmk-sh">${bmkSheet()}</div></div>`; // the rules and times are for the public page
   const c = bmkClock(), nx = BMK.nights.find(n => n.date >= c.date), dl = d => new Date(d + 'T12:00:00').toLocaleDateString('en-CA', { weekday: 'long', month: 'short', day: 'numeric' });
-  return `<div class="bmk-facts"><button type="button" class="bmk-fx" data-facts="1" aria-label="Close">✕</button><h2>CHAMPIONSHIP | Dec'26-Feb'27</h2><p class="m">📅 Wednesdays · ⏰ 7–9 PM</p><div class="box" style="margin-bottom:12px">${bmkSheet()}</div><p class="cap">🏸 Games are played 2v2 (doubles), but every player is ranked individually. Partners rotate throughout the season, and your points follow you, not your team.</p><p class="fin"><b>🏁 Final date: Wednesday, February 3</b><br>The ultimate standing will be revealed that night 🏆</p>${nx ? `<div class="nx"><b>${nx.date === c.date ? 'Tonight' : 'Next'} · ${dl(nx.date)}</b><br>⏰ 7:00–9:00 PM</div>` : ''}<div class="box"><b>🥇 Win points + attendance</b><br>2 points for a win, 3 points for winning by 10 or more, and 1 point for showing up (once a night). A loss gets 0.</div><div class="box" style="margin-top:12px"><b>⭐ Best ${BMK_BEST} nights count</b><br>Your best ${BMK_BEST} nights out of ${BMK.nights.length} make your final score, so one or two missed or off nights won’t hurt you.<br><b>Tied?</b> More wins in those ${BMK_BEST} nights goes first, then the better score difference. Guest players can’t win the title.</div></div>`;
+  return `<div class="bmk-facts"><button type="button" class="bmk-fx" data-facts="1" aria-label="Close">✕</button><h2>CHAMPIONSHIP | Dec'26-Feb'27</h2><p class="m">📅 Wednesdays · ⏰ 7–9 PM</p><div class="box" style="margin-bottom:12px">${bmkSheet()}</div><p class="cap">🏸 Games are played 2v2 (doubles), but every player is ranked individually. Partners rotate throughout the season, and your points follow you, not your team.</p><p class="fin"><b>🏁 Final date: Wednesday, February 3</b><br>The ultimate standing will be revealed that night 🏆</p>${nx ? `<div class="nx"><b>${nx.date === c.date ? 'Tonight' : 'Next'} · ${dl(nx.date)}</b><br>⏰ 7:00–9:00 PM</div>` : ''}<div class="box"><b>🥇 Win points + attendance</b><br>2 points for a win, 3 points for winning by 10 or more, and 1 point for showing up (once a night). A loss gets 0.</div><div class="box" style="margin-top:12px"><b>⭐ Best ${BMK_BEST} nights count</b><br>Your best ${BMK_BEST} nights out of ${BMK.nights.length} make your final score, so one or two missed or off nights won’t hurt you.<br><b>Tied?</b> More wins in those ${BMK_BEST} nights goes first, then the better score difference. Guest players can’t win the title.</div><div class="box" style="margin-top:12px"><b>⏱ ${BMK.games} games a night, ${BMK.play} minutes each</b><br>A game ends when the ${BMK.play} minutes are up, or sooner if a team reaches 21. Whoever is ahead wins. If it’s tied, the next point wins.</div></div>`;
 }
 const BMK_CSS = `
 #bmKiosk{position:fixed;inset:0;z-index:2147483200;background:var(--brand-cream,#fef7f4);color:var(--brand-brown,#76220b);font-family:'Outfit','Inter',sans-serif;display:block;padding:0;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;cursor:default;user-select:none;}
@@ -16618,9 +16638,9 @@ html:has(#bmKiosk),#bmKiosk{overscroll-behavior:none}#bmkTop{position:relative;h
 .bmk-score{margin-top:.5vw;display:block;text-align:center;text-decoration:none;background:#ce8491;color:#fff;border-radius:99px;font-size:1.25vw;font-weight:800;padding:.45vw 0}.bmk-g.cur .bmk-score{background:#d4262f}.bmk-score.bmk-fix,.bmk-g.cur .bmk-score.bmk-fix{width:100%;border:0;font-family:inherit;cursor:pointer;background:#f2d8d7;color:#76220b}.bmk-two{display:flex;gap:.6vw}.bmk-two .bmk-score{flex:1;min-width:0;white-space:nowrap;margin-top:0;padding:.35vw 0}@media(min-width:701px){.bmk-g:has(.bmk-two){gap:.28vw}.bmk-g:has(.bmk-two) .bmk-rest{flex-shrink:0}}#bmKiosk .bmk-two .bmk-fix{width:auto}#bmkCourt{position:fixed;inset:0;z-index:20;background:#fef7f4}#bmkCourt iframe{width:100%;height:100%;border:0;display:block}#bmkCourt .w{position:absolute;left:16px;top:calc(12px + env(safe-area-inset-top,0px));min-height:52px;border-radius:16px;border:2px solid #ce8491;background:#fff;color:#76220b;font:800 18px Outfit,sans-serif;padding:6px 14px}.bmk-res{margin-top:auto;font-size:1.25vw;font-weight:700;color:#76220b}.bmk-res b{font-weight:800}@media(min-width:701px) and (min-aspect-ratio:1/1){.bmk-grid.more{grid-template-columns:repeat(4,minmax(0,1fr));gap:1.3vw .7vw}.bmk-grid.more .bmk-p{font-size:1.28vw}.bmk-grid.more .bmk-gt b{font-size:2vw}.bmk-grid.more .bmk-gt span{font-size:1.4vw}.bmk-grid.more .bmk-score,.bmk-grid.more .bmk-res,.bmk-grid.more .bmk-rest{font-size:1vw}.bmk-grid.more .bmk-pill{font-size:.9vw}.bmk-grid.m10{grid-template-columns:repeat(5,minmax(0,1fr))}.bmk-grid.m15{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(3,1fr)}.bmk-grid.m10 .bmk-p,.bmk-grid.m15 .bmk-p{font-size:1.02vw}.bmk-grid.m10 .bmk-score,.bmk-grid.m15 .bmk-score{font-size:.85vw}}.bmkDlg{position:fixed;inset:0;z-index:40;background:rgba(50,14,4,.6);display:flex;align-items:center;justify-content:center;padding:16px}.bmkDlg>div{background:#fef7f4;border:3px solid #ce8491;border-radius:26px;padding:22px;width:min(720px,100%);max-height:92vh;overflow:auto}.bmkDlg h2{margin:0 0 12px;font-size:26px;text-align:center}.bmkDlg h3{margin:10px 0 6px;font-size:18px}.bmkDlg p{display:flex;flex-direction:column;gap:10px;margin:14px 0 0;font-size:16px;overflow-wrap:anywhere}.bmkDlg button{min-height:56px;border:0;border-radius:18px;background:#76220b;color:#fff;font:800 20px Outfit,sans-serif}.bmkDlg button.g{background:#f2d8d7;color:#76220b}
 .bmk-iss{border:2px solid #e0a300;background:#fffbea;border-radius:16px;padding:10px 14px;margin:0 0 8px;color:#5b4b49;text-align:left}.bmk-iss b{display:block;font-size:18px;color:#76220b}.bmk-iss small{display:block;font-size:15px;font-weight:600;margin-top:3px;padding-left:22px}.bmk-iss b i{color:#e0a300}.bmk-iss.red{border-color:#d4262f;background:#fff0ef}.bmk-iss.red b i{color:#d4262f}
 .bmk-warn{align-self:flex-start;border:2px solid #d4262f;background:#fff0ef;color:#a3121b;border-radius:99px;font:800 max(12px,1.05vw) Outfit,sans-serif;padding:.25em .9em}
-.fs-h{display:block;margin:.9em 0 .35em;font-size:1.08em;color:#76220b}.fs-n{position:relative;border:2px solid #ddb862;background:#fffbea;border-radius:14px;padding:.5em .7em .5em 2.5em;margin-bottom:.4em}.fs-n>i{position:absolute;left:.6em;top:.55em;width:1.4em;height:1.4em;border-radius:50%;background:#ddb862;color:#4a2a00;font-style:normal;font-weight:900;display:flex;align-items:center;justify-content:center}.fs-n b{color:#76220b}.fs-n em{font-style:normal;color:#ce8491}.fs-n small,.fs-r small{display:block;font-size:.86em;font-weight:500}.fs-r{display:flex;gap:.7em;align-items:baseline;border-top:1px solid #f2d8d7;padding:.4em 0}.fs-r>b{min-width:1.5em;font-size:1.25em;color:#76220b;text-align:center}.fs-r em{font-style:normal;font-weight:800;color:#a3121b}
+.fs-h{display:block;margin:.9em 0 .35em;font-size:1.08em;color:#76220b}.fs-n{position:relative;border:2px solid #ddb862;background:#fffbea;border-radius:14px;padding:.5em .7em .5em 2.5em;margin-bottom:.4em}.fs-n>i{position:absolute;left:.6em;top:.55em;width:1.4em;height:1.4em;border-radius:50%;background:#ddb862;color:#4a2a00;font-style:normal;font-weight:900;display:flex;align-items:center;justify-content:center}.fs-n b{color:#76220b}.fs-n em{font-style:normal;color:#ce8491}.fs-n small,.fs-r small{display:block;font-size:.86em;font-weight:500}.fs-r{display:flex;gap:.7em;align-items:baseline;border-top:1px solid #f2d8d7;padding:.4em 0}.fs-r>b{min-width:1.5em;font-size:1.25em;color:#76220b;text-align:center}.fs-w{border:2px solid #f2d8d7;border-radius:14px;padding:.5em .8em;margin-bottom:.4em}.fs-w>b{color:#76220b}.fs-w em{font-style:normal;color:#ce8491}.fs-w small{display:block;font-size:.88em;font-weight:500;margin-top:.15em}.fs-r em{font-style:normal;font-weight:800;color:#a3121b}
 .bmk-fin{flex:1;min-height:0;display:grid;grid-template-columns:1.05fr 1fr 1.15fr;gap:1.4vw}.bmk-fin>.ld{grid-column:1/-1;text-align:center;font-size:20px;font-weight:700}.bmk-fin>div{background:#fff;border:.25vw solid #f2d8d7;border-radius:1.6vw;padding:1vw 1.2vw;overflow:auto;min-height:0}.bmk-fin .fp{display:flex;align-items:flex-end;background:linear-gradient(180deg,#fff,#f9e3e1);padding-bottom:0;overflow:hidden}.pod{display:flex;align-items:flex-end;gap:.5vw;width:100%;height:100%}.pod>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;text-align:center}.pod i{font-style:normal;font-size:3.4vw;line-height:1.1}.pod b{font-size:1.45vw;line-height:1.15;margin:.3vw 0 .5vw}.pod span{width:100%;border-radius:1vw 1vw 0 0;color:#fef7f4;font-size:3.4vw;font-weight:900;padding-top:.5vw;display:flex;flex-direction:column;align-items:center;line-height:1}.pod span small{font-size:1.3vw;font-weight:800;margin-top:.5vw}.pod .p1 span{background:#76220b;height:56%}.pod .p2 span{background:#ce8491;height:42%}.pod .p3 span{background:#dfa0aa;height:32%}
-.bmk-fin .bmk-sr{display:flex;align-items:center;gap:.8vw;padding:.55vw .2vw;border-top:1px solid #f2d8d7;font-size:1.4vw}.bmk-fin .bmk-sr:first-child{border-top:0}.bmk-fin .bmk-sr>b{min-width:1.8vw;text-align:center}.bmk-fin .bmk-sr small{font-size:1vw}.bmk-fin .bmk-sr .p{min-width:4.4vw}.fg h3{margin:0 0 .4vw;font-size:1.5vw}.fg>div{display:flex;align-items:center;gap:.8vw;border-top:1px solid #f2d8d7;padding:.5vw 0;font-size:1.2vw}.fg>div>small{flex:0 0 5vw;font-size:1vw;font-weight:700;color:#776867}.fg span{flex:1;color:#5b4b49}.fg span b{color:#76220b}.fg .s{font-size:1.45vw;white-space:nowrap;color:#a8505f}
+.bmk-fin .bmk-sr{display:flex;align-items:center;gap:.8vw;padding:.55vw .2vw;border-top:1px solid #f2d8d7;font-size:1.4vw}.bmk-fin .bmk-sr:first-child{border-top:0}.bmk-fin .bmk-sr>b{min-width:1.8vw;text-align:center}.bmk-fin .bmk-sr small{font-size:1vw}.bmk-fin .bmk-sr .p{min-width:4.4vw}.fg h3{margin:0 0 .4vw;font-size:1.5vw}.fg>div{display:flex;align-items:center;gap:.8vw;border-top:1px solid #f2d8d7;padding:.5vw 0;font-size:1.2vw}.fg>div>small{flex:0 0 5vw;font-size:1vw;font-weight:700;color:#776867}.fg span{flex:1;color:#5b4b49}.fg span b{color:#76220b}.fg .at{display:block;font-style:normal;font-size:.82em;font-weight:600;color:#776867}.bmk-res small{font-size:.8em;font-weight:600;color:#776867;white-space:nowrap}.fg .s{font-size:1.45vw;white-space:nowrap;color:#a8505f}
 @media(min-width:701px) and (max-aspect-ratio:1/1){.bmk-fin{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}.bmk-fin .fp{height:34vh}.bmk-fin .fg{grid-column:1/-1}.bmk-fin .bmk-sr,.fg>div{font-size:2vw}.bmk-fin .bmk-sr small,.fg>div>small{font-size:1.6vw}.fg>div>small{flex-basis:9vw}.fg h3,.fg .s{font-size:2.2vw}.pod b{font-size:2.1vw}.pod i,.pod span{font-size:5vw}.pod span small{font-size:1.8vw}}
 @media(max-width:700px){#bmKiosk .bmk-fin{display:flex;flex-direction:column;gap:14px}.bmk-fin>div{border-width:2px;border-radius:16px;padding:12px;overflow:visible}.bmk-fin .fp{height:260px;flex:none;overflow:hidden}.pod{gap:6px}.pod i{font-size:40px}.pod b{font-size:15px;margin:4px 0 6px}.pod span{font-size:38px;border-radius:12px 12px 0 0;padding-top:6px}.pod span small{font-size:14px;margin-top:4px}.bmk-fin .bmk-sr{font-size:16px;gap:10px;padding:10px 2px}.bmk-fin .bmk-sr small{font-size:13px}.bmk-fin .bmk-sr .p{min-width:52px}.bmk-fin .bmk-sr>b{min-width:24px}.fg h3{font-size:18px}.fg>div{font-size:14px;gap:10px;padding:9px 0}.fg>div>small{flex-basis:56px;font-size:13px}.fg .s{font-size:17px}}
 .bmk-dot{font-style:normal;display:inline-block;animation:bmkBlink 1s steps(1,end) infinite}@keyframes bmkBlink{50%{opacity:.08}}.bmk-now{font-size:1.5vw}.bmk-now b{font-size:2.3vw;color:#d4262f}
@@ -16735,10 +16755,12 @@ function bmkMount(){
     else if(b.dataset.warn !== undefined){ const n = BMK.nights.find(x => x.date === _bmk.shown), i = +b.dataset.warn; if(n) bmkTell('Game ' + (i + 1) + ': check these teams', bmkIssHtml(bmkIssues(n, i))); } else if(b.dataset.reset)bmkAsk('Put this night back to the original plan?').then(y => { if(y){ delete _bmk.draft[_bmk.shown]; _bmk.undo = []; bmkSave(_bmk.shown, null); } }); else if(b.dataset.live){ _bmk.view = null; _bmk.sig = ''; bmkTick(); } });
   document.addEventListener('keydown', bmkKey); document.addEventListener('pointermove', bmkMove); document.addEventListener('pointerup', bmkUp); document.addEventListener('pointercancel', bmkUp);
   el.addEventListener('pointerdown', bmkDown); el.addEventListener('pointermove', bmkWake);
-  _bmk.pub = state.tab === 'bmschedulepub'; if(!_bmk.pub) fetch('/api/admin/session', { credentials: 'include' }).then(r => r.json()).then(j => { _bmk.admin = !!(j && j.loggedIn); _bmk.sig = ''; bmkRecSync(); }).catch(() => {}); bmkLoadOver(); fetch('/api/bm/leagues', { cache: 'no-store' }).then(r => r.json()).then(j => { const l = (j.leagues || []).find(x => x.id === 'tn-mx4z7lb5'); if(l) _bmk.slug = l.slug || ''; }).catch(() => {});
+  _bmk.pub = state.tab === 'bmschedulepub'; bmkAdmin(); bmkLoadOver(); fetch('/api/bm/leagues', { cache: 'no-store' }).then(r => r.json()).then(j => { const l = (j.leagues || []).find(x => x.id === 'tn-mx4z7lb5'); if(l) _bmk.slug = l.slug || ''; }).catch(() => {});
   bmkResLoad(); window.addEventListener('message', bmkMsg);
   bmkRecSync(); _bmk.timer = setInterval(bmkTick, 1000); bmkTick();
 }
+// logged in as the main admin = in, no kiosk password. Checked again when you come back to the page (you may have logged in somewhere else, or the wifi was slow)
+function bmkAdmin(){ if(_bmk.pub || _bmk.admin) return; _bmk.admAt = Date.now(); fetch('/api/admin/session', { credentials: 'include', cache: 'no-store' }).then(r => r.json()).then(j => { if(!_bmk.el) return; _bmk.admin = !!(j && j.loggedIn); _bmk.asked = true; _bmk.sig = ''; bmkRecSync(); }).catch(() => {}); }
 function bmkUnmount(){
   clearInterval(_bmk.timer); window.removeEventListener('message', bmkMsg); document.removeEventListener('fullscreenchange', bmkFsSync); window.removeEventListener('resize', bmkSnap); document.removeEventListener('visibilitychange', bmkAwake); window.removeEventListener('popstate', bmkCourtDrop); document.removeEventListener('keydown', bmkKey); document.removeEventListener('pointermove', bmkMove); document.removeEventListener('pointerup', bmkUp); document.removeEventListener('pointercancel', bmkUp); if(_bmk.el) _bmk.el.remove(); const s = document.getElementById('bmKioskCss'); if(s) s.remove();
   try { if(_bmk.lock) _bmk.lock.release(); } catch {} _bmk = { el: null, sig: '', timer: 0, at: 0, lock: null, view: null, viewAt: 0, over: {}, overSig: '', ovAt: 0, admin: false, edit: false, facts: false, factsAt: 0, drag: null, draft: {}, undo: [], msg: '', msgAt: 0, player: '', playerAt: 0, pdata: null }; document.body.style.overflow = '';
@@ -16748,7 +16770,7 @@ function bmkVerCheck(){ if(document.hidden || Date.now() - _bmkVerAt < 120000) r
 function bmkTick(){
   try {
     if(state.tab !== 'bmschedule' && state.tab !== 'bmschedulepub'){ bmkUnmount(); return; }
-    bmkVerCheck(); const s = bmkState(), sig = [s.phase, s.cur, s.next, !!s.playing, s.night && s.night.date, s.up && s.up.date, s.c.date, _bmk.edit, _bmk.facts, _bmk.stand, _bmk.admin, !!s.lv, s.left == null, JSON.stringify(_bmk.live || 0), _bmk.overSig, _bmk.undo.length, _bmk.msg, _bmk.player, !!_bmk.pdata, JSON.stringify(_bmk.res || 0), JSON.stringify(_bmk.draft)].join('|');
+    bmkVerCheck(); if(!_bmk.pub && !_bmk.admin && !document.hidden && Date.now() - (_bmk.admAt || 0) > 30000) bmkAdmin(); const s = bmkState(), sig = [s.phase, s.cur, s.next, !!s.playing, s.night && s.night.date, s.up && s.up.date, s.c.date, _bmk.edit, _bmk.facts, _bmk.stand, _bmk.admin, !!s.lv, s.left == null, JSON.stringify(_bmk.live || 0), _bmk.overSig, _bmk.undo.length, _bmk.msg, _bmk.player, !!_bmk.pdata, JSON.stringify(_bmk.res || 0), JSON.stringify(_bmk.draft)].join('|');
     if(_bmk.msg && Date.now() - _bmk.msgAt > 3000){ _bmk.msg = ''; _bmk.sig = ''; }
     _bmk.shown = s.night ? s.night.date : null; if(_bmk.edit || _bmk.facts || _bmk.player) _bmk.viewAt = Math.max(_bmk.viewAt, Date.now() - 30000); if(_bmk.facts && Date.now() - _bmk.factsAt > 240000){ _bmk.facts = false; _bmk.sig = ''; } if(_bmk.player && Date.now() - _bmk.playerAt > 90000){ _bmk.player = ''; _bmk.sig = ''; }
     if(Date.now() - _bmk.ovAt > (!document.hidden && s.night && s.night.date === s.c.date ? 6000 : 20000) && !_bmk.drag) bmkLoadOver(); if(!document.hidden && s.night && s.night.date === s.c.date && Date.now() - (_bmk.resAt || 0) > (bmkStaff() ? 20000 : 45000)) bmkResLoad(); if((_bmk.stand || s.phase === 'results') && Date.now() - (_bmk.standAt || 0) > (s.phase === 'results' ? 60000 : 30000)) bmkStandLoad();
@@ -16758,7 +16780,7 @@ function bmkTick(){
     if($('bmkClock')) $('bmkClock').textContent = bmkT(c.min) + ':' + String(c.sec).padStart(2, '0') + ' ' + (c.min >= 720 ? 'PM' : 'AM');
     if($('bmkDay')) $('bmkDay').textContent = bmkDate(c.date);
     if($('bmkCd') && s.left != null) $('bmkCd').textContent = bmkDur(s.left);
-    if($('bmkBar') && s.phase === 'live' && !s.lv){ $('bmkBar').style.width = Math.max(0, Math.min(100, 100 - s.left / (BMK.slot * 60) * 100)) + '%'; }
+    if($('bmkBar') && s.phase === 'live' && !s.lv){ $('bmkBar').style.width = Math.max(0, Math.min(100, 100 - s.left / (bmkSl(s.night) * 60) * 100)) + '%'; }
     if($('bmkIn') && s.up){ const n = bmkDays(c.date, s.up.date); $('bmkIn').textContent = n === 1 ? 'tomorrow' : 'in ' + n + ' days'; }
     if(c.test) _bmk.el.title = 'test moment';
   } catch(e){ /* never let one bad tick stop the screen */ }

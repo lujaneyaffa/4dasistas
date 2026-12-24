@@ -4663,7 +4663,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         let all = {}; try { all = JSON.parse((await env.SITE_DATA.get("bm:schedule")) || "{}") || {}; } catch { all = {}; }
         if (b.games === null) delete all[date];
         else {
-          if (!Array.isArray(b.games) || b.games.length < 6 || b.games.length > 15) return jsonResponse({ error: "Need 6 games" }, 400, corsHeaders);
+          if (!Array.isArray(b.games) || b.games.length < 6 || b.games.length > 15) return jsonResponse({ error: "Need at least 6 games" }, 400, corsHeaders);
           all[date] = b.games.map((g) => (Array.isArray(g) ? g : []).slice(0, 6).map((x) => String(x || "").replace(/[\x00-\x1f\x7f<>]/g, " ").trim().slice(0, 40)).filter(Boolean));
         }
         await env.SITE_DATA.put("bm:schedule", JSON.stringify(all));
@@ -5197,9 +5197,13 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     }
 
     if (path === "/api/admin/session" && request.method === "GET") {
-      const loggedIn = await isValidSession(getSessionToken(request));
+      const tok = getSessionToken(request), loggedIn = await isValidSession(tok);
       const lead = await getLead(request);
-      return jsonResponse({ loggedIn, lead }, 200, corsHeaders);
+      const headers = { ...corsHeaders, "Cache-Control": "no-store" };
+      if (loggedIn) { // used within the week = stays signed in for another 7 days (so the main admin isn't asked again every game night). At most one renewal a day.
+        try { const s = JSON.parse(await env.SITE_DATA.get(`session:${tok}`)); if (s && s.expiresAt - Date.now() < (SESSION_TTL - 86400) * 1000) { s.expiresAt = Date.now() + SESSION_TTL * 1000; await env.SITE_DATA.put(`session:${tok}`, JSON.stringify(s), { expirationTtl: SESSION_TTL }); headers["Set-Cookie"] = setSessionCookie(tok); } } catch {}
+      }
+      return jsonResponse({ loggedIn, lead }, 200, headers);
     }
 
     // A lead may only use these admin routes, and only for their own clubs. Anything else stays full-admin.

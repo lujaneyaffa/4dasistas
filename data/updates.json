@@ -1,187 +1,76 @@
 {
   "updates": [
     {
+      "no": 58,
+      "date": "2026-12-24",
+      "title": "Tidier event cards, and 8 Championship games a night",
+      "items": [
+        {
+          "text": "✨ 🏸 Championship nights now have 8 games of 12 minutes each, starting December 30. The line-ups changed, so please check your new times on the Championship schedule."
+        },
+        {
+          "text": "✨ Every Championship score now shows the exact time it was recorded."
+        },
+        {
+          "text": "✨ Public events now show their Instagram right inside the event card."
+        },
+        {
+          "text": "✨ What's new now shows one card per day, so there's less to scroll."
+        },
+        {
+          "text": "🔧 Fixed: tags like \"Muslim Women\" no longer cover the event's title."
+        }
+      ]
+    },
+    {
       "no": 57,
       "date": "2026-12-23",
-      "title": "Badminton Championship: the night's results",
+      "title": "A bigger, softer 4DS, and the Championship begins",
       "items": [
         {
-          "text": "✨ When the games are over, the Championship schedule opens on that night's final standings: the podium, everyone's points and all the scores. It stays up the next day too."
+          "text": "✨ A softer look, with hand-drawn pictures on Home, the calendar and the directory. On a computer, 4DS now uses your whole screen."
         },
         {
-          "text": "✨ Tap 📅 Next games to see when you play next."
-        }
-      ]
-    },
-    {
-      "no": 56,
-      "date": "2026-12-23",
-      "title": "Badminton Championship: follow the game on court",
-      "items": [
-        {
-          "text": "✨ The Championship schedule now shows which game is on court right now, the time left, and who is playing if the names change that night."
+          "text": "✨ Directory: tap a circle to see cafes, shops, beauty, wellness and more. Every card looks the same now, with the buttons in one place."
         },
         {
-          "text": "✨ You can watch the live score there too, and a schedule you leave open keeps itself up to date."
-        }
-      ]
-    },
-    {
-      "no": 55,
-      "date": "2026-12-23",
-      "title": "Badminton Championship: fact sheet",
-      "items": [
-        {
-          "text": "✨ Tap the ℹ️ on the Championship schedule to see the new fact sheet: who has partnered whom, who still needs to play each other, and who has two games in a row."
-        }
-      ]
-    },
-    {
-      "no": 54,
-      "date": "2026-12-23",
-      "title": "Badminton Championship: live scores on the schedule",
-      "items": [
-        {
-          "text": "✨ As soon as a game is saved, the winners and the score show on that game's card in the championship schedule."
+          "text": "✨ Calendar: every event has its own little drawing, and the event types are floating bubbles. Tap one to filter."
         },
         {
-          "text": "✨ The scoreboard now has sounds for every step."
-        }
-      ]
-    },
-    {
-      "no": 53,
-      "date": "2026-12-23",
-      "title": "Badminton Championship: best 5 nights count",
-      "items": [
-        {
-          "text": "✨ Your best 5 nights out of 7 now make your final score, so one or two missed or off nights won't hurt you."
+          "text": "✨ Clubs tab: see how many sisters have signed up so far, and which events 4DS is hosting next."
         },
         {
-          "text": "✨ If two players are tied, more wins in those 5 nights goes first, then the better score difference."
-        }
-      ]
-    },
-    {
-      "no": 52,
-      "date": "2026-12-23",
-      "title": "New Badminton Championship game times",
-      "items": [
-        {
-          "text": "✨ Shorter waits between your games: you never sit out more than one game in between. Please check your new times on the Championship schedule."
-        }
-      ]
-    },
-    {
-      "no": 51,
-      "date": "2026-12-23",
-      "title": "See where to send your e-Transfer",
-      "items": [
-        {
-          "text": "✨ Paid events now show where to send your e-Transfer, with a button to copy the address."
-        }
-      ]
-    },
-    {
-      "no": 50,
-      "date": "2026-12-23",
-      "title": "Paying by e-Transfer is clearer",
-      "items": [
-        {
-          "text": "✨ When you pay by e-Transfer, you now add a screenshot of it to finish signing up. No more messaging us to say you paid."
+          "text": "✨ \"Who's here today\" counts the sisters who are really on 4DS today, and updates by itself."
         },
         {
-          "text": "✨ Your confirmation email keeps a copy of the screenshot."
+          "text": "✨ Every leaderboard has its own card, and you can save the steps and badminton ones as a picture or a video."
         },
         {
-          "text": "✨ Already signed up and paying later? Open the event and tap \"add my receipt\"."
+          "text": "✨ Postings open as a grid with organization logos, and Volunteer is now one of the types."
+        },
+        {
+          "text": "✨ Paying by e-Transfer: the event shows where to send it, with a copy button, and you add a screenshot to finish signing up. Paying later? Open the event and tap \"add my receipt\"."
         },
         {
           "text": "✨ If you leave to open your bank app, what you typed is still there when you come back."
-        }
-      ]
-    },
-    {
-      "no": 49,
-      "date": "2026-12-23",
-      "title": "Drawings on the calendar, and easier sign-ups",
-      "items": [
-        {
-          "text": "✨ Every event on the calendar now has its own little drawing."
         },
         {
-          "text": "✨ Signed up for an event without an account? You can now keep it on a 4DS profile, new or old, in a few taps."
+          "text": "✨ Signed up for an event without an account? You can keep it on a 4DS profile, new or old, in a few taps. We also show your number back to you so you can check it's right."
         },
         {
-          "text": "✨ When you sign up, we show your number back to you so you can check it's right."
+          "text": "✨ 🏸 The Championship has its own schedule and standings. Tap your name to see all your games, or the ℹ️ for the fact sheet."
         },
         {
-          "text": "✨ On the Clubs tab, tap to see which events 4DS is hosting next."
+          "text": "✨ 🏸 Shorter waits: you never sit out more than one game between your games."
         },
         {
-          "text": "✨ On a computer, the calendar has more room around it."
-        }
-      ]
-    },
-    {
-      "no": 48,
-      "date": "2026-12-23",
-      "title": "A softer, tidier look",
-      "items": [
-        {
-          "text": "✨ New hand-drawn pictures on Home, the calendar and the directory."
+          "text": "✨ 🏸 Your best 5 nights out of 7 make your final score. If two players are tied, more wins in those 5 nights goes first, then the better score difference."
         },
         {
-          "text": "✨ The calendar types are now little floating bubbles. Tap one to filter."
+          "text": "✨ 🏸 Follow the game on court live: who is playing, the score and the time left. When the night is over you see the podium, everyone's points and all the scores."
         },
         {
-          "text": "✨ A softer look: the pink at the top and bottom now fades slowly into the page."
-        },
-        {
-          "text": "✨ See how many sisters have signed up so far, on the Clubs tab."
-        },
-        {
-          "text": "✨ Every leaderboard has its own card, side by side."
-        },
-        {
-          "text": "✨ Directory cards all look the same now, with the buttons in one place."
-        },
-        {
-          "text": "✨ Postings: Volunteer is now one of the types you can pick."
-        },
-        {
-          "text": "🔧 Fixed: long postings no longer spill out of their card."
-        }
-      ]
-    },
-    {
-      "no": 47,
-      "date": "2026-12-23",
-      "title": "A bigger, better 4DS",
-      "items": [
-        {
-          "text": "✨ New directory icons: tap a circle to see cafes, shops, beauty, wellness and more."
-        },
-        {
-          "text": "✨ On a computer, 4DS now uses your whole screen, with a new Home layout."
-        },
-        {
-          "text": "✨ \"Who's here today\" now counts the sisters who are really on 4DS today, and updates by itself."
-        },
-        {
-          "text": "✨ 🏸 The Championship has its own game schedule and standings. Tap your name to see all your games."
-        },
-        {
-          "text": "✨ Save the steps and badminton leaderboards as a picture or a video to share, for any game night."
-        },
-        {
-          "text": "✨ The full steps leaderboard now shows on the Leaderboards tab."
-        },
-        {
-          "text": "✨ Postings open as a grid, with organization logos."
-        },
-        {
-          "text": "🔧 Fixed: Championship and Thursday Rallies names no longer mix."
+          "text": "🔧 Fixed: long postings no longer spill out of their card, and Championship and Thursday Rallies names no longer mix."
         }
       ]
     },

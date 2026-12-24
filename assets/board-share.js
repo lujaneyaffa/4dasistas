@@ -25,15 +25,16 @@ function ssConfetti(c, W, H, t0, t, n){
 }
 // the timeline of the video, in seconds
 function ssPlan(D){
-  const n = Math.min(5, D.list.length), start = [], t0 = 3.5; let t = t0;
-  for(let k = 0; k < n; k++){ if(k === n - 1) t += 1.3; start.push(t); t += 1.8; }
-  const pod = (start[n - 1] || t0) + 2.6;
-  return { n, start, t0, pod, total: pod + 7.5 };
+  const n = Math.min(5, D.list.length), start = [], q = !!D.secs, t0 = q ? 2.9 : 3.5, drum = q ? .8 : 1.3; let t = t0; // D.secs = the short version: the whole video is exactly that long
+  for(let k = 0; k < n; k++){ if(k === n - 1) t += drum; start.push(t); t += q ? .85 : 1.8; }
+  const pod = (start[n - 1] || t0) + (q ? 1.3 : 2.6);
+  return { n, start, t0, pod, drum, cd: (t0 - .5) / 3, gap: q ? .45 : .7, pop: q ? 1.2 : 1.7, total: q ? D.secs - .25 : pod + 7.5 };
 }
-function ssPodium(c, W, H, D, pt, top, base, hm){
+function ssPodium(c, W, H, D, pt, top, base, hm, gap){
+  gap = gap || .7;
   base = base || H * .86; hm = hm || 1; const L = D.list.slice(0, 3), hs = [H * .27 * hm, H * .2 * hm, H * .15 * hm], xs = [W * .5, W * .2, W * .8], cw = W * .27, order = [2, 1, 0];
   ssText(c, '🏆 CONGRATULATIONS!', W / 2, top, W * .068, '#76220b', { max: W * .92 });
-  order.forEach((k, j) => { const x = L[k]; if(!x) return; const p = ssE.back((pt - j * .7) / .7); if(pt - j * .7 <= 0) return;
+  order.forEach((k, j) => { const x = L[k]; if(!x) return; const p = ssE.back((pt - j * gap) / .7); if(pt - j * gap <= 0) return;
     const h = hs[k] * p, cx = xs[k], col = SS.cols[k === 0 ? 0 : k === 1 ? 1 : 2];
     c.save(); if(k === 0){ c.shadowColor = '#ffd770'; c.shadowBlur = 40 + 20 * Math.sin(pt * 5); } ssRR(c, cx - cw / 2, base - h, cw, h, [24, 24, 0, 0]); c.fillStyle = col; c.fill(); c.restore();
     ssText(c, String(k + 1), cx, base - h / 2, W * .12, SS.txt[k], { w: 900 });
@@ -42,13 +43,24 @@ function ssPodium(c, W, H, D, pt, top, base, hm){
     ssText(c, x.name, cx, ty - W * .09, W * .05, '#76220b', { max: cw * 1.15 });
     if(k === 0) ssText(c, '👑', cx, ty - W * .17, W * .11 * (1 + .06 * Math.sin(pt * 6)), '#fff'); else ssText(c, SS.med[k], cx, ty - W * .16, W * .08, '#fff'); });
 }
+// opening of a game night's video: DAY ONE OUT OF 7, games played, players attended
+const SS_NUM = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE'];
+function ssIntro(c, W, H, D, P, t){
+  const I = D.intro, pop = (at, x, y, f) => { const e = ssE.back((t - at) / .45); if(t <= at) return; c.save(); c.translate(x, y); c.scale(e, e); f(); c.restore(); };
+  c.save(); c.globalAlpha = Math.min(1, Math.max(0, (P.t0 - t) / .25));
+  pop(.05, W / 2, H * .40, () => ssText(c, I.of ? 'DAY ' + (SS_NUM[I.day] || I.day) : 'GAME NIGHT', 0, 0, W * .19, '#76220b', { w: 900, max: W * .9 }));
+  if(I.of) pop(.35, W / 2, H * .49, () => ssText(c, 'OUT OF ' + I.of, 0, 0, W * .09, '#ce8491', { w: 900 }));
+  [['Games played', I.games, W * .275], ['Players attended', I.players, W * .725]].forEach((b, i) => pop(.7 + i * .25, b[2], H * .68, () => { const w = W * .41, h = H * .17; ssRR(c, -w / 2, -h / 2, w, h, 28); c.fillStyle = i ? '#ce8491' : '#76220b'; c.fill(); ssText(c, String(b[1]), 0, -h * .1, W * .15, '#fff', { w: 900 }); ssText(c, b[0], 0, h * .32, W * .043, '#fff', { w: 700, max: w * .9 }); }));
+  c.restore();
+}
 function ssVideoFrame(c, W, H, D, P, t){
   ssBg(c, W, H); ssHeader(c, W, H, D, true);
   const mid = H * .55;
   if(t < P.t0){
-    const s = Math.floor(t), p = t - s;
-    if(t < 3){ c.save(); c.translate(W / 2, mid); const sc = 1 + .5 * (1 - ssE.out(p * 2)); c.scale(sc, sc); c.globalAlpha = Math.min(1, 1.6 - p); ssText(c, String(3 - s), 0, 0, W * .6, '#ce8491', { w: 900 }); c.restore(); ssText(c, 'Get ready…', W / 2, mid + W * .42, W * .06, '#76220b', { w: 700 }); }
-    else { c.save(); c.translate(W / 2, mid); const sc = ssE.back((t - 3) / .3); c.scale(sc, sc); ssText(c, "LET'S GO! " + (D.icon || "👟"), 0, 0, W * .15, '#76220b', { max: W * .9 }); c.restore(); }
+    if(D.intro){ ssIntro(c, W, H, D, P, t); ssFoot(c, W, H); return; }
+    const s = Math.floor(t / P.cd), p = t / P.cd - s;
+    if(s < 3){ c.save(); c.translate(W / 2, mid); const sc = 1 + .5 * (1 - ssE.out(p * 2)); c.scale(sc, sc); c.globalAlpha = Math.min(1, 1.6 - p); ssText(c, String(3 - s), 0, 0, W * .6, '#ce8491', { w: 900 }); c.restore(); ssText(c, 'Get ready…', W / 2, mid + W * .42, W * .06, '#76220b', { w: 700 }); }
+    else { c.save(); c.translate(W / 2, mid); const sc = ssE.back((t - P.cd * 3) / .3); c.scale(sc, sc); ssText(c, "LET'S GO! " + (D.icon || "👟"), 0, 0, W * .15, '#76220b', { max: W * .9 }); c.restore(); }
     return;
   }
   const pt = t - P.pod;
@@ -58,7 +70,7 @@ function ssVideoFrame(c, W, H, D, P, t){
     c.save(); c.globalAlpha = sceneA; if(pt > 0) c.translate(0, -ssE.out(pt / .5) * H * .1);
     for(let slot = 0; slot < n; slot++){
       const rank = slot + 1, k = n - rank, ts = t - P.start[k], y = y0 + slot * (rowH + gap), col = SS.cols[Math.min(rank - 1, 4)], tx = SS.txt[Math.min(rank - 1, 4)], x = D.list[slot];
-      if(ts < 0){ c.save(); c.globalAlpha *= .35; ssRR(c, rx, y, rw, rowH, 26); c.fillStyle = '#e5a9b2'; c.fill(); ssText(c, '?', W / 2, y + rowH / 2, rowH * .6, '#76220b', { w: 900 }); c.restore(); continue; }
+      const lead = rank === 1 && n > 1 && t > P.start[k] - P.drum; if(ts < 0){ c.save(); if(!lead) c.globalAlpha *= .35; ssRR(c, rx, y, rw, rowH, 26); c.fillStyle = '#e5a9b2'; c.fill(); if(lead){ const q = (t - P.start[k] + P.drum) / P.drum; ssText(c, '🥁 And the leader is…', W / 2, y + rowH / 2, W * .06 * (1 + .04 * Math.sin(q * 40)), '#76220b', { max: rw * .9 }); } else ssText(c, '?', W / 2, y + rowH / 2, rowH * .6, '#76220b', { w: 900 }); c.restore(); continue; } // the drum roll sits inside the leader's own box
       const e = ssE.back(ts / .55), off = (1 - e) * W, glow = rank === 1 ? Math.max(0, 1 - ts / 1.4) : 0;
       c.save(); c.translate(off, 0);
       if(rank === 1){ c.shadowColor = '#ffd770'; c.shadowBlur = 50 * (.4 + glow); }
@@ -70,13 +82,13 @@ function ssVideoFrame(c, W, H, D, P, t){
       ssText(c, D.fmt(cnt), rx + rw - rowH * .35, y + rowH / 2, rowH * .36, tx, { a: 'right', w: 900 });
       c.restore();
     }
-    if(t < P.start[n - 1] && t > P.start[n - 1] - 1.3){ c.save(); const q = (t - (P.start[n - 1] - 1.3)) / 1.3; c.globalAlpha = .9; ssText(c, '🥁 And the leader is…', W / 2, y0 + n * (rowH + gap) + H * .05, W * .06 * (1 + .04 * Math.sin(q * 40)), '#76220b', { max: W * .9 }); c.restore(); }
     c.restore();
     if(t >= P.start[n - 1]) ssConfetti(c, W, H, P.start[n - 1], t, 90);
   }
-  if(pt > 0){ c.save(); c.globalAlpha = Math.min(1, pt / .5); ssPodium(c, W, H, D, Math.max(0, pt - .4), H * .3); c.restore(); ssConfetti(c, W, H, P.pod + 1.7, t, 140); }
-  c.save(); c.globalAlpha = .75; ssText(c, '4dasistas.ca', W / 2, H * .965, W * .04, '#76220b', { w: 700 }); c.restore();
+  if(pt > 0){ c.save(); c.globalAlpha = Math.min(1, pt / .5); ssPodium(c, W, H, D, Math.max(0, pt - .4), H * .3, 0, 0, P.gap); c.restore(); ssConfetti(c, W, H, P.pod + P.pop, t, 140); }
+  ssFoot(c, W, H);
 }
+function ssFoot(c, W, H){ c.save(); c.globalAlpha = .75; ssText(c, '4dasistas.ca', W / 2, H * .965, W * .04, '#76220b', { w: 700 }); c.restore(); }
 function ssPoster(c, W, H, D){
   ssBg(c, W, H); ssHeader(c, W, H, D, false);
   const L = D.list; ssPodium(c, W, H, D, 99, H * .31, H * .76, .8);
@@ -97,11 +109,11 @@ async function boardSharePng(D){
 function ssAudio(ac, dest, P, D){
   const t0 = ac.currentTime + .15, tone = (at, f, d, type, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v || .12, t0 + at + .015); g.gain.exponentialRampToValueAtTime(.0001, t0 + at + d); o.connect(g); g.connect(dest); o.start(t0 + at); o.stop(t0 + at + d + .05); };
   const sweep = (at, f1, f2, d, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f1, t0 + at); o.frequency.exponentialRampToValueAtTime(f2, t0 + at + d); g.gain.setValueAtTime(v, t0 + at); g.gain.exponentialRampToValueAtTime(.0001, t0 + at + d); o.connect(g); g.connect(dest); o.start(t0 + at); o.stop(t0 + at + d + .05); };
-  [0, 1, 2].forEach(i => tone(i, 523, .25, 'square', .09)); tone(3, 1047, .5, 'square', .1);
+  if(D.intro) [[.05, 523], [.35, 659], [.7, 784], [.95, 1047]].forEach(x => tone(x[0], x[1], .4, 'square', .08)); else { [0, 1, 2].forEach(i => tone(i * P.cd, 523, .25, 'square', .09)); tone(3 * P.cd, 1047, .5, 'square', .1); }
   const arp = [262, 330, 392, 523, 392, 330, 294, 392], step = 60 / 140 / 2; for(let i = 0, t = P.t0 - .2; t < P.total - .5; i++, t += step){ tone(t, arp[i % arp.length] * (Math.floor(i / 16) % 2 ? 1.122 : 1), step * .9, 'triangle', .035); if(i % 4 === 0) tone(t, (Math.floor(i / 16) % 2 ? 147 : 131), step * 3.4, 'sine', .09); }
   P.start.forEach((s, k) => { sweep(s - .05, 300, 1400, .35, .05); [880, 1175, 1568].forEach((f, j) => tone(s + .1 + j * .09, f, .35, 'triangle', .08)); });
-  const ls = P.start[P.n - 1] || P.t0; for(let q = ls - 1.3, v = .03; q < ls; q += .07, v += .004) tone(q, 90 + Math.random() * 25, .09, 'triangle', Math.min(.2, v + .04));
-  tone(ls, 130, .9, 'sawtooth', .08); [523, 659, 784, 1047].forEach((f, i) => tone(P.pod + i * .13, f, .5, 'square', .07)); [784, 988, 1175, 1568].forEach(f => tone(P.pod + 1.7, f, 1.4, 'triangle', .1)); [523, 784, 1047].forEach((f, i) => tone(P.pod + 1.7 + i * .02, f / 2, 1.6, 'sine', .08));
+  const ls = P.start[P.n - 1] || P.t0; for(let q = ls - P.drum, v = .03; q < ls; q += .07, v += .004) tone(q, 90 + Math.random() * 25, .09, 'triangle', Math.min(.2, v + .04));
+  tone(ls, 130, .9, 'sawtooth', .08); [523, 659, 784, 1047].forEach((f, i) => tone(P.pod + i * .13, f, .5, 'square', .07)); [784, 988, 1175, 1568].forEach(f => tone(P.pod + P.pop, f, 1.4, 'triangle', .1)); [523, 784, 1047].forEach((f, i) => tone(P.pod + P.pop + i * .02, f / 2, 1.6, 'sine', .08));
 }
 let _ssRec = null;
 async function boardShareVideo(D){
@@ -119,7 +131,7 @@ async function boardShareVideo(D){
   const done = () => { cancelAnimationFrame(raf); try { ac.close(); } catch {} stream.getTracks().forEach(t => t.stop()); };
   cancel.onclick = () => { stopped = true; try { rec.stop(); } catch {} done(); ov.remove(); _ssRec = null; };
   _ssRec = rec; ssAudio(ac, master, P, D); rec.start(250); const t0 = performance.now();
-  const loop = () => { const t = (performance.now() - t0) / 1000; try { ssVideoFrame(c, W, H, D, P, Math.min(t, P.total)); } catch(e){} msg.textContent = '🎬 Making your video… ' + Math.max(0, Math.ceil(P.total - t)) + 's — keep this page open'; if(t >= P.total + .3){ rec.stop(); return; } raf = requestAnimationFrame(loop); };
+  const loop = () => { const t = (performance.now() - t0) / 1000; try { ssVideoFrame(c, W, H, D, P, Math.min(t, P.total)); } catch(e){} msg.textContent = '🎬 Making your video… ' + Math.max(0, Math.ceil(P.total - t)) + 's — keep this page open'; if(t >= P.total + (D.secs ? 0 : .3)){ rec.stop(); return; } raf = requestAnimationFrame(loop); };
   rec.onstop = () => { if(stopped) return; done(); const type = (rec.mimeType || mime || 'video/webm').split(';')[0], ext = /mp4/.test(type) ? 'mp4' : 'webm', blob = new Blob(chunks, { type });
     msg.innerHTML = '✅ Your video is ready' + (ext === 'webm' ? '<br><small style="font-weight:600;opacity:.8;">This browser saves .webm (plays everywhere except some old iPhones). Safari or the latest Chrome save .mp4.</small>' : '');
     cancel.textContent = '⬇️ Save video'; cancel.onclick = () => ssSave(blob, D.file + '.' + ext, D.title);
