@@ -7,6 +7,9 @@
       "items": [
         {
           "text": "✨ The Championship schedule now shows which game is on court right now, the time left, and who is playing if the names change that night."
+        },
+        {
+          "text": "✨ You can watch the live score there too, and a schedule you leave open keeps itself up to date."
         }
       ]
     },
