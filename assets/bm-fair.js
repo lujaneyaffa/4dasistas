@@ -1,0 +1,61 @@
+/* ⚖️ Fair games for the Championship: used by the schedule page (index.html) and the live court (badminton.html).
+   A game is { a:[id,id], b:[id,id], as, bs, t:ms, n:game number, d:'YYYY-MM-DD', plan:true if it is only planned }. Team a = winners when saved. */
+window.BmFair = (function(){
+  var has = function(l, x){ return l.indexOf(x) > -1; };
+  var pair = function(t, x, y){ return t.length === 2 && has(t, x) && has(t, y); };
+  var both = function(g){ return g.a.concat(g.b); };
+  /* strength from real scores only: how many points each player is worth, worked out from who won by how much, with and against whom */
+  function rate(G){
+    var P = G.filter(function(g){ return !g.plan && g.a.length === 2 && g.b.length === 2; }), r = {}, n = {}, k, i;
+    P.forEach(function(g){ both(g).forEach(function(p){ r[p] = 0; n[p] = (n[p] || 0) + 1; }); });
+    var sum = function(t){ return t.reduce(function(s, p){ return s + (r[p] || 0); }, 0); };
+    for(i = 0; i < 80; i++) for(k in r){ var s = 0; P.forEach(function(g){ var inA = has(g.a, k), inB = has(g.b, k); if(!inA && !inB) return; var x = inA ? 1 : -1; s += x * ((g.as - g.bs) - (sum(g.a) - sum(g.b)) + x * r[k]); }); r[k] = s / (n[k] + 2.5); }
+    return r;
+  }
+  function gap(t, r){ return (r[t[0]] || 0) + (r[t[1]] || 0) - (r[t[2]] || 0) - (r[t[3]] || 0); }
+  function ctx(o){ // o: { G, day, nm(id), away:[ids] }
+    if(!o.r) o.r = rate(o.G);
+    if(!o.T){ o.T = o.G.filter(function(g){ return g.d === o.day; }).sort(function(x, y){ return (x.n || 0) - (y.n || 0); }); o.c = {}; o.T.forEach(function(g){ both(g).forEach(function(p){ o.c[p] = (o.c[p] || 0) + 1; }); }); }
+    return o;
+  }
+  var time = function(ms){ return new Date(ms).toLocaleTimeString('en-CA', { timeZone: 'America/Toronto', hour: 'numeric', minute: '2-digit' }).replace(/\./g, ''); };
+  function src(g, o){
+    var N = function(t){ return t.map(o.nm).join(' & '); }, day = g.d === o.day ? '' : new Date(g.d + 'T12:00:00Z').toLocaleDateString('en-CA', { timeZone: 'UTC', month: 'short', day: 'numeric' }) + ', ';
+    if(g.plan) return 'Game ' + g.n + ' (planned): ' + N(g.a) + ' vs ' + N(g.b);
+    return day + (g.n ? 'Game ' + g.n + ', ' : '') + 'saved ' + time(g.t) + ': ' + N(g.a) + ' beat ' + N(g.b) + ' ' + g.as + '–' + g.bs;
+  }
+  /* everything worth knowing before these four play. red = are you sure?, amber = good to know */
+  function check(t, o){
+    ctx(o); var out = [], N = o.nm, A = t.slice(0, 2), B = t.slice(2), add = function(red, x, s){ out.push({ red: red, x: x, s: (s || []).map(function(g){ return src(g, o); }) }); };
+    if(t.length < 4 || t.some(function(x){ return !x; })) return out;
+    t.forEach(function(p){ if(has(o.away || [], p)) add(true, N(p) + ' is marked as left / not here'); });
+    var same = o.G.filter(function(g){ return (pair(g.a, A[0], A[1]) && pair(g.b, B[0], B[1])) || (pair(g.b, A[0], A[1]) && pair(g.a, B[0], B[1])); });
+    if(same.length) add(same.some(function(g){ return g.d === o.day; }), 'These exact teams already played each other', same);
+    else [A, B].forEach(function(m){ var L = o.G.filter(function(g){ return pair(g.a, m[0], m[1]) || pair(g.b, m[0], m[1]); }); if(L.length) add(L.some(function(g){ return g.d === o.day; }), N(m[0]) + ' & ' + N(m[1]) + ' already played together', L); });
+    var d = gap(t, o.r);
+    if(Math.abs(d) >= 8){ var S = d > 0 ? A : B, W = d > 0 ? B : A, big = o.G.filter(function(g){ return !g.plan && g.as - g.bs >= 7 && (g.a.some(function(p){ return has(S, p); }) || g.b.some(function(p){ return has(W, p); })) && !g.a.some(function(p){ return has(W, p); }); }).sort(function(x, y){ return (y.as - y.bs) - (x.as - x.bs); }).slice(0, 3);
+      add(true, 'Probably one-sided: ' + S.map(N).join(' & ') + ' could win by about ' + Math.min(18, Math.round(Math.abs(d))) + ' points (a guess from ' + o.G.filter(function(g){ return !g.plan; }).length + ' saved games)', big); }
+    if(!same.length){ var four = o.T.filter(function(g){ return both(g).every(function(p){ return has(t, p); }); }); if(four.length) add(four.length > 1, 'The same four players already shared the court ' + (four.length > 1 ? four.length + ' times' : 'once') + ' tonight', four); }
+    var l1 = o.T[o.T.length - 1], l2 = o.T[o.T.length - 2], l3 = t.filter(function(p){ return l1 && l2 && has(both(l1), p) && has(both(l2), p); });
+    if(l3.length) add(true, l3.map(N).join(', ').replace(/, ([^,]*)$/, ' and $1') + ' would play 3 games in a row with no rest');
+    var min = Math.min.apply(null, (o.pool || Object.keys(o.c)).filter(function(p){ return !has(o.away || [], p); }).map(function(p){ return o.c[p] || 0; }).concat([99])), lots = t.filter(function(p){ return (o.c[p] || 0) >= min + 2; });
+    if(lots.length && min < 99) add(false, lots.map(function(p){ return N(p) + ' has played ' + o.c[p]; }).join(', ') + ' while someone here has only played ' + min);
+    return out;
+  }
+  function cost(t, o){
+    var c = 0, l1 = o.T[o.T.length - 1], l2 = o.T[o.T.length - 2], A = t.slice(0, 2), B = t.slice(2);
+    t.forEach(function(p){ c += (o.c[p] || 0) * 6; if(l1 && has(both(l1), p)) c += l2 && has(both(l2), p) ? 14 : 3; });
+    o.G.forEach(function(g){ var w = g.d === o.day ? 1 : .35; [A, B].forEach(function(m){ if(pair(g.a, m[0], m[1]) || pair(g.b, m[0], m[1])) c += 22 * w; }); A.forEach(function(x){ B.forEach(function(y){ if((has(g.a, x) && has(g.b, y)) || (has(g.b, x) && has(g.a, y))) c += 1.5 * w; }); }); if(w === 1 && both(g).every(function(p){ return has(t, p); })) c += 7; });
+    return c + Math.pow(Math.abs(gap(t, o.r)), 1.35);
+  }
+  var SPLIT = [[0, 1, 2, 3], [0, 2, 1, 3], [0, 3, 1, 2]];
+  /* the best next games. keep = players who must stay in it (someone left: fill the gap around them) */
+  function suggest(o, k){
+    ctx(o); var P = o.pool.filter(function(p){ return p && !has(o.away || [], p); }), L = [], a, b, c, d;
+    for(a = 0; a < P.length; a++) for(b = a + 1; b < P.length; b++) for(c = b + 1; c < P.length; c++) for(d = c + 1; d < P.length; d++){ var f = [P[a], P[b], P[c], P[d]]; if(o.keep && !o.keep.every(function(p){ return has(f, p); })) continue; var best = SPLIT.map(function(s){ var t = s.map(function(i){ return f[i]; }); return { t: t, c: cost(t, o) }; }).sort(function(x, y){ return x.c - y.c; })[0]; L.push(best); }
+    L.sort(function(x, y){ return x.c - y.c; });
+    return L.slice(0, k || 3).map(function(x){ var g = Math.round(Math.abs(gap(x.t, o.r))), iss = check(x.t, o), new2 = !iss.some(function(i){ return /together|exact/.test(i.x); }), l1 = o.T[o.T.length - 1], rest = x.t.filter(function(p){ return !l1 || !has(both(l1), p); }).length;
+      return { t: x.t, why: [new2 ? 'new partners' : 'partners repeat', g <= 3 ? 'very even' : g < 8 ? 'fairly even' : 'a bit one-sided', rest === 4 ? 'all rested' : rest + ' of 4 rested'], red: iss.some(function(i){ return i.red; }) }; });
+  }
+  return { rate: rate, check: check, suggest: suggest, src: src };
+})();

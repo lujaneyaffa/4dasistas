@@ -5072,7 +5072,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               }
               const by = nm(v.by).slice(0, 12), t = Number(v.t) || now, end = Number(v.end) ? Number(v.end) + now - t : 0; // the tablet's own clock may be off
               if (a.p_soft) { const r = await env.DB.prepare("SELECT data FROM bm_live WHERE id = 'champ'").first(); let old = null; try { old = r && JSON.parse(r.data); } catch {} if (old && old.d === today && old.by !== by && old.g >= 0 && now - (old.at || 0) < 120000) return jsonResponse({ data: false, error: null }, 200, corsHeaders); } // another device is counting: an open court here doesn't take over
-              const live = { d: today, g: slot, end: end > now - 60000 && end < now + 7200000 ? end : 0, left: num(v.left, 7200000), s: Array.isArray(v.s) ? [num(v.s[0], 99), num(v.s[1], 99)] : [0, 0], p: (Array.isArray(v.p) ? v.p : []).slice(0, 4).map(nm).filter(Boolean), t: Math.abs(t - now) < 300000 ? t : now, at: now, by };
+              const live = { d: today, g: slot, end: end > now - 60000 && end < now + 7200000 ? end : 0, left: num(v.left, 7200000), s: Array.isArray(v.s) ? [num(v.s[0], 99), num(v.s[1], 99)] : [0, 0], p: (Array.isArray(v.p) ? v.p : []).slice(0, 4).map(nm).filter(Boolean), t: Math.abs(t - now) < 300000 ? t : now, at: now, by, away: (Array.isArray(v.away) ? v.away : []).slice(0, 20).map(nm).filter(Boolean) };
               await env.DB.prepare("INSERT INTO bm_live (id, data) VALUES ('champ', ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data").bind(JSON.stringify(live)).run();
               return jsonResponse({ data: true, error: null }, 200, corsHeaders);
             }
