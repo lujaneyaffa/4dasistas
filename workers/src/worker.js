@@ -4663,7 +4663,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         let all = {}; try { all = JSON.parse((await env.SITE_DATA.get("bm:schedule")) || "{}") || {}; } catch { all = {}; }
         if (b.games === null) delete all[date];
         else {
-          if (!Array.isArray(b.games) || b.games.length !== 6) return jsonResponse({ error: "Need 6 games" }, 400, corsHeaders);
+          if (!Array.isArray(b.games) || b.games.length < 6 || b.games.length > 15) return jsonResponse({ error: "Need 6 games" }, 400, corsHeaders);
           all[date] = b.games.map((g) => (Array.isArray(g) ? g : []).slice(0, 6).map((x) => String(x || "").replace(/[\x00-\x1f\x7f<>]/g, " ").trim().slice(0, 40)).filter(Boolean));
         }
         await env.SITE_DATA.put("bm:schedule", JSON.stringify(all));
@@ -5063,10 +5063,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             if (fn === "kiosk_live") {
               if (kLg !== "tn-mx4z7lb5") return bmErr("Only for the Championship");
               const today = bmToronto(), now = Date.now(), v = a.p_live && typeof a.p_live === "object" ? a.p_live : {}, slot = Number(v.g), num = (x, m) => Math.max(0, Math.min(m, Math.round(Number(x)) || 0)), nm = (x) => String(x || "").replace(/[\x00-\x1f\x7f<>]/g, " ").trim().slice(0, 40);
-              if (!Number.isInteger(slot) || slot < -1 || slot > 5) return bmErr("Bad game number");
+              if (!Number.isInteger(slot) || slot < -1 || slot > 14) return bmErr("Bad game number");
               if (Array.isArray(a.p_games)) {
                 const gs = a.p_games.map((g) => (Array.isArray(g) ? g : []).slice(0, 4).map((x) => String(x || "").replace(/[\x00-\x1f\x7f<>]/g, " ").trim().slice(0, 40)).filter(Boolean));
-                if (gs.length !== 6 || gs.some((g) => g.length !== 4)) return bmErr("Need 6 games with 4 players");
+                if (gs.length < 6 || gs.length > 15 || gs.some((g) => g.length !== 4)) return bmErr("Every game needs 4 players");
                 let all = {}; try { all = JSON.parse((await env.SITE_DATA.get("bm:schedule")) || "{}") || {}; } catch { all = {}; }
                 all[today] = gs; await env.SITE_DATA.put("bm:schedule", JSON.stringify(all));
               }
