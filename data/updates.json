@@ -1,6 +1,19 @@
 {
   "updates": [
     {
+      "no": 57,
+      "date": "2026-12-23",
+      "title": "Badminton Championship: the night's results",
+      "items": [
+        {
+          "text": "✨ When the games are over, the Championship schedule opens on that night's final standings: the podium, everyone's points and all the scores. It stays up the next day too."
+        },
+        {
+          "text": "✨ Tap 📅 Next games to see when you play next."
+        }
+      ]
+    },
+    {
       "no": 56,
       "date": "2026-12-23",
       "title": "Badminton Championship: follow the game on court",
