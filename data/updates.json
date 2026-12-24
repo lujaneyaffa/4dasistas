@@ -1,6 +1,16 @@
 {
   "updates": [
     {
+      "no": 56,
+      "date": "2026-12-23",
+      "title": "Badminton Championship: follow the game on court",
+      "items": [
+        {
+          "text": "✨ The Championship schedule now shows which game is on court right now, the time left, and who is playing if the names change that night."
+        }
+      ]
+    },
+    {
       "no": 55,
       "date": "2026-12-23",
       "title": "Badminton Championship: fact sheet",

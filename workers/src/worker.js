@@ -4852,7 +4852,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         }
         if (path === "/api/bm/schedule" && request.method === "GET") {
           let all = {}; try { all = JSON.parse((await env.SITE_DATA.get("bm:schedule")) || "{}") || {}; } catch { all = {}; }
-          return jsonResponse({ nights: all }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+          let live = null; try { live = JSON.parse((await env.SITE_DATA.get("bm:live")) || "null"); } catch { live = null; }
+          return jsonResponse({ nights: all, live: live && live.d === bmToronto() ? live : null }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
         }
         if (path === "/api/bm/leagues" && request.method === "GET") {
           const list = await bmReadLeagues(env);
@@ -5058,6 +5059,20 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             if (kLg !== "main" && (await bmReadLeagues(env)).some((x) => x.id === kLg && x.finished)) return bmErr("This tournament is finished — the results are locked", 403);
             const lgSfx = kLg === "main" ? "" : ":" + kLg;
             const playerRow = async (id) => { const r = await env.DB.prepare("SELECT id, data FROM bm_players WHERE id = ?").bind(String(id)).first(); return r ? { id: r.id, data: JSON.parse(r.data) } : null; };
+            // Championship live court: which game is being played right now, and tonight's names if they were changed on the court
+            if (fn === "kiosk_live") {
+              if (kLg !== "tn-mx4z7lb5") return bmErr("Only for the Championship");
+              const today = bmToronto(), now = Date.now(), slot = Number(a.p_slot), end = Number(a.p_end) || 0, t = Number(a.p_t) || now;
+              if (!Number.isInteger(slot) || slot < -1 || slot > 5) return bmErr("Bad game number");
+              if (Array.isArray(a.p_games)) {
+                const gs = a.p_games.map((g) => (Array.isArray(g) ? g : []).slice(0, 4).map((x) => String(x || "").replace(/[\x00-\x1f\x7f<>]/g, " ").trim().slice(0, 40)).filter(Boolean));
+                if (gs.length !== 6 || gs.some((g) => g.length !== 4)) return bmErr("Need 6 games with 4 players");
+                let all = {}; try { all = JSON.parse((await env.SITE_DATA.get("bm:schedule")) || "{}") || {}; } catch { all = {}; }
+                all[today] = gs; await env.SITE_DATA.put("bm:schedule", JSON.stringify(all));
+              }
+              await env.SITE_DATA.put("bm:live", JSON.stringify({ d: today, g: slot, end: end > now && end < now + 7200000 ? end : 0, t: Math.abs(t - now) < 300000 ? t : now }), { expirationTtl: 86400 });
+              return jsonResponse({ data: true, error: null }, 200, corsHeaders);
+            }
             if (fn === "kiosk_check_in") {
               const pl = await playerRow(a.p_player_id); if (!pl) return bmErr("Player not found");
               const day = String(a.p_date || ""); if (day !== today) return bmErr("The TV Kiosk can only check people in for today");
