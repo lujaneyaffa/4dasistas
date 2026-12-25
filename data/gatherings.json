@@ -1101,6 +1101,23 @@
       "id": "muslimfest-mississauga-2026"
     },
     {
+      "title": "New Year Social",
+      "section": "functions",
+      "eventDate": "2027-01-16",
+      "date": "Saturday, January 16, 2027",
+      "location": "Hilton Falls Conservation Area, Milton, ON",
+      "virtual": false,
+      "link": "https://onemorehike.ca/e/new-year-bonfire-social-lscwz",
+      "desc": "Join us to hear about plans for 2027 and enjoy networking, games, chai, and win prizes. At Hilton Falls.",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "organizedBy": "Muslim Outdoor Adventures",
+      "time": "10:00",
+      "id": "new-year-social",
+      "tag": "New Year Social"
+    },
+    {
       "section": "functions",
       "title": "Night of Nearness (Qiyam)",
       "audienceType": [],

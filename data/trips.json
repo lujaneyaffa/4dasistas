@@ -201,6 +201,23 @@
       "id": "cycle-al-andalus"
     },
     {
+      "title": "Deen Dunya Retreat: Bosnia",
+      "section": "trips",
+      "eventDate": "2027-05-07",
+      "date": "Friday, May 7, 2027",
+      "location": "Bosnia and Herzegovina (Jajce, Počitelj, Kravica)",
+      "virtual": false,
+      "link": "https://www.instagram.com/p/DhIP03iBt-1/",
+      "desc": "7 Days 6 Nights sisters-only retreat. Spiritual reflections with Ustazah Dr Noraini, Jajce & Kravica Waterfalls, the stone village of Pocitelj, boat ride at Jablanica Lake, tahajjud & night reflections. Half-board meals, two-way flights (Singapore package). Book at deendunya.co.",
+      "audienceType": [
+        "Women Only",
+        "Muslim Women"
+      ],
+      "organizedBy": "Deen Dunya Retreats (Ustazah Dr Noraini)",
+      "endDate": "2027-05-13",
+      "id": "deen-dunya-retreat-bosnia"
+    },
+    {
       "title": "Deen Dunya Retreats: New Zealand — 7-Day Sisters-Only Deen Retreat",
       "section": "trips",
       "eventDate": "2027-10-13",
@@ -271,6 +288,23 @@
       "section": "trips",
       "eventDate": "2026-12-10",
       "endDate": "2026-12-14"
+    },
+    {
+      "title": "Deen Retreat Egypt 2027",
+      "section": "trips",
+      "eventDate": "2027-01-31",
+      "date": "Sunday, January 31, 2027",
+      "location": "Egypt (Cairo / Giza)",
+      "virtual": false,
+      "link": "https://www.instagram.com/p/DfzM4lVBJHC/",
+      "desc": "Sisters-only spiritual escape: Pyramids of Giza, camel riding, sandboarding, halaqah, jemaah prayers, reflections with Ustazah Nur Hidayah. Small & intimate group. Book at deendunya.co.",
+      "audienceType": [
+        "Women Only",
+        "Muslim Women"
+      ],
+      "organizedBy": "Deen Dunya Retreats (Ustazah Nur Hidayah)",
+      "endDate": "2027-02-05",
+      "id": "deen-retreat-egypt-2027"
     },
     {
       "section": "trips",

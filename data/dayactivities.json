@@ -650,6 +650,24 @@
       "tag": "MOTW Cafe | SipnPaint Girls' Night"
     },
     {
+      "title": "Move & Manifest",
+      "section": "activities",
+      "eventDate": "2027-01-09",
+      "date": "Saturday, January 9, 2027",
+      "location": "Galeria Pilates + Coffee, Toronto",
+      "virtual": false,
+      "link": "https://www.instagram.com/p/DhUBpyIKXSo/",
+      "desc": "3 experiences in 1: Pilates sesh + vision board journaling workshop + cafe experience. Her Healing Space's first event for 2027. #torontoevents",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "organizedBy": "Her Healing Space",
+      "time": "15:30",
+      "endTime": "18:00",
+      "id": "move-manifest",
+      "tag": "Move & Manifest"
+    },
+    {
       "city": "Toronto",
       "date": "Thursday, August 27, 2026 · 3:00 PM",
       "organizer": "TBA",
@@ -773,6 +791,25 @@
       "time": "17:30",
       "id": "pottery-paint-night",
       "tag": "Pottery Paint Night"
+    },
+    {
+      "title": "Quran Circle + Pilates + Social",
+      "section": "activities",
+      "eventDate": "2026-12-27",
+      "date": "Sunday, December 27, 2026",
+      "location": "ISNA, 2200 South Sheridan Way, Mississauga",
+      "virtual": false,
+      "link": "https://www.instagram.com/p/DhTJ_ZjJVzC/",
+      "desc": "Girls (18+) Quran Circle followed by Pilates & Social. Quran Circle at ISNA, 2200 South Sheridan Way, Mississauga; Pilates (mat & reformer) at @slivingstudios, Mississauga. One social drink included (coffee & matcha by @mymatchacart). Bring grip socks; arrange your own transportation between venues. Girls only, 18+. Spots limited - sign up via link in @quran_crcl's bio.",
+      "audienceType": [
+        "Women Only",
+        "Muslim Women"
+      ],
+      "organizedBy": "quran_crcl",
+      "time": "12:00",
+      "endTime": "16:15",
+      "id": "quran-circle-pilates-social",
+      "tag": "Quran Circle + Pilates + Social"
     },
     {
       "section": "activities",
@@ -940,6 +977,24 @@
       "alsoShowIn": [],
       "id": "sip-n-paint",
       "tag": "Sip n Paint"
+    },
+    {
+      "title": "Sisters Calligraphy Workshop",
+      "section": "activities",
+      "eventDate": "2027-01-02",
+      "date": "Saturday, January 2, 2027",
+      "location": "Deewan Coffee House, 6251 Mayfield Rd Unit #136, Brampton ON",
+      "virtual": false,
+      "link": "https://www.ajniha.org/sisters-calligraphy",
+      "desc": "",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "Ajniha Welfare Society",
+      "time": "16:00",
+      "endTime": "18:00",
+      "id": "sisters-calligraphy-workshop",
+      "tag": "Sisters Calligraphy Workshop"
     },
     {
       "title": "Sisters Night Skating Fundraiser",
