@@ -6270,7 +6270,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       calConfirmEmail(env, ctx, ev, { mode: ["updated", "reminder"].includes(b.mode) ? b.mode : "", customMsg: String(b.message || "").slice(0, 3000), subject: String(b.subject || "").replace(/[\r\n]+/g, " ").trim(), changes: Array.isArray(b.changes) ? b.changes.slice(0, 10).map((x) => String(x).slice(0, 300)) : [], answers: ent.answers, name: ent.name, email, status: r.status, paid: !!r.paid, total: ent.total, addons: (pay.addons || []).filter((a) => (ent.addons || []).includes(a.id)).map((a) => a.label) });
       return jsonResponse({ ok: true, to: email }, 200, corsHeaders);
     }
-    const adminCalMatch = path.match(/^\/api\/admin\/club-cal(?:\/([^/]+)(?:\/rsvp\/([^/]+)\/(accept|decline|remove|add|paid|unpaid|wa|nowa|vol|unvol)|\/(message|edit-link|restore|choose-date))?)?\/?$/);
+    const adminCalMatch = path.match(/^\/api\/admin\/club-cal(?:\/([^/]+)(?:\/rsvp\/([^/]+)\/(accept|decline|remove|add|paid|unpaid|wa|nowa|vol|unvol)|\/(message|edit-link|restore|choose-date|cancel))?)?\/?$/);
     if (adminCalMatch) {
       const M = request.method;
       const canClub = (cid) => !leadCtx || leadCtx.clubs.includes(cid);
@@ -6358,6 +6358,36 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (body.action === "off") delete ev.editToken; else ev.editToken = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("");
         await writeClubCal(env, all);
         return jsonResponse({ ok: true, editToken: ev.editToken || "" }, 200, corsHeaders);
+      }
+      if (adminCalMatch[4] === "cancel" && M === "POST") { // cancel an event, or several dates of a repeating one, in one go. step "tell" first (a few people per call, until `next` is null), then "remove"
+        const ids = [...new Set([ev.id, ...(Array.isArray(body.ids) ? body.ids : [])].map(String))].slice(0, 80), gone = all.filter((e) => ids.includes(e.id) && canEv(e)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+        if (gone.length !== ids.length) return jsonResponse({ error: "Some of these dates changed. Refresh the page and try again." }, 409, corsHeaders);
+        if (body.step === "tell") {
+          const ppl = new Map(); // one message per person, listing all their dates
+          for (const e of gone) for (const r of e.rsvps || []) { if (!["going", "waitlist", "pending"].includes(r.status)) continue; const p = ppl.get(r.id) || { id: r.id, name: r.name || "", email: okEmail(r.email), dates: [], paid: false, evs: [] }; p.dates.push(e.tbd ? "" : calWhen(e, r.pick)); p.evs.push(e.id); p.paid = p.paid || !!((r.paid && !r.volunteer) || r.claimedPaid); ppl.set(r.id, p); }
+          const list = [...ppl.values()].sort((a, b) => a.id.localeCompare(b.id)), off = Math.max(0, parseInt(body.offset, 10) || 0), missed = []; let sent = 0;
+          const note = String(body.note || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 500);
+          for (const p of list.slice(off, off + 4)) {
+            const member = !p.id.startsWith("g:");
+            if (!p.email) { for (const id of p.evs) { const ent = ((await readForm(env, id).catch(() => ({}))) || {})[p.id]; p.email = okEmail(ent && ent.email) || okEmail(ent && ent.contact); if (p.email) break; } }
+            if (!p.email && member) { const u = await readUser(env, p.id); p.email = okEmail(u && u.email); }
+            const when = [...new Set(p.dates.filter(Boolean))].join(", "); let ok = false;
+            if (p.email && env.RESEND_API_KEY) {
+              const html = emailShell(env, { emoji: "💛", title: "This event is cancelled", preheader: ev.title, body: `<p style="margin:0 0 12px">Hi ${escapeHtml(p.name.split(/\s+/)[0] || "there")}, we're sorry: <strong>${escapeHtml(ev.title)}</strong>${when ? ` (${escapeHtml(when)})` : ""} is cancelled, so you don't need to do anything.</p>${note ? emailNote(escapeHtml(note).replace(/\n/g, "<br>")) : ""}${p.paid ? `<p style="margin:12px 0"><strong>Already paid?</strong> Reply to this email about your payment.</p>` : ""}<p style="margin:12px 0">We hope to see you at another event soon! 💛</p><p style="margin:16px 0 4px">${emailBtn(env.SITE_ORIGIN || "https://4dasistas.ca", "See upcoming events →")}</p>`, footer: "Questions? Reply to this email or write to admin@4dasistas.ca." });
+              try { const rs = await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [p.email], subject: `Cancelled: ${ev.title}`, html, reply_to: CAL_ADMIN_MAIL }); ok = rs.ok; } catch {}
+              await sleepMs(550); // the email service takes about 2 a second
+            }
+            if (member) { try { const pr = await sendPushToUser(env, p.id, { title: `Cancelled: ${ev.title}`, body: when || "This event is cancelled.", url: "/#/calendar", cat: "events" }); if (pr && pr.sent > 0) ok = true; } catch {} }
+            if (ok) sent++; else missed.push(p.name || "Someone");
+          }
+          return jsonResponse({ ok: true, total: list.length, sent, missed, next: off + 4 >= list.length ? null : off + 4 }, 200, corsHeaders);
+        }
+        // a copy is kept for 30 days in case it was a mistake (restored by hand)
+        try { const forms = {}; for (const e of gone) forms[e.id] = await docGet(env, calFormKey(e.id)); await env.SITE_DATA.put(`calgone:${Date.now()}`, JSON.stringify({ events: gone, forms }), { expirationTtl: 30 * 86400 }); } catch (e) { console.error("cancel backup", String(e)); return jsonResponse({ error: "Couldn't save a safety copy, so nothing was cancelled. Please try again." }, 503, corsHeaders); }
+        await writeClubCal(env, all.filter((e) => !ids.includes(e.id)));
+        for (const id of ids) { await docDel(env, calFormKey(id)).catch(() => {}); await env.SITE_DATA.delete(`calhist:${id}`).catch(() => {}); }
+        ctx.waitUntil((async () => { for (const id of ids) await calSyncSpots(env, { id, capacity: 0 }).catch(() => {}); })());
+        return jsonResponse({ ok: true, removed: ids.length }, 200, corsHeaders);
       }
       if (adminCalMatch[4] === "choose-date" && M === "POST") { // several weekends were offered: this is the one it's on. Everyone stays signed up; whoever picked another date is marked.
         if (!canForm(ev)) return jsonResponse({ error: "Ask the main admin to give you access to this event's form" }, 403, corsHeaders);

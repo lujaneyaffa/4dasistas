@@ -6882,7 +6882,7 @@ function clubCalTbdHtml(){
     const meta = `<small style="color:#776867;">🏷 ${escapeCm(e.clubTitle || avClubTitle(e.clubId))}${e.time ? ' · ⏰ ' + escapeCm(e.time) : ''}${e.place ? ' · 📍 ' + escapeCm(e.place) : ''}</small>`;
     const n = adm ? (e.interest || []).length : (e.interested || 0);
     const act = adm
-      ? `<div class="fb-row" style="margin-top:8px;"><button type="button" class="fb-mini tbd-edit" data-ceid="${escapeCm(e.id)}">✏️ Edit / set the date</button><button type="button" class="fb-mini tbd-manage" data-ceid="${escapeCm(e.id)}">👥 Interested (${n})</button></div>`
+      ? `<div class="fb-row" style="margin-top:8px;"><button type="button" class="fb-mini tbd-edit" data-ceid="${escapeCm(e.id)}">✏️ Edit / set the date</button><button type="button" class="fb-mini tbd-manage" data-ceid="${escapeCm(e.id)}">👥 Interested (${n})</button><button type="button" class="fb-mini ce-cancel" data-ceid="${escapeCm(e.id)}" style="border-color:#b3261e;color:#b3261e;">🗑 Cancel</button></div>`
       : `<button type="button" class="club-guide-btn tbd-interest" data-ceid="${escapeCm(e.id)}" style="margin-top:8px;text-align:center;${e.mine ? 'background:#e6f4ea;border-color:#2a7a4a;' : 'background:var(--brand-rose);color:#fff;'}">${e.mine ? '✓ You\'re interested — tap to undo' : '🙋 Show interest'}</button>`;
     return `<div class="fb-card"${adm ? ` data-tbdcard="${escapeCm(e.id)}"` : ''} style="border-color:${col.fg};box-shadow:3px 3px 0 ${col.fg};margin-top:8px;${adm ? 'cursor:pointer;' : ''}"><strong style="font-size:16px;overflow-wrap:break-word;">${escapeCm(e.title)}</strong><br>${meta}${e.desc ? `<p style="margin:6px 0 0;font-size:14px;white-space:pre-wrap;">${escapeCm(e.desc)}</p>` : ''}
       ${adm ? '' : `<small style="display:block;margin-top:6px;">🙋 <b>${n}</b> interested</small>`}${act}</div>`;
@@ -6917,7 +6917,7 @@ function tbdManage(id){
     <p class="ideas-hint" style="text-align:left;margin:10px 0 6px;">To schedule it, edit the event and untick “Date to be decided”.</p>
     <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn" id="tbdEdit" style="flex:1;text-align:center;">✏️ Edit / schedule</button><button type="button" class="club-guide-btn" id="tbdDel" style="flex:1;text-align:center;background:#fdecea;">🗑 Remove</button></div>`);
   wrap.querySelector('#tbdEdit').addEventListener('click', () => { close(); clubCalForm(ev); });
-  wrap.querySelector('#tbdDel').addEventListener('click', async () => { if(!confirm('Remove this event?')) return; try { await clubCalAdminCall('/' + encodeURIComponent(ev.id), 'DELETE'); close(); clubCalReload(); } catch(err){ alert(err.message); } });
+  wrap.querySelector('#tbdDel').addEventListener('click', () => calCancelEvent(ev, close));
 }
 // Tapping a day shows EVERY event that day with its full details right away (no second tap): members get the RSVP button, admins a manage button, visitors a log-in / sign-up prompt.
 function clubCalDayPopup(key){
@@ -7375,6 +7375,42 @@ function calDatesCard(ev){
   return `<div class="calDates" style="margin:10px 0;padding:12px;border-radius:14px;border:2px solid #ce8491;background:#fef7f4;"><p style="margin:0 0 8px;font-weight:800;">📅 Which dates people picked</p>${o.map((x, i) => `<div style="margin:0 0 10px;"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><b>${escapeCm(calOptLabel(x))}</b><span><b>${n[i] + any}</b> can come <small style="color:#776867;">(${n[i]} picked it${any ? ' + ' + any + ' flexible' : ''})</small></span></div><div style="height:10px;border-radius:99px;background:#f2d8d7;overflow:hidden;margin:4px 0 6px;"><div style="height:100%;width:${Math.round((n[i] + any) / top * 100)}%;background:#ce8491;"></div></div><button type="button" class="fb-mini calPickDate" data-d="${x.date}">✅ Go with these dates</button></div>`).join('')}${none ? `<p style="margin:0;font-size:13px;color:#776867;">${none} ${none === 1 ? 'person was' : 'people were'} added without picking a date.</p>` : ''}<p style="margin:6px 0 0;font-size:13px;color:#776867;">Running it on every date? Leave this alone: people are reminded for the date they picked.${any ? ' Flexible people only get reminders once you choose.' : ''}</p></div>`;
 }
 const calPickTag = (ev, r) => { const m = calOpts(ev).find(o => o.date === r.pick); return m || r.pick === 'any' ? ` <small style="background:#f2d8d7;color:#76220b;border-radius:999px;padding:2px 8px;font-weight:700;white-space:nowrap;">📅 ${m ? escapeCm(calOptLabel(m)) : 'Flexible'}</small>` : r.pickedOther ? ` <small style="background:#fdecea;color:#b3261e;border-radius:999px;padding:2px 8px;font-weight:700;">⚠️ had picked ${escapeCm(r.pickedOther)}</small>` : ''; };
+// 🗑 Cancel an event: just this date, or every coming date of a repeating one (copies with the same name in the same club)
+function calSeries(ev){ const n = t => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(), clubs = e => (e.clubIds && e.clubIds.length ? e.clubIds : [e.clubId]), today = new Date().toLocaleDateString('en-CA');
+  return (state.clubCal || []).concat(state.clubCalTbd || []).filter(e => e.id === ev.id || (!String(e.id).startsWith('idea:') && e.kind !== 'idea' && n(e.title) === n(ev.title) && clubs(e).some(c => clubs(ev).includes(c)) && (e.tbd || calLast(e) >= today))).sort((a, b) => String(a.date).localeCompare(String(b.date))); }
+async function calCancelEvent(ev0, onDone){
+  if(!state.clubCal || !state.clubCalIsAdminData) await clubCalLoad(true);
+  const ev = (state.clubCal || []).concat(state.clubCalTbd || []).find(e => e.id === ev0.id) || ev0, series = calSeries(ev), later = series.filter(e => e.id === ev.id || (!ev.tbd && !e.tbd && e.date > ev.date)), many = series.length > 1;
+  const when = e => e.tbd ? 'No date yet' : calOpts(e).length ? calRangeLong(e) : calDateLabel(e.date), live = l => l.flatMap(e => (e.rsvps || []).filter(r => ['going', 'waitlist', 'pending'].includes(r.status) && !calIsPast(calLast(e))));
+  const sets = { one: [ev], later, all: series }; let pick = 'one', busy = false;
+  const opt = (k, t, l) => `<label class="fb-opt" style="display:flex;gap:10px;align-items:flex-start;margin:0 0 8px;padding:12px;border-radius:14px;border:2px solid #f2d8d7;background:#fff;"><input type="radio" name="cxWhich" value="${k}" ${k === pick ? 'checked' : ''} style="width:22px;height:22px;flex:none;"><span><b>${t}</b><br><small style="color:#776867;">${l.map(e => escapeCm(when(e))).join(' · ')}</small></span></label>`;
+  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 8px;padding-right:34px;">🗑 Cancel “${escapeCm(ev.title)}”</h3>
+    ${many ? `<p style="margin:0 0 8px;">This event repeats. What do you want to cancel?</p>${opt('one', 'Only this date', [ev])}${later.length > 1 && later.length < series.length ? opt('later', `This date and all later ones (${later.length})`, later) : ''}${opt('all', `Cancel it fully: every coming date (${series.length})`, series)}` : `<p style="margin:0 0 10px;">${escapeCm(when(ev))}</p>`}
+    <div class="cxPpl"></div><button type="button" class="club-guide-btn cxGo" style="width:100%;min-height:50px;text-align:center;background:#b3261e;color:#fff;margin-top:6px;"></button><button type="button" class="club-guide-btn cxNo" style="width:100%;min-height:46px;text-align:center;margin-top:8px;">Keep it</button><div class="cxMsg" style="font-size:14px;min-height:18px;margin-top:8px;"></div>`);
+  const $c = s => wrap.querySelector(s); let tell = true, note = '';
+  const count = l => new Set(live(l).map(r => r.id)).size;
+  const paint = () => { const l = sets[pick], n = count(l);
+    $c('.cxPpl').innerHTML = n ? `<div style="margin:4px 0 8px;padding:12px;border-radius:14px;border:2px solid #ce8491;background:#fef7f4;"><b>${n} ${n === 1 ? 'person is' : 'people are'} signed up.</b><label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:700;"><input type="checkbox" class="cxTell" ${tell ? 'checked' : ''} style="width:22px;height:22px;"> Tell them it’s cancelled (email)</label><textarea class="cxNote fb-in" rows="2" maxlength="500" placeholder="Add a note (optional), e.g. why, or about refunds" ${tell ? '' : 'hidden'}>${escapeCm(note)}</textarea></div>` : '<p style="margin:0 0 8px;color:#776867;">Nobody is signed up.</p>';
+    $c('.cxGo').textContent = `🗑 Cancel ${l.length > 1 ? 'all ' + l.length + ' dates' : 'this event'}${n && tell ? ' and email ' + n + (n === 1 ? ' person' : ' people') : ''}`; };
+  paint();
+  wrap.addEventListener('change', e => { if(e.target.name === 'cxWhich'){ pick = e.target.value; paint(); } else if(e.target.classList.contains('cxTell')){ tell = e.target.checked; paint(); } });
+  wrap.addEventListener('input', e => { if(e.target.classList.contains('cxNote')) note = e.target.value; });
+  $c('.cxNo').addEventListener('click', close);
+  $c('.cxGo').addEventListener('click', async () => {
+    if(busy) return; const l = sets[pick], ids = l.map(e => e.id), n = count(l), api = '/' + encodeURIComponent(ev.id) + '/cancel', msg = $c('.cxMsg');
+    if(!confirm(`Cancel “${ev.title}”${l.length > 1 ? ' on all ' + l.length + ' dates' : ''}?\n\nIt comes off the calendar, with its sign-ups and answers. You can’t undo this yourself.${n && tell ? `\n\n${n} ${n === 1 ? 'person' : 'people'} will get an email.` : n ? '\n\nNobody will be told.' : ''}`)) return;
+    busy = true; wrap.querySelectorAll('button, input, textarea').forEach(x => { x.disabled = true; }); msg.style.color = '#776867';
+    try {
+      const missed = []; let sent = 0;
+      if(n && tell){ const live2 = l.filter(e => !calIsPast(calLast(e)) || e.tbd).map(e => e.id); let off = 0; while(off !== null){ msg.textContent = `Telling people… ${off} of ${n}`; const r = await clubCalAdminCall('/' + encodeURIComponent(live2.includes(ev.id) ? ev.id : live2[0]) + '/cancel', 'POST', { step:'tell', ids: live2, offset: off, note }); sent += r.sent; missed.push(...r.missed); off = r.next; } }
+      msg.textContent = 'Cancelling…'; await clubCalAdminCall(api, 'POST', { step:'remove', ids });
+      state.clubCal = (state.clubCal || []).filter(x => !ids.includes(x.id)); state.clubCalTbd = (state.clubCalTbd || []).filter(x => !ids.includes(x.id));
+      close(); if(onDone) onDone(); refreshClubCalItems(); render(); admToastLite('✓ Cancelled' + (l.length > 1 ? ' all ' + l.length + ' dates' : '') + (sent ? ` · ${sent} told` : ''));
+      if(missed.length) ideaPopup(`<h3 style="margin:0 0 8px;padding-right:34px;">✓ Cancelled</h3><p style="margin:0 0 8px;">We couldn’t reach ${missed.length === 1 ? 'this person' : 'these people'}, so please tell them yourself:</p><p style="margin:0;font-weight:700;">${missed.map(escapeCm).join('<br>')}</p>`);
+    } catch(err){ busy = false; wrap.querySelectorAll('button, input, textarea').forEach(x => { x.disabled = false; }); msg.style.color = '#c00'; msg.textContent = err.message; }
+  });
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.ce-cancel'); if(!b) return; e.stopPropagation(); const ev = (state.clubCal || []).concat(state.clubCalTbd || []).find(x => x.id === b.dataset.ceid); if(ev) calCancelEvent(ev); }, true);
 function clubCalManage(ev){
   let usersCache = Array.isArray(state.cmAdminAllUsers) ? state.cmAdminAllUsers : null;
   const { wrap, close } = ideaPopup('');
@@ -7407,7 +7443,7 @@ function clubCalManage(ev){
       ${ev.place ? `<p style="margin:4px 0;">📍 ${escapeCm(ev.place)}</p>` : ''}${calMapHtml(ev)}${past ? '' : calDatesCard(ev)}
       ${ev.capacity ? `<p style="margin:4px 0;font-weight:700;color:${going.length >= ev.capacity ? '#b3261e' : '#2a7a4a'};">🎟️ ${going.length} of ${ev.capacity} spots taken${wait.length ? ` · ${wait.length} on the waitlist` : ''}</p>` : ''}
       ${calDescHtml(ev)}
-      <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;"><button type="button" class="club-guide-btn" id="calDelBtn" style="flex:1 1 120px;text-align:center;background:#fdecea;">🗑 Remove this event</button></div><span id="calEditBtn" hidden></span>
+      <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;"><button type="button" class="club-guide-btn" id="calDelBtn" style="flex:1 1 120px;text-align:center;background:#fdecea;">🗑 Cancel this event</button></div><span id="calEditBtn" hidden></span>
       ${pend.length ? `<p class="idea-pop-h" style="color:#b3261e;">⏳ Waiting for approval (${pend.length})</p>${pend.map(r => row(r, true)).join('')}` : ''}
       ${wait.length ? `<p class="idea-pop-h" style="color:#b3261e;">⏳ Waitlist (${wait.length}) — first in line at the top</p>${wait.map(r => row(r, true, true)).join('')}` : ''}
       ${!past && going.length ? '<p style="margin:10px 0 0;"><button type="button" class="club-guide-btn" id="calMsgAll" style="width:100%;text-align:center;background:#fff3cd;">📣 Message everyone going</button></p>' : ''}
@@ -7437,8 +7473,7 @@ function clubCalManage(ev){
     wrap.querySelector('#calEditBtn').addEventListener('click', () => { close(); clubCalForm(ev); });
     { const mb = wrap.querySelector('#calMsgAll'); if(mb) mb.addEventListener('click', () => calMessageAll(ev)); }
     wrap.querySelector('#calDelBtn').addEventListener('click', async () => {
-      if(!confirm('Remove "' + ev.title + '" and its RSVP list?')) return;
-      try { await clubCalAdminCall('/' + encodeURIComponent(ev.id), 'DELETE'); close(); clubCalReload(); } catch(err){ wrap.querySelector('#calMsg').textContent = err.message; }
+      calCancelEvent(ev, close);
     });
     const inp = wrap.querySelector('#calAttSearch'), res = wrap.querySelector('#calAttResults');
     inp.addEventListener('input', async () => {
@@ -8839,7 +8874,7 @@ function calPageEditorOld(ev, opts){
   q('#pgSave').addEventListener('click', save);
   q('#pgPreview').addEventListener('click', preview);
   { const c = q('#pgClose'); if(c) c.addEventListener('click', () => close()); }
-  host.querySelectorAll('.pgJ').forEach(b => b.addEventListener('click', () => { const s = q('#' + b.dataset.t); if(s) s.scrollIntoView({ block:'start', behavior:'smooth' }); }));
+  host.querySelectorAll('.pgJ[data-t]').forEach(b => b.addEventListener('click', () => { const s = q('#' + b.dataset.t); if(s) s.scrollIntoView({ block:'start', behavior:'smooth' }); }));
   host.addEventListener('input', () => { dirty = true; }, true); host.addEventListener('change', () => { dirty = true; }, true);
   host.querySelectorAll('.pgSec').forEach(s => s.addEventListener('click', e => { if(e.target.closest('button')) dirty = true; }));
   if(!inline) window.scrollTo(0, 0);
@@ -9021,7 +9056,7 @@ function calEventEditor(ev, opts){
   let n = 0;
   host.innerHTML = `<div class="${inline ? '' : 'fb-wrap'} pgEd ee">
     <div class="pgBar"><div style="display:flex;gap:8px;align-items:center;">${inline ? '' : '<button type="button" class="fb-mini" id="pgClose">✕ Close</button>'}<strong style="flex:1;min-width:0;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isNew ? '➕ New event' : '✏️ ' + escapeCm(ev.title)}</strong><button type="button" class="fb-mini" id="pgPreview">👁 Preview</button><button type="button" class="club-guide-btn" id="pgSave" style="padding:8px 18px;text-align:center;background:var(--brand-rose);color:#fff;">💾 Save</button></div>
-      <div class="pgJump">${SEC.map(j => `<button type="button" class="pgJ" data-t="${j[0]}">${j[1]}</button>`).join('')}</div><div id="pgMsg" style="font-size:14px;min-height:0;"></div></div>
+      <div class="pgJump">${ev && !isNew ? '<button type="button" class="pgJ" id="eeCancel" style="border-color:#b3261e;color:#b3261e;">🗑 Cancel event</button>' : ''}${SEC.map(j => `<button type="button" class="pgJ" data-t="${j[0]}">${j[1]}</button>`).join('')}</div><div id="pgMsg" style="font-size:14px;min-height:0;"></div></div>
     ${sec(++n, 'eePage', 'Link &amp; description', 'Copy the link and edit the description here.', pageSec)}
     ${sec(++n, 'eeDetails', 'Details', '', details)}
     ${sec(++n, 'eePhotos', 'Photos', 'Pick a layout, then tap a box to add its photo. You can crop and compress each one.', '<div id="eePh"></div>')}
@@ -9029,7 +9064,7 @@ function calEventEditor(ev, opts){
     ${sec(++n, 'eeSignup', 'How people sign up', '', '<div id="eeSu"></div>')}
     ${sec(++n, 'eeQs', 'Questions', 'Pick from the menu to add a question to the form.', '<div id="eeQ"></div>')}
     ${sec(++n, 'eeTerms', 'Terms &amp; signature', '', '<div id="eeTe"></div>')}
-    ${ev && !isNew && state.cmAdminLoggedIn === true ? `<div class="fb-card" style="margin-top:22px;border-color:#f3b8b3;box-shadow:none;"><b style="color:#b3261e;">Danger zone</b><p class="ideas-hint" style="text-align:left;margin:2px 0 8px;">Deleting removes the event, everyone’s sign-ups and their answers. It can’t be undone.</p><button type="button" class="fb-mini" id="eeDelete" style="background:#b3261e;color:#fff;">🗑 Delete this event</button></div>` : ''}
+    ${ev && !isNew && state.cmAdminLoggedIn === true ? `<div class="fb-card" style="margin-top:22px;border-color:#f3b8b3;box-shadow:none;"><b style="color:#b3261e;">Danger zone</b><p class="ideas-hint" style="text-align:left;margin:2px 0 8px;">This takes the event off the calendar, with everyone’s sign-ups and answers. If it repeats, you can cancel every date at once.</p><button type="button" class="fb-mini" id="eeDelete" style="background:#b3261e;color:#fff;">🗑 Cancel this event</button></div>` : ''}
     <input type="file" id="eeFile" accept="image/*" hidden><div style="height:28px;"></div></div>`;
   const q = s => host.querySelector(s), val = s => (q(s) || {}).value;
   const say = (t, ok) => { const m = q('#pgMsg'); m.textContent = t || ''; m.style.cssText = t ? `padding:6px 2px;font-weight:700;color:${ok ? '#2a7a4a' : '#b3261e'};` : 'min-height:0;'; };
@@ -9252,14 +9287,9 @@ function calEventEditor(ev, opts){
   q('#pgSave').addEventListener('click', save);
   q('#pgPreview').addEventListener('click', preview);
   { const c = q('#pgClose'); if(c) c.addEventListener('click', () => close()); }
-  { const dl = q('#eeDelete'); if(dl) dl.addEventListener('click', async () => {
-    const n = (ev.rsvps || []).length;
-    if(!confirm('Delete “' + ev.title + '”?\n\n' + (n ? n + ' ' + (n === 1 ? 'person is' : 'people are') + ' signed up — their sign-ups and answers will be deleted too, and they will NOT be emailed.\n\n' : '') + 'This can’t be undone.')) return;
-    dl.disabled = true;
-    try { await clubCalAdminCall('/' + encodeURIComponent(ev.id), 'DELETE'); state.clubCal = (state.clubCal || []).filter(x => x.id !== ev.id); dirty = false; close(true); if(opts.onDeleted) opts.onDeleted(); else render(); }
-    catch(err){ dl.disabled = false; alert(err.message); }
-  }); }
-  host.querySelectorAll('.pgJ').forEach(b => b.addEventListener('click', () => { const s = q('#' + b.dataset.t); if(s) s.scrollIntoView({ block:'start', behavior:'smooth' }); }));
+  { const gone = () => { dirty = false; if(inline){ const m = host.closest('.mem-pop'); if(m) m.remove(); } else close(true); if(opts.onDeleted) opts.onDeleted(); };
+    [q('#eeDelete'), q('#eeCancel')].forEach(b => { if(b) b.addEventListener('click', () => calCancelEvent(ev, gone)); }); }
+  host.querySelectorAll('.pgJ[data-t]').forEach(b => b.addEventListener('click', () => { const s = q('#' + b.dataset.t); if(s) s.scrollIntoView({ block:'start', behavior:'smooth' }); }));
   host.addEventListener('input', touch, true); host.addEventListener('change', touch, true);
   if(!inline) window.scrollTo(0, 0);
   const JMAP = { pgS1:'eeHosts', pgS2:'eeDetails', pgS3:'eePhotos', pgS4:'eeQs', pgS6:'eePage' };
@@ -12360,7 +12390,7 @@ function admCeListHtml(){
       <div style="display:flex;gap:10px;align-items:flex-start;"><span class="cal-date" style="background:${col.bg};color:${col.fg};flex:0 0 74px;">${escapeCm(calDateLabel(e.date))}${calOpts(e).slice(1).map(o => '<br><small>or ' + escapeCm(calDateLabel(o.date)) + '</small>').join('')}${(calOpts(e).length ? calLast(e) : e.date) < today ? '<br><small>past</small>' : ''}</span>
         <span style="flex:1;min-width:0;"><strong style="font-size:16px;overflow-wrap:break-word;">${escapeCm(e.title)}</strong><br><small style="color:#776867;">🏷 ${escapeCm(e.clubTitle || avClubTitle(e.clubId))}${e.time ? ' · ⏰ ' + escapeCm(e.time) : ''}${e.place ? ' · 📍 ' + escapeCm(e.place) : ''}</small><br>
         <small>👥 <b>${going}</b> ${calIsPast(calLast(e)) ? 'attended' : 'going'}${pend ? ` · <b style="color:#b3261e;">${pend} waiting</b>` : ''} · ${e.form ? `📝 form (${e.form.fields.length} question${e.form.fields.length === 1 ? '' : 's'})` : (e.hasForm ? '🔒 has a form (no access)' : '<span style="color:#776867;">no form</span>')}${(e.formLeads || []).length ? ` · 🔑 ${e.formLeads.length} leader${e.formLeads.length === 1 ? '' : 's'}` : ''}${e.rsvpBy ? ` · RSVP by ${escapeCm(calDateLabel(e.rsvpBy))}` : ''}</small></span></div>
-      <div class="fb-row"><button type="button" class="fb-mini ce-edit" data-ceid="${escapeCm(e.id)}">✏️ Edit event &amp; form</button>${state.cmAdminLoggedIn === true && e.form ? `<button type="button" class="fb-mini ce-lead" data-ceid="${escapeCm(e.id)}">🔑 Leader access</button>` : ''}<button type="button" class="fb-mini ce-att" data-ceid="${escapeCm(e.id)}">👥 Attendees</button>${state.cmAdminLoggedIn === true && !e.tbd && (pins.includes(e.id) || calLast(e) >= admCeDay()) ? `<button type="button" class="fb-mini ce-pin" data-ceid="${escapeCm(e.id)}" style="${pins.includes(e.id) ? 'background:#fde9a8;font-weight:800;' : ''}">${pins.includes(e.id) ? '⭐ Featured · tap to remove' : '⭐ Feature on Home'}</button>` : ''}</div></div>`;
+      <div class="fb-row"><button type="button" class="fb-mini ce-edit" data-ceid="${escapeCm(e.id)}">✏️ Edit event &amp; form</button>${state.cmAdminLoggedIn === true && e.form ? `<button type="button" class="fb-mini ce-lead" data-ceid="${escapeCm(e.id)}">🔑 Leader access</button>` : ''}<button type="button" class="fb-mini ce-att" data-ceid="${escapeCm(e.id)}">👥 Attendees</button><button type="button" class="fb-mini ce-cancel" data-ceid="${escapeCm(e.id)}" style="border-color:#b3261e;color:#b3261e;">🗑 Cancel</button>${state.cmAdminLoggedIn === true && !e.tbd && (pins.includes(e.id) || calLast(e) >= admCeDay()) ? `<button type="button" class="fb-mini ce-pin" data-ceid="${escapeCm(e.id)}" style="${pins.includes(e.id) ? 'background:#fde9a8;font-weight:800;' : ''}">${pins.includes(e.id) ? '⭐ Featured · tap to remove' : '⭐ Feature on Home'}</button>` : ''}</div></div>`;
   };
   return (pinned.length ? `<p style="margin:4px 0 6px;font-weight:800;">⭐ Featured on Home <small style="font-weight:400;color:#776867;">(everyone sees these)</small></p>${pinned.map(card).join('')}${rest.length ? '<p style="margin:14px 0 6px;font-weight:800;">Everything else</p>' : ''}` : '') + rest.map(card).join('');
 }
