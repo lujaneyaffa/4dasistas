@@ -526,7 +526,7 @@ const sendAdminEmail = (env, ctx, subject, html, files) => {
   ctx.waitUntil(Promise.resolve(files || []).then((att) => postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [env.ADMIN_NOTIFY_EMAIL], subject, html, ...(att.length ? { attachments: att } : {}) }))
     .then(async (r) => { if (!r.ok) console.error("Resend rejected admin notification", r.status, (await r.text()).slice(0, 300)); }).catch((e) => console.error("Resend request failed", String(e))));
 };
-// ONE email per person: sign-ups, join requests and new accounts wait a few minutes in a queue, then everything that person did goes out together.
+// ONE email per person: event sign-ups wait a few minutes in a queue, then everything that person did goes out together.
 const adminQEnsure = async (env) => { try { await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_mail_q (id INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT, name TEXT, label TEXT, part TEXT, at INTEGER)").run(); return true; } catch { return false; } };
 const adminNoteMail = (env, name, parts) => {
   const first = parts[0].part;
@@ -562,6 +562,40 @@ const adminQFlush = async (env, nowMs = Date.now()) => {
     else for (const r of rows) await env.DB.prepare("INSERT INTO admin_mail_q (person, name, label, part, at) VALUES (?, ?, ?, ?, ?)").bind(person, r.name, r.label, r.part, r.at).run(); // try again next run
   }
   return sent;
+};
+// 🙋‍♀️ Club sign-ups (new accounts + requests to join a club): never one by one. They wait here and go to the main admin in ONE email a day, at noon Toronto time, only when there are any. (Event sign-ups still use the queue above.)
+const clubDailyEnsure = async (env) => { try { await env.DB.prepare("CREATE TABLE IF NOT EXISTS club_daily_q (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, data TEXT, at INTEGER)").run(); return true; } catch { return false; } };
+const clubDailyMail = (env, rows) => { // rows = [{ uid, at, name, username, phone, isNew, club, why, wrote, picks }]
+  const by = new Map(); for (const r of rows) { const k = r.uid || r.name; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
+  const people = [...by.values()], n = people.length, one = n === 1 ? people[0][0].name : "", origin = env.SITE_ORIGIN || "https://4dasistas.ca";
+  const note = (label, t) => emailNote(`<div style="font-size:12px;opacity:.8;margin-bottom:2px">💬 ${label}</div>${escapeHtml(String(t).slice(0, 500)).replace(/\n/g, "<br>")}`);
+  const card = (list) => { const u = list[0], clubs = [...new Set(list.map((x) => x.club).filter(Boolean))], picks = (list.find((x) => (x.picks || []).length) || {}).picks || [], wrote = (list.find((x) => x.wrote) || {}).wrote, isNew = list.some((x) => x.isNew);
+    return `<div style="margin:0 0 16px;padding:0 0 12px;border-bottom:2px dashed #f2d8d7"><p style="margin:0 0 6px"><strong style="font-size:16px;color:#76220b">${escapeHtml(u.name)}</strong> <span style="color:#776867">@${escapeHtml(u.username || "")}</span>${isNew ? " 🎉 new member" : ""}<br><span style="color:#776867;font-size:13px">${escapeHtml(new Date(u.at).toLocaleString("en-CA", { timeZone: "America/Toronto", weekday: "short", hour: "numeric", minute: "2-digit" }))}</span></p>${u.phone ? `<p style="margin:0 0 6px">📞 ${escapeHtml(u.phone)}</p>` : ""}<p style="margin:0 0 6px">${clubs.length ? `Wants to join: ${clubs.map((c) => emailChip(escapeHtml(c))).join(" ")}` : `<span style="color:#776867">Hasn't asked for a club yet.</span>`}</p>${picks.length > clubs.length ? `<p style="margin:0 0 6px"><strong>All their picks:</strong> ${picks.map((c, i) => `${i + 1}. ${escapeHtml(c)}`).join(" &nbsp; ")}</p>` : ""}${list.filter((x) => x.why).map((x) => note(`Why ${escapeHtml(x.club)}`, x.why)).join("")}${wrote ? note("What they wrote", wrote) : ""}</div>`; };
+  return { subject: one ? `Club sign-up: ${one}` : `Club sign-ups: ${n} people`, html: emailShell(env, { emoji: "🙋‍♀️", title: `${n} ${n === 1 ? "person" : "people"} signed up`, preheader: people.map((l) => l[0].name).join(", ").slice(0, 200), body: `<p style="margin:0 0 14px;color:#776867">Club sign-ups since yesterday's email.</p>${people.map(card).join("")}<p style="margin:16px 0 4px">${emailBtn(origin + "/#/admin", "Review the requests →")}</p>`, footer: "Sent once a day at 12 pm, only when someone signed up. Accept or decline under 🏛️ Clubs → Notifications on your admin page." }) };
+};
+const queueClubDaily = (env, ctx, user, o = {}) => {
+  if (!env.RESEND_API_KEY || !env.ADMIN_NOTIFY_EMAIL) return;
+  const f = user.form || {}, d = { name: user.name, username: user.username || "", phone: user.phone || "", isNew: Date.now() - (user.createdAt || 0) < 10 * 60000, club: o.club || "", why: o.why || "", wrote: String(f.why || "").slice(0, 500), picks: (Array.isArray(f.ranked) ? f.ranked : []).slice(0, 30) };
+  const now = () => { const m = clubDailyMail(env, [{ ...d, uid: user.id, at: Date.now() }]); sendAdminEmail(env, ctx, m.subject, m.html); };
+  if (env.__capture || !env.DB) return now();
+  ctx.waitUntil((async () => { try { if (!(await clubDailyEnsure(env))) return now(); await env.DB.prepare("INSERT INTO club_daily_q (uid, data, at) VALUES (?, ?, ?)").bind(String(user.id || ""), JSON.stringify(d), Date.now()).run(); } catch (e) { console.error("club daily queue failed", String(e)); now(); } })());
+};
+// Runs every 5 minutes; only does something in the 12 pm hour, once a day. If the email service refuses it, the next run tries again.
+const clubDailySend = async (env, nowMs = Date.now()) => {
+  if (!env.DB || !env.RESEND_API_KEY || !env.ADMIN_NOTIFY_EMAIL) return 0;
+  const at = new Date(nowMs); if (at.toLocaleString("en-GB", { timeZone: "America/Toronto", hour: "2-digit", hourCycle: "h23" }).slice(0, 2) !== "12") return 0;
+  if (!(await clubDailyEnsure(env))) return 0; await d1Ensure(env);
+  const key = `clubdaily:${at.toLocaleDateString("en-CA", { timeZone: "America/Toronto" })}`, claim = await env.DB.prepare("INSERT OR IGNORE INTO meta (k, v) VALUES (?, ?)").bind(key, String(nowMs)).run();
+  if (!(claim.meta && claim.meta.changes > 0)) return 0; // today's email was already handled
+  const release = () => env.DB.prepare("DELETE FROM meta WHERE k = ?").bind(key).run();
+  try {
+    const q = (await env.DB.prepare("SELECT id, uid, data, at FROM club_daily_q ORDER BY id").all()).results || []; if (!q.length) return 0;
+    const gone = new Set(); for (const uid of new Set(q.map((r) => r.uid))) if (uid && !(await readUser(env, uid))) gone.add(uid); // they deleted their account since
+    const list = q.filter((r) => !gone.has(r.uid)).map((r) => ({ uid: r.uid, at: r.at, ...JSON.parse(r.data) })), m = list.length ? clubDailyMail(env, list) : null;
+    const res = !m ? { ok: true } : await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [env.ADMIN_NOTIFY_EMAIL], subject: m.subject, html: m.html });
+    if (!res.ok) { console.error("club daily email refused", res.status); await release(); return 0; }
+    await env.DB.prepare("DELETE FROM club_daily_q WHERE id <= ?").bind(q[q.length - 1].id).run(); return list.length;
+  } catch (e) { await release().catch(() => {}); throw e; }
 };
 // APPLY! postings. Every posting carries a company logo: its own, or the one already known for that organization.
 const APPLY_ORG_LOGOS = { "sakeenah canada": "https://4dasistas.ca/assets/logos/orgs/sakeenah.png", "muslim outdoor adventures": "https://4dasistas.ca/assets/logos/orgs/muslim-outdoor-adventures.png", "small doses (take 2 film lab | muslim media hub)": "https://4dasistas.ca/assets/logos/orgs/muslim-media-hub.png", "muslim media hub": "https://4dasistas.ca/assets/logos/orgs/muslim-media-hub.png", "smile canada": "https://4dasistas.ca/assets/logos/orgs/smile-canada.png", "musfit": "https://4dasistas.ca/assets/logos/orgs/musfit.png", "mac youth": "https://4dasistas.ca/assets/logos/orgs/mac-hamilton-halton.png", "isna canada": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://isnacanada.com&size=256", "human appeal canada / ris": "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://humanappeal.ca&size=256", "ym sisters mississauga": "https://ymsisters.com/wp-content/uploads/2024/08/site-logo.png", "safina wellness": "https://assets.vagaro.com/business/iylusvovznzvsfz6aa7shg/Compressed/248234402_420843_$2026_02_11_07_42_30_4569.png" };
@@ -1216,7 +1250,7 @@ const notifyAdminOfJoinRequest = (env, ctx, user, club, req) => {
     footer: "Accept or decline under 🏛️ Clubs → Notifications on your admin page." });
   const subject = `Join request: ${user.name} → ${club.title}`, from = env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>";
   const html = emailShell(env, part);
-  queueAdminNote(env, ctx, user.name, `wants to join ${club.title}`, subject, part);
+  queueClubDaily(env, ctx, user, { club: club.title, why: req && req.why });
   ctx.waitUntil((async () => {
     const mine = ((await readLeaderEmails(env))[club.id] || []).filter((e) => String(e).toLowerCase() !== String(env.ADMIN_NOTIFY_EMAIL || "").toLowerCase());
     for (const to of mine.slice(0, 5)) await postResend(env, { from, to: [to], subject, html }).then(async (r) => { if (!r.ok) console.error("Resend rejected leader notification", r.status, (await r.text()).slice(0, 200)); }).catch((e) => console.error("Resend leader email failed", String(e)));
@@ -2968,8 +3002,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         }
       } else {
         // signed up without asking for a club: still tell the admin there's a new member (the join-request email covers the other case)
-        queueAdminNote(env, ctx, user.name, "new member", `New member: ${user.name}`, ({ emoji: "🎉", title: "New member signed up", preheader: `${user.name} just created an account`,
-          body: `<p style="margin:0 0 6px"><strong>${escapeHtml(user.name)}</strong> <span style="color:#776867">@${escapeHtml(user.username)}</span> just created an account.</p>${user.phone ? `<p style="margin:0 0 6px">📞 ${escapeHtml(user.phone)}</p>` : ""}<p style="margin:0 0 6px;color:#776867">They haven't asked for a club yet.</p><p style="margin:16px 0 4px">${emailBtn((env.SITE_ORIGIN || "https://4dasistas.ca") + "/#/admin", "Open the admin page →")}</p>` }));
+        queueClubDaily(env, ctx, user);
       }
       await Promise.all([
         env.SITE_DATA.put(ipKey, String(Number(ipCount || 0) + 1), { expirationTtl: 3700 }),
@@ -5948,7 +5981,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       else if (kind === "backup") { await sendBackupEmail(penv, "Daily backup"); msg = cap[0]; }
       else if (kind === "digest") msg = { subject: "What's on today", html: digestEmailHtml(env, "Sunday, October 18", [{ title: "Pilates at the Lake", date: "Today · 10:00 AM", location: "Toronto" }, { title: "Sisters Quran circle", date: "Today · 7:30 PM", location: "Mississauga" }], "#", "#") };
       if (kind === "index" || !msg) {
-        const links = [["join", "🙋‍♀️ Join request"], ["event", "🗓️ Event submitted"], ["resource", "🛍️ Resource submitted"], ["backup", "🛟 Daily backup"], ["digest", "☀️ Daily digest (subscribers)"]];
+        const links = [["join", "🙋‍♀️ Club sign-ups (once a day, 12 pm)"], ["event", "🗓️ Event submitted"], ["resource", "🛍️ Resource submitted"], ["backup", "🛟 Daily backup"], ["digest", "☀️ Daily digest (subscribers)"]];
         return new Response(`<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Arial;background:#fef7f4;padding:24px"><h2 style="color:#76220b">Email previews</h2><p>Nothing is sent — these are examples with made-up people.</p>${links.map(([k, l]) => `<p><a href="?kind=${k}" style="color:#76220b;font-size:18px">${l}</a></p>`).join("")}</body>`, { headers: { "Content-Type": "text/html; charset=UTF-8", "Cache-Control": "no-store" } });
       }
       return new Response(msg.html, { headers: { "Content-Type": "text/html; charset=UTF-8", "Cache-Control": "no-store" } });
@@ -7016,6 +7049,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
   async scheduled(controller, env, ctx) {
     if (controller.cron === "*/5 * * * *") {
       ctx.waitUntil(adminQFlush(env).catch((e) => console.log("admin emails failed", String(e && e.message))));
+      ctx.waitUntil(clubDailySend(env, controller.scheduledTime || Date.now()).catch((e) => console.error("club daily email failed", String(e && e.message))));
       ctx.waitUntil((async () => { // duplicate accounts, a few at a time: "run" (set every night) = exact copies; a list of [id, id] = pairs the admin confirmed
         const job = (await env.SITE_DATA.get("job:mergedupes")) || ""; if (job !== "run" && job[0] !== "[") return;
         if (job[0] === "[") { const pairs = JSON.parse(job), now = pairs.shift(); await env.SITE_DATA.put("job:mergedupes", pairs.length ? JSON.stringify(pairs) : "run"); if (now) await mergePair(env, now[0], now[1]); return; }
