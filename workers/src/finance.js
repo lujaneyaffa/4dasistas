@@ -39,7 +39,7 @@ async function activities(env, d, meta) {
     let answers = {}; const people = []; if (hasPay) { const raw = docs.get(`calform:${e.id}`); try { answers = raw ? JSON.parse(raw) : raw === undefined ? await d.readForm(env, e.id) : {}; } catch {} }
     for (const r of e.rsvps || []) {
       if (!["going", "pending"].includes(r.status) && !r.paid) continue;
-      const a = answers[r.id] || {}, t = a.total != null ? Number(a.total) : hasPay ? d.calAddonSelection(e.form, a.addons, a.answers).total : null;
+      const a = answers[r.id] || {}, t = a.total != null ? Number(a.total) : hasPay ? d.calAddonSelection(e.form, a.addons, a.answers, d.calBaseOf(e.form, answers[r.id], r.at)).total : null;
       people.push({ id: r.id, name: String(r.name || "Guest"), ...(payment(r, cents(t)) || { state: "", cents: 0 }), tip: tipOf(a.addons), receipt: r.receipt || "" });
     }
     add("ev:" + e.id, "🗓️", e.title, e.date, people, ((e.form || {}).payment || {}).tipTo);

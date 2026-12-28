@@ -3,10 +3,19 @@
     {
       "no": 59,
       "date": "2026-12-28",
-      "title": "Pick the weekend that works for you",
+      "title": "Pick your weekend, early bird prices, and easier paying",
       "items": [
         {
           "text": "✨ Some trips and events are now offered on more than one weekend. They show on the calendar on each one, and when you sign up you pick the dates you prefer, or say either one works."
+        },
+        {
+          "text": "✨ 🐣 Early bird prices: some events now cost less if you sign up early. You'll see the lower price and its last day on the event page."
+        },
+        {
+          "text": "✨ Paying by e-Transfer? You now add your screenshot right in the sign-up form."
+        },
+        {
+          "text": "✨ Paying by card? You get your spot as soon as the payment goes through."
         }
       ]
     },

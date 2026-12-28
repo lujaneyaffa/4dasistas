@@ -1633,6 +1633,8 @@ const sanitizeCalForm = (f) => {
     }
     if (addons.length) pay.addons = addons;
     if (f.payment.tip === true) { pay.tip = true; const tt = cleanCalText(f.payment.tipTo, 40); if (tt) pay.tipTo = tt; } // people may add a tip for the organizer
+    if (f.payment.later === true) pay.later = true; // they may sign up now and pay later (otherwise: no spot until they've paid)
+    if (f.payment.early && typeof f.payment.early === "object") { const a = cleanCalText(f.payment.early.amount, 30), u = String(f.payment.early.until || ""); if (parseFloat(a.replace(/[^0-9.]/g, "")) > 0 && isValidDateString(u)) pay.early = { amount: a, until: u }; } // 🐣 early bird: this price through that day (Toronto time)
     if (f.payment.required) pay.required = true; // payment required: people must tick "I've sent my payment" to sign up
     if (pay.amount || pay.link || pay.note || pay.addons || calPriced({ fields })) out.payment = pay;
   }
@@ -1751,10 +1753,14 @@ const calImgSave = async (request, env, evId) => {
 const calEditSnap = (ev) => ({ at: Date.now(), title: ev.title, date: ev.date, endDate: ev.endDate || "", altDates: ev.altDates || [], time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", rsvpBy: ev.rsvpBy || "", rsvpHide: !!ev.rsvpHide, blocks: ev.blocks || null, theme: ev.theme || null, hosts: ev.hosts || null, form: ev.form || null });
 // Check one person's answers against the form; returns {answers} or {error}.
 // Which add-ons were ticked + the total owed: base ticket + priced choices in the answers + add-ons. Prices always come from the form, never the browser.
-const calAddonSelection = (form, ids, answers) => {
+// 🐣 Early bird. The price someone signed up at stays theirs: it's kept on their entry as `base`.
+const calPayNow = (pay) => (pay && pay.early && bmToronto() <= pay.early.until ? pay.early.amount : (pay && pay.amount) || "");
+const calBaseNow = (ev) => (ev.form && ev.form.payment ? { base: calPayNow(ev.form.payment) } : {});
+const calBaseOf = (form, ent, at) => { const pay = (form && form.payment) || {}; if (ent && ent.base !== undefined) return ent.base; if ((ent && ent.total != null) || !pay.early || !at) return pay.amount || ""; return new Date(at).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }) <= pay.early.until ? pay.early.amount : pay.amount || ""; };
+const calAddonSelection = (form, ids, answers, atBase) => {
   const pay = (form && form.payment) || {}, list = Array.isArray(pay.addons) ? pay.addons : [];
   const picked = list.filter((a) => (Array.isArray(ids) ? ids : []).map(String).includes(a.id));
-  const base = parseFloat(String(pay.amount || "").replace(/[^0-9.]/g, ""));
+  const base = parseFloat(String((atBase !== undefined ? atBase : calPayNow(pay)) || "").replace(/[^0-9.]/g, ""));
   const tipId = pay.tip ? (Array.isArray(ids) ? ids : []).map(String).find((x) => /^tip:\d{1,3}(\.\d{1,2})?$/.test(x)) : "", tip = tipId ? Math.min(500, Number(tipId.slice(4))) : 0; if (tip > 0) picked.push({ id: `tip:${tip}`, label: `Tip for ${pay.tipTo || "the organizer"}: $${tip}`, price: tip });
   let sum = picked.reduce((t, a) => t + a.price, 0);
   for (const f of (form && form.fields) || []) if (f.prices) { const v = answers && answers[f.id]; for (const o of Array.isArray(v) ? v : [v]) if (typeof o === "string" && f.prices[o] > 0) sum += f.prices[o]; }
@@ -1882,7 +1888,7 @@ const calCapsUsed = (form, map, exceptPid) => {
   const used = {};
   for (const f of (form && form.fields) || []) if (f.caps) { used[f.id] = {}; for (const o of Object.keys(f.caps)) used[f.id][o] = 0; }
   for (const [pid, ent] of Object.entries(map || {})) {
-    if (pid === exceptPid || (ent && ent.cancelledAt)) continue; // someone who cancelled frees their picks
+    if (pid === exceptPid || (ent && ent.cancelledAt) || calHoldOld(ent)) continue; // someone who cancelled frees their picks
     const a = (ent && ent.answers) || {};
     for (const f of form.fields) { if (!f.caps) continue; const v = a[f.id], arr = Array.isArray(v) ? v : (!v ? [] : f.type === "multi" ? (f.options || []).filter((o) => `,${v},`.includes(`,${o},`)) : [v]); /* older "pick several" answers were saved as one comma-joined string */ for (const o of arr) if (o in used[f.id]) used[f.id][o]++; }
   }
@@ -1905,7 +1911,7 @@ const calClaimPicks = async (env, ev, pid, answers) => {
   if (!_picksReady) _picksReady = env.DB.prepare("CREATE TABLE IF NOT EXISTS cal_picks (ev TEXT NOT NULL, fid TEXT NOT NULL, opt TEXT NOT NULL, pid TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (ev, fid, opt))").run().catch((e) => { _picksReady = null; throw e; });
   await _picksReady;
   let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
-  const picksOf = (ent, fid) => { const v = ent && !ent.cancelledAt && ent.answers && ent.answers[fid]; return Array.isArray(v) ? v : v ? [v] : []; };
+  const picksOf = (ent, fid) => { const v = ent && !ent.cancelledAt && !calHoldOld(ent) && ent.answers && ent.answers[fid]; return Array.isArray(v) ? v : v ? [v] : []; };
   const mine = [], added = [];
   for (const f of fields) {
     const v = answers && answers[f.id];
@@ -1932,8 +1938,9 @@ const calClaimPicks = async (env, ev, pid, answers) => {
 };
 const calMovePicks = async (env, evId, from, to) => { try { await env.DB.prepare("UPDATE cal_picks SET pid = ? WHERE ev = ? AND pid = ?").bind(to, evId, from).run(); } catch {} };
 // The form as sent to people: each limited choice also says how many spots are left.
-const calFormWithLeft = async (env, ev) => {
-  const form = calWithComment(ev && ev.form); if (!form) return null;
+const calFormWithLeft = async (env, ev, ent) => {
+  let form = calWithComment(ev && ev.form); if (!form) return null;
+  if (form.payment && form.payment.early) { const p = form.payment, on = bmToronto() <= p.early.until, mineP = ent && !ent.hold ? calBaseOf(form, ent) : undefined; form = { ...form, payment: { ...p, amount: mineP !== undefined ? mineP : calPayNow(p), early: { ...p.early, on, regular: p.amount } } }; }
   if (!(form.fields || []).some((f) => f.caps)) return form;
   let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
   const used = calCapsUsed(form, map, "");
@@ -2035,10 +2042,33 @@ const calMutateRaw = async (env, evId, fn, verify) => {
 // Paying by e-Transfer: a NEW sign-up only goes through with a screenshot of the e-Transfer. Not needed when it's free, when they pay by card right after, or when the event is full (waitlist: pay once there's a spot).
 const RECEIPT_MSG = "Please upload a screenshot of your e-Transfer to finish signing up. (Don't see where? Refresh the page.)";
 const calReceiptDue = (ev, body, env, answers) => {
-  const form = ev.form; if (!form || !form.payment) return false; const b = body || {}, total = calAddonSelection(form, b.addons, answers).total;
+  const form = ev.form; if (!form || !form.payment || form.payment.later) return false; const b = body || {}, total = calAddonSelection(form, b.addons, answers).total;
   if (!(total > 0 || (total == null && form.payment.required))) return false;
-  if (stripeOn(env) && total >= 0.5 && (b.payHow === "card" || (b.payHow === undefined && b.paidClaim !== true))) return false;
+  if (stripeOn(env) && total >= 0.5 && b.payHow === "card") return false; // by card: see calHold
   const cap = calCapInfo(ev); return !(cap.capacity && !cap.spotsLeft);
+};
+// Paying by card: the sign-up is only HELD (status "unpaid": no spot, not counted, no confirmation) until Stripe says the money went through.
+const calHold = (ev, body, env, answers) => { const form = ev.form, b = body || {}; if (!form || !form.payment || form.payment.later || b.payHow !== "card" || !stripeOn(env)) return false; if (!(calAddonSelection(form, b.addons, answers).total >= 0.5)) return false; const cap = calCapInfo(ev); return !(cap.capacity && !cap.spotsLeft); };
+const calHoldOld = (ent) => !!(ent && ent.hold && Date.now() - ent.hold > 45 * 60000); // they walked away: their time slot / number is free again
+// The held sign-up is real now (paid by card, or they switched to an e-Transfer receipt): confirm it to them and to the organizer.
+const calHoldDone = async (env, ctx, ev, r, o) => {
+  const map = (await readForm(env, ev.id).catch(() => ({}))) || {}, ent = map[r.id] || map[r.was] || {}, pid = map[r.id] ? r.id : r.was && map[r.was] ? r.was : r.id;
+  if (ent.hold) { const { hold, ...rest } = ent; await calFormPut(env, ev.id, pid, rest); }
+  const sel = calAddonSelection(ev.form, ent.addons, ent.answers, calBaseOf(ev.form, ent)), email = okEmail(ent.email) || okEmail(r.email);
+  notifyAdminOfFormSignup(env, ctx, ev, { name: r.name || ent.name, contact: [ent.contact, email].filter(Boolean).join(" · ") }, ent.answers || {}, sel, { payHow: o.paid ? "card" : "etransfer", receiptId: o.receiptId });
+  calConfirmEmail(env, ctx, ev, { ...(String(r.id).startsWith("g:") ? { gid: r.id } : {}), answers: ent.answers || {}, receiptId: o.receiptId, paid: !!o.paid, name: r.name || ent.name, email, status: r.status, total: ent.total, addons: sel.labels });
+};
+// Stripe says this was paid (its message to us, or our own check right after they pay). Safe to run twice.
+const calCardPaid = async (env, ctx, evId, uid, cents) => {
+  let newly = false, held = false, rr = null;
+  const upd = await calMutate(env, evId, (e) => { const r = (e.rsvps || []).find((x) => x.id === uid || x.was === uid); if (!r) return; rr = r; if (r.paid) return; if (r.status === "unpaid") { r.status = "going"; held = true; } r.paid = true; r.paidVia = "stripe"; r.paidAt = Date.now(); r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what: "Paid by card (Stripe)" }].slice(-30); if (cents > 0) r.paidAmount = cents / 100; delete r.claimedPaid; newly = true; });
+  if (!rr) { sendAdminEmail(env, ctx, "⚠️ Card payment without a sign-up", emailShell(env, { emoji: "⚠️", title: "A card payment has no sign-up", preheader: "Please check Stripe", body: `<p style="margin:0 0 10px">Someone paid ${cents > 0 ? `<strong>$${(cents / 100).toFixed(2)}</strong> ` : ""}by card, but their sign-up isn't on the event any more (it may have been removed or the event cancelled). Look it up in Stripe, then add or refund them.</p>`, footer: `Event ${escapeHtml(String(evId))}` })); return false; }
+  if (newly && upd) { if (held) { await calClaimSpot(env, upd, rr.id, true); await calHoldDone(env, ctx, upd, rr, { paid: true }); } calPaidNotify(env, ctx, upd, rr); }
+  return true;
+};
+const calSessionPaid = async (env, ctx, evId, pid, sid) => { // right after paying: ask Stripe directly instead of waiting for its message
+  if (!/^cs_[A-Za-z0-9_]{10,120}$/.test(String(sid || ""))) return false;
+  try { const r = await fetch(`https://api.stripe.com/v1/checkout/sessions/${sid}`, { headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` } }), j = await r.json(); if (!r.ok || j.payment_status !== "paid" || !j.metadata || j.metadata.ev !== evId || j.metadata.uid !== pid) return false; return await calCardPaid(env, ctx, evId, pid, Number(j.amount_total) || 0); } catch (e) { console.error("session check", String(e)); return false; }
 };
 // → { r } (the picture, or null when none is needed) or { error }
 const calReceiptIn = (ev, body, env, answers) => { const sent = body && body.receipt, r = sent ? receiptRead(sent) : null; if (sent && !r) return { error: "That picture couldn't be read. Please try another screenshot (JPG or PNG).", needReceipt: true }; return !r && calReceiptDue(ev, body, env, answers) ? { error: RECEIPT_MSG, needReceipt: true } : { r }; };
@@ -3232,9 +3262,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             else console.error("steps payment with no sign-up", rid, md.uid);
           }
         } else if (s.payment_status === "paid" && md.ev && md.uid) {
-          let newly = false, rr = null;
-          const upd = await calMutate(env, md.ev, (e) => { const r = (e.rsvps || []).find((x) => x.id === md.uid || x.was === md.uid); if (r && !r.paid) { r.paid = true; r.paidVia = "stripe"; r.paidAt = Date.now(); r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what: "Paid by card (Stripe)" }].slice(-30); if (Number(s.amount_total) > 0) r.paidAmount = Number(s.amount_total) / 100; delete r.claimedPaid; newly = true; rr = r; } });
-          if (newly && upd && rr) calPaidNotify(env, ctx, upd, rr);
+          await calCardPaid(env, ctx, md.ev, md.uid, Number(s.amount_total) || 0);
         }
       }
       return jsonResponse({ received: true }, 200, corsHeaders);
@@ -3298,8 +3326,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           const reg = pid && (ev.rsvps || []).find((x) => x.id === pid); if (!reg) return jsonResponse({ error: "Sign up for the event first" }, 403, corsHeaders);
           if (reg.paid) return jsonResponse({ error: "You're already marked as paid" }, 400, corsHeaders);
           const pic = receiptRead(b.receipt); if (!pic) return jsonResponse({ error: "That picture couldn't be read. Please try another screenshot (JPG or PNG)." }, 400, corsHeaders);
-          const rid = await receiptSave(env, ev.id, pid, pic), done = await calMutate(env, ev.id, (e) => { const x = (e.rsvps || []).find((q) => q.id === pid); if (x && !x.paid) { x.claimedPaid = Date.now(); x.receipt = rid; x.log = [...(Array.isArray(x.log) ? x.log : []), { at: Date.now(), what: "Uploaded an e-Transfer receipt" }].slice(-30); } });
+          const held = reg.status === "unpaid", st = held ? await calSpotStatus(env, ev, pid) : "";
+          const rid = await receiptSave(env, ev.id, pid, pic), done = await calMutate(env, ev.id, (e) => { const x = (e.rsvps || []).find((q) => q.id === pid); if (x && !x.paid) { if (x.status === "unpaid") x.status = st || "going"; x.claimedPaid = Date.now(); x.receipt = rid; x.log = [...(Array.isArray(x.log) ? x.log : []), { at: Date.now(), what: "Uploaded an e-Transfer receipt" }].slice(-30); } });
           if (!done) return jsonResponse({ error: "That didn't save. Please try again." }, 503, corsHeaders);
+          if (held) { await calHoldDone(env, ctx, done, { ...reg, status: st }, { receiptId: rid }); return jsonResponse({ ok: true, eventStatus: st }, 200, corsHeaders); }
           sendAdminEmail(env, ctx, `Receipt: ${reg.name || "Someone"} → ${ev.title}`, emailShell(env, { emoji: "🧾", title: "e-Transfer receipt uploaded", preheader: `${reg.name} → ${ev.title}`, body: `<p style="margin:0 0 10px"><strong>${escapeHtml(reg.name || "Someone")}</strong> uploaded their e-Transfer receipt for <strong>${escapeHtml(ev.title)}</strong>. It's attached. Check your bank, then mark them paid.</p>`, footer: "Admin → 4DS Calendar → the event → attendees." }), receiptFiles(env, rid, reg.name));
           return jsonResponse({ ok: true }, 200, corsHeaders);
         }
@@ -3327,8 +3357,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             let gmap = {}; try { gmap = (await readForm(env, ev.id)) || {}; } catch {}
             const ge = gmap[gid], gr = (ev.rsvps || []).find((x) => x.id === gid);
             if (!gr && (ev.rsvps || []).some((x) => x.was === gid)) return jsonResponse({ error: "This registration is on your 4DS profile now. Log in to see or change it." }, 404, corsHeaders);
+            if (gr && gr.status === "unpaid") return jsonResponse({ error: "This sign-up isn't finished: the payment didn't go through yet.", unpaid: true }, 409, corsHeaders);
             if (!ge || !gr) return jsonResponse({ error: "We couldn't find your registration — it may have been cancelled. Please sign up again." }, 404, corsHeaders);
-            if (M === "GET") return jsonResponse({ ok: true, name: ge.name, status: gr.status, addons: ge.addons || [], answers: ge.answers || {}, form: await calFormWithLeft(env, ev), event: { title: ev.title, date: ev.date, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), time: ev.time || "" }, past: calLast(ev) < new Date().toISOString().slice(0, 10), pay: ev.form.payment && gr.status === "going" && !gr.paid && !gr.volunteer && (ge.total > 0 || ge.total == null) ? { receipt: !!gr.receipt, total: ge.total ?? null } : null }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+            if (M === "GET") return jsonResponse({ ok: true, name: ge.name, status: gr.status, addons: ge.addons || [], answers: ge.answers || {}, form: await calFormWithLeft(env, ev, ge), event: { title: ev.title, date: ev.date, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), time: ev.time || "" }, past: calLast(ev) < new Date().toISOString().slice(0, 10), pay: ev.form.payment && gr.status === "going" && !gr.paid && !gr.volunteer && (ge.total > 0 || ge.total == null) ? { receipt: !!gr.receipt, total: ge.total ?? null } : null }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
             if (!ideaRateOk(ideaIp)) return jsonResponse({ error: "Slow down a little — try again in a minute" }, 429, corsHeaders);
             if (calLast(ev) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
             if (rb.action === "cancel") {
@@ -3337,8 +3368,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             }
             const gchk = checkCalAnswers(ev.form, rb.answers); if (gchk.error) return jsonResponse({ error: gchk.error }, 400, corsHeaders);
             { const ce = (await calCapsPre(env, ev, gid, gchk.answers)) || (await calClaimPicks(env, ev, gid, gchk.answers)); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
-            const gTot = calPriced(ev.form) ? calAddonSelection(ev.form, ge.addons, gchk.answers).total : null;
-            if (gTot != null && gr.paid && gTot !== calAddonSelection(ev.form, ge.addons, ge.answers).total) return jsonResponse({ error: "You've already paid, and this change would alter your total. Please message the organizer to change your activities." }, 400, corsHeaders);
+            const gTot = calPriced(ev.form) ? calAddonSelection(ev.form, ge.addons, gchk.answers, calBaseOf(ev.form, ge)).total : null;
+            if (gTot != null && gr.paid && gTot !== calAddonSelection(ev.form, ge.addons, ge.answers, calBaseOf(ev.form, ge)).total) return jsonResponse({ error: "You've already paid, and this change would alter your total. Please message the organizer to change your activities." }, 400, corsHeaders);
             await calFormPut(env, ev.id, gid, { ...ge, answers: gchk.answers, ...(gTot != null ? { total: gTot } : {}), at: ge.at || Date.now(), editedAt: Date.now() });
             await calSetPick(env, ev, gid, gchk.answers);
             { const vv = (v) => Array.isArray(v) ? v.join(", ") : (v && typeof v === "object" ? String(v.address || "") : (/^data:image\//.test(String(v)) ? "(signed)" : String(v)));
@@ -3357,6 +3388,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
                 const chk0 = checkCalAnswers(ev.form, fb.answers);
                 if (chk0.error) return jsonResponse({ error: chk0.error }, 400, corsHeaders);
                 { const ce = await calCapsPre(env, ev, "", chk0.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
+                const hold0 = calHold(ev, fb, env, chk0.answers);
                 const rc0 = calReceiptIn(ev, fb, env, chk0.answers); if (rc0.error) return jsonResponse(rc0, 400, corsHeaders);
                 if (!okEmail(fb.email)) return jsonResponse({ error: "Please add your email so we can send your confirmation" }, 400, corsHeaders);
                 if (ev.form && ev.form.needPhone && !sanitizePhone(fb.phone)) return jsonResponse({ error: "This event needs your phone / WhatsApp number — we coordinate it in a WhatsApp group" }, 400, corsHeaders);
@@ -3366,11 +3398,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
                 if (made.error) { await calClaimPicks(env, ev, tmpPid, {}); return jsonResponse({ error: made.error }, made.status, corsHeaders); }
                 await calMovePicks(env, ev.id, tmpPid, made.user.id);
                 if (rc0.r) fb.receiptId = await receiptSave(env, ev.id, made.user.id, rc0.r);
-                { const sel = calAddonSelection(ev.form, fb.addons, chk0.answers); await calFormPut(env, ev.id, made.user.id, { name: made.user.name, email: made.user.email || "", answers: chk0.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
-                const st0 = await calSpotStatus(env, ev, made.user.id);
-                { const c0 = await calAddRsvp(env, ev.id, { id: made.user.id, name: made.user.name, email: made.user.email || "", status: st0, ...calPickOf(ev, chk0.answers), at: Date.now(), viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); if (c0) ev.rsvps = c0.rsvps; }
-                notifyAdminOfFormSignup(env, ctx, ev, { name: made.user.name, phone: made.user.phone, contact: made.user.email || "", newAccount: true }, chk0.answers, calAddonSelection(ev.form, fb.addons, chk0.answers), fb);
-                { const sel = calAddonSelection(ev.form, fb.addons, chk0.answers); calConfirmEmail(env, ctx, ev, { answers: chk0.answers, receiptId: fb && fb.receiptId, name: made.user.name, email: made.user.email, status: st0, total: sel.total, addons: sel.labels }); }
+                { const sel = calAddonSelection(ev.form, fb.addons, chk0.answers); await calFormPut(env, ev.id, made.user.id, { ...calBaseNow(ev), ...(hold0 ? { hold: Date.now() } : {}), name: made.user.name, email: made.user.email || "", answers: chk0.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
+                const st0 = hold0 ? "unpaid" : await calSpotStatus(env, ev, made.user.id);
+                { const c0 = await calAddRsvp(env, ev.id, { id: made.user.id, name: made.user.name, email: made.user.email || "", status: st0, ...calPickOf(ev, chk0.answers), due: calAddonSelection(ev.form, fb.addons, chk0.answers).total, at: Date.now(), viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); if (c0) ev.rsvps = c0.rsvps; }
+                if (!hold0) notifyAdminOfFormSignup(env, ctx, ev, { name: made.user.name, phone: made.user.phone, contact: made.user.email || "", newAccount: true }, chk0.answers, calAddonSelection(ev.form, fb.addons, chk0.answers), fb);
+                if (!hold0) { const sel = calAddonSelection(ev.form, fb.addons, chk0.answers); calConfirmEmail(env, ctx, ev, { answers: chk0.answers, receiptId: fb && fb.receiptId, name: made.user.name, email: made.user.email, status: st0, total: sel.total, addons: sel.labels }); }
                 return jsonResponse({ ok: true, created: true, eventStatus: st0, ...(ev.placePrivate && st0 === "going" ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}), token: made.token, ...publicUser(made.user), clubs: [], waitlist: [] }, 201, corsHeaders);
               }
               const nm = sanitizePersonName(fb && fb.name);
@@ -3380,26 +3412,29 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               if (ev.form && ev.form.needPhone && !sanitizePhone(contact)) return jsonResponse({ error: "This event needs your phone / WhatsApp number — we coordinate it in a WhatsApp group" }, 400, corsHeaders);
               const chk = checkCalAnswers(ev.form, fb && fb.answers);
               if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
-              { const ce = await calCapsPre(env, ev, "", chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
               let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
               if (Object.keys(map).length >= 1500) return jsonResponse({ error: "This form is full" }, 400, corsHeaders);
               const rc = calReceiptIn(ev, fb, env, chk.answers); if (rc.error) return jsonResponse(rc, 400, corsHeaders);
-              const gid = `g:${crypto.randomUUID().slice(0, 10)}`;
+              const sameP = (r) => r.guest && map[r.id] && String(map[r.id].name || "").toLowerCase() === nm.toLowerCase() && String(map[r.id].email || "").toLowerCase() === gEmail.toLowerCase();
+              const hold = calHold(ev, fb, env, chk.answers), prior = (ev.rsvps || []).find((r) => r.status === "unpaid" && sameP(r)); // tried before but never paid: same sign-up, new try
+              { const ce = await calCapsPre(env, ev, prior ? prior.id : "", chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
+              const gid = prior ? prior.id : `g:${crypto.randomUUID().slice(0, 10)}`;
               { const ce = await calClaimPicks(env, ev, gid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
-              if ((ev.rsvps || []).some((r) => r.guest && map[r.id] && String(map[r.id].name || "").toLowerCase() === nm.toLowerCase() && String(map[r.id].email || "").toLowerCase() === gEmail.toLowerCase())) return jsonResponse({ error: "You're already registered for this event — use the link in your confirmation email to change or cancel it." }, 409, corsHeaders);
+              if ((ev.rsvps || []).some((r) => r.status !== "unpaid" && sameP(r))) return jsonResponse({ error: "You're already registered for this event — use the link in your confirmation email to change or cancel it." }, 409, corsHeaders);
               if (rc.r) { try { fb.receiptId = await receiptSave(env, ev.id, gid, rc.r); } catch (e) { console.error("receipt", String(e)); await calClaimPicks(env, ev, gid, {}); return jsonResponse({ error: "Your screenshot didn't save. Please try again." }, 503, corsHeaders); } }
-              { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); await calFormPut(env, ev.id, gid, { name: nm, contact, email: gEmail, answers: chk.answers, at: Date.now(), guest: true, ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
-              const stG = await calSpotStatus(env, ev, gid);
-              await calAddRsvp(env, ev.id, { id: gid, name: nm, email: gEmail, status: stG, ...calPickOf(ev, chk.answers), at: Date.now(), guest: true, viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); // shows in the attendee list too
-              notifyAdminOfFormSignup(env, ctx, ev, { name: nm, contact: contact + (gEmail ? " · " + gEmail : "") }, chk.answers, calAddonSelection(ev.form, fb && fb.addons, chk.answers), fb);
-              { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { gid, answers: chk.answers, receiptId: fb && fb.receiptId, name: nm, email: gEmail, status: stG, total: sel.total, addons: sel.labels }); }
-              return jsonResponse({ ok: true, regId: gid, regTok: await calGuestPayTok(env, ev.id, gid), eventStatus: stG, ...(ev.form.payment && stG === "going" ? { payId: gid, payTok: await calGuestPayTok(env, ev.id, gid) } : {}), ...(ev.placePrivate && stG === "going" ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}) }, 200, corsHeaders);
+              { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); await calFormPut(env, ev.id, gid, { ...calBaseNow(ev), ...(hold ? { hold: Date.now() } : {}), name: nm, contact, email: gEmail, answers: chk.answers, at: Date.now(), guest: true, ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
+              const stG = hold ? "unpaid" : await calSpotStatus(env, ev, gid);
+              await calAddRsvp(env, ev.id, { id: gid, name: nm, email: gEmail, status: stG, ...calPickOf(ev, chk.answers), due: calAddonSelection(ev.form, fb && fb.addons, chk.answers).total, at: Date.now(), guest: true, viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); // shows in the attendee list too
+              if (!hold) notifyAdminOfFormSignup(env, ctx, ev, { name: nm, contact: contact + (gEmail ? " · " + gEmail : "") }, chk.answers, calAddonSelection(ev.form, fb && fb.addons, chk.answers), fb);
+              if (!hold) { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { gid, answers: chk.answers, receiptId: fb && fb.receiptId, name: nm, email: gEmail, status: stG, total: sel.total, addons: sel.labels }); }
+              return jsonResponse({ ok: true, regId: gid, regTok: await calGuestPayTok(env, ev.id, gid), eventStatus: stG, ...(ev.form.payment && (stG === "going" || hold) ? { payId: gid, payTok: await calGuestPayTok(env, ev.id, gid) } : {}), ...(ev.placePrivate && stG === "going" ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}) }, 200, corsHeaders);
             }
             if (calMatch[2] === "/checkout" && M === "POST") { // a guest (no account) paying right after signing up
               if (!stripeOn(env)) return jsonResponse({ error: "Card payments aren't switched on yet" }, 503, corsHeaders);
               let pb; try { pb = await request.json(); } catch { pb = {}; }
               const gid = String((pb && pb.payId) || ""); if (!/^g:[\w-]{4,20}$/.test(gid) || !sameSig(String(pb.payTok || ""), await calGuestPayTok(env, ev.id, gid))) return jsonResponse({ error: "Sign up for the event first" }, 403, corsHeaders);
               const r = (ev.rsvps || []).find((x) => x.id === gid); if (!r) return jsonResponse({ error: "Sign up for the event first" }, 403, corsHeaders);
+              if (pb.session) { const ok = r.paid || (await calSessionPaid(env, ctx, ev.id, gid, pb.session)); return jsonResponse({ ok: true, paid: !!ok, ...(ok && ev.placePrivate ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}) }, 200, corsHeaders); }
               if (r.paid) return jsonResponse({ error: "You're already marked as paid" }, 400, corsHeaders);
               const total = Number((((await readForm(env, ev.id))[gid]) || {}).total);
               if (!Number.isFinite(total) || total < 0.5 || total > 5000) return jsonResponse({ error: "There's no card amount for this event — use the payment details above" }, 400, corsHeaders);
@@ -3413,11 +3448,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         const uid = who.id.startsWith("m:") ? who.id.slice(2) : "";
         let inClub = false;
         if (uid) for (const cid of calClubs(ev)) if ((await readClubMemberIds(env, cid)).includes(uid)) { inClub = true; break; }
-        const mine = (ev.rsvps || []).find((r) => r.id === uid);
+        const mine0 = (ev.rsvps || []).find((r) => r.id === uid), mine = mine0 && mine0.status !== "unpaid" ? mine0 : undefined; // held (not paid yet) = not signed up
         if (!calMatch[2] && M === "GET") {
           return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubId: ev.clubId, clubIds: calClubs(ev), clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], signup: ev.signup || "", ...calRsvpOut(ev),
             going: calPublicCap(ev).countHidden ? null : calGoingN(ev), mine: mine ? mine.status : null, myPick: (mine && mine.pick) || "", inClub,
-            publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", ...calPublicCap(ev), waitPos: mine && mine.status === "waitlist" ? calWaitPos(ev, uid) : 0, claimedPaid: !!(mine && mine.claimedPaid), receipt: !!(mine && mine.receipt), paid: !!(mine && mine.paid), volunteer: !!(mine && mine.volunteer), cardPay: stripeOn(env), myAddons: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).addons || []) : [], myAnswers: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).answers || null) : null }, who.id === "admin" || !!(mine && mine.status === "going")), 200, corsHeaders);
+            holdPay: !!(mine0 && !mine), publicForm: !!ev.form, form: await calFormWithLeft(env, ev, mine && ev.form && uid ? (await readForm(env, ev.id))[uid] : null), priceText: ev.priceText || "", ...calPublicCap(ev), waitPos: mine && mine.status === "waitlist" ? calWaitPos(ev, uid) : 0, claimedPaid: !!(mine && mine.claimedPaid), receipt: !!(mine && mine.receipt), paid: !!(mine && mine.paid), volunteer: !!(mine && mine.volunteer), cardPay: stripeOn(env), myAddons: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).addons || []) : [], myAnswers: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).answers || null) : null }, who.id === "admin" || !!(mine && mine.status === "going")), 200, corsHeaders);
         }
         if (calMatch[2] === "/form" && M === "POST") {
           if (!uid) return jsonResponse({ error: "Sign in as a member to fill the form" }, 403, corsHeaders);
@@ -3431,33 +3466,34 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
           { const ce = await calCapsPre(env, ev, uid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
           let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
-          const wasIn = (ev.rsvps || []).find((r) => r.id === uid);
+          const wasIn = (ev.rsvps || []).find((r) => r.id === uid && r.status !== "unpaid"), hold = !wasIn && calHold(ev, fb, env, chk.answers), base = wasIn && map[uid] ? calBaseOf(ev.form, map[uid]) : calPayNow(ev.form.payment);
           if (!wasIn && calClosed(ev)) return jsonResponse({ error: "Sign-ups for this event are closed" }, 400, corsHeaders);
           if (!wasIn && calLast(ev) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
           const rc = wasIn ? { r: null } : calReceiptIn(ev, fb, env, chk.answers); if (rc.error) return jsonResponse(rc, 400, corsHeaders);
-          if (wasIn && wasIn.paid && calPriced(ev.form) && map[uid] && calAddonSelection(ev.form, fb && fb.addons, chk.answers).total !== calAddonSelection(ev.form, map[uid].addons, map[uid].answers).total) return jsonResponse({ error: "You've already paid, and this change would alter your total. Please message the organizer to change your activities." }, 400, corsHeaders);
+          if (wasIn && wasIn.paid && calPriced(ev.form) && map[uid] && calAddonSelection(ev.form, fb && fb.addons, chk.answers, base).total !== calAddonSelection(ev.form, map[uid].addons, map[uid].answers, base).total) return jsonResponse({ error: "You've already paid, and this change would alter your total. Please message the organizer to change your activities." }, 400, corsHeaders);
           let mEmail = okEmail(fb && fb.email); // the confirmation goes here; saved on the member's profile for next time
           if (meU) { const emailNew = mEmail && meU.email !== mEmail; if (emailNew) meU.email = mEmail; else if (!mEmail) mEmail = okEmail(meU.email); if (newPhone) meU.phone = newPhone; if (emailNew || newPhone) await writeUser(env, meU); }
           if (!wasIn && !mEmail) return jsonResponse({ error: "Please add your email so we can send your confirmation" }, 400, corsHeaders);
           { const ce = await calClaimPicks(env, ev, uid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
           if (rc.r) { try { fb.receiptId = await receiptSave(env, ev.id, uid, rc.r); } catch (e) { console.error("receipt", String(e)); await calClaimPicks(env, ev, uid, {}); return jsonResponse({ error: "Your screenshot didn't save. Please try again." }, 503, corsHeaders); } }
-          { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); map = await calFormPut(env, ev.id, uid, { name: who.name, ...(mEmail ? { email: mEmail } : {}), answers: chk.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
+          { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers, base); map = await calFormPut(env, ev.id, uid, { ...(ev.form.payment ? { base } : {}), ...(hold ? { hold: Date.now() } : {}), name: who.name, ...(mEmail ? { email: mEmail } : {}), answers: chk.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
           // Submitting the form IS the RSVP: club members are going at once, people from other clubs wait for approval.
           let status = wasIn ? wasIn.status : null;
           if (wasIn) await calSetPick(env, ev, uid, chk.answers);
           if (wasIn) { const rowsM = ((ev.form && ev.form.fields) || []).filter((f) => f.type !== "agree" && chk.answers[f.id] !== undefined).map((f) => { const vv = (v) => Array.isArray(v) ? v.join(", ") : (v && typeof v === "object" ? String(v.address || "") : (/^data:image\//.test(String(v)) ? "(signed)" : String(v))); return emailRow(escapeHtml(calPlain(f.label)), escapeHtml(vv(chk.answers[f.id]))); }).join(""); sendAdminEmail(env, ctx, `Answers changed: ${ev.title} — ${who.name}`, emailShell(env, { emoji: "✏️", title: "A registration was changed", preheader: `${who.name} · ${ev.title}`, body: `<p style="margin:0 0 10px"><strong>${escapeHtml(who.name)}</strong> updated their answers for <strong>${escapeHtml(ev.title)}</strong> (${escapeHtml(ev.date)}).</p>${emailTable(rowsM)}`, footer: "Open Admin → Event attendees to see everyone." })); }
           if (!wasIn) {
-            status = await calSpotStatus(env, ev, uid); // a form sign-up is open to everyone: filling it in IS the RSVP (past the limit = waitlist)
-            { const c1 = await calAddRsvp(env, ev.id, { id: uid, name: who.name, ...(mEmail ? { email: mEmail } : {}), status, ...calPickOf(ev, chk.answers), at: Date.now(), viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); if (c1) ev.rsvps = c1.rsvps; }
-            notifyAdminOfFormSignup(env, ctx, ev, { name: who.name, contact: mEmail || "", newAccount: false }, chk.answers, calAddonSelection(ev.form, fb && fb.addons, chk.answers), fb);
-            { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { answers: chk.answers, receiptId: fb && fb.receiptId, name: who.name, email: mEmail, status, total: sel.total, addons: sel.labels }); }
+            status = hold ? "unpaid" : await calSpotStatus(env, ev, uid); // a form sign-up is open to everyone: filling it in IS the RSVP (past the limit = waitlist)
+            { const c1 = await calAddRsvp(env, ev.id, { id: uid, name: who.name, ...(mEmail ? { email: mEmail } : {}), status, ...calPickOf(ev, chk.answers), due: calAddonSelection(ev.form, fb && fb.addons, chk.answers, base).total, at: Date.now(), viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); if (c1) ev.rsvps = c1.rsvps; }
+            if (!hold) notifyAdminOfFormSignup(env, ctx, ev, { name: who.name, contact: mEmail || "", newAccount: false }, chk.answers, calAddonSelection(ev.form, fb && fb.addons, chk.answers), fb);
+            if (!hold) { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { answers: chk.answers, receiptId: fb && fb.receiptId, name: who.name, email: mEmail, status, total: sel.total, addons: sel.labels }); }
           }
-          return jsonResponse({ ok: true, answers: chk.answers, addons: (map[uid] || {}).addons || [], total: (map[uid] || {}).total ?? null, mine: status, waitPos: status === "waitlist" ? calWaitPos(ev, uid) : 0, going: (ev.rsvps || []).filter((r) => r.status === "going").length, claimedPaid: !!(fb && fb.receiptId) || !!(wasIn && wasIn.claimedPaid), receipt: !!(fb && fb.receiptId) || !!(wasIn && wasIn.receipt) }, 200, corsHeaders);
+          return jsonResponse({ ok: true, answers: chk.answers, addons: (map[uid] || {}).addons || [], total: (map[uid] || {}).total ?? null, mine: hold ? null : status, needPay: !!hold, waitPos: status === "waitlist" ? calWaitPos(ev, uid) : 0, going: (ev.rsvps || []).filter((r) => r.status === "going").length, claimedPaid: !!(fb && fb.receiptId) || !!(wasIn && wasIn.claimedPaid), receipt: !!(fb && fb.receiptId) || !!(wasIn && wasIn.receipt) }, 200, corsHeaders);
         }
         if (calMatch[2] === "/checkout" && M === "POST") { // pay by card (Apple Pay / Google Pay too) on Stripe's page; the webhook then ticks "Paid"
           if (!stripeOn(env)) return jsonResponse({ error: "Card payments aren't switched on yet" }, 503, corsHeaders);
-          if (!uid || !mine || mine.status !== "going") return jsonResponse({ error: "Sign up for the event first" }, 403, corsHeaders);
-          if (mine.paid) return jsonResponse({ error: "You're already marked as paid" }, 400, corsHeaders);
+          if (!uid || !mine0 || !["going", "unpaid"].includes(mine0.status)) return jsonResponse({ error: "Sign up for the event first" }, 403, corsHeaders);
+          { let pb = {}; try { pb = await request.json(); } catch {} if (pb && pb.session) return jsonResponse({ ok: true, paid: !!(mine0.paid || (await calSessionPaid(env, ctx, ev.id, uid, pb.session))) }, 200, corsHeaders); }
+          if (mine0.paid) return jsonResponse({ error: "You're already marked as paid" }, 400, corsHeaders);
           if (!ev.form || !ev.form.payment) return jsonResponse({ error: "This event has no payment" }, 400, corsHeaders);
           const total = Number((((await readForm(env, ev.id))[uid]) || {}).total);
           if (!Number.isFinite(total) || total < 0.5 || total > 5000) return jsonResponse({ error: "There's no card amount for this event — use the payment details above" }, 400, corsHeaders);
@@ -4108,7 +4144,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         const r = (e.rsvps || []).find((x) => x.id === meId);
         if (!r || r.status !== "going") continue;
         next.push({ id: e.id, title: e.title, date: e.date, time: e.time || "", place: e.place || "", clubTitle: title(e) });
-        if (e.form && e.form.payment && !r.paid) unpaid.push({ id: e.id, title: e.title, date: e.date, amount: (e.form.payment || {}).amount || "" });
+        if (e.form && e.form.payment && !r.paid) unpaid.push({ id: e.id, title: e.title, date: e.date, amount: r.due > 0 ? `$${r.due}` : (e.form.payment || {}).amount || "" });
       }
       next.sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)));
       return jsonResponse({ next: next.slice(0, 3), unpaid: unpaid.slice(0, 5), tbd: tbd.slice(0, 5) }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
@@ -6109,7 +6145,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (admRepMatch && request.method === "DELETE") { if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders); await env.SITE_DATA.delete(`report:${admRepMatch[1]}`); return jsonResponse({ ok: true }, 200, corsHeaders); }
     if (path === "/api/admin/finance" || path.startsWith("/api/admin/finance/")) {
       if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
-      return financeApi(request, env, path, (o, st = 200) => jsonResponse(o, st, { ...corsHeaders, "Cache-Control": "no-store" }), { readClubCal, readForm, calPriced, calAddonSelection, leagues: bmReadLeagues, stepsEnsure, readStepRounds, docsMany, userNames: async () => ((await env.DB.prepare("SELECT id, name FROM users").all()).results || []) });
+      return financeApi(request, env, path, (o, st = 200) => jsonResponse(o, st, { ...corsHeaders, "Cache-Control": "no-store" }), { readClubCal, readForm, calPriced, calAddonSelection, calBaseOf, leagues: bmReadLeagues, stepsEnsure, readStepRounds, docsMany, userNames: async () => ((await env.DB.prepare("SELECT id, name FROM users").all()).results || []) });
     }
     const adminReceiptMatch = path.match(/^\/api\/admin\/(club-cal|step-participants)\/([^/]+)\/receipt\/([\w-]{8,40})$/);
     if (adminReceiptMatch && request.method === "GET") { // an e-Transfer receipt: the main admin, or a club admin who was given this event's form
@@ -6448,7 +6484,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (["paid", "unpaid", "vol", "unvol"].includes(adminCalMatch[3]) && !canForm(ev)) return jsonResponse({ error: "Ask the main admin to give you access to this event's form" }, 403, corsHeaders);
         let freed = false;
         const rlog = (what) => { r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what }].slice(-30); };
-        if (adminCalMatch[3] === "accept") { r.status = "going"; rlog("You let her in"); await calClaimSpot(env, ev, r.id, true); } // the organiser can always let someone in, even over the limit
+        if (adminCalMatch[3] === "accept") { const wasHeld = r.status === "unpaid"; r.status = "going"; rlog("You let them in"); await calClaimSpot(env, ev, r.id, true); if (wasHeld) await calHoldDone(env, ctx, ev, r, {}); } // the organiser can always let someone in, even over the limit
         else if (adminCalMatch[3] === "paid") { const wasPaid = r.paid; r.paid = true; if (!wasPaid) { r.paidAt = Date.now(); if (!r.paidVia) r.paidVia = "admin"; rlog("You marked it paid"); } delete r.claimedPaid; if (!wasPaid && url.searchParams.get("quiet") !== "1") calPaidNotify(env, ctx, ev, r, true); } // quiet: Finance, for events already over
         else if (adminCalMatch[3] === "unpaid") { delete r.paid; delete r.paidAt; delete r.volunteer; if (r.paidVia === "admin" || r.paidVia === "volunteer") delete r.paidVia; rlog("You marked it not paid"); }
         else if (adminCalMatch[3] === "vol") { r.paid = true; r.volunteer = Date.now(); r.paidVia = "volunteer"; r.paidAt = Date.now(); r.paidAmount = 0; delete r.claimedPaid; rlog("You marked her as a volunteer — fee waived"); }

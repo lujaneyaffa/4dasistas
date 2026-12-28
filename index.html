@@ -3784,7 +3784,7 @@ async function openStepsSignup(r){
     const b = e.currentTarget, msg = wrap.querySelector('#ssMsg'), payErr = calPayCheck(card, r.form), how = calPayHow(card); msg.textContent = '';
     if(payErr){ msg.textContent = payErr; return; }
     const got = me ? calMissingRead(card, card, r.form, me, true) : {}; if(got.error){ msg.textContent = got.error; got.el.focus(); return; }
-    let receipt = ''; if(!(((state.stepsData || {}).mine || {}).pay || {}).paid && calNeedsReceipt(card, r.form)){ receipt = await askReceipt({ form: r.form, ids: calAddonIds(card), answers: calFormCollect(card, r.form), title: r.title, store: r }); if(!receipt){ msg.textContent = 'You’re not signed up yet. Tap Submit to add your receipt.'; return; } }
+    const receipt = (((state.stepsData || {}).mine || {}).pay || {}).paid ? '' : calTakeReceipt(card, r.form); if(receipt === null){ msg.textContent = 'You’re not signed up yet. Add your e-Transfer screenshot above.'; return; }
     b.disabled = true;
     try { await cmApiRaw('/api/me/steps/join', { method:'POST', headers: Object.assign({ 'Content-Type':'application/json' }, ideaHeaders()), body: JSON.stringify({ answers: calFormCollect(card, r.form), addons: calAddonIds(card), payHow: how, ...(receipt ? { receipt } : {}), email: got.email, phone: got.phone }) }); close(); state.stepsData = null; render(); admToastLite("✓ You're signed up!"); if(how === 'card'){ try { await stepsCardPay(); } catch(err){ alert("You're signed up, but the card form didn't open: " + err.message); } } }
     catch(err){ b.disabled = false; msg.textContent = err.message; }
@@ -6829,7 +6829,7 @@ async function clubCalLoad(force){
 }
 function clubCalReload(){ state.clubCal = null; state.clubCalIsAdminData = false; clubCalLoad(); refreshClubCalItems(); render(); }
 function clubCalRowHtml(e, today){
-  const col = clubCol(e.clubId), rs = e.rsvps || [], going = rs.filter(r => r.status === 'going').length, pend = rs.length - going;
+  const col = clubCol(e.clubId), rs = e.rsvps || [], going = rs.filter(r => r.status === 'going').length, pend = rs.filter(r => r.status !== 'unpaid').length - going;
   return `<button type="button" class="cal-row" data-calid="${escapeCm(e.id)}" style="border-color:${col.fg};">
     <span class="cal-date" style="background:${col.bg};color:${col.fg};">${escapeCm(calDateLabel(e.date))}${calOpts(e).slice(1).map(o => '<br><small>or ' + escapeCm(calDateLabel(o.date)) + '</small>').join('')}${(calOpts(e).length ? calLast(e) : e.date) < today ? '<br><small>past</small>' : ''}</span>
     <span class="cal-main"><strong>${escapeCm(e.title)}</strong><small>🏷 ${escapeCm(e.clubTitle || avClubTitle(e.clubId))}${e.time ? ' · ' + escapeCm(e.time) : ''}${state.clubCalIsAdminData ? ` · 👥 ${going}${calIsPast(calLast(e)) ? ' attended' : ''}${pend ? ` · <b style="color:#b3261e;">${pend} waiting</b>` : ''}` : ''}</small></span>
@@ -7096,7 +7096,7 @@ async function clubCalPublicCard(box, id, opt){
       ['place', calPlaceHtml(d)], ['map', calMapHtml(d)], ['desc', calDescHtml(d, true)],
       ['action', d.closed ? '<p style="font-weight:700;">🔒 Sign-ups are closed.</p>' : ''], ['spots', calSpotsHtml(d)], ['form', formHtml],
       ['link', calLinkRowHtml('', calFormUrl(d.slug || d.id), '🔗 Share this page:')]]);
-    box._full = calIsFull(d); wireCalCopy(box); wireCalAddons(box, d.form); calMountLocations(box); calAttendeesInto(box, d.id, d.date); bmTimelineMount(box, d);
+    box._full = calIsFull(d); wireCalCopy(box); wireCalAddons(box, d.form); if(!other) calKeepDraft(box, id, () => { const v = k => ((box.querySelector(`.pfGuestBox [data-base="${k}"]`) || {}).value || ''); return { answers: calFormCollect(box, d.form), ids: calAddonIds(box), base: { name: v('name'), phone: v('phone'), email: v('email') } }; }); calMountLocations(box); calAttendeesInto(box, d.id, d.date); bmTimelineMount(box, d);
     // Section 1 starts as two buttons; only the chosen path's fields appear: guest (name + phone), sign in (find yourself + PIN), or create an account.
     let mode = '';
     const boxes = { guest: box.querySelector('.pfGuestBox'), in: box.querySelector('.pfInBox'), new: box.querySelector('.pfNewBox') };
@@ -7149,9 +7149,7 @@ async function clubCalPublicCard(box, id, opt){
       { const pe = calPayCheck(box, d.form); if(pe){ m.textContent = pe; return; } }
       const payHow = calPayHow(box), btn = e.currentTarget;
       if(!(await confirmContact({ phone: base('phone'), email: base('email') }))){ m.textContent = 'Change it above, then tap Submit again.'; return; }
-      let receipt = ''; if(calNeedsReceipt(box, d.form, calIsFull(d))){
-        if(!other) calDraftSave(id, { answers: calFormCollect(box, d.form), ids: calAddonIds(box), base: { name: base('name'), phone: base('phone'), email: base('email') } });
-        receipt = await askReceipt({ form: d.form, ids: calAddonIds(box), answers: calFormCollect(box, d.form), title: d.title, store: d }); if(!receipt){ m.textContent = 'You’re not signed up yet. Tap the button to add your receipt.'; return; } }
+      const receipt = calTakeReceipt(box, d.form, calIsFull(d)); if(receipt === null){ m.textContent = 'You’re not signed up yet. Add your e-Transfer screenshot above.'; return; }
       btn.disabled = true; m.style.color = '#776867'; m.textContent = 'Sending…';
       try {
         const who = { name: base('name').trim(), phone: base('phone').trim(), email: base('email').trim() };
@@ -7159,7 +7157,16 @@ async function clubCalPublicCard(box, id, opt){
         calDraftSave(id, null); d.pic = ''; if(receipt) d.receipt = true;
         if(r && r.token){ setCmSession(r); renderNavAuth(); }
         d.myAnswers = calFormCollect(box, d.form); d.myAddons = chosenAddons; if(r.regId) d._reg = { g: r.regId, t: r.regTok };
-        box.innerHTML = calSignedUpHtml(d, r, chosenAddons, quick) + `<div class="efLinkEnd">${calLinkRowHtml('', calFormUrl(d.slug || d.id), '🔗 Share this page:')}</div>`; wireCalCopy(box);
+        const doneHtml = r2 => { box.innerHTML = calSignedUpHtml(d, r2, chosenAddons, quick) + `<div class="efLinkEnd">${calLinkRowHtml('', calFormUrl(d.slug || d.id), '🔗 Share this page:')}</div>`; wireCalCopy(box); };
+        if(r.eventStatus === 'unpaid'){ // by card: nothing is final until the payment goes through
+          const pay2 = r.payId ? { payId: r.payId, payTok: r.payTok } : null, hd = pay2 ? null : ideaHeaders();
+          box.innerHTML = `<div style="text-align:center;padding:14px 0;"><div style="font-size:42px;">🔒</div><h3 style="margin:6px 0;">Almost there</h3><p class="av-msg">You’re <b>not signed up yet</b>. You get your spot for <strong>${escapeCm(d.title)}</strong> as soon as your payment goes through.</p></div>`; window.scrollTo({ top:0 });
+          const hold = { body: pay2, headers: hd, done: x => { if(x.receipt) d.receipt = true; if(r.regId) calRegSave(d.id, (calRegs()[d.id] || []).filter(q => q.g !== r.regId).concat({ g: r.regId, t: r.regTok, name: who.name })); if(!r.regId) return openEventFormPage(id); doneHtml({ ...r, eventStatus: 'going', place: x.place || r.place, mapUrl: x.mapUrl || r.mapUrl }); calClaimMount(box, id, d, { g: r.regId, t: r.regTok }, who); } };
+          const openCard = async () => { const j = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/checkout', { method:'POST', ...(hd ? { headers: hd } : {}), ...(pay2 ? { body: JSON.stringify(pay2) } : {}) }); if(!j || !j.clientSecret) throw new Error('The card form didn’t open'); await calOpenStripe(j, id, d, box, openCard, hold); };
+          try { await openCard(); } catch(err){ admToastLite('Payment: ' + err.message); calAltPayBlock(box, d, id, openCard, hold); }
+          return;
+        }
+        doneHtml(r);
         if(r.regId) calClaimMount(box, id, d, { g: r.regId, t: r.regTok }, who); else window.scrollTo({ top:0 });
         if(calCardOk(d) && payHow === 'card' && (r.eventStatus || 'going') === 'going' && (r.payId || r.token)){
           const openCard = async () => { const j = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/checkout', r.payId ? { method:'POST', body: JSON.stringify({ payId: r.payId, payTok: r.payTok }) } : { method:'POST', headers: ideaHeaders() }); if(j && j.clientSecret) await calOpenStripe(j, id, d, box, openCard); };
@@ -7168,7 +7175,7 @@ async function clubCalPublicCard(box, id, opt){
           if(r.regId) calRegSave(d.id, (calRegs()[d.id] || []).concat({ g: r.regId, t: r.regTok, name: base('name').trim() }));
         } else if(r.regId) calRegSave(d.id, (calRegs()[d.id] || []).concat({ g: r.regId, t: r.regTok, name: base('name').trim() }));
         else if(r.token) openEventFormPage(id); // made an account: the signed-in page shows the same prompt
-      } catch(err){ btn.disabled = false; if(err.data && err.data.needReceipt) d.needRc = true; m.style.color = '#c00'; m.textContent = err.message; if(/already registered/i.test(err.message)) calRegisteredPrompt({ title: d.title, heading: 'You’re already registered', onOther: () => clubCalPublicCard(box, id, { other:true }) }); }
+      } catch(err){ btn.disabled = false; if(err.data && err.data.needReceipt){ d.needRc = true; box._full = false; calPayLiveRefresh(box, d.form); } m.style.color = '#c00'; m.textContent = err.message; if(/already registered/i.test(err.message)) calRegisteredPrompt({ title: d.title, heading: 'You’re already registered', onOther: () => clubCalPublicCard(box, id, { other:true }) }); }
     });
     if(!other) calGuestPrompt(box, id, d);
   } catch(err){
@@ -7279,17 +7286,17 @@ async function clubCalMemberCard(box, id){
       const meName = (getCmSession() || {}).name || '';
       const me = (await calMyContact()) || { name: meName, email:'', phone:'-' }; const missing = calMissingHtml(me, d.form);
       formBox.innerHTML = `<div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 6px;">1 · 👤 About you</h3><p style="margin:0;">✅ Signed in as <strong>${escapeCm(meName)}</strong>${missing ? ' — just add what’s missing below. We’ll remember it.' : ' — we already have your details.'}</p>${missing}</div>
-      <div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 4px;">2 · 📝 Sign up</h3>${d.form.intro ? `<div style="margin:0 0 10px;">${richHtml(d.form.intro)}</div>` : ''}${calFormFieldsHtml(d.form, d.myAnswers || (d.mine ? null : (calDraft(id) || {}).answers), false, me)}
+      <div class="fb-card" style="margin-top:12px;box-shadow:none;"><h3 style="margin:0 0 4px;">2 · 📝 Sign up</h3>${d.holdPay ? '<p style="margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#fff3d6;border:2px solid #e2b24a;font-weight:700;">🔒 You started signing up but the payment didn’t go through, so you don’t have a spot yet. Check your answers and pay below.</p>' : ''}${d.form.intro ? `<div style="margin:0 0 10px;">${richHtml(d.form.intro)}</div>` : ''}${calFormFieldsHtml(d.form, d.myAnswers || (d.mine ? null : (calDraft(id) || {}).answers), false, me)}
         ${calAddonsHtml(d.form, d.mine ? d.myAddons : (calDraft(id) || {}).ids || d.myAddons)}
         ${d.paid ? calPayInFormHtml(d.form, calCardOk(d), d.myAddons).replace('class="calTip"', 'class="calTip" style="display:none"') : calPayInFormHtml(d.form, calCardOk(d), d.myAddons)}
         <button type="button" class="club-guide-btn calFormSend" ${d.closed && !d.mine ? 'disabled' : ''} style="width:100%;text-align:center;background:var(--brand-rose);color:#fff;">${d.closed && !d.mine ? '🔒 Sign-ups closed' : d.myAnswers ? 'Update my answers' : 'Submit & RSVP'}</button><div class="calFormMsg" style="font-size:13px;min-height:18px;margin-top:6px;"></div>
         <button type="button" class="club-guide-btn calCancelReg" hidden style="width:100%;min-height:46px;text-align:center;background:#fdecea;border-color:#b3261e;color:#b3261e;margin-top:4px;">❌ Cancel my registration</button>
         ${calFormFooterHtml(d.form)}<div class="calPayBox">${d.form.payment && d.myAnswers ? calPayBoxHtml(d) : ''}</div></div>`;
       const cxBtn = formBox.querySelector('.calCancelReg'), sendBtn = formBox.querySelector('.calFormSend');
-      syncCancel = () => { const past = calIsPast(calLast(d)); const pf = formBox.querySelector('.calPayInForm'); if(pf) pf.hidden = !!(d.mine || d.paid || d.claimedPaid); cxBtn.hidden = !(d.mine && !past); sendBtn.textContent = d.closed && !d.mine ? '🔒 Sign-ups closed' : d.mine ? 'Update my answers' : d.myAnswers ? 'Register again' : 'Submit & RSVP'; calSyncSendLabel(formBox); };
+      syncCancel = () => { const past = calIsPast(calLast(d)); const pf = formBox.querySelector('.calPayInForm'); if(pf) pf.hidden = !!(d.mine || d.paid || d.claimedPaid); cxBtn.hidden = !(d.mine && !past); sendBtn.textContent = d.closed && !d.mine ? '🔒 Sign-ups closed' : d.mine ? 'Update my answers' : d.myAnswers && !d.holdPay ? 'Register again' : 'Submit & RSVP'; calSyncSendLabel(formBox); };
       cxBtn.addEventListener('click', () => calCancelFlow(d, id, () => { paint(); syncCancel(); admToastLite('Registration cancelled'); }));
       formBox._full = calIsFull(d); formBox._calForm = d.form; syncCancel(); prompt();
-      wireCalAddons(formBox, d.form); calMountLocations(formBox);
+      wireCalAddons(formBox, d.form); calMountLocations(formBox); if(!d.mine) calKeepDraft(formBox, id, () => ({ answers: calFormCollect(formBox, d.form), ids: calAddonIds(formBox) }));
       formBox.addEventListener('click', async ev2 => { // pay by card, or add an e-Transfer receipt
         const sb = ev2.target.closest('.calStripeBtn');
         if(sb){ sb.disabled = true; sb.textContent = 'Opening secure payment…'; try { const j = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/checkout', { method:'POST', headers: ideaHeaders() }); if(j && j.clientSecret){ await calOpenStripe(j, id, d, formBox); sb.disabled = false; sb.textContent = '💳 Card · Apple Pay · Google Pay'; return; } throw new Error('No payment form'); } catch(err){ sb.disabled = false; sb.textContent = '💳 Card · Apple Pay · Google Pay'; admToastLite(err.message); } return; }
@@ -7298,10 +7305,14 @@ async function clubCalMemberCard(box, id){
       formBox.querySelector('.calFormSend').addEventListener('click', async e => {
         const m = formBox.querySelector('.calFormMsg'); { const pe = calPayCheck(formBox, d.form); if(pe){ m.style.color = '#c00'; m.textContent = pe; return; } }
         const got = calMissingRead(formBox, formBox, d.form, me, !d.mine); if(got.error){ m.style.color = '#c00'; m.textContent = got.error; got.el.focus(); return; }
-        const payHow = calPayHow(formBox); let receipt = ''; if(!d.mine && calNeedsReceipt(formBox, d.form, calIsFull(d))){ calDraftSave(id, { answers: calFormCollect(formBox, d.form), ids: calAddonIds(formBox) }); receipt = await askReceipt({ form: d.form, ids: calAddonIds(formBox), answers: calFormCollect(formBox, d.form), title: d.title, store: d }); if(!receipt){ m.style.color = '#c00'; m.textContent = 'You’re not signed up yet. Tap the button to add your receipt.'; return; } }
+        const payHow = calPayHow(formBox), receipt = d.mine ? '' : calTakeReceipt(formBox, d.form, calIsFull(d)); if(receipt === null){ m.style.color = '#c00'; m.textContent = 'You’re not signed up yet. Add your e-Transfer screenshot above.'; return; }
         e.target.disabled = true; m.style.color = '#776867'; m.textContent = 'Saving…';
-        try { const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/form' + calInviteQs(), { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ answers: calFormCollect(formBox, d.form), addons: calAddonIds(formBox), payHow, ...(receipt ? { receipt } : {}), email: got.email, phone: got.phone }) }); calDraftSave(id, null); d.pic = ''; d.receipt = !!r.receipt; d.myAnswers = r.answers; d.myAddons = r.addons || []; d.mine = r.mine; if(r.claimedPaid) d.claimedPaid = true; d.going = r.going; d.waitPos = r.waitPos || 0; if(d.capacity && !d.countHidden) d.spotsLeft = Math.max(0, d.capacity - r.going); m.style.color = '#2a7a4a'; m.textContent = r.mine === 'pending' ? '✓ Sent — an admin will approve your spot.' : r.mine === 'waitlist' ? "⏳ It's full — you're on the waitlist. We'll move you up if a spot opens." : "✓ You're signed up — thank you!"; e.target.textContent = 'Update my answers'; const pb = formBox.querySelector('.calPayBox'); paint(); if(pb && d.form.payment){ const nb = formBox.querySelector('.calPayBox'); if(nb) nb.innerHTML = calPayBoxHtml(d); if(r.mine === 'going' && !d.paid && (!calCardOk(d) || payHow === 'card')) setTimeout(() => { const sb2 = formBox.querySelector('.calStripeBtn'); if(sb2 && !sb2.disabled) sb2.click(); }, 500); } /* paying is part of signing up: the card form opens right after they submit */ if(payHow !== 'card') prompt(); }
-        catch(err){ if(err.data && err.data.needReceipt) d.needRc = true; m.style.color = '#c00'; m.textContent = err.message; }
+        try { const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/form' + calInviteQs(), { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ answers: calFormCollect(formBox, d.form), addons: calAddonIds(formBox), payHow, ...(receipt ? { receipt } : {}), email: got.email, phone: got.phone }) });
+          if(r.needPay){ d.myAnswers = r.answers; d.myAddons = r.addons || []; m.style.color = '#76220b'; m.textContent = '🔒 Not signed up yet: you get your spot as soon as your payment goes through.'; e.target.disabled = false;
+            const hd = ideaHeaders(), hold = { headers: hd, done: () => { calDraftSave(id, null); openEventFormPage(id); admToastLite("✓ You're signed up!"); } }, openCard = async () => { const j = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/checkout', { method:'POST', headers: hd }); if(!j || !j.clientSecret) throw new Error('The card form didn’t open'); await calOpenStripe(j, id, d, formBox, openCard, hold); };
+            try { await openCard(); } catch(err){ admToastLite('Payment: ' + err.message); calAltPayBlock(formBox, d, id, openCard, hold); } return; }
+          calDraftSave(id, null); d.pic = ''; d.receipt = !!r.receipt; d.myAnswers = r.answers; d.myAddons = r.addons || []; d.mine = r.mine; if(r.claimedPaid) d.claimedPaid = true; d.going = r.going; d.waitPos = r.waitPos || 0; if(d.capacity && !d.countHidden) d.spotsLeft = Math.max(0, d.capacity - r.going); m.style.color = '#2a7a4a'; m.textContent = r.mine === 'pending' ? '✓ Sent — an admin will approve your spot.' : r.mine === 'waitlist' ? "⏳ It's full — you're on the waitlist. We'll move you up if a spot opens." : "✓ You're signed up — thank you!"; e.target.textContent = 'Update my answers'; const pb = formBox.querySelector('.calPayBox'); paint(); if(pb && d.form.payment){ const nb = formBox.querySelector('.calPayBox'); if(nb) nb.innerHTML = calPayBoxHtml(d); if(r.mine === 'going' && !d.paid && (!calCardOk(d) || payHow === 'card')) setTimeout(() => { const sb2 = formBox.querySelector('.calStripeBtn'); if(sb2 && !sb2.disabled) sb2.click(); }, 500); } /* paying is part of signing up: the card form opens right after they submit */ if(payHow !== 'card') prompt(); }
+        catch(err){ if(err.data && err.data.needReceipt){ d.needRc = true; formBox._full = false; calPayLiveRefresh(formBox, d.form); } m.style.color = '#c00'; m.textContent = err.message; }
         e.target.disabled = false;
       });
     }
@@ -7313,25 +7324,26 @@ function calLoadStripeJs(){
   return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://js.stripe.com/v3/'; s.onload = () => ok(); s.onerror = () => no(new Error("Couldn't load the secure payment form — check your connection")); document.head.appendChild(s); });
 }
 // They closed the card form without paying: show both ways to pay so they can switch (e-Transfer details, or card again)
-function calAltPayBlock(formBox, d, id, retry){
+function calAltPayBlock(formBox, d, id, retry, hold){
   if(!formBox || d.paid || formBox.querySelector('.calAltPay')) return;
   const el = document.createElement('div'); el.className = 'fb-card calAltPay'; el.style.cssText = 'margin-top:12px;box-shadow:none;';
-  el.innerHTML = `<p style="margin:0 0 6px;font-weight:800;">Haven’t paid yet? Choose how you’d like to pay:</p>${d.form && d.form.payment ? calPayHtml(d.form, '', d.myAddons || [], d.myAnswers) : ''}<button type="button" class="club-guide-btn calRetryCard" style="width:100%;margin-top:10px;text-align:center;background:#111;color:#fff;border-color:#111;">💳 Pay by card instead</button><button type="button" class="club-guide-btn calRcBtn" style="width:100%;margin-top:8px;text-align:center;">${RC_BTN}</button><div class="calRetryMsg" style="font-size:13px;color:#c00;min-height:16px;margin-top:4px;"></div>`;
+  el.innerHTML = `<p style="margin:0 0 6px;font-weight:800;">${hold ? '🔒 You’re not signed up yet. Pay to get your spot:' : 'Haven’t paid yet? Choose how you’d like to pay:'}</p>${d.form && d.form.payment ? calPayHtml(d.form, '', d.myAddons || [], d.myAnswers) : ''}<button type="button" class="club-guide-btn calRetryCard" style="width:100%;margin-top:10px;text-align:center;background:#111;color:#fff;border-color:#111;">💳 Pay by card instead</button><button type="button" class="club-guide-btn calRcBtn" style="width:100%;margin-top:8px;text-align:center;">${RC_BTN}</button><div class="calRetryMsg" style="font-size:13px;color:#c00;min-height:16px;margin-top:4px;"></div>`;
   formBox.appendChild(el); wireCalCopy(el);
-  el.querySelector('.calRcBtn').addEventListener('click', async e => { if(await calReceiptLater(id, d, d._reg || null, e.currentTarget)) el.innerHTML = RC_GOT; });
+  el.querySelector('.calRcBtn').addEventListener('click', async e => { if(await calReceiptLater(id, d, d._reg || null, e.currentTarget)){ if(hold) hold.done({ receipt:true }); else el.innerHTML = RC_GOT; } });
   el.querySelector('.calRetryCard').addEventListener('click', async e => { e.target.disabled = true; try { el.remove(); if(retry) await retry(); } catch(err){ admToastLite('Payment: ' + err.message); } });
 }
-async function calOpenStripe(j, id, d, formBox, retry){
+async function calOpenStripe(j, id, d, formBox, retry, hold){ // hold = { body, headers, done }: not signed up until this payment goes through
   await calLoadStripeJs();
   const { wrap, close } = ideaPopup('<h3 style="margin:0 0 8px;text-align:center;">💳 Pay securely</h3><div id="calStripeMount" style="min-height:120px;max-height:70vh;overflow-y:auto;"></div>');
   const card = wrap.querySelector('.mem-pop-card'); if(card){ card.style.width = 'min(480px,100%)'; card.style.padding = '18px 10px 12px'; }
   let embedded = null; const shut = () => { try { if(embedded) embedded.destroy(); } catch {} close(); };
-  let paidNow = false; const shutAlt = () => { shut(); if(!paidNow) calAltPayBlock(formBox, d, id, retry); };
+  let paidNow = false; const shutAlt = () => { shut(); if(!paidNow) calAltPayBlock(formBox, d, id, retry, hold); };
   wrap.querySelector('.mem-pop-close').addEventListener('click', shutAlt); wrap.addEventListener('click', ev3 => { if(ev3.target === wrap) shutAlt(); });
   try {
     const stripe = window.Stripe(j.pk);
     embedded = await (stripe.createEmbeddedCheckoutPage || stripe.initEmbeddedCheckout).call(stripe, { clientSecret: j.clientSecret, onComplete: () => {
       paidNow = true; shut(); d.paid = true; admToastLite('✓ Paid — thank you! 💚');
+      if(hold){ (async () => { let r = null; for(let k = 0; k < 6; k++){ try { r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/checkout', { method:'POST', ...(hold.headers ? { headers: hold.headers } : {}), body: JSON.stringify({ ...(hold.body || {}), session: String(j.clientSecret).split('_secret')[0] }) }); if(r && r.paid) break; } catch {} await new Promise(z => setTimeout(z, 1500)); } hold.done(r || {}); })(); return; }
       const pb = formBox && formBox.querySelector('.calPayBox'); if(pb) pb.innerHTML = calPayBoxHtml(d);
       setTimeout(() => { try { if(typeof calRefreshOpen === 'function') calRefreshOpen(id); } catch {} }, 2500);
     } });
@@ -7426,7 +7438,7 @@ function clubCalManage(ev){
       calEventEditor(ev, { into: card.querySelector('.calEdBox'), onSaved: e2 => { if(e2) Object.assign(ev, e2); } });
       return;
     }
-    const rs = ev.rsvps || [], going = rs.filter(r => r.status === 'going'), pend = rs.filter(r => r.status === 'pending'), wait = rs.filter(r => r.status === 'waitlist').sort((a, b) => (a.at || 0) - (b.at || 0));
+    const rs = ev.rsvps || [], going = rs.filter(r => r.status === 'going'), pend = rs.filter(r => r.status === 'pending'), held = rs.filter(r => r.status === 'unpaid'), wait = rs.filter(r => r.status === 'waitlist').sort((a, b) => (a.at || 0) - (b.at || 0));
     const past = (calOpts(ev).length ? calLast(ev) : ev.date) < new Date().toISOString().slice(0, 10);
     const row = (r, pending, wl) => { const hasPay = !!(ev.form && ev.form.payment), how = r.volunteer ? '🙋 Volunteer · fee waived' : r.paid ? (r.paidVia === 'stripe' ? '💳 Paid by card' + (r.paidAmount ? ' ' + calMoney(r.paidAmount) : '') : '🏦 e-Transfer · you marked it paid') : r.claimedPaid ? (r.receipt ? '🧾 Uploaded an e-Transfer receipt — check your bank, then Mark paid' : '⏳ Says e-Transfer sent — check your bank, then Mark paid') : '❌ Not paid yet', tl = (r.log || []).slice(); tl.push({ at: r.at, what: r.added ? 'You added her' : r.viaForm ? 'Signed up and sent the form' : 'Signed up' }); if(r.claimedPaid && r.claimedPaid > 1) tl.push({ at: r.claimedPaid, what: 'Said they sent the payment' }); if(r.paidAt && !pplNear(r.log || [], r.paidAt)) tl.push({ at: r.paidAt, what: r.paidVia === 'stripe' ? 'Paid by card (Stripe)' : 'Marked paid' });
       return `<div style="padding:6px 0;border-top:1px solid rgba(0,0,0,.1);"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="flex:1;font-weight:600;min-width:120px;">${escapeCm(r.name)}${calPickTag(ev, r)}</span>
@@ -7446,6 +7458,7 @@ function clubCalManage(ev){
       <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;"><button type="button" class="club-guide-btn" id="calDelBtn" style="flex:1 1 120px;text-align:center;background:#fdecea;">🗑 Cancel this event</button></div><span id="calEditBtn" hidden></span>
       ${pend.length ? `<p class="idea-pop-h" style="color:#b3261e;">⏳ Waiting for approval (${pend.length})</p>${pend.map(r => row(r, true)).join('')}` : ''}
       ${wait.length ? `<p class="idea-pop-h" style="color:#b3261e;">⏳ Waitlist (${wait.length}) — first in line at the top</p>${wait.map(r => row(r, true, true)).join('')}` : ''}
+      ${held.length ? `<p class="idea-pop-h" style="color:#776867;">🔒 Didn’t finish paying (${held.length})</p><p class="ideas-hint" style="text-align:left;margin:0;">They have no spot. If they pay, they move to Going by themselves.</p>${held.map(r => row(r, true, true)).join('')}` : ''}
       ${!past && going.length ? '<p style="margin:10px 0 0;"><button type="button" class="club-guide-btn" id="calMsgAll" style="width:100%;text-align:center;background:#fff3cd;">📣 Message everyone going</button></p>' : ''}
       <p class="idea-pop-h">${past ? '✅ Who went' : '👥 Going'} (${going.length})</p>${going.length ? going.map(r => row(r, false)).join('') : '<p class="av-msg">Nobody yet.</p>'}
       <p class="idea-pop-h" style="margin-top:12px;">➕ ${past ? 'Add someone who went' : 'Add an attendee'}</p>
@@ -7503,7 +7516,7 @@ function clubCalManage(ev){
       let u = (usersCache || []).find(x => x.id === r.id);
       if(!(u && u.phone)){ b.disabled = true; try { let d = state.admFormData && state.admFormData.id === ev.id ? state.admFormData.d : null; if(!d){ d = await clubCalAdminCall('/' + encodeURIComponent(ev.id) + '/responses', 'GET'); state.admFormData = { id: ev.id, d }; } const rr = ((d || {}).responses || []).find(x => String(x.userId) === String(r.id)); const c = rr && rr.contact && !String(rr.contact).includes('@') ? rr.contact : (String((rr && rr.contact) || '').split('·').map(t => t.trim()).find(t => t && !t.includes('@')) || ''); if(c) u = Object.assign({}, u || {}, { phone: c }); } catch {} b.disabled = false; }
       if(!state.waTemplates) await loadWaTemplates();
-      admWaPrompt(b.dataset.k === 'payRemind' ? '💳 Payment reminder' : '📅 Event reminder', r.name, u && u.phone, waEventMsg(b.dataset.k, r.name, ev), 'this reminder');
+      admWaPrompt(b.dataset.k === 'payRemind' ? '💳 Payment reminder' : '📅 Event reminder', r.name, u && u.phone, waEventMsg(b.dataset.k, r.name, ev, r.due > 0 ? calMoney(r.due, '$') : ''), 'this reminder');
     }));
     wrap.querySelectorAll('.calrs').forEach(b => b.addEventListener('click', async () => {
       const a = b.dataset.a, r0 = (ev.rsvps || []).find(x => x.id === b.dataset.u), snap = r0 ? JSON.parse(JSON.stringify(r0)) : null;
@@ -7740,8 +7753,8 @@ function calSignedUpHtml(d, r, addons, quick){
   return `<div style="text-align:center;padding:14px 0;"><div style="font-size:42px;">${wl ? '⏳' : '🎉'}</div><h3 style="margin:6px 0;">${wl ? "You're on the waitlist" : "You're signed up!"}</h3>
     <p class="av-msg">${wl ? `<strong>${escapeCm(d.title)}</strong> is full right now. You're in line — ${quick ? "an organiser will message you on the phone number you gave if a spot opens up." : "if someone cancels you'll be moved up automatically (and get a notification if you have the app)."}` : `Thank you — your answers for <strong>${escapeCm(d.title)}</strong> were sent.`}</p>
     ${r && r.username ? `<p class="av-msg" style="margin-top:8px;">We also created your 4DASISTAS account — your username is <strong>${escapeCm(r.username)}</strong> and your PIN is the one you just chose. You're signed in now.</p>` : ''}
-    ${r && r.place && !wl ? `<p style="margin:10px 0 0;font-weight:700;">📍 ${escapeCm(r.place)}</p>${r.mapUrl ? `<p style="margin:4px 0 0;"><a href="${escapeCm(r.mapUrl)}" target="_blank" rel="noopener">Open in Google Maps →</a></p>` : ''}` : ''}
-    ${quick && !wl ? '<p class="av-msg" style="margin-top:8px;">Your confirmation is in your email. We\'ll reach you there or on your phone number.</p>' : ''}</div>${d.receipt ? RC_GOT : wl || (calPriced(d.form) && !(calTotalFor(d.form, addons, d.myAnswers).total > 0)) ? '' : calPayHtml(d.form, '', addons, d.myAnswers)}`;
+    ${d.paid && !wl ? '<p style="margin:8px 0 0;font-weight:700;color:#2a7a4a;">✅ Payment received</p>' : ''}${r && r.place && !wl ? `<p style="margin:10px 0 0;font-weight:700;">📍 ${escapeCm(r.place)}</p>${r.mapUrl ? `<p style="margin:4px 0 0;"><a href="${escapeCm(r.mapUrl)}" target="_blank" rel="noopener">Open in Google Maps →</a></p>` : ''}` : ''}
+    ${quick && !wl ? '<p class="av-msg" style="margin-top:8px;">Your confirmation is in your email. We\'ll reach you there or on your phone number.</p>' : ''}</div>${d.receipt ? RC_GOT : wl || d.paid || (calPriced(d.form) && !(calTotalFor(d.form, addons, d.myAnswers).total > 0)) ? '' : calPayHtml(d.form, '', addons, d.myAnswers)}`;
 }
 function calLinkRowHtml(id, urlOverride, label){
   const url = urlOverride || calFormUrl(id);
@@ -8247,9 +8260,10 @@ function calIsFreeText(v){ return /^\s*(free|no cost|no charge|\$?\s*0(\.0+)?)\s
 function calPriceHtml(d, compact){
   const p = d && d.form && d.form.payment;
   if(!p){ const t = String((d && d.priceText) || '').trim(); return t ? `<div class="calPrice" style="display:inline-flex;align-items:baseline;gap:8px;margin:${compact ? '0 0 8px' : '4px 0'};padding:4px 12px;border-radius:999px;background:#e6f4ea;border:1px solid #b9dfc4;"><span style="font-weight:700;color:#2a7a4a;font-size:14px;">🎟 ${escapeCm(t)}</span></div>` : ''; }
-  const amt = String(p.amount || '').trim(), ao = (p.addons || []).filter(a => String(a.label || '').trim()), { sym } = calMoneyParts(d.form);
+  const nice = v => { const t = String(v || '').trim(); return /^\d+(\.\d+)?$/.test(t) ? '$' + t : t; }, eb = p.early && p.early.on ? p.early : null; // 🐣 early bird: the old price crossed out
+  const amt = nice(p.amount), ao = (p.addons || []).filter(a => String(a.label || '').trim()), { sym } = calMoneyParts(d.form);
   if(!amt && !ao.length) return calPriced(d.form) ? `<div class="calPrice" style="display:inline-block;margin:${compact ? '0 0 8px' : '4px 0'};padding:4px 12px;border-radius:999px;background:#fdf0f2;border:1px solid #f2c9d0;font-weight:700;color:#76220b;font-size:14px;">🎟️ Pay for what you pick</div>` : '';
-  return `<div class="calPrice" style="display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:${compact ? '0 0 8px' : '4px 0'};padding:4px 12px;border-radius:999px;background:#fdf0f2;border:1px solid #f2c9d0;"><span style="font-weight:700;color:#76220b;font-size:14px;">🎟️ ${amt ? escapeCm(amt) : 'Optional extras'}</span>${ao.length ? `<span style="font-size:12px;color:#555;">${amt ? 'Optional extras: ' : ''}${ao.map(a => escapeCm(a.label) + ' +' + escapeCm(calMoney(Number(a.price) || 0, sym))).join(' · ')}</span>` : ''}</div>`;
+  return `<div class="calPrice" style="display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:${compact ? '0 0 8px' : '4px 0'};padding:4px 12px;border-radius:999px;background:#fdf0f2;border:1px solid #f2c9d0;"><span style="font-weight:700;color:#76220b;font-size:14px;">🎟️ ${amt ? (eb && nice(eb.regular) !== amt ? `<s style="font-weight:500;color:#776867;">${escapeCm(nice(eb.regular))}</s> ` : '') + escapeCm(amt) : 'Optional extras'}</span>${eb ? `<span style="font-size:13px;font-weight:700;color:#2a7a4a;">🐣 Early bird until ${escapeCm(calDateLabel(eb.until))}</span>` : ''}${ao.length ? `<span style="font-size:12px;color:#555;">${amt ? 'Optional extras: ' : ''}${ao.map(a => escapeCm(a.label) + ' +' + escapeCm(calMoney(Number(a.price) || 0, sym))).join(' · ')}</span>` : ''}</div>`;
 }
 // A pinned map on the event page: the pasted Google Maps link (exact spot), else the place text — embedded, plus an 'Open in Google Maps' link.
 // bottom = true asks for the copy that sits at the very end of the page (only when the admin chose "very bottom"); otherwise the one under the place.
@@ -8353,7 +8367,7 @@ function calAddonsHtml(form, ids){
 }
 function wireCalAddons(root, form){
   calWireSignatures(root);
-  root._calForm = form; if(!root.dataset.cartWired){ root.dataset.cartWired = '1'; root.addEventListener('change', e => { const fm = root._calForm; if(e.target.dataset && e.target.dataset.fid && calPriced(fm)) calPayLiveRefresh(root, fm); }); }
+  root._calForm = form; root._rc = root._rc || {}; if(!root.dataset.cartWired){ root.dataset.cartWired = '1'; root.addEventListener('change', e => { const fm = root._calForm; if(e.target.dataset && e.target.dataset.fid && calPriced(fm)) calPayLiveRefresh(root, fm); }); }
   const upd = () => { const t = root.querySelector('.calTotal'); if(!t) return; const r = calTotalFor(form, calAddonIds(root)); t.textContent = r.total != null ? 'Total: ' + calMoney(r.total, r.sym) : ''; };
   root.querySelectorAll('.calAddon').forEach(c => c.addEventListener('change', () => { upd(); calPayLiveRefresh(root, form); })); upd(); calPayLiveRefresh(root, form);
   if(!root.dataset.tipWired){ root.dataset.tipWired = '1'; const t = e => { if(e.target.classList && (e.target.classList.contains('calTipR') || e.target.classList.contains('calTipN'))){ const fm = root._calForm || form; setTimeout(() => { calPayLiveRefresh(root, fm); const x = root.querySelector('.calTotal'); if(x){ const q = calTotalFor(fm, calAddonIds(root)); x.textContent = q.total != null ? 'Total: ' + calMoney(q.total, q.sym) : ''; } }, 0); } }; root.addEventListener('change', t); root.addEventListener('input', t); }
@@ -8369,13 +8383,33 @@ function calTipHtml(form, ids){
 document.addEventListener('change', e => { if(e.target.classList && e.target.classList.contains('calTipR')){ const b = e.target.closest('.calTip'), n = b.querySelector('.calTipN'); n.hidden = e.target.value !== 'other'; if(!n.hidden) n.focus(); } });
 // The payment box INSIDE the form (just above Submit): how to pay + a tick box. Required = the tick is needed to submit.
 function calCardOk(d){ return !!(d && d.cardPay && d.form && d.form.payment && calTotalFor(d.form, []).total != null); }
-const RC_NEXT = '<p class="rc-next">📎 Next, you’ll upload a screenshot of your e-Transfer. That finishes your sign-up.</p>';
+// 📎 The e-Transfer screenshot is added right in the form: no picture, no sign-up (unless the organizer lets people pay later). The picture sits on the form's root element, so repainting the payment box never loses it.
+function calRcInline(root, form){
+  const rc = root._rc || {}, later = !!((form && form.payment) || {}).later;
+  if(root._full) return '<p class="rc-next">⏳ This event is full, so there’s nothing to pay now. You’ll join the waitlist and pay only if a spot opens.</p>';
+  return `<div class="rcIn" style="margin-top:10px;"><p style="margin:0 0 6px;font-weight:800;">${later ? '📎 Already sent it? Add your screenshot <small style="font-weight:400;">(or pay later)</small>' : '📎 Add a screenshot of your e-Transfer <span class="req">*</span>'}</p>${later ? '' : `<p style="margin:0 0 8px;font-size:14px;">Send it first, then add the screenshot here. <b>You’re not signed up until you do.</b></p>`}<label class="rc-drop${rc.pic ? ' has' : ''}">${rc.pic ? `<img src="${rc.pic}" alt="Your e-Transfer screenshot"><span>✅ Added · tap to change it</span>` : `<b>${rc.busy ? 'Reading your picture…' : '📎 Add my screenshot'}</b><span>From your photos</span>`}<input type="file" accept="image/*" class="rcInFile"${rc.busy ? ' disabled' : ''}></label><p class="rcInMsg" role="status" style="margin:6px 0 0;font-size:14px;font-weight:700;color:#b3261e;">${escapeCm(rc.msg || '')}</p><p class="rc-priv" style="margin:4px 0 0;">Only the organizers can see it.</p></div>`;
+}
+document.addEventListener('change', async e => {
+  const i = e.target; if(!i.classList || !i.classList.contains('rcInFile')) return; e.stopPropagation();
+  let root = i; while(root && !root._calForm) root = root.parentElement; const f = i.files[0]; if(!root || !f) return;
+  const show = () => { const b = root.querySelector('.rcIn'); if(b) b.outerHTML = calRcInline(root, root._calForm); calSyncSendLabel(root); }, rc = root._rc = root._rc || {};
+  rc.busy = true; rc.msg = ''; show();
+  try { rc.pic = await calBlobUrl(await calShrinkImage(f)); } catch(err){ rc.msg = err.message; } rc.busy = false; show();
+}, true);
+// The picture for this sign-up: '' = none needed, null = needed but missing (they're shown where to add it)
+function calTakeReceipt(root, form, full){
+  const pic = (root._rc || {}).pic || '', how = calPayHow(root); if(how === 'card') return '';
+  if(!calNeedsReceipt(root, form, full)) return ((form && form.payment) || {}).later ? pic : ''; if(pic) return pic;
+  root._rc = Object.assign(root._rc || {}, { msg: 'Add your e-Transfer screenshot here to finish signing up.' }); const b = root.querySelector('.rcIn'); if(b){ b.outerHTML = calRcInline(root, form); const n = root.querySelector('.rcIn'); n.scrollIntoView({ behavior:'smooth', block:'center' }); } return null;
+}
+// They leave for their bank app and come back: keep what they typed even if the page reloads
+function calKeepDraft(root, id, get){ const f = () => { if(!root.isConnected){ document.removeEventListener('visibilitychange', f); return; } if(document.hidden && root.querySelector('.calPayInForm:not([hidden])')) try { calDraftSave(id, get()); } catch {} }; document.addEventListener('visibilitychange', f); }
 function calPayInFormHtml(form, card, ids){ const h = calPayInFormHtml0(form, card); return h ? h + calTipHtml(form, ids) : h; }
 function calPayInFormHtml0(form, card){
   const pay = form && form.payment; if(!pay) return '';
   const cart = calPriced(form) ? '<div class="calCart"></div>' : '';
   if(card) return cart + `<div class="calPayInForm" data-card="1" style="margin-top:12px;"><div class="calPayLive"></div></div>`;
-  return cart + `<div class="calPayInForm" style="margin-top:12px;"><div class="calPayLive"></div>${RC_NEXT}</div>`;
+  return cart + `<div class="calPayInForm" style="margin-top:12px;"><div class="calPayLive"></div></div>`;
 }
 // Card payments (card · Apple Pay · Google Pay) ALWAYS carry Stripe's fee so 4DS receives the full price: charged = (price + 0.30) / (1 - 2.9%). Keep in step with CAL_FEE_* in the Worker.
 function calFee(t){ return Math.round(((t + 0.30) / (1 - 0.029) - t) * 100) / 100; }
@@ -8388,14 +8422,14 @@ const calEtToHtml = pay => !calEtTo(pay) ? '' : `<div style="margin-top:8px;padd
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.et-copy'); if(!b) return; e.preventDefault(); e.stopPropagation(); navigator.clipboard.writeText(b.dataset.et).then(() => { b.textContent = 'Copied ✓'; }).catch(() => window.prompt('Copy the address:', b.dataset.et)); }, true);
 // Steps challenges: e-Transfer and/or card, as the admin chose.
 function stepsPayPrep(r){ const p = r && r.form && r.form.payment; if(!p) return; p._etTo = r.payEt === false ? '' : STEPS_ET_EMAIL; p._cardOnly = r.payEt === false && !!r.cardPay; }
-function calPayChooseHtml(form, ids, sel, ans){
+function calPayChooseHtml(form, ids, sel, ans, root){
   const cardOnly = !!(form.payment || {})._cardOnly || (calPriced(form) && !(form.payment || {}).note && !(form.payment || {}).link && !calEtTo(form.payment));
   sel = cardOnly ? 'card' : sel || 'etransfer'; // e-Transfer is pre-selected so it is always clear what happens
   const pay = form.payment || {}, r = calTotalFor(form, ids, ans), t = r.total, fee = t != null ? calFee(t) : 0, sym = r.sym, M = v => escapeCm(calMoney(v, sym));
   const o = (v, title, price, sub, extra) => `<label class="fb-opt" style="align-items:flex-start;margin-top:10px;padding:12px;border:3px solid ${sel === v ? '#76220b' : '#e3d2cf'};border-radius:16px;background:${sel === v ? '#fff7f1' : '#fff'};"><input type="radio" name="calPayHow" class="calPayHow" value="${v}" ${sel === v ? 'checked' : ''} style="width:24px;height:24px;margin-top:2px;"> <span style="flex:1;min-width:0;"><span style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap;"><b style="font-size:16px;">${title}</b>${price ? `<b style="font-size:20px;color:#76220b;">${price}</b>` : ''}</span><small style="color:#776867;display:block;margin-top:2px;">${sub}</small>${extra || ''}</span></label>`;
-  const eInfo = sel === 'etransfer' ? `<div style="margin-top:8px;font-size:14px;">${calEtToHtml(pay)}${pay.note ? `<div style="white-space:pre-wrap;">${escapeCm(pay.note)}</div>` : ''}${pay.link ? `<div style="margin-top:4px;"><a href="${escapeCm(pay.link)}" target="_blank" rel="noopener">${escapeCm(pay.link)}</a></div>` : ''}${RC_NEXT}</div>` : '';
-  const cInfo = sel === 'card' ? `<div style="margin-top:6px;font-size:13px;color:#776867;">You'll pay securely on the next step, right after you submit.</div>` : '';
-  return `<div style="padding:12px;border-radius:14px;background:#e6f4ea;border:2px solid #2a7a4a;"><div style="font-weight:800;font-size:16px;">💳 How would you like to pay?${pay.required ? ' <span style="color:#b3261e;font-size:13px;">(payment required)</span>' : ''}</div><small style="color:#476a52;">Choose one — the price is ${t != null ? '<b>' + M(t) + '</b>' : 'the ticket price'} either way; card payments add Stripe’s processing fee.</small>
+  const eInfo = sel === 'etransfer' ? `<div style="margin-top:8px;font-size:14px;">${calEtToHtml(pay)}${pay.note ? `<div style="white-space:pre-wrap;">${escapeCm(pay.note)}</div>` : ''}${pay.link ? `<div style="margin-top:4px;"><a href="${escapeCm(pay.link)}" target="_blank" rel="noopener">${escapeCm(pay.link)}</a></div>` : ''}${calRcInline(root || {}, form)}</div>` : '';
+  const cInfo = sel === 'card' ? `<div style="margin-top:6px;font-size:13px;color:#776867;">${pay.later ? "You'll pay securely on the next step, right after you submit." : 'You’ll pay on the next step. <b>You get your spot as soon as the payment goes through.</b>'}</div>` : '';
+  return `<div style="padding:12px;border-radius:14px;background:#e6f4ea;border:2px solid #2a7a4a;"><div style="font-weight:800;font-size:16px;">💳 How would you like to pay?${pay.later ? ' <span style="color:#476a52;font-size:13px;">(now or later)</span>' : pay.required ? ' <span style="color:#b3261e;font-size:13px;">(payment required)</span>' : ''}</div><small style="color:#476a52;">Choose one — the price is ${t != null ? '<b>' + M(t) + '</b>' : 'the ticket price'} either way; card payments add Stripe’s processing fee.</small>
     ${cardOnly ? '' : o('etransfer', '🏦 e-Transfer', t != null ? M(t) : '', 'The ticket price — no extra fee', eInfo)}
     ${o('card', '💳 Card · Apple Pay · Google Pay', t != null ? M(t + fee) : '', t != null ? `${M(t)} + ${M(fee)} Stripe processing fee` : 'Ticket price + the Stripe processing fee', cInfo)}</div>`;
 }
@@ -8404,10 +8438,9 @@ function calPayLiveRefresh(root, form){
   const cart = root.querySelector('.calCart'); if(cart) cart.innerHTML = calCartHtml(form, calAddonIds(root), ans);
   const box = root.querySelector('.calPayLive'); if(!box) return;
   const pf = box.closest('.calPayInForm'), nothing = priced && !(calTotalFor(form, calAddonIds(root), ans).total > 0);
-  { const nx = pf && pf.querySelector(':scope > .rc-next'); if(nx) nx.style.display = nothing ? 'none' : ''; }
   if(nothing){ box.innerHTML = ''; }
-  else if(pf && pf.dataset.card === '1'){ const cur = (box.querySelector('.calPayHow:checked') || {}).value || ''; box.innerHTML = calPayChooseHtml(form, calAddonIds(root), cur, ans); }
-  else box.innerHTML = calPayHtml(form, '💳 Payment' + (form.payment && form.payment.required ? ' (required)' : ''), calAddonIds(root), ans);
+  else if(pf && pf.dataset.card === '1'){ const cur = (box.querySelector('.calPayHow:checked') || {}).value || ''; box.innerHTML = calPayChooseHtml(form, calAddonIds(root), cur, ans, root); }
+  else box.innerHTML = calPayHtml(form, '💳 Payment' + (form.payment && form.payment.required && !form.payment.later ? ' (required)' : ''), calAddonIds(root), ans) + (form.payment ? calRcInline(root, form) : '');
   calSyncSendLabel(root);
 }
 // null = fine, else the message to show. They must have picked a way to pay.
@@ -8418,7 +8451,7 @@ function calPayCheck(root, form){
   return null;
 }
 // e-Transfer = they upload a screenshot before the sign-up goes through (not when it's free, by card, or when the event is full)
-function calNeedsReceipt(root, form, full){ const pay = form && form.payment, pf = root.querySelector('.calPayInForm'); if(!pay || full || !pf || pf.hidden || calPayHow(root) === 'card') return false; const t = calTotalFor(form, calAddonIds(root), calFormCollect(root, form)).total; return t > 0 || (t == null && !!pay.required); }
+function calNeedsReceipt(root, form, full){ const pay = form && form.payment, pf = root.querySelector('.calPayInForm'); if(!pay || pay.later || full || !pf || pf.hidden || calPayHow(root) === 'card') return false; const t = calTotalFor(form, calAddonIds(root), calFormCollect(root, form)).total; return t > 0 || (t == null && !!pay.required); }
 const calIsFull = d => !d.needRc && !!(d.capacity && d.spotsLeft === 0);
 // Resolves with the picture (data URL), or null if they went back. The picture is remembered, so a failed try doesn't mean uploading it again.
 const calBlobUrl = b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => no(new Error('Could not read that photo')); f.readAsDataURL(b); });
@@ -8452,11 +8485,11 @@ function admReceipt(url, name, onPaid){
 }
 const calReceiptUrl = (ev, rid) => `/api/admin/club-cal/${encodeURIComponent(ev)}/receipt/${encodeURIComponent(rid)}`;
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.rcView'); if(!b) return; e.preventDefault(); e.stopPropagation(); admReceipt(b.dataset.url, b.dataset.name); }, true);
-function calSyncSendLabel(root){ const how = calPayHow(root), b = root.querySelector('.pfSend, .calFormSend'); if(!b || b.disabled || !root.querySelector('.calPayInForm') || /Update|Register again|closed/i.test(b.textContent)) return; b.textContent = how === 'card' ? '💳 Continue to payment' : calNeedsReceipt(root, root._calForm, root._full) ? '📎 Continue: add my receipt' : b.classList.contains('pfSend') ? 'Submit' : 'Submit & RSVP'; }
+function calSyncSendLabel(root){ const how = calPayHow(root), b = root.querySelector('.pfSend, .calFormSend'); if(!b || b.disabled || !root.querySelector('.calPayInForm') || /Update|Register again|closed/i.test(b.textContent)) return; b.textContent = how === 'card' ? '💳 Continue to payment' : calNeedsReceipt(root, root._calForm, root._full) && !(root._rc || {}).pic ? '🔒 Add your screenshot to sign up' : b.classList.contains('pfSend') ? 'Submit' : 'Submit & RSVP'; }
 function calPayHtml(form, heading, ids, ans){
   const pay = form && form.payment; if(!pay) return '';
   const r = calTotalFor(form, ids, ans), extra = r.items.concat(r.picked), hasAdd = extra.length > 0;
-  const amountText = hasAdd && r.total != null ? 'Total ' + calMoney(r.total, r.sym) : (pay.amount || '');
+  const amountText = hasAdd && r.total != null ? 'Total ' + calMoney(r.total, r.sym) : /^\d+(\.\d+)?$/.test(String(pay.amount || '').trim()) ? '$' + String(pay.amount).trim() : (pay.amount || '');
   return `<div style="margin:12px 0 0;padding:12px;border-radius:14px;background:#e6f4ea;border:2px solid #2a7a4a;"><div style="font-weight:800;">${heading || '💳 How to pay'}${amountText ? ' — ' + escapeCm(amountText) : ''}</div>
     ${hasAdd ? `<div style="margin-top:4px;font-size:14px;">${r.base != null ? `Base ${escapeCm(calMoney(r.base, r.sym))}` : escapeCm(pay.amount || '')}${extra.map(a => `<br>+ ${escapeCm(a.label)} ${escapeCm(calMoney(a.price, r.sym))}`).join('')}</div>` : ''}
     ${calEtToHtml(pay)}${pay.note ? `<div style="margin-top:4px;white-space:pre-wrap;font-size:14px;">${escapeCm(pay.note)}</div>` : ''}
@@ -8543,7 +8576,7 @@ function openFormBuilder(initial, onDone, opts){
     page.querySelector('#fbIntro').addEventListener('input', e => { form.intro = e.target.value; });
     { const np = page.querySelector('#fbNeedPhone'); if(np) np.addEventListener('change', () => { if(np.checked) form.needPhone = true; else delete form.needPhone; }); }
     { const rb = page.querySelector('#fbRsvpBy'); if(rb) rb.addEventListener('input', () => { form.rsvpBy = rb.value; }); const ed = page.querySelector('#fbEvDesc'); if(ed) ed.addEventListener('input', () => { form.desc = ed.value; }); }
-    const syncPay = () => { const p = { amount: page.querySelector('#fbPayAmt').value.trim(), link: page.querySelector('#fbPayLink').value.trim(), note: page.querySelector('#fbPayNote').value.trim() }; if(page.querySelector('#fbPayMode').value === 'required') p.required = true; const ao = (form.payment || {}).addons; if(ao && ao.length) p.addons = ao; if(page.querySelector('#fbTip').checked){ p.tip = true; const tt = page.querySelector('#fbTipTo').value.trim(); if(tt) p.tipTo = tt; } if(p.amount || p.link || p.note || p.addons) form.payment = p; else delete form.payment; };
+    const syncPay = () => { const p = { amount: page.querySelector('#fbPayAmt').value.trim(), link: page.querySelector('#fbPayLink').value.trim(), note: page.querySelector('#fbPayNote').value.trim() }; if(page.querySelector('#fbPayMode').value === 'required') p.required = true; { const o = form.payment || {}; if(o.early) p.early = o.early; if(o.later) p.later = true; } const ao = (form.payment || {}).addons; if(ao && ao.length) p.addons = ao; if(page.querySelector('#fbTip').checked){ p.tip = true; const tt = page.querySelector('#fbTipTo').value.trim(); if(tt) p.tipTo = tt; } if(p.amount || p.link || p.note || p.addons) form.payment = p; else delete form.payment; };
     page.querySelector('#fbAoAdd').addEventListener('click', () => { syncPay(); form.payment = form.payment || {}; (form.payment.addons = form.payment.addons || []).push({ id: nid(), label: '', price: '' }); paint(); const l = page.querySelectorAll('.fb-ao-label'); if(l.length) l[l.length - 1].focus(); });
     page.querySelectorAll('.fb-ao-label').forEach(el => el.addEventListener('input', () => { form.payment.addons[Number(el.dataset.i)].label = el.value; }));
     page.querySelectorAll('.fb-ao-price').forEach(el => el.addEventListener('input', () => { form.payment.addons[Number(el.dataset.i)].price = el.value; }));
@@ -9043,6 +9076,7 @@ function calEventEditor(ev, opts){
     <div id="cfAlt"></div>
     <label class="ee-chk"><input type="checkbox" id="cfTbd" ${ev && ev.tbd ? 'checked' : ''}> 🕒 Date to be decided</label>
     ${lab('🎟️ Ticket price (e.g. $15 — or write Free)')}<input id="eePrice" maxlength="30" placeholder="e.g. $15 or Free" value="${escapeCm(form0 && form0.payment ? (form0.payment.amount || '') : (ev && ev.priceText ? ev.priceText : ''))}" style="${F}">
+    <details id="eeEb" style="margin:-2px 0 10px;" ${form0 && form0.payment && form0.payment.early ? 'open' : ''}><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:6px 0;">🐣 Early bird price (optional)</summary><div style="padding:10px 12px;border-radius:12px;border:2px dashed #ce8491;background:#fef7f4;"><div class="ee-2"><div>${lab('Early bird price')}<input id="eeEbP" maxlength="30" inputmode="decimal" placeholder="e.g. $300" value="${escapeCm(form0 && form0.payment && form0.payment.early ? form0.payment.early.amount : '')}" style="${F}"></div><div>${lab('Last day to get it')}<input id="eeEbD" type="date" value="${escapeCm(form0 && form0.payment && form0.payment.early ? form0.payment.early.until : '')}" style="${F}"></div></div><p class="ideas-hint" style="text-align:left;margin:0;">People who sign up by the end of that day pay this price. The next day it goes back to the ticket price by itself. Leave both empty for no early bird.</p></div></details>
     ${lab('Location')}<input id="cfPlace" type="hidden" value="${escapeCm(ev ? ev.place : '')}"><div id="cfPlaceSlot"></div><div id="cfPlaceChosen" class="ev-loc-chosen${ev && ev.place ? '' : ' empty'}" style="margin:0 0 8px;">${ev && ev.place ? '📍 ' + escapeCm(ev.place) : 'No place chosen yet'}</div>
     ${lab('Google Maps link (optional — pins the exact spot)')}<input id="cfMap" type="url" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Google Maps → Share → Copy link" value="${escapeCm(ev ? (ev.mapUrl || '') : '')}" style="${F}">
     <label class="ee-chk"><input type="checkbox" id="cfPlacePriv" ${ev && ev.placePrivate ? 'checked' : ''}> 🔒 Only people who signed up can see the location</label>
@@ -9122,7 +9156,8 @@ function calEventEditor(ev, opts){
       ${mode === 'msg' ? `${lab('How do people reach the organizer?')}<input id="eeContact" maxlength="300" placeholder="WhatsApp number (e.g. 647 555 1234), a link, or an email" value="${escapeCm(ev && ev.contactUrl ? String(ev.contactUrl).replace(/^mailto:/, '') : '')}" style="${F}">` : `
         ${lab('Max spots (optional — then a waitlist)')}<input id="cfCap" type="number" inputmode="numeric" min="0" max="5000" placeholder="No limit" value="${ev && ev.capacity ? ev.capacity : ''}" style="${F}max-width:280px;">
         ${lab('⏳ Last day to RSVP (optional — sign-ups close after this day)')}<input id="cfRsvpBy" type="date" value="${escapeCm(keepRsvp)}" style="${F}max-width:280px;"><label class="ee-chk" style="margin:0 0 12px;"><input type="checkbox" id="eeRsvpShow" ${showRsvp ? 'checked' : ''}> Show this date on the event page</label>
-        ${mode === 'pay' ? `<div class="fb-card" style="box-shadow:none;"><p style="margin:0 0 8px;font-size:15px;">🎟️ Ticket: <b>${escapeCm(val('#eePrice') || pay.amount || (qs.some(f => f.prices) ? 'none — they pay for what they pick' : '—'))}</b> <small style="color:#776867;">(change it in Details)</small><br>💳 After filling in the form people tap <b>Continue to payment</b> and pay by card, Apple Pay or Google Pay. They're marked paid automatically.</p>
+        ${mode === 'pay' ? `<div class="fb-card" style="box-shadow:none;"><p style="margin:0 0 8px;font-size:15px;">🎟️ Ticket: <b>${escapeCm(val('#eePrice') || pay.amount || (qs.some(f => f.prices) ? 'none — they pay for what they pick' : '—'))}</b> <small style="color:#776867;">(change it in Details)</small><br>💳 They pay by card, Apple Pay or Google Pay (marked paid automatically), or by e-Transfer.</p>
+          <p style="margin:0 0 6px;font-weight:800;">When do people pay?</p>${[['before', '🔒 Before they get a spot', 'Card: they’re only signed up once the payment goes through. e-Transfer: they can’t submit without a screenshot of it.'], ['later', '🕒 They can sign up now and pay later', 'They get a spot right away and show as “not paid yet”. You remind them.']].map(([k, t, h]) => `<label class="fb-opt" style="display:flex;gap:10px;align-items:flex-start;margin:0 0 8px;padding:12px;border-radius:14px;border:2px solid ${(pay.later ? 'later' : 'before') === k ? '#76220b' : '#f2d8d7'};background:#fff;"><input type="radio" name="eeWhen" class="eeWhen" value="${k}" ${(pay.later ? 'later' : 'before') === k ? 'checked' : ''} style="width:22px;height:22px;flex:none;"><span><b>${t}</b><br><small style="color:#776867;">${h}</small></span></label>`).join('')}
           <details><summary style="cursor:pointer;font-weight:700;font-size:14px;padding:6px 0;">Other ways to pay &amp; add-ons (optional)</summary>
           ${lab('Payment link (optional — PayPal, Square…)')}<input id="eePLink" type="url" inputmode="url" autocapitalize="none" maxlength="500" placeholder="https://…" value="${escapeCm(pay.link || '')}" style="${F}">
           ${lab('Payment note (optional). e-Transfers go to ' + STEPS_ET_EMAIL + ' unless you type a different email here')}<textarea id="eePNote" rows="2" maxlength="1000" placeholder="e.g. Put your name in the e-Transfer message" style="${F}">${escapeCm(pay.note || '')}</textarea>
@@ -9140,13 +9175,13 @@ function calEventEditor(ev, opts){
     if(e.target.id === 'eeAoAdd'){ syncPay(); pay.addons.push({ id: nid(), label:'', price:'' }); paintSignup2(); return; }
     const x = e.target.closest('.eeAoX'); if(x){ syncPay(); pay.addons.splice(Number(x.dataset.i), 1); paintSignup2(); }
   });
-  const syncPay = () => { pay.amount = (val('#eePrice') || '').trim(); if(!q('#eePLink')) return; pay.tip = q('#eeTip').checked; pay.tipTo = val('#eeTipTo').trim(); pay.required = true; pay.link = val('#eePLink').trim(); pay.note = val('#eePNote').trim(); host.querySelectorAll('.eeAoL').forEach(el => { pay.addons[Number(el.dataset.i)].label = el.value; }); host.querySelectorAll('.eeAoP').forEach(el => { pay.addons[Number(el.dataset.i)].price = el.value; }); };
+  const syncPay = () => { pay.amount = (val('#eePrice') || '').trim(); { const a = (val('#eeEbP') || '').trim(), u = val('#eeEbD') || ''; if(a || u) pay.early = { amount: a, until: u }; else delete pay.early; } if(!q('#eePLink')) return; { const w = host.querySelector('.eeWhen:checked'); if(w && w.value === 'later') pay.later = true; else delete pay.later; } pay.tip = q('#eeTip').checked; pay.tipTo = val('#eeTipTo').trim(); pay.required = true; pay.link = val('#eePLink').trim(); pay.note = val('#eePNote').trim(); host.querySelectorAll('.eeAoL').forEach(el => { pay.addons[Number(el.dataset.i)].label = el.value; }); host.querySelectorAll('.eeAoP').forEach(el => { pay.addons[Number(el.dataset.i)].price = el.value; }); };
   // keep spots / close date / contact when the mode is switched
   let alertMode = ev ? (ev.spotsAlert ? ev.spotsAlert.mode : '') : 'real', alertN = ev && ev.spotsAlert && ev.spotsAlert.mode === 'custom' ? String(ev.spotsAlert.n) : '';
   let showRsvp = !(ev && ev.rsvpHide);
   let keepCap = ev && ev.capacity ? String(ev.capacity) : '', keepRsvp = ev ? (ev.rsvpBy || '') : '', keepContact = ev && ev.contactUrl ? String(ev.contactUrl).replace(/^mailto:/, '') : '';
   q('#eePrice').addEventListener('input', () => { const v = val('#eePrice').trim(); syncPay(); if(mode !== 'msg'){ const want = (v && !calIsFreeText(v)) || qs.some(f => f.prices) ? 'pay' : 'one'; if(want !== mode){ mode = want; paintSignup2(); } else if(mode === 'pay'){ paintSignup2(); } } });
-  q('#eeSu').addEventListener('change', e => { if(e.target.id === 'eeRsvpShow'){ showRsvp = e.target.checked; return; } if(e.target.id === 'cfRsvpBy'){ keepRsvp = e.target.value; return; } if(e.target.id === 'eeInvite'){ inviteOn = e.target.checked; paintSignup2(); return; } if(e.target.id === 'eeAlertMode'){ alertMode = e.target.value; const c = q('#eeAlertCustom'); if(c) c.hidden = alertMode !== 'custom'; if(alertMode === 'custom'){ const n = q('#eeAlertN'); if(n) n.focus(); } } });
+  q('#eeSu').addEventListener('change', e => { if(e.target.classList.contains('eeWhen')){ syncPay(); paintSignup2(); return; } if(e.target.id === 'eeRsvpShow'){ showRsvp = e.target.checked; return; } if(e.target.id === 'cfRsvpBy'){ keepRsvp = e.target.value; return; } if(e.target.id === 'eeInvite'){ inviteOn = e.target.checked; paintSignup2(); return; } if(e.target.id === 'eeAlertMode'){ alertMode = e.target.value; const c = q('#eeAlertCustom'); if(c) c.hidden = alertMode !== 'custom'; if(alertMode === 'custom'){ const n = q('#eeAlertN'); if(n) n.focus(); } } });
   q('#eeSu').addEventListener('input', e => { if(e.target.id === 'eeAlertN') alertN = e.target.value; if(e.target.id === 'cfCap') keepCap = e.target.value; if(e.target.id === 'cfRsvpBy') keepRsvp = e.target.value; if(e.target.id === 'eeContact') keepContact = e.target.value; });
   const paintSignup2 = () => { paintSignup(); const c = q('#cfCap'); if(c) c.value = keepCap; const r = q('#cfRsvpBy'); if(r) r.value = keepRsvp; const k = q('#eeContact'); if(k) k.value = keepContact; };
   // ---- 📝 questions ----
@@ -9230,7 +9265,7 @@ function calEventEditor(ev, opts){
     const photoBlocks = groups.filter(g => g.imgs.some(Boolean)).map(g => ({ id: g.id, type: 'photos', layout: g.layout, imgs: g.imgs.filter(Boolean) }));
     const blocks = [...photoBlocks, ...oldBlocks];
     const theme = { hide: ['club'], order: ['hosts', 'title', 'date', 'price', 'rsvpby', 'place', 'map', ...photoBlocks.map(b => 'b:' + b.id), 'desc', ...oldBlocks.filter(b => b.id).map(b => 'b:' + b.id), 'spots', 'going', 'action', 'form', 'link'] };
-    const payment = mode === 'pay' || (mode !== 'msg' && qs.some(f => f.prices && Object.keys(f.prices).length)) ? (() => { const p = { amount: pay.amount, link: pay.link || '', note: pay.note || '' }; p.required = true; const ao = pay.addons.filter(a => String(a.label || '').trim() && a.price !== '' && Number.isFinite(Number(a.price))).map(a => ({ id: a.id || nid(), label: String(a.label).trim(), price: Number(a.price) })); if(ao.length) p.addons = ao; if(pay.tip){ p.tip = true; if(pay.tipTo) p.tipTo = pay.tipTo; } return p; })() : undefined;
+    const payment = mode === 'pay' || (mode !== 'msg' && qs.some(f => f.prices && Object.keys(f.prices).length)) ? (() => { const p = { amount: pay.amount, link: pay.link || '', note: pay.note || '' }; p.required = true; if(pay.later) p.later = true; if(pay.early && pay.early.amount && pay.early.until) p.early = { ...pay.early }; const ao = pay.addons.filter(a => String(a.label || '').trim() && a.price !== '' && Number.isFinite(Number(a.price))).map(a => ({ id: a.id || nid(), label: String(a.label).trim(), price: Number(a.price) })); if(ao.length) p.addons = ao; if(pay.tip){ p.tip = true; if(pay.tipTo) p.tipTo = pay.tipTo; } return p; })() : undefined;
     const form = mode === 'msg' ? null : calFormWithTerms({ title: form0 && form0.title, fields: qs.map(({ _rows, ...f }) => ({ ...f, label: String(f.label || '').trim() })) }, gTerms, evTerms, payment || null);
     return { title: val('#cfTitle').trim(), tbd, date: tbd ? '' : val('#cfDate'), endDate: tbd ? '' : val('#cfEndDate'), altDates: tbd ? [] : altD.map(o => ({ date: o.date || '', endDate: o.endDate || '' })), time: val('#cfTime').trim(), place: val('#cfPlace'), mapUrl: cleanMapLink(val('#cfMap') || ''), placePrivate: q('#cfPlacePriv').checked,
       spotsAlert: alertMode === 'real' ? { mode: 'real' } : alertMode === 'custom' && parseInt(alertN, 10) >= 1 ? { mode: 'custom', n: parseInt(alertN, 10) } : null,
@@ -9248,6 +9283,7 @@ function calEventEditor(ev, opts){
     if(g.rsvpBy && g.date && g.rsvpBy > [g, ...g.altDates].map(o => o.endDate || o.date).sort().pop()) return fail('The last day to RSVP is after the event — pick an earlier day.', 'eeSignup');
     if(mode === 'pay' && !pay.amount && !qs.some(f => f.prices && Object.keys(f.prices).length)) return fail('Add the ticket price (in Details) for a paid event.', 'eeDetails');
     if(mode === 'pay' && !/\d/.test(pay.amount) && !qs.some(f => f.prices && Object.keys(f.prices).length)) return fail('Type the ticket price as a number, e.g. $15 — or write Free.', 'eeDetails');
+    if(mode === 'pay' && pay.early){ const n = v => parseFloat(String(v || '').replace(/[^0-9.]/g, '')), e = pay.early; if(!(n(e.amount) > 0) || !e.until) return fail('Early bird needs both a price and its last day (or clear both).', 'eeDetails'); if(n(pay.amount) > 0 && n(e.amount) >= n(pay.amount)) return fail('The early bird price should be lower than the ticket price.', 'eeDetails'); if(g.date && e.until > [g, ...g.altDates].map(o => o.endDate || o.date).sort().pop()) return fail('The early bird ends after the event. Pick an earlier day.', 'eeDetails'); }
     if(mode === 'pay' && pay.link && !/^https:\/\//i.test(pay.link)) return fail('The payment link must start with https://', 'eeSignup');
     if(mode === 'msg' && !g.contactUrl) return fail('Add how people reach the organizer (WhatsApp number, link or email).', 'eeSignup');
     if(mode !== 'msg'){ const b = qs.findIndex(f => !String(f.label || '').trim() || ((f.type === 'choice' || f.type === 'multi') && (f.options || []).length < 2)); if(b >= 0) return fail(`Question ${b + 1} needs its text${['choice', 'multi'].includes(qs[b].type) ? ' and at least 2 choices' : ''}.`, 'eeQs'); }
@@ -9257,6 +9293,7 @@ function calEventEditor(ev, opts){
   const close = force => { if(!force && dirty && !confirm('Close without saving your changes?')) return; if(!inline){ host.remove(); document.body.style.overflow = prevOv; try { localStorage.removeItem('evEditOpen'); } catch {} } };
   const preview = () => {
     const g = gather(), w = document.createElement('div'); w.className = 'fb-page'; w.style.zIndex = '10090';
+    if(g.form && g.form.payment && g.form.payment.early){ const p = g.form.payment, on = new Date().toLocaleDateString('en-CA') <= p.early.until; g.form = { ...g.form, payment: { ...p, amount: on ? p.early.amount : p.amount, early: { ...p.early, on, regular: p.amount } } }; }
     const d = { ...g, clubTitle: '', clubId: g.clubIds[0] }; if(g.rsvpHide) d.rsvpBy = ''; if(g.altDates.length && g.signup !== 'msg') g.form = { ...(g.form || { title: 'Sign-up form', intro: '' }), fields: [calDatesQ([{ date: g.date, endDate: g.endDate }, ...g.altDates].filter(o => o.date).sort((a, b) => a.date.localeCompare(b.date))), ...((g.form && g.form.fields) || [])] };
     w.innerHTML = `<div class="fb-wrap"><div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;"><button type="button" class="fb-mini" id="pvClose">← Back to editing</button><strong>Preview</strong></div><div class="fb-card" style="display:flex;flex-direction:column;">${calCompose(d, [['hosts', calHostsHtml(d)], ['title', `<h3 style="margin:0 0 4px;">${escapeCm(g.title || 'Your event')}</h3>`], ['rsvpby', calRsvpByHtml(d)], ['date', `<p class="idea-pop-date">📅 ${escapeCm(g.date ? calRangeLong(g) : 'Date to be decided')}${g.time ? ' · ⏰ ' + escapeCm(g.time) : ''}</p>`], ['price', calPriceHtml(d)], ['place', g.place ? `<p style="margin:4px 0;">📍 ${escapeCm(g.place)}</p>` : ''], ['map', g.mapUrl ? calMapHtml({ mapUrl: g.mapUrl, place: g.place, title: g.title }) : ''], ['desc', calDescHtml(d, true)],
       ['action', g.signup === 'msg' ? calMsgBtnHtml({ ...d, contactUrl: /^\+?[\d\s().-]{7,}$/.test(g.contactUrl) ? 'https://wa.me/' + g.contactUrl.replace(/\D/g, '') : g.contactUrl }, false) : ''],
@@ -12385,7 +12422,7 @@ function admCeListHtml(){
   const pins = admCePins(), pinned = pins.map(id => all.find(e => e.id === id)).filter(Boolean), rest = list.filter(e => !pins.includes(e.id));
   if(!rest.length && !pinned.length) return `<p class="av-msg" style="text-align:center;">No ${f === 'all' ? '' : f + ' '}club events${q ? ' match' : ' yet'}.</p>`;
   const card = e => {
-    const rs = e.rsvps || [], going = rs.filter(r => r.status === 'going').length, pend = rs.length - going, col = clubCol(e.clubId);
+    const rs = e.rsvps || [], going = rs.filter(r => r.status === 'going').length, pend = rs.filter(r => r.status !== 'unpaid').length - going, col = clubCol(e.clubId);
     return `<div class="fb-card" style="border-color:${col.fg};box-shadow:3px 3px 0 ${col.fg};">
       <div style="display:flex;gap:10px;align-items:flex-start;"><span class="cal-date" style="background:${col.bg};color:${col.fg};flex:0 0 74px;">${escapeCm(calDateLabel(e.date))}${calOpts(e).slice(1).map(o => '<br><small>or ' + escapeCm(calDateLabel(o.date)) + '</small>').join('')}${(calOpts(e).length ? calLast(e) : e.date) < today ? '<br><small>past</small>' : ''}</span>
         <span style="flex:1;min-width:0;"><strong style="font-size:16px;overflow-wrap:break-word;">${escapeCm(e.title)}</strong><br><small style="color:#776867;">🏷 ${escapeCm(e.clubTitle || avClubTitle(e.clubId))}${e.time ? ' · ⏰ ' + escapeCm(e.time) : ''}${e.place ? ' · 📍 ' + escapeCm(e.place) : ''}</small><br>
@@ -12748,7 +12785,7 @@ async function wireAdmForms(){
   const rs = d.responses || [];
   const aoLabel = r => (r.addons || []).map(id => /^tip:/.test(id) ? '💝 Tip $' + id.slice(4) : (((form.payment || {}).addons || []).find(a => a.id === id) || {}).label || '').filter(Boolean).join(', ');
   const isCx = r => r.status === 'cancelled'; // only a real cancellation says Cancelled
-  const stLabel = r => r.status === 'waitlist' ? '⏳ Waitlist' : r.status === 'going' ? '✅ Going' : isCx(r) ? '❌ Cancelled' : escapeCm(r.status || '⚠️ Not on the list');
+  const stLabel = r => r.status === 'waitlist' ? '⏳ Waitlist' : r.status === 'going' ? '✅ Going' : isCx(r) ? '❌ Cancelled' : r.status === 'unpaid' ? '🔒 Didn’t finish paying (no spot)' : escapeCm(r.status || '⚠️ Not on the list');
   { const going = rs.filter(r => r.status === 'going'), owed = going.reduce((t, r) => t + (Number(r.total) || 0), 0), got = going.filter(r => r.paid).reduce((t, r) => t + (Number(r.total) || 0), 0);
     document.getElementById('afmSum').innerHTML = `<div style="margin:0 0 8px;padding:10px 12px;border-radius:12px;background:#fef7f4;border:2px solid #f2d8d7;font-weight:700;">👥 <span class="afm-cnt" data-st="all" style="cursor:pointer;text-decoration:underline dotted;">${rs.filter(r => !r.noForm).length} filled it in</span> · <span class="afm-cnt" data-st="going" style="cursor:pointer;text-decoration:underline dotted;">${going.length} going</span> · <span class="afm-cnt" data-st="wait" style="cursor:pointer;text-decoration:underline dotted;">${rs.filter(r => r.status === 'waitlist').length} waitlist</span>${rs.filter(isCx).length ? ` · <span class="afm-cnt" data-st="cancel" style="cursor:pointer;text-decoration:underline dotted;color:#b3261e;">${rs.filter(isCx).length} cancelled</span>` : ''}${rs.filter(r => r.status !== 'going' && r.status !== 'waitlist' && !isCx(r)).length ? ` · <span class="afm-cnt" data-st="other" style="cursor:pointer;text-decoration:underline dotted;">${rs.filter(r => r.status !== 'going' && r.status !== 'waitlist' && !isCx(r)).length} other</span>` : ''}${pay ? ` · 💳 ${going.filter(r => r.paid).length} paid${owed ? ` (${escapeCm(calMoney(got, sym))} of ${escapeCm(calMoney(owed, sym))})` : ''}` : ''}</div>${admSpotsLeftHtml(ev, fields, rs)}`; }
   document.getElementById('afmSum').querySelectorAll('.afm-cnt').forEach(el => el.addEventListener('click', () => {
@@ -13366,12 +13403,12 @@ function waMsg(key, name, club, deadline, extra){
   return t.replace(/\{first\}/g, first).replace(/\{name\}/g, String(name || '')).replace(/\{club\}/g, club || 'the').replace(/\{link\}/g, link).replace(/\{deadline\}/g, dl);
 }
 // Per-person event reminders: {event} {date} {time} (" at 6pm") {place} (" at <place>") {amount}
-function waEventMsg(key, name, ev){
+function waEventMsg(key, name, ev, owes){
   const t = (state.waTemplates && state.waTemplates[key]) || WA_DEFAULTS[key];
   const first = String(name || '').trim().split(/\s+/)[0] || 'there';
   return t.replace(/\{first\}/g, first).replace(/\{name\}/g, String(name || '')).replace(/\{event\}/g, ev.title || 'the event')
     .replace(/\{date\}/g, calOpts(ev).length ? calRangeLong(ev) : ideaLongDate(ev.date)).replace(/\{time\}/g, ev.time ? ' at ' + ev.time : '').replace(/\{place\}/g, ev.place ? ' · ' + ev.place : '')
-    .replace(/\{amount\}/g, ((ev.form || {}).payment || {}).amount || 'the amount due');
+    .replace(/\{amount\}/g, owes || ((ev.form || {}).payment || {}).amount || 'the amount due');
 }
 async function loadWaTemplates(){
   try { const r = await fetch('/api/admin/wa-templates', { credentials:'include' }); if(r.ok) state.waTemplates = (await r.json()).templates || {}; } catch {}
@@ -14766,7 +14803,7 @@ async function openTournamentView(id){
   const line = (ic, v) => v ? `<p style="margin:4px 0;">${ic} ${v}</p>` : '';
   let open = true;
   const draw = () => {
-    const rs = ev ? (ev.rsvps || []) : [], going = rs.filter(r => r.status === 'going'), wait = rs.filter(r => r.status !== 'going');
+    const rs = ev ? (ev.rsvps || []) : [], going = rs.filter(r => r.status === 'going'), wait = rs.filter(r => r.status !== 'going' && r.status !== 'unpaid');
     const priced = !!(ev && ev.form && ev.form.payment), paid = going.filter(r => r.paid).length;
     const row = r => `<div style="display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid rgba(0,0,0,.08);"><span style="flex:1;font-weight:600;min-width:0;overflow-wrap:anywhere;">${escapeCm(r.name)}${r.status === 'waitlist' ? ' <small style="color:#9a6a00;">waitlist</small>' : r.status === 'pending' ? ' <small style="color:#b3261e;">waiting</small>' : ''}</span>${priced && r.status === 'going' ? `${r.claimedPaid && !r.paid ? '<small style="background:#fff3cd;border-radius:999px;padding:3px 8px;">says paid</small>' : ''}<button type="button" class="tvPaid" data-u="${escapeCm(r.id)}" style="border:2px solid ${r.paid ? '#2a7a4a' : '#b3261e'};background:${r.paid ? '#2a7a4a' : '#fff'};color:${r.paid ? '#fff' : '#b3261e'};border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;">${r.paid ? '💳 Paid ✓' : 'Not paid'}</button>` : ''}</div>`;
     const names = (l.players || []).map(i => (players.find(x => x.id === i) || {}).label || 'Player');
