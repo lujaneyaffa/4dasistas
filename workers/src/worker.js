@@ -326,6 +326,7 @@ const deleteUser = async (env, userId) => {
 };
 
 const visibleWaitlist = (user, clubs) => (Array.isArray(user.waitlist) ? user.waitlist : []).filter((id) => !clubs.includes(id));
+const PHOTO_MUST_SINCE = Date.parse("2026-12-28T05:00:00Z"); // accounts made from this day on need a picture or an emoji; older ones are asked, and can say later
 const publicUser = (u) => ({ id: u.id, name: u.name, username: u.username, photo: u.photo || null, mustChangePin: !!u.mustChangePin, verified: !!u.verified });
 
 // ---- Club membership: each club just holds a list of member userIds ----
@@ -439,7 +440,7 @@ const sanitizeSignupForm = (f, source) => {
   if (!f || typeof f !== "object") return null;
   const clean = (v, n) => String(v == null ? "" : v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, " ").trim().slice(0, n);
   const ranked = (Array.isArray(f.ranked) ? f.ranked : []).map((x) => clean(x, 40)).filter(Boolean).slice(0, 30);
-  const form = { ranked, other: clean(f.other, 60), why: clean(f.why, 1500), lead: clean(f.lead, 30), at: Number(f.at) > 0 ? Number(f.at) : Date.now(), source: source || "site" };
+  const form = { ranked, other: clean(f.other, 60), why: clean(f.why, 1500), lead: clean(f.lead, 30), ...(f.chitchat ? { chitchat: true } : {}), at: Number(f.at) > 0 ? Number(f.at) : Date.now(), source: source || "site" };
   return (ranked.length || form.why || form.other) ? form : null;
 };
 // ---- BACKUPS: the WHOLE project, in one email.
@@ -565,20 +566,28 @@ const adminQFlush = async (env, nowMs = Date.now()) => {
 };
 // 🙋‍♀️ Club sign-ups (new accounts + requests to join a club): never one by one. They wait here and go to the main admin in ONE email a day, at noon Toronto time, only when there are any. (Event sign-ups still use the queue above.)
 const clubDailyEnsure = async (env) => { try { await env.DB.prepare("CREATE TABLE IF NOT EXISTS club_daily_q (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, data TEXT, at INTEGER)").run(); return true; } catch { return false; } };
-const clubDailyMail = (env, rows) => { // rows = [{ uid, at, name, username, phone, isNew, club, why, wrote, picks }]
-  const by = new Map(); for (const r of rows) { const k = r.uid || r.name; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
-  const people = [...by.values()], n = people.length, one = n === 1 ? people[0][0].name : "", origin = env.SITE_ORIGIN || "https://4dasistas.ca";
+const clubDailyMail = (env, rows) => { // rows = [{ uid, at, name, username, phone, email, isNew, club, why, wrote, picks, lead, other, chat }] or a volunteer { at, name, phone, email, vol: [what they'd help with] }
+  const by = new Map(); for (const r of rows) { const k = r.vol ? `vol:${r.email}` : r.uid || r.name; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
+  const all = [...by.values()], vols = all.filter((l) => l[0].vol), people = all.filter((l) => !l[0].vol), n = people.length, one = n === 1 ? people[0][0].name : "", origin = env.SITE_ORIGIN || "https://4dasistas.ca";
   const note = (label, t) => emailNote(`<div style="font-size:12px;opacity:.8;margin-bottom:2px">💬 ${label}</div>${escapeHtml(String(t).slice(0, 500)).replace(/\n/g, "<br>")}`);
-  const card = (list) => { const u = list[0], clubs = [...new Set(list.map((x) => x.club).filter(Boolean))], picks = (list.find((x) => (x.picks || []).length) || {}).picks || [], wrote = (list.find((x) => x.wrote) || {}).wrote, isNew = list.some((x) => x.isNew);
-    return `<div style="margin:0 0 16px;padding:0 0 12px;border-bottom:2px dashed #f2d8d7"><p style="margin:0 0 6px"><strong style="font-size:16px;color:#76220b">${escapeHtml(u.name)}</strong> <span style="color:#776867">@${escapeHtml(u.username || "")}</span>${isNew ? " 🎉 new member" : ""}<br><span style="color:#776867;font-size:13px">${escapeHtml(new Date(u.at).toLocaleString("en-CA", { timeZone: "America/Toronto", weekday: "short", hour: "numeric", minute: "2-digit" }))}</span></p>${u.phone ? `<p style="margin:0 0 6px">📞 ${escapeHtml(u.phone)}</p>` : ""}<p style="margin:0 0 6px">${clubs.length ? `Wants to join: ${clubs.map((c) => emailChip(escapeHtml(c))).join(" ")}` : `<span style="color:#776867">Hasn't asked for a club yet.</span>`}</p>${picks.length > clubs.length ? `<p style="margin:0 0 6px"><strong>All their picks:</strong> ${picks.map((c, i) => `${i + 1}. ${escapeHtml(c)}`).join(" &nbsp; ")}</p>` : ""}${list.filter((x) => x.why).map((x) => note(`Why ${escapeHtml(x.club)}`, x.why)).join("")}${wrote ? note("What they wrote", wrote) : ""}</div>`; };
-  return { subject: one ? `Club sign-up: ${one}` : `Club sign-ups: ${n} people`, html: emailShell(env, { emoji: "🙋‍♀️", title: `${n} ${n === 1 ? "person" : "people"} signed up`, preheader: people.map((l) => l[0].name).join(", ").slice(0, 200), body: `<p style="margin:0 0 14px;color:#776867">Club sign-ups since yesterday's email.</p>${people.map(card).join("")}<p style="margin:16px 0 4px">${emailBtn(origin + "/#/admin", "Review the requests →")}</p>`, footer: "Sent once a day at 12 pm, only when someone signed up. Accept or decline under 🏛️ Clubs → Notifications on your admin page." }) };
+  const reach = (u) => u.phone || u.email ? `<p style="margin:0 0 6px">${[u.phone ? `📞 ${escapeHtml(u.phone)}` : "", u.email ? `✉️ ${escapeHtml(u.email)}` : ""].filter(Boolean).join("<br>")}</p>` : "";
+  const card = (list) => { const u = list[0], clubs = [...new Set(list.map((x) => x.club).filter(Boolean))], picks = (list.find((x) => (x.picks || []).length) || {}).picks || [], wrote = (list.find((x) => x.wrote) || {}).wrote, isNew = list.some((x) => x.isNew), extra = (k) => (list.find((x) => x[k]) || {})[k];
+    return `<div style="margin:0 0 16px;padding:0 0 12px;border-bottom:2px dashed #f2d8d7"><p style="margin:0 0 6px"><strong style="font-size:16px;color:#76220b">${escapeHtml(u.name)}</strong> <span style="color:#776867">@${escapeHtml(u.username || "")}</span>${isNew ? " 🎉 new member" : ""}<br><span style="color:#776867;font-size:13px">${escapeHtml(new Date(u.at).toLocaleString("en-CA", { timeZone: "America/Toronto", weekday: "short", hour: "numeric", minute: "2-digit" }))}</span></p>${reach(u)}<p style="margin:0 0 6px">${clubs.length ? `Wants to join: ${clubs.map((c) => emailChip(escapeHtml(c))).join(" ")}` : `<span style="color:#776867">Hasn't asked for a club yet.</span>`}</p>${picks.length > clubs.length ? `<p style="margin:0 0 6px"><strong>All their picks:</strong> ${picks.map((c, i) => `${i + 1}. ${escapeHtml(c)}`).join(" &nbsp; ")}</p>` : ""}${list.filter((x) => x.why).map((x) => note(`Why ${escapeHtml(x.club)}`, x.why)).join("")}${wrote ? note("What they wrote", wrote) : ""}${extra("lead") && /yes/i.test(extra("lead")) ? `<p style="margin:0 0 6px">🌟 Leading a club: ${escapeHtml(extra("lead"))}</p>` : ""}${extra("other") ? `<p style="margin:0 0 6px">💡 Other club idea: ${escapeHtml(extra("other"))}</p>` : ""}${extra("chat") ? `<p style="margin:0 0 6px">💬 Wants to be added to the ChitChat group</p>` : ""}</div>`; };
+  const volCard = (list) => { const v = list[list.length - 1]; return `<div style="margin:0 0 16px;padding:0 0 12px;border-bottom:2px dashed #f2d8d7"><p style="margin:0 0 6px"><strong style="font-size:16px;color:#76220b">${escapeHtml(v.name)}</strong></p>${reach(v)}<p style="margin:0 0 6px">${v.vol.length ? `Would like to help with: ${v.vol.map((x) => emailChip(escapeHtml(x))).join(" ")}` : `<span style="color:#776867">Didn't say what they'd like to help with.</span>`}</p></div>`; };
+  const volHtml = vols.length ? `<p style="margin:18px 0 12px;font-weight:bold;color:#76220b">🤝 Wants to volunteer</p>${vols.map(volCard).join("")}` : "";
+  if (!n) return { subject: vols.length === 1 ? `Volunteer: ${vols[0][0].name}` : `Volunteers: ${vols.length} people`, html: emailShell(env, { emoji: "🤝", title: `${vols.length} ${vols.length === 1 ? "person wants" : "people want"} to volunteer`, preheader: vols.map((l) => l[0].name).join(", ").slice(0, 200), body: volHtml, footer: "Sent once a day at 12 pm, only when there is something new." }) };
+  return { subject: one ? `Club sign-up: ${one}` : `Club sign-ups: ${n} people`, html: emailShell(env, { emoji: "🙋‍♀️", title: `${n} ${n === 1 ? "person" : "people"} signed up`, preheader: people.map((l) => l[0].name).join(", ").slice(0, 200), body: `<p style="margin:0 0 14px;color:#776867">Club sign-ups since yesterday's email.</p>${people.map(card).join("")}<p style="margin:16px 0 4px">${emailBtn(origin + "/#/admin", "Review the requests →")}</p>${volHtml}`, footer: "Sent once a day at 12 pm, only when someone signed up. Accept or decline under Site settings → Club requests on your admin page." }) };
 };
 const queueClubDaily = (env, ctx, user, o = {}) => {
   if (!env.RESEND_API_KEY || !env.ADMIN_NOTIFY_EMAIL) return;
-  const f = user.form || {}, d = { name: user.name, username: user.username || "", phone: user.phone || "", isNew: Date.now() - (user.createdAt || 0) < 10 * 60000, club: o.club || "", why: o.why || "", wrote: String(f.why || "").slice(0, 500), picks: (Array.isArray(f.ranked) ? f.ranked : []).slice(0, 30) };
-  const now = () => { const m = clubDailyMail(env, [{ ...d, uid: user.id, at: Date.now() }]); sendAdminEmail(env, ctx, m.subject, m.html); };
+  const f = user.form || {}, d = { name: user.name, username: user.username || "", phone: user.phone || "", email: user.email || "", lead: f.lead || "", other: f.other || "", chat: !!f.chitchat, isNew: Date.now() - (user.createdAt || 0) < 10 * 60000, club: o.club || "", why: o.why || "", wrote: String(f.why || "").slice(0, 500), picks: (Array.isArray(f.ranked) ? f.ranked : []).slice(0, 30) };
+  queueDaily(env, ctx, user.id, d);
+};
+const queueDaily = (env, ctx, uid, d) => {
+  if (!env.RESEND_API_KEY || !env.ADMIN_NOTIFY_EMAIL) return;
+  const now = () => { const m = clubDailyMail(env, [{ ...d, uid, at: Date.now() }]); sendAdminEmail(env, ctx, m.subject, m.html); };
   if (env.__capture || !env.DB) return now();
-  ctx.waitUntil((async () => { try { if (!(await clubDailyEnsure(env))) return now(); await env.DB.prepare("INSERT INTO club_daily_q (uid, data, at) VALUES (?, ?, ?)").bind(String(user.id || ""), JSON.stringify(d), Date.now()).run(); } catch (e) { console.error("club daily queue failed", String(e)); now(); } })());
+  ctx.waitUntil((async () => { try { if (!(await clubDailyEnsure(env))) return now(); await env.DB.prepare("INSERT INTO club_daily_q (uid, data, at) VALUES (?, ?, ?)").bind(String(uid || ""), JSON.stringify(d), Date.now()).run(); } catch (e) { console.error("club daily queue failed", String(e)); now(); } })());
 };
 // Runs every 5 minutes; only does something in the 12 pm hour, once a day. If the email service refuses it, the next run tries again.
 const clubDailySend = async (env, nowMs = Date.now()) => {
@@ -2982,7 +2991,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       // They may pick as many clubs as they like, in order. The first ones (2 by default) become join requests; the rest are saved for later.
       const picks = clubId ? [...new Set([clubId, ...(Array.isArray(body.waitlist) ? body.waitlist : []).map(String)])].filter((id) => clubIds.has(id)).slice(0, 30) : [];
       const startLimit = picks.length ? await clubStartLimit(env) : 2, requested = picks.slice(0, startLimit), waitlist = picks.slice(startLimit);
-      const user = { id: crypto.randomUUID(), name, username, pinHash: await sha256Hex(pin), photo: null, waitlist, createdAt: Date.now() };
+      const user = { id: crypto.randomUUID(), name, username, pinHash: await sha256Hex(pin), photo: sanitizePhoto(body.photo), waitlist, createdAt: Date.now() };
       user.lastLoginAt = user.createdAt; user.lastSeenAt = user.createdAt;
       { const sf = sanitizeSignupForm(body.form, "site"); if (sf) user.form = sf; }
       await refAttach(env, user, body.ref);
@@ -3049,7 +3058,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!ok) return jsonResponse({ error: "Not signed in" }, 401, corsHeaders);
       const user = await readUser(env, userId);
       if (!user) return jsonResponse({ error: "Not found" }, 404, corsHeaders);
-      if (body.photo !== undefined) user.photo = sanitizePhoto(body.photo);
+      if (body.photo !== undefined) { const ph = sanitizePhoto(body.photo); if (!ph) return jsonResponse({ error: "That picture didn't work. Please try another one, or choose an emoji." }, 400, corsHeaders); user.photo = ph; } // everyone has a picture or an emoji, so it can be changed but not emptied
       // Members can change their own last name and username (first name stays; the username is the login, so it needs the current PIN).
       if (body.lastName !== undefined) {
         const last = String(body.lastName || "").replace(/[^\p{L}'’.\- ]/gu, "").replace(/\s+/g, " ").trim().slice(0, 30);
@@ -3812,7 +3821,19 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       }
       return jsonResponse({ photos: _wallMemo.data }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
-    // ---- 🏠 The member's own home card: next events, things to rate, badges, invites ----
+    // ---- 🤝 "Want to volunteer?" on the About page: goes in the once-a-day noon email ----
+    if (path === "/api/volunteer" && request.method === "POST") {
+      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+      const cl = (v, n) => String(v || "").replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, n), name = cl(b.name, 60), email = okEmail(b.email), phone = sanitizePhone(b.phone);
+      if (b._gotcha) return jsonResponse({ ok: true }, 200, corsHeaders); // a bot filled the hidden box
+      if (!name) return jsonResponse({ error: "Please add your name" }, 400, corsHeaders);
+      if (!email) return jsonResponse({ error: "Please check the email address" }, 400, corsHeaders);
+      const n = await rateTouch(env, `volrate:${request.headers.get("CF-Connecting-IP") || "unknown"}:${Math.floor(Date.now() / 3600000)}`, 3700); if (n > 5) return jsonResponse({ error: "Too many tries, please try again in an hour" }, 429, corsHeaders);
+      const vol = (Array.isArray(b.interests) ? b.interests : []).map((x) => cl(x, 60)).filter((x) => x && x !== "Other").slice(0, 8), other = cl(b.other, 300); if (other) vol.push(other);
+      queueDaily(env, ctx, "", { name, phone: phone || "", email, vol });
+      return jsonResponse({ ok: true }, 200, corsHeaders);
+    }
+    // ---- 🏠 The member's own home card: next events, badges, invites ----
     if (path === "/api/me/home" && request.method === "GET") {
       const me = await memberIdFromRequest(); const u = me ? await readUser(env, me) : null; if (!u) return jsonResponse({ error: "Not signed in" }, 401, corsHeaders);
       const todayT = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" }), roster = await readClubRoster(env), all = (await readClubCal(env)).map((e) => calFor(e, me));
@@ -3820,10 +3841,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const went = all.filter((e) => !e.tbd && e.date && e.date < todayT && (e.rsvps || []).some((r) => r.id === me && r.status === "going"));
       const next = all.filter((e) => !e.tbd && e.date && e.date >= todayT && (e.rsvps || []).some((r) => r.id === me && (r.status === "going" || r.status === "waitlist")))
         .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3).map((e) => { const r = e.rsvps.find((x) => x.id === me); return { id: e.id, slug: e.slug || "", title: e.title, date: e.date, time: e.time || "", place: e.placePrivate ? e.place || "" : e.place || "", status: r.status, owes: !!(e.form && e.form.payment && !r.paid && r.status === "going"), clubTitle: cTitle(e) }; });
-      let reviewed = new Set(), nReviews = 0;
-      if (env.DB) { try { const rows = (await env.DB.prepare("SELECT event_id FROM event_reviews WHERE user_id = ?").bind(me).all()).results || []; rows.forEach((r) => reviewed.add(r.event_id)); nReviews = rows.length; } catch {} }
-      const cut = new Date(Date.parse(todayT + "T12:00:00Z") - 6 * 86400000).toISOString().slice(0, 10);
-      const rate = went.filter((e) => e.date >= cut && !reviewed.has(e.id)).slice(0, 2).map((e) => ({ id: e.id, title: e.title, date: e.date, clubs: [cTitle(e)] }));
       const clubsAt = new Set(went.flatMap((e) => calClubs(e)));
       let refs = []; try { refs = JSON.parse((await env.SITE_DATA.get(`refs:${me}`)) || "[]"); } catch {}
       let stepper = false; if (env.DB) { try { stepper = !!(await env.DB.prepare("SELECT 1 FROM step_participants WHERE user_id = ? LIMIT 1").bind(me).first()); } catch {} }
@@ -3832,10 +3849,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const B = (id, icon, name, how, got, prog) => ({ id, icon, name, how, got: !!got, prog: got ? "" : prog || "" });
       const badges = [B("first", "🌱", "First step", "Go to your first 4DS event", n >= 1, "0 / 1"), B("regular", "⭐", "Regular", "Go to 5 events", n >= 5, `${n} / 5`), B("star", "🌟", "Superstar", "Go to 15 events", n >= 15, `${n} / 15`),
         B("streak4", "🔥", "On fire", "Come to an event 4 weeks in a row", best >= 4, `${best} / 4 weeks`), B("streak12", "🚀", "Unstoppable", "Come to an event 12 weeks in a row", best >= 12, `${best} / 12 weeks`),
-        B("explorer", "🧭", "Explorer", "Go to events from 3 different clubs", clubsAt.size >= 3, `${clubsAt.size} / 3`), B("reviewer", "💗", "Reviewer", "Rate 3 events you went to", nReviews >= 3, `${nReviews} / 3`),
+        B("explorer", "🧭", "Explorer", "Go to events from 3 different clubs", clubsAt.size >= 3, `${clubsAt.size} / 3`),
         B("connector", "🤝", "Connector", "Invite a friend who joins", refs.length >= 1, `${refs.length} / 1`), B("superconnector", "💐", "Super connector", "Invite 5 friends who join", refs.length >= 5, `${refs.length} / 5`),
         ...(stepper || (await stepsPublished(env)) ? [B("stepper", "👟", "Stepper", "Join a steps challenge", stepper, "")] : []), B("year", "🎂", "One year", "Be a 4DS member for a year", days >= 365, `${days} / 365 days`)];
-      return jsonResponse({ name: u.name, username: u.username, next, rate, badges, attended: n, streak, best, refs: { count: refs.length, names: refs.slice(-10).map((r) => pubName(r.name)) } }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+      return jsonResponse({ name: u.name, username: u.username, next, badges, attended: n, streak, best, refs: { count: refs.length, names: refs.slice(-10).map((r) => pubName(r.name)) } }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
     if (path === "/api/ig-ok" && request.method === "GET") { // does this Instagram profile embed actually show (not private / renamed)? cached 3 days
       const u = String(new URL(request.url).searchParams.get("u") || "").toLowerCase(); if (!/^[a-z0-9._]{1,30}$/.test(u)) return jsonResponse({ ok: false }, 200, corsHeaders);
@@ -4080,7 +4097,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const clubs = await allClubIdsContaining(env, me.id);
       let notices = [];
       try { notices = JSON.parse((await env.SITE_DATA.get(`notice:${me.id}`)) || "[]"); } catch {}
-      return jsonResponse({ ...publicUser(me), invited: Array.isArray(me.invitedIds) ? me.invitedIds.length : 0, clubs, pending: await pendingClubIdsFor(env, me.id), waitlist: visibleWaitlist(me, clubs), notices, push: (await readPushSubs(env, me.id)).length > 0, notifOff: Array.isArray(me.notifOff) ? me.notifOff : [], phone: me.phone || "", phoneConfirmed: !!(me.phone || okEmail(me.email)), ...(await (async () => {
+      return jsonResponse({ ...publicUser(me), photoMust: !me.photo && (me.createdAt || 0) >= PHOTO_MUST_SINCE, invited: Array.isArray(me.invitedIds) ? me.invitedIds.length : 0, clubs, pending: await pendingClubIdsFor(env, me.id), waitlist: visibleWaitlist(me, clubs), notices, push: (await readPushSubs(env, me.id)).length > 0, notifOff: Array.isArray(me.notifOff) ? me.notifOff : [], phone: me.phone || "", phoneConfirmed: !!(me.phone || okEmail(me.email)), ...(await (async () => {
         // Squads became clubs: which of the four new clubs this person was in as a squad, and whether they've confirmed yet (the /stay page)
         return { stayClubs: await legacySquadClubsOf(env, me.id), stayDone: !!me.stayConfirmedAt };
       })()) }, 200, corsHeaders);
@@ -4147,24 +4164,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//4DS//EN", "BEGIN:VEVENT", `UID:${esc(ev.id)}@4dasistas.ca`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`, dt, dtEnd, `SUMMARY:${esc(ev.title)}`, (ev.place && !ev.placePrivate) ? `LOCATION:${esc(ev.place)}` : "", `DESCRIPTION:${esc((ev.desc || "") + "\n\nhttps://4dasistas.ca")}`, "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
         return new Response(body, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `inline; filename="event.ics"`, "Cache-Control": "no-store" } });
       } }
-    // ---- Event reviews: members rate an activity they attended with hearts (1-5) and leave a comment; the main admin reads them ----
-    if (path === "/api/me/reviews" && (request.method === "GET" || request.method === "POST")) {
-      const meId = await memberIdFromRequest();
-      if (!meId) return jsonResponse({ error: "Not signed in" }, 401, corsHeaders);
-      if (!env.DB) return jsonResponse({ error: "Reviews aren't available yet" }, 503, corsHeaders);
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS event_reviews (user_id TEXT NOT NULL, event_id TEXT NOT NULL, title TEXT, ev_date TEXT, rating INTEGER NOT NULL, comment TEXT, at INTEGER, PRIMARY KEY (user_id, event_id))").run();
-      if (request.method === "GET") {
-        const rows = (await env.DB.prepare("SELECT event_id, rating, comment FROM event_reviews WHERE user_id = ?").bind(meId).all()).results || [];
-        return jsonResponse({ reviews: rows }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
-      }
-      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const eventId = String(b.eventId || "").slice(0, 120), rating = Math.round(Number(b.rating)), comment = String(b.comment || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").trim().slice(0, 600);
-      if (!eventId || !(rating >= 1 && rating <= 5)) return jsonResponse({ error: "Pick 1 to 5 hearts" }, 400, corsHeaders);
-      const ev = (await readClubCal(env)).find((e) => e.id === eventId);
-      if (!ev || !(ev.rsvps || []).some((x) => x.id === meId && x.status === "going") || calFor(ev, meId).date >= new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "You can only review activities you attended" }, 403, corsHeaders);
-      await env.DB.prepare("INSERT INTO event_reviews (user_id, event_id, title, ev_date, rating, comment, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, event_id) DO UPDATE SET rating = excluded.rating, comment = excluded.comment, at = excluded.at").bind(meId, eventId, String(ev.title || "").slice(0, 120), ev.date, rating, comment, Date.now()).run();
-      return jsonResponse({ ok: true }, 200, corsHeaders);
-    }
     if (path === "/api/me/attended" && request.method === "GET") {
       const meId = await memberIdFromRequest();
       if (!meId) return jsonResponse({ error: "Not signed in" }, 401, corsHeaders);
@@ -5359,6 +5358,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           request = new Request(request.url, { method: "POST", headers: request.headers, body: JSON.stringify({ ...b, userIds: mine }) });
         }
         else if (seg[0] === "join-requests" && seg.length === 4 && M === "POST") ok = own.has(seg[1]);
+        else if (seg[0] === "join-requests" && seg.length === 3 && seg[2] === "answer" && M === "POST") ok = true; // only their own clubs, checked in the handler
         else if (seg[0] === "club-cal") ok = true; // ownership of the club is checked inside the handlers
         else if (seg[0] === "club-events" && own.has(seg[1]) && ((seg.length === 2 && (M === "GET" || M === "POST")) || (seg.length === 3 && M === "DELETE"))) ok = true;
         else if (seg[0] === "club-members" && own.has(seg[1])) {
@@ -5571,15 +5571,6 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       }
       return jsonResponse({ minBuild: Number(c.minBuild) || 0, message: c.message || "" }, 200, corsHeaders);
     }
-    if (path === "/api/admin/reviews" && request.method === "GET") {
-      if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
-      if (!env.DB) return jsonResponse({ reviews: [] }, 200, corsHeaders);
-      await env.DB.prepare("CREATE TABLE IF NOT EXISTS event_reviews (user_id TEXT NOT NULL, event_id TEXT NOT NULL, title TEXT, ev_date TEXT, rating INTEGER NOT NULL, comment TEXT, at INTEGER, PRIMARY KEY (user_id, event_id))").run();
-      const rows = (await env.DB.prepare("SELECT user_id, event_id, title, ev_date, rating, comment, at FROM event_reviews ORDER BY at DESC LIMIT 300").all()).results || [];
-      const out = [];
-      for (const r of rows) { const u = await readUser(env, r.user_id); out.push({ title: r.title, date: r.ev_date, rating: r.rating, comment: r.comment, at: r.at, who: u ? `${u.name || ""} (@${u.username || ""})` : "a member" }); }
-      return jsonResponse({ reviews: out }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
-    }
 
 
     const adminIdeaMatch = path.match(/^\/api\/admin\/club-ideas\/([^/]+)\/([^/]+)\/?$/);
@@ -5645,15 +5636,50 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     // ---- Admin: approve / decline club join requests ----
     if (path === "/api/admin/join-requests" && request.method === "GET") {
       const roster = await readClubRoster(env);
-      const out = [], startClubs = await clubStartLimit(env), memberLists = [];
-      for (const c of roster) if (!COMMUNITY_CLUBS.has(c.id)) memberLists.push(await readClubMemberIds(env, c.id)); // how many real clubs each person is already in
-      for (const r of (await listJoinRequests(env)).sort((a, b) => a.at - b.at)) {
+      const out = [], startClubs = await clubStartLimit(env), memberLists = {}, reqs = (await listJoinRequests(env)).sort((a, b) => a.at - b.at), first = new Set();
+      await Promise.all(roster.map(async (c) => { memberLists[c.id] = await readClubMemberIds(env, c.id); }));
+      const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+      for (const r of reqs) {
         if (leadCtx && !leadCtx.clubs.includes(r.clubId)) continue;
         const user = await readUser(env, r.userId);
         if (!user) continue;
-        out.push({ clubId: r.clubId, clubTitle: (roster.find((c) => c.id === r.clubId) || {}).title || r.clubId, userId: r.userId, name: user.name, username: user.username, phone: user.phone || "", at: r.at, ranked: (user.form && Array.isArray(user.form.ranked)) ? user.form.ranked : [], why: r.why || ((user.form && user.form.why) ? String(user.form.why).slice(0, 300) : ""), commit: r.commit === true, lead: (user.form && user.form.lead) || "", standby: Array.isArray(user.waitlist) ? user.waitlist : [], inClubs: memberLists.filter((ids) => ids.includes(r.userId)).length, startClubs });
+        // Everything this person picked, favourites first, minus the clubs they're already in. The first ones (up to the starting number) come ticked.
+        const inClubs = roster.filter((c) => !COMMUNITY_CLUBS.has(c.id) && memberLists[c.id].includes(r.userId)).length, asked = reqs.filter((x) => x.userId === r.userId).map((x) => x.clubId);
+        const rankedIds = ((user.form && Array.isArray(user.form.ranked)) ? user.form.ranked : []).map((t) => (roster.find((c) => same(c.title, t)) || {}).id).filter(Boolean);
+        const picks = [...new Set([...rankedIds, ...asked, ...(Array.isArray(user.waitlist) ? user.waitlist : [])])].map((id) => roster.find((c) => c.id === id)).filter((c) => c && !memberLists[c.id].includes(r.userId) && (!leadCtx || leadCtx.clubs.includes(c.id))).map((c) => ({ id: c.id, title: c.title, asked: asked.includes(c.id), link: !!c.signup }));
+        let room = Math.max(0, startClubs - inClubs); for (const p of [...picks.filter((x) => x.asked), ...(leadCtx ? [] : picks.filter((x) => !x.asked))]) if (room > 0) { p.tick = true; room--; }
+        const lead1 = !first.has(r.userId); first.add(r.userId); // the picture is only sent once per person
+        out.push({ picks, ...(lead1 && user.photo ? { photo: user.photo } : {}), email: user.email || "", chitchat: !!(user.form && user.form.chitchat), clubId: r.clubId, clubTitle: (roster.find((c) => c.id === r.clubId) || {}).title || r.clubId, userId: r.userId, name: user.name, username: user.username, phone: user.phone || "", at: r.at, ranked: (user.form && Array.isArray(user.form.ranked)) ? user.form.ranked : [], why: r.why || ((user.form && user.form.why) ? String(user.form.why).slice(0, 300) : ""), commit: r.commit === true, lead: (user.form && user.form.lead) || "", standby: Array.isArray(user.waitlist) ? user.waitlist : [], inClubs, startClubs });
       }
       return jsonResponse({ requests: out }, 200, corsHeaders);
+    }
+    // One answer per PERSON: the ticked clubs are accepted together, anything else they asked for is saved for later (or, with decline, all their requests are declined).
+    const adminJoinAnswerMatch = path.match(/^\/api\/admin\/join-requests\/([^/]+)\/answer\/?$/);
+    if (adminJoinAnswerMatch && request.method === "POST") {
+      const user = await readUser(env, decodeURIComponent(adminJoinAnswerMatch[1])); if (!user) return jsonResponse({ error: "That member no longer exists" }, 404, corsHeaders);
+      let b; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
+      const roster = await readClubRoster(env), mine = (id) => !leadCtx || leadCtx.clubs.includes(id), title = (id) => (roster.find((c) => c.id === id) || {}).title || "the club";
+      const pending = (await pendingClubIdsFor(env, user.id)).filter(mine), saved = Array.isArray(user.waitlist) ? user.waitlist : [], decline = b.decline === true;
+      const accept = decline ? [] : [...new Set((Array.isArray(b.accept) ? b.accept : []).map(String))].slice(0, 30);
+      if (!decline && !accept.length) return jsonResponse({ error: "Tick at least one club first" }, 400, corsHeaders);
+      if (accept.some((id) => !roster.some((c) => c.id === id))) return jsonResponse({ error: "That club no longer exists" }, 404, corsHeaders);
+      if (leadCtx && accept.some((id) => !mine(id) || !(pending.includes(id) || saved.includes(id)))) return jsonResponse({ error: "Club leads can't do that" }, 403, corsHeaders);
+      const add = []; // check every club has room before changing anything
+      for (const id of accept) { const ids = await readClubMemberIds(env, id); if (ids.includes(user.id)) continue; const full = await clubFullMsg(env, id); if (full) return jsonResponse({ error: full }, 409, corsHeaders); add.push([id, ids]); }
+      for (const [id, ids] of add) await writeClubMemberIds(env, id, [...ids, user.id]);
+      const rk = (id) => { const i = ((user.form && user.form.ranked) || []).findIndex((t) => String(t).toLowerCase() === title(id).toLowerCase()); return i < 0 ? 99 : i; };
+      const later = decline ? [] : pending.filter((id) => !accept.includes(id)).sort((x, y) => rk(x) - rk(y)); // still favourites first
+      if (!decline) { const w = [...new Set([...later, ...saved])].filter((id) => !accept.includes(id)); if (JSON.stringify(w) !== JSON.stringify(saved)) { const u2 = (await readUser(env, user.id)) || user; u2.waitlist = w; await writeUser(env, u2); } }
+      for (const id of new Set([...pending, ...accept])) await env.SITE_DATA.delete(joinReqKey(id, user.id));
+      const told = decline ? pending : accept;
+      if (told.length) try {
+        const noticeKey = `notice:${user.id}`, existing = JSON.parse((await env.SITE_DATA.get(noticeKey)) || "[]");
+        for (const id of told) existing.push({ id: crypto.randomUUID(), type: decline ? "declined" : "accepted", clubId: id, clubTitle: title(id), at: Date.now() });
+        await env.SITE_DATA.put(noticeKey, JSON.stringify(existing.slice(-10)));
+        const names = told.map(title), list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+        ctx.waitUntil(sendPushToUser(env, user.id, decline ? { title: "Update on your request", body: `Your request to join ${list} wasn't approved this time.`, url: "/#/clubs", cat: "clubs" } : { title: "You're in! 🎉", body: `Your request to join ${list} was approved.`, url: "/#/clubs", cat: "clubs" }).catch(() => {}));
+      } catch {}
+      return jsonResponse({ ok: true, accepted: accept, later, declined: decline ? pending : [] }, 200, corsHeaders);
     }
     const adminJoinActionMatch = path.match(/^\/api\/admin\/join-requests\/([^/]+)\/([^/]+)\/(accept|decline)\/?$/);
     if (adminJoinActionMatch && request.method === "POST") {

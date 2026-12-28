@@ -652,7 +652,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
 
   .fy-ev{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:10px; margin:0 0 6px; border-radius:12px; border:1.5px solid #e6d6d3; background:#fef7f4; font:inherit; color:inherit; cursor:pointer; }
   .fy-ev small{ color:#776867; } .fy-date{ flex:0 0 auto; font-weight:800; font-size:12px; color:#76220b; background:#fff; border-radius:8px; padding:6px 8px; }
-  .fy-rate{ display:block; width:100%; text-align:left; padding:10px 12px; margin:0 0 6px; border-radius:12px; border:2px dashed #ce8491; background:#fdf0f2; font:inherit; cursor:pointer; color:inherit; }
+
   .fy-row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:4px; } .fy-badges, .fy-invite{ flex:1 1 160px; padding:10px; border-radius:12px; border:1.5px solid #e6d6d3; background:#fff; font:inherit; font-weight:700; cursor:pointer; color:inherit; font-size:15px; }
   .fy-badges small{ font-weight:600; color:#776867; }
   .bdg-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px; }
@@ -720,6 +720,25 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .fall-hero h2{ font-family:'Outfit','Inter',sans-serif; font-weight:700; font-size:24px; margin-bottom:10px; }
   .fall-hero p{ font-size:14.5px; color:#4a4640; line-height:1.55; max-width:480px; margin:0 auto; }
   .fall-hero p + p{ margin-top:12px; }
+  .pic-pick{ display:flex; align-items:center; gap:16px; margin-top:12px; }
+  .pic-prev{ width:88px; height:88px; flex:none; border-radius:50%; border:2px dashed var(--brand-brown); display:flex; align-items:center; justify-content:center; font-size:34px; overflow:hidden; background:#fff; }
+  .pic-prev.on{ border-style:solid; } .pic-prev img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .pic-btns{ display:flex; flex-direction:column; gap:8px; flex:1; min-width:0; }
+  .pic-btns button{ min-height:46px; padding:8px 14px; border-radius:999px; border:2px solid var(--brand-brown); background:var(--brand-blush); color:var(--brand-brown); font:700 14px 'Outfit','Inter',sans-serif; cursor:pointer; }
+  .pic-msg{ min-height:16px; margin:6px 0 0; font-size:13px; color:#b3261e; }
+  #photoGate{ position:fixed; inset:0; z-index:9000; background:rgba(55,61,59,.45); display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box; overflow-y:auto; }
+  .pg-card{ width:100%; max-width:420px; margin:auto; background:#fef7f4; border-radius:24px; padding:22px 20px 14px; box-sizing:border-box; box-shadow:0 14px 40px rgba(0,0,0,.22); }
+  .pg-card h2{ margin:0 0 6px; text-align:center; color:#76220b; } .pg-card > p{ text-align:center; margin:0 0 14px; line-height:1.5; font-size:15px; } .pg-card h3{ font-size:15px; margin:0; } .pg-card .pic-msg{ min-height:16px; margin:6px 0; font-size:13px; }
+  .pg-save{ width:100%; min-height:50px; justify-content:center; text-align:center; background:var(--brand-rose); color:#fff; } .pg-save:disabled{ opacity:.5; } .pg-card .pg-foot{ margin:8px 0 0; } .pg-foot .av-link{ min-height:40px; font-size:14px; }
+  /* club requests: one card per person */
+  .jp-card{ background:#fff; border:2px solid #f2d8d7; border-radius:18px; padding:14px; margin:0 0 12px; font-size:14px; line-height:1.45; }
+  .jp-top{ display:flex; gap:12px; align-items:center; } .jp-pic{ width:48px; height:48px; border-radius:50%; flex:none; object-fit:cover; background:var(--brand-blush); color:var(--brand-brown); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:18px; }
+  .jp-name{ border:none; background:none; padding:0; font:inherit; font-size:16px; font-weight:800; color:#76220b; text-decoration:underline; cursor:pointer; text-align:left; } .jp-sub{ color:#776867; font-size:12px; overflow-wrap:anywhere; }
+  .jp-why{ margin:10px 0 0; padding:9px 12px; border-radius:12px; background:#fef7f4; color:#5d4f4e; font-size:13px; white-space:pre-wrap; overflow-wrap:anywhere; } .jp-tags{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .jp-tags span{ font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; background:#fdf0f2; color:#76220b; }
+  .jp-h{ margin:12px 0 6px; font-weight:800; color:#76220b; } .jp-list{ display:grid; grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); gap:6px; }
+  .jp-club{ display:flex; align-items:center; gap:7px; min-height:44px; padding:6px 8px; border:2px solid rgba(55,61,59,.12); border-radius:12px; cursor:pointer; box-sizing:border-box; } .jp-club:has(input:checked){ border-color:var(--brand-rose); background:var(--brand-blush); }
+  .jp-club input{ width:20px; height:20px; flex:none; accent-color:var(--rose-deep); margin:0; } .jp-club b{ font-size:13px; } .jp-club small{ display:block; font-size:11px; color:#776867; line-height:1.2; }
+  .jp-acts{ display:flex; gap:8px; margin-top:12px; } .jp-acts .club-guide-btn{ min-height:46px; justify-content:center; text-align:center; } .jp-go{ flex:1; background:#d9f0d8; } .jp-go:disabled{ opacity:.5; } .jp-no{ background:#fff; }
   .fall-goodtoknow{ background:var(--brand-blush); }
   .fall-goodtoknow ul{ margin:10px 0 0; padding-left:18px; display:flex; flex-direction:column; gap:10px; }
   .fall-goodtoknow li{ font-size:13px; color:#4a4640; line-height:1.5; }
@@ -3258,11 +3277,10 @@ function clubCardHtml(c, hideDesc){
   </div>`;
 }
 
-const FALL_SIGNUP_ENDPOINT = 'https://formspree.io/f/mgawqqgk';
-
 function setupFallQuickLoginForm(){
   const form = document.getElementById('fallQuickLoginForm');
   if(!form) return;
+  const pic = picPickWire(document.getElementById('fallPicBox'));
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if(form.querySelector('[name="_gotcha"]').value) return; // honeypot tripped, silently drop
@@ -3291,16 +3309,17 @@ function setupFallQuickLoginForm(){
     const qErr = (!qPhone && !qEmail && state.cmAdminLoggedIn !== true) ? 'Please add a phone number or an email so organizers can reach you.'
       : (qEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(qEmail)) ? 'Please check the email address.'
       : (qPhone && qPhone.replace(/\D/g, '').length < 7) ? 'Please check the phone number (include the area code).' : '';
+    if(!qErr && !pic.value && state.cmAdminLoggedIn !== true){ statusEl.textContent = 'Please add a photo or choose an emoji.'; statusEl.classList.add('fall-status-error'); return; }
     if(qErr){ statusEl.textContent = qErr; statusEl.classList.add('fall-status-error'); return; }
     if(state.cmAdminLoggedIn !== true && !(await confirmContact({ phone: qPhone, email: qEmail }))) return;
     submitBtn.disabled = true;
     submitBtn.textContent = 'Creating your login…';
     try {
-      const account = await cmApiRaw('/api/signup', { method:'POST', body: JSON.stringify({ name, pin, phone: qPhone, email: qEmail, ref: refCode() }) });
+      const account = await cmApiRaw('/api/signup', { method:'POST', body: JSON.stringify({ name, pin, phone: qPhone, email: qEmail, photo: pic.value || undefined, ref: refCode() }) });
       if(state.cmAdminLoggedIn === true){
         // The admin is creating a login FOR someone else (from the 'already filled a form' link): don't sign the admin in as
         // her — that made it look like nothing had been created, and led to creating the same person again.
-        form.reset();
+        form.reset(); pic.clear();
         statusEl.textContent = `✓ Created ${account.username} for ${account.name}. They can log in with that username and the PIN you just set. (You're still logged in as admin.) Add them to their club(s) with Edit on their profile.`;
         submitBtn.disabled = false;
         submitBtn.textContent = 'Create my login →';
@@ -3326,6 +3345,7 @@ function startClubs(){ const n = parseInt((typeof siteText !== 'undefined' && si
 function setupFallSignupForm(){
   const form = document.getElementById('fallSignupForm');
   if(!form) return;
+  const pic = picPickWire(document.getElementById('fallPicBox'));
   const checks = [...form.querySelectorAll('input[name="clubs"]')];
     const rankedField = document.getElementById('fallClubsRanked');
   let clubOrder = [];
@@ -3375,6 +3395,7 @@ function setupFallSignupForm(){
       if(!wa && !em) missing.push('add a phone number or an email so organizers can reach you');
       else if(em && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(em)) missing.push('check your email address');
       else if(wa && wa.replace(/\D/g, '').length < 7) missing.push('check your phone number (include the area code)'); }
+    if(!pic.value) missing.push('add a photo or choose an emoji');
     if(!checkedClubCount) missing.push('pick at least one club above');
     if(!form.terms.checked) missing.push('agree to the community terms & conditions');
 
@@ -3398,9 +3419,9 @@ function setupFallSignupForm(){
     let account;
     try {
       account = await cmApiRaw('/api/signup', { method:'POST', body: JSON.stringify({
-        name: enteredName, pin: enteredPin, phone: form.whatsapp.value.trim(), email: (form.elements['contactEmail'].value || '').trim(), ref: refCode(),
+        name: enteredName, pin: enteredPin, phone: form.whatsapp.value.trim(), email: (form.elements['contactEmail'].value || '').trim(), photo: pic.value, ref: refCode(),
         clubId: firstClub.id, waitlist: rankedClubs.slice(1).map(c => c.id),
-        form: { ranked: rankedClubs.map(c => c.title), other: ((form.elements['otherClubName'] || {}).value || '').trim(), why: ((form.elements['whyJoin'] || {}).value || '').trim(), lead: ((form.querySelector('input[name=leadInterest]:checked') || {}).value || '') }
+        form: { ranked: rankedClubs.map(c => c.title), other: ((form.elements['otherClubName'] || {}).value || '').trim(), why: ((form.elements['whyJoin'] || {}).value || '').trim(), lead: ((form.querySelector('input[name=leadInterest]:checked') || {}).value || ''), chitchat: !!(form.elements['chitchat'] || {}).checked }
       }) });
     } catch(err){
       statusEl.textContent = err.message;
@@ -3411,30 +3432,18 @@ function setupFallSignupForm(){
       return;
     }
 
-    // 2) Send the full form to organizers (the PIN input has no name, so it is never included).
-    let sent = true;
-    try {
-      const res = await fetch(FALL_SIGNUP_ENDPOINT, { method:'POST', headers:{ 'Accept':'application/json' }, body: new FormData(form) });
-      if(!res.ok) sent = false;
-    } catch(err){ console.error('Fall signup submission failed:', err); sent = false; }
-
-    // 3) Signed in — straight to their club and its calendar.
+    // 2) Signed in — straight to their club and its calendar.
     setCmSession(account);
     state.availClubId = firstClub.id;
     state.availWelcome = account.username;
     state.myPending = account.pending || [];
     const askedFor = (account.pending || []).map(id => (clubsData.find(c => c.id === id) || {}).title).filter(Boolean);
-    state.clubsNotice = (askedFor.length ? `You're signed in. Your request to join ${askedFor.join(', ')} is waiting for an admin to approve it — it will show up here once approved. ` : '') + (sent ? '' : "We couldn't send the rest of your form to the organizers — please DM us on Instagram so they see your picks.");
+    state.clubsNotice = (askedFor.length ? `You're signed in. Your request to join ${askedFor.join(', ')} is waiting for an admin to approve it — it will show up here once approved.` : '');
     state.clubsLoginPickerOpen = true;
     state.clubsMyClubsPickerOpen = false;
     goToTab('clubs');
-    setTimeout(() => openAvatarMaker(true), 700); // a warm welcome + let them make their avatar
+    admToastLite(`Welcome to 4DS, ${String(account.name || '').split(' ')[0]}! 💚`);
   });
-}
-
-function admHideRequestRows(attrs){
-  const q = Object.keys(attrs).map(k => `[data-${k}="${String(attrs[k]).replace(/"/g, '\\"')}"]`).join('');
-  document.querySelectorAll('button' + q).forEach(b => { const row = b.closest('div'); if(row) row.style.display = 'none'; });
 }
 
 /* ---- 👟 Steps challenge: biweekly rounds; steps are counted in the StepUp app and uploaded by a leader (no phone health sync); pledges are per 1,000 steps and paid to the charity directly. ---- */
@@ -4001,8 +4010,7 @@ function renderDirectory(){
       return;
     }
     if(!state.cmAdminOpen) openClubAdmin();
-    el.innerHTML = (state.cmAdminLoggedIn === true ? '<div style="text-align:center;margin:0 0 10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><button type="button" id="admGateBtn" class="club-guide-btn" style="min-height:46px;">📲 Require app update</button><button type="button" id="admReviewsBtn" class="club-guide-btn" style="min-height:46px;background:#f2d8d7;border-color:#ce8491;color:#76220b;">💗 Event reviews</button></div>' : '') + renderClubAdminPanel();
-    { const rb = document.getElementById('admReviewsBtn'); if(rb) rb.addEventListener('click', openAdminReviews); }
+    el.innerHTML = (state.cmAdminLoggedIn === true ? '<div style="text-align:center;margin:0 0 10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><button type="button" id="admGateBtn" class="club-guide-btn" style="min-height:46px;">📲 Require app update</button></div>' : '') + renderClubAdminPanel();
     { const gb = document.getElementById('admGateBtn'); if(gb) gb.addEventListener('click', openAdminGate); }
     wireClubAdminPanel();
     admFeatMount(); admSpotMount();
@@ -4237,6 +4245,7 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
             <label class="fall-hint" style="display:block;margin:10px 0 4px;font-weight:700;">Email</label>
             <input type="email" id="fallQuickEmail" placeholder="you@example.com" class="fall-text-input" autocomplete="email" inputmode="email" autocapitalize="none">
           </div>
+          <div class="fall-section" id="fallPicBox">${picPickHtml(state.cmAdminLoggedIn === true)}</div>
           <button type="submit" class="fall-submit-btn">Create my login →</button>
           <p class="fall-submit-status" id="fallQuickStatus"></p>
         </form>` : `
@@ -4261,6 +4270,7 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
             <label class="fall-hint" style="display:block;margin:10px 0 4px;font-weight:700;">Email</label>
             <input type="email" name="contactEmail" placeholder="you@example.com" class="fall-text-input" autocomplete="email" inputmode="email" autocapitalize="none">
           </div>
+          <div class="fall-section" id="fallPicBox">${picPickHtml()}</div>
           <div class="fall-section">
             <h3>Which club(s) are you interested in? <span class="fall-hint">(pick as many as you like, favourites first. You start with up to ${startClubs()}: ${startClubs() === 1 ? 'your 1st pick goes' : 'your first ' + startClubs() + ' picks go'} to an admin for approval. The rest are saved, and you can join more once you’ve shown commitment.)</span></h3>
             <input type="hidden" name="clubsRanked" id="fallClubsRanked">
@@ -4553,7 +4563,7 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
       </div>
       <div class="rules-content" style="margin-top:16px;">
         <button class="link-btn primary" id="volunteerToggleBtn" type="button" style="width:100%; text-align:center;">Want to Volunteer? →</button>
-        <form id="volunteerForm" action="https://formspree.io/f/mkjnonrr" method="POST" style="display:none; margin-top:16px; flex-direction:column; gap:12px;">
+        <form id="volunteerForm" style="display:none; margin-top:16px; flex-direction:column; gap:12px;">
           <div>
             <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">Name</label>
             <input type="text" name="name" required style="width:100%; padding:10px 12px; border:1.5px solid var(--brand-brown); border-radius:8px; font-size:14px; box-sizing:border-box;">
@@ -4591,15 +4601,12 @@ el.innerHTML = `${getCmSession() ? '' : `<div class="clubs-top-actions" style="j
       e.preventDefault();
       const form = e.target;
       try {
-        const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { 'Accept': 'application/json' } });
-        if(res.ok){
-          form.style.display = 'none';
-          document.getElementById('volunteerThanks').style.display = 'block';
-        } else {
-          alert('Something went wrong submitting the form — please try again.');
-        }
+        const v = n => (form.elements[n].value || '').trim();
+        await cmApiRaw('/api/volunteer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: v('name'), phone: v('phone'), email: v('email'), interests: [...form.querySelectorAll('input[name="interests[]"]:checked')].map(c => c.value), other: document.getElementById('volOtherCheck').checked ? v('other_details') : '' }) });
+        form.style.display = 'none';
+        document.getElementById('volunteerThanks').style.display = 'block';
       } catch(err) {
-        alert('Something went wrong submitting the form — please try again.');
+        alert(err.message || 'Something went wrong submitting the form — please try again.');
       }
     });
   } else if(state.tab === 'homescreen'){
@@ -9821,9 +9828,9 @@ async function refreshMe(){
     state.pushRegistered = !!me.push; state.notifOff = me.notifOff || []; state.meInvited = me.invited || 0;
     // 💌 came through someone's invite link? Credit them once (the server only accepts it for a brand-new account).
     try { const ref = localStorage.getItem('inviteRef'); if(ref){ localStorage.removeItem('inviteRef'); if(ref !== session.username) cmApiRaw('/api/me/referred-by', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + session.token }, body: JSON.stringify({ ref }) }).catch(() => {}); } } catch {}
-    state.phoneConfirmed = !!me.phoneConfirmed; state.myPhone = me.phone || ''; state.myEmail = me.email || '';
+    state.photoMust = !!me.photoMust; state.phoneConfirmed = !!me.phoneConfirmed; state.myPhone = me.phone || ''; state.myEmail = me.email || '';
     state.stayDue = !!(me.stayClubs && me.stayClubs.length && !me.stayDone);
-    setCmSession(Object.assign({}, cur, { clubs: me.clubs || [], waitlist: me.waitlist || [] }));
+    setCmSession(Object.assign({}, cur, { clubs: me.clubs || [], waitlist: me.waitlist || [], photo: me.photo || null }));
     if(changed) state.publicIdeasAll = null;
     if(Array.isArray(me.notices) && me.notices.length) showMemberNotices(me.notices, cur.token);
   } catch(err){ /* e.g. expired session — keep what's cached, don't retry in a loop */ }
@@ -9912,7 +9919,7 @@ function openSettingsPopup(){
   const { wrap, close } = ideaPopup(`
     <h3 style="margin:0 0 8px;text-align:center;">⚙️ Settings</h3>
     <div id="epPhoto" style="text-align:center;margin-bottom:8px;">${photoHtml()}</div>
-    <div style="text-align:center;margin-bottom:6px;"><button type="button" id="epPhotoBtn" style="${pill}">📷 ${session.photo ? 'Change' : 'Add'} profile picture</button><button type="button" id="epAvatarBtn" style="${pill}margin-left:6px;">🎨 Make an avatar</button><input id="epPhotoInput" type="file" accept="image/*" style="display:none;"></div>
+    <div style="text-align:center;margin-bottom:6px;"><button type="button" id="epPhotoBtn" style="${pill}">📷 ${session.photo ? 'Change' : 'Add'} profile picture</button><button type="button" id="epAvatarBtn" style="${pill}margin-left:6px;">😊 Choose an emoji</button><input id="epPhotoInput" type="file" accept="image/*" style="display:none;"></div>
     <label style="${lab}">First name</label><input type="text" value="${escapeCm(first)}" disabled style="${inp}opacity:.6;">
     <label style="${lab}" for="stLast">Last name</label><input id="stLast" type="text" maxlength="30" value="${escapeCm(last)}" style="${inp}">
     <label style="${lab}" for="stUser">Username (what you log in with)</label><input id="stUser" type="text" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" value="${escapeCm(session.username || '')}" style="${inp}">
@@ -10001,7 +10008,7 @@ function openSettingsPopup(){
   paintNotif();
   const input = wrap.querySelector('#epPhotoInput');
   wrap.querySelector('#epPhotoBtn').addEventListener('click', () => input.click());
-  wrap.querySelector('#epAvatarBtn').addEventListener('click', () => openAvatarMaker(false));
+  wrap.querySelector('#epAvatarBtn').addEventListener('click', () => openAvatarMaker());
   input.addEventListener('change', () => {
     const file = input.files && input.files[0];
     if(!file) return;
@@ -10551,48 +10558,19 @@ async function openAttendedPopup(){
   if(!getCmSession()){ goLogin(); return; }
   const { wrap } = ideaPopup('<h3 style="margin:0 0 8px;text-align:center;">🏅 Activities I attended</h3><div id="attBody"><p class="av-msg" style="text-align:center;">Loading…</p></div>');
   try {
-    const [d, rv] = await Promise.all([cmApiRaw('/api/me/attended', { headers: ideaHeaders(), cache:'no-store' }), cmApiRaw('/api/me/reviews', { headers: ideaHeaders(), cache:'no-store' }).catch(() => ({ reviews: [] }))]);
-    const a = d.activities || [], mine = {}; (rv.reviews || []).forEach(r => { mine[r.event_id] = r; });
-    const hearts = n => '💗'.repeat(n) + '🤍'.repeat(5 - n);
+    const d = await cmApiRaw('/api/me/attended', { headers: ideaHeaders(), cache:'no-store' });
+    const a = d.activities || [];
     wrap.querySelector('#attBody').innerHTML = a.length
-      ? `<p class="ideas-hint" style="text-align:center;margin:0 0 8px;">${a.length} so far 🎉 — tell us how they were!</p>` + a.map(x => `<div style="border-top:1px solid rgba(0,0,0,.08);padding:10px 0;display:flex;gap:10px;align-items:center;"><div style="flex:1;min-width:0;"><b>${escapeCm(x.title)}</b><br><small style="color:#776867;">${escapeCm(new Date(x.date + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', year:'numeric', month:'short', day:'numeric' }))}${(x.clubs || []).length ? ' · ' + escapeCm(x.clubs.join(' × ')) : ''}</small>${mine[x.id] ? `<br><small>${hearts(mine[x.id].rating)}</small>` : ''}</div><button type="button" class="att-rv" data-eid="${escapeCm(x.id)}" style="border:2px solid #ce8491;background:#f2d8d7;color:#76220b;border-radius:999px;min-height:40px;padding:0 14px;font:700 13px 'Outfit',sans-serif;cursor:pointer;white-space:nowrap;">${mine[x.id] ? '✏️ Edit' : '💗 Review'}</button></div>`).join('')
+      ? `<p class="ideas-hint" style="text-align:center;margin:0 0 8px;">${a.length} so far 🎉</p>` + a.map(x => `<div style="border-top:1px solid rgba(0,0,0,.08);padding:10px 0;display:flex;gap:10px;align-items:center;"><div style="flex:1;min-width:0;"><b>${escapeCm(x.title)}</b><br><small style="color:#776867;">${escapeCm(new Date(x.date + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', year:'numeric', month:'short', day:'numeric' }))}${(x.clubs || []).length ? ' · ' + escapeCm(x.clubs.join(' × ')) : ''}</small></div></div>`).join('')
       : '<p class="av-msg" style="text-align:center;">Nothing yet — RSVP to a club event and it will show up here after it happens.</p>';
-    wrap.querySelectorAll('.att-rv').forEach(b => b.addEventListener('click', () => { const x = a.find(y => y.id === b.dataset.eid); openReviewPopup(x, mine[x.id], () => { wrap.remove(); openAttendedPopup(); }); }));
   } catch(err){ wrap.querySelector('#attBody').innerHTML = `<p class="av-msg" style="color:#c00;text-align:center;">${escapeCm(err.message)}</p>`; }
 }
-// Rate an activity with hearts and leave a comment — the main admin reads these.
-function openReviewPopup(ev, prev, done){
-  let rating = (prev && prev.rating) || 0;
-  const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 2px;text-align:center;">💗 How was it?</h3><p class="ideas-hint" style="text-align:center;margin:0 0 8px;">${escapeCm(ev.title)}</p>
-    <div id="rvHearts" style="display:flex;justify-content:center;gap:6px;margin:6px 0 10px;">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="rv-h" data-n="${n}" aria-label="${n} heart${n > 1 ? 's' : ''}" style="border:none;background:none;font-size:38px;line-height:1;cursor:pointer;padding:2px;min-width:44px;min-height:44px;">🤍</button>`).join('')}</div>
-    <textarea id="rvText" rows="4" maxlength="600" placeholder="Tell us what you loved, or what could be better…" style="width:100%;box-sizing:border-box;padding:10px;border-radius:14px;border:2px solid #ce8491;font:inherit;font-size:16px;resize:vertical;">${escapeCm((prev && prev.comment) || '')}</textarea>
-    <div id="rvMsg" style="min-height:18px;font-size:13px;color:#c00;text-align:center;margin:4px 0;"></div>
-    <button type="button" id="rvSend" class="club-guide-btn" style="width:100%;min-height:48px;background:#ce8491;color:#fff;border-color:#76220b;">Send my review 💌</button>`);
-  const paint = () => wrap.querySelectorAll('.rv-h').forEach(h => { h.textContent = Number(h.dataset.n) <= rating ? '💗' : '🤍'; });
-  paint(); wrap.querySelectorAll('.rv-h').forEach(h => h.addEventListener('click', () => { rating = Number(h.dataset.n); paint(); }));
-  wrap.querySelector('#rvSend').addEventListener('click', async e => {
-    const msg = wrap.querySelector('#rvMsg'); if(!rating){ msg.textContent = 'Tap the hearts to rate it first 💗'; return; }
-    e.target.disabled = true; msg.style.color = '#776867'; msg.textContent = 'Sending…';
-    try { await cmApiRaw('/api/me/reviews', { method:'POST', headers: ideaHeaders(), body: JSON.stringify({ eventId: ev.id, rating, comment: wrap.querySelector('#rvText').value }) }); close(); admToastLite('Thank you! 💗'); if(done) done(); }
-    catch(err){ msg.style.color = '#c00'; msg.textContent = err.message; e.target.disabled = false; }
-  });
-}
-
 // main admin: make old app versions show a "please update" screen (set the minimum build number; 0 turns it off)
 async function openAdminGate(){
   let cur = { minBuild: 0 }; try { cur = await (await fetch('/api/admin/app-config', { credentials:'include', cache:'no-store' })).json(); } catch {}
   const v = window.prompt('Lowest app build number allowed to keep running (the build you upload to the App Store). Anyone below it sees a "please update" screen. Type 0 to switch the gate off.\n\nCurrently: ' + (cur.minBuild || 0), String(cur.minBuild || 0));
   if(v === null) return; const n = Math.max(0, Math.round(Number(v) || 0));
   try { const r = await fetch('/api/admin/app-config', { method:'PUT', credentials:'include', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ minBuild: n }) }); if(!r.ok) throw new Error('Could not save'); admToastLite(n ? 'Apps below build ' + n + ' must update' : 'Update gate is off'); } catch(e){ alert(e.message); }
-}
-// main admin: read the reviews members have left
-async function openAdminReviews(){
-  const { wrap } = ideaPopup('<h3 style="margin:0 0 8px;text-align:center;">💗 Event reviews</h3><div id="arBody"><p class="av-msg" style="text-align:center;">Loading…</p></div>');
-  try {
-    const r = await fetch('/api/admin/reviews', { credentials:'include', cache:'no-store' }), d = await r.json(); if(!r.ok) throw new Error(d.error || 'Could not load');
-    const list = d.reviews || [], hearts = n => '💗'.repeat(n) + '🤍'.repeat(5 - n);
-    wrap.querySelector('#arBody').innerHTML = list.length ? list.map(x => `<div style="border-top:1px solid rgba(0,0,0,.08);padding:10px 0;"><b>${escapeCm(x.title || 'Event')}</b> <small style="color:#776867;">${escapeCm(x.date || '')}</small><br>${hearts(x.rating)} <small style="color:#776867;">— ${escapeCm(x.who)}</small>${x.comment ? `<p style="margin:4px 0 0;font-size:14px;white-space:pre-wrap;">${escapeCm(x.comment)}</p>` : ''}</div>`).join('') : '<p class="av-msg" style="text-align:center;">No reviews yet.</p>';
-  } catch(err){ wrap.querySelector('#arBody').innerHTML = `<p class="av-msg" style="color:#c00;text-align:center;">${escapeCm(err.message)}</p>`; }
 }
 document.addEventListener('click', e => { if(e.target.closest('[data-attended]')) openAttendedPopup(); });
 // ---- Search tab: the long search bar + the calendar and the directory as two sections you can open or fold away ----
@@ -11224,7 +11202,7 @@ document.addEventListener('click', e => {
 async function meHomeLoad(force){
   if(!getCmSession() || state.meHomeLoading) return; if(state.meHome && !force && Date.now() - state.meHome.at < 120000) return;
   state.meHomeLoading = true;
-  try { state.meHome = { ...(await cmApiRaw('/api/me/home', { headers: ideaHeaders(), cache:'no-store' })), at: Date.now() }; } catch { state.meHome = { next:[], rate:[], badges:[], refs:{ count:0 }, at: Date.now() }; }
+  try { state.meHome = { ...(await cmApiRaw('/api/me/home', { headers: ideaHeaders(), cache:'no-store' })), at: Date.now() }; } catch { state.meHome = { next:[], badges:[], refs:{ count:0 }, at: Date.now() }; }
   state.meHomeLoading = false; if(state.tab === 'home') render();
 }
 function forYouHtml(){
@@ -11233,10 +11211,8 @@ function forYouHtml(){
   const h = state.meHome, fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-CA', { weekday:'short', month:'short', day:'numeric' });
   const got = (h.badges || []).filter(b => b.got);
   const next = (h.next || []).map(e => `<button type="button" class="fy-ev" data-calid="${escapeCm(e.id)}"><span class="fy-date">${escapeCm(fmt(e.date))}</span><span style="flex:1;min-width:0;"><b>${escapeCm(e.title)}</b><br><small>${e.status === 'waitlist' ? '⏳ On the waitlist' : '✅ You’re going'}${e.time ? ' · ⏰ ' + escapeCm(e.time) : ''}${e.owes ? ' · <span style="color:#b3261e;font-weight:700;">💳 payment due</span>' : ''}</small></span><span>›</span></button>`).join('');
-  const rate = (h.rate || []).map(e => `<button type="button" class="fy-rate" data-rid="${escapeCm(e.id)}">💗 How was <b>${escapeCm(e.title)}</b>? <u>Rate it</u></button>`).join('');
   return `<div class="fy">
     ${next ? `<p class="fy-h">📅 Coming up for you</p>${next}` : `<p class="fy-h">📅 Nothing booked yet</p><button type="button" class="fy-ev" data-gocal><span style="flex:1;">Find something fun this week</span><span>›</span></button>`}
-    ${rate}
     <div class="fy-row"><button type="button" class="fy-badges" id="fyBadges">${got.length ? got.map(b => `<span title="${escapeCm(b.name)}">${b.icon}</span>`).join('') : '🏅'} <small>${got.length} of ${(h.badges || []).length} badges${h.streak ? ` · 🔥 ${h.streak}-week streak` : ''}</small></button><button type="button" class="fy-invite" id="fyInvite">💌 Invite a friend${h.refs && h.refs.count ? ` · ${h.refs.count} joined` : ''}</button></div>
   </div>`;
 }
@@ -11257,7 +11233,6 @@ function openInvitePopup(){
 document.addEventListener('click', e => {
   const fy = e.target.closest('.fy'); if(!fy) return;
   const ev = e.target.closest('.fy-ev'); if(ev){ if(ev.hasAttribute('data-gocal')) goToTab('events'); else clubCalOpen(ev.dataset.calid); return; }
-  const r = e.target.closest('.fy-rate'); if(r){ const x = (state.meHome.rate || []).find(y => y.id === r.dataset.rid); if(x) openReviewPopup(x, null, () => { state.meHome = null; meHomeLoad(true); }); return; }
   if(e.target.closest('#fyBadges')) return openBadgesPopup();
   if(e.target.closest('#fyInvite')) return openInvitePopup();
 });
@@ -11465,10 +11440,59 @@ async function ideaRemove(id, afterClose){
   } catch(err){ ideasSetStatus(err.message); }
 }
 
+// 📷 / 😊 Everyone has a picture: a photo OR an emoji. One small chooser, used on the sign-up form and in the "one more thing" screen.
+function picFromFile(file){ // any photo → a small square one
+  return new Promise((ok, no) => {
+    const bad = () => no(new Error("That photo couldn't be opened. Try another one, or choose an emoji."));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { try { const size = 200, c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'), k = Math.max(size / img.width, size / img.height); x.fillStyle = '#fff'; x.fillRect(0, 0, size, size); x.drawImage(img, (size - img.width * k) / 2, (size - img.height * k) / 2, img.width * k, img.height * k); ok(c.toDataURL('image/jpeg', 0.8)); } catch { bad(); } finally { URL.revokeObjectURL(url); } };
+    img.onerror = () => { URL.revokeObjectURL(url); bad(); };
+    img.src = url;
+  });
+}
+function picPickHtml(optional){
+  return `<h3>Your profile picture <span class="fall-hint">(${optional ? 'optional when you make a login for someone else' : 'add a photo or choose an emoji, whichever you like'})</span></h3>
+    <div class="pic-pick"><div class="pic-prev" aria-live="polite">👤</div><div class="pic-btns"><button type="button" class="pic-up">📷 Add a photo</button><button type="button" class="pic-emo">😊 Choose an emoji</button></div><input type="file" accept="image/*" class="pic-file" hidden></div><p class="pic-msg" role="status"></p>`;
+}
+function picPickWire(box){
+  const out = { value: '', clear(){ set(''); } }, q = c => box.querySelector(c), msg = t => { q('.pic-msg').textContent = t || ''; };
+  const set = d => { out.value = d; msg(''); q('.pic-prev').innerHTML = d ? `<img src="${d}" alt="Your picture">` : '👤'; q('.pic-prev').classList.toggle('on', !!d); if(out.onchange) out.onchange(d); };
+  q('.pic-up').addEventListener('click', () => q('.pic-file').click());
+  q('.pic-file').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if(!f) return; try { set(await picFromFile(f)); } catch(err){ msg(err.message); } });
+  q('.pic-emo').addEventListener('click', () => openAvatarMaker(set));
+  return out;
+}
+// Members with no picture yet are asked for one. New accounts have to choose; older ones can say later (asked again the next day).
+function renderPhotoGate(must){
+  if(document.getElementById('photoGate')) return;
+  const gate = document.createElement('div'); gate.id = 'photoGate'; gate.setAttribute('role', 'dialog'); gate.setAttribute('aria-label', 'Add a profile picture');
+  gate.innerHTML = `<div class="pg-card"><h2>One more thing 🌸</h2><p>Please add a photo or choose an emoji for your profile. You can change it any time.</p>${picPickHtml().replace(/<h3>.*?<\/h3>/s, '')}
+    <button type="button" class="club-guide-btn pg-save" disabled>Save</button>
+    ${must ? '<p class="pg-foot"><button type="button" class="av-link pg-out">Log out</button></p>' : '<p class="pg-foot"><button type="button" class="av-link pg-later">Later</button></p>'}</div>`;
+  document.body.appendChild(gate); document.body.style.overflow = 'hidden';
+  const done = () => { gate.remove(); document.body.style.overflow = ''; }, save = gate.querySelector('.pg-save'), pic = picPickWire(gate);
+  pic.onchange = d => { save.disabled = !d; };
+  save.addEventListener('click', async () => {
+    const sess = getCmSession(); if(!sess) return done();
+    save.disabled = true; save.textContent = 'Saving…';
+    try { const u = await cmApiRaw('/api/users/' + encodeURIComponent(sess.id), { method:'PUT', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + sess.token }, body: JSON.stringify({ photo: pic.value }) }); if(getCmSession()) setCmSession(Object.assign({}, getCmSession(), { photo: u.photo })); done(); render(); admToastLite('✓ Looking good!'); }
+    catch(err){ gate.querySelector('.pic-msg').textContent = 'Could not save: ' + err.message; save.disabled = false; save.textContent = 'Save'; }
+  });
+  const later = gate.querySelector('.pg-later'); if(later) later.addEventListener('click', () => { try { localStorage.setItem('photoLaterAt', String(Date.now())); } catch {} done(); });
+  const out = gate.querySelector('.pg-out'); if(out) out.addEventListener('click', async () => { done(); await cmMemberSignOut(); render(); });
+}
+// Only on the main pages and never on top of something they're in the middle of (a form, a pop-up, another question).
+async function photoGateCheck(){
+  const sess = getCmSession(); if(!sess || !sess.token || sess.photo || document.hidden) return;
+  if(!['home', 'clubs', 'profile'].includes(state.tab) || document.querySelector('#photoGate, #pushGate, .fb-page, .mem-pop, .modal-overlay.open')) return;
+  if(state.meLoadedFor !== sess.token){ if(!state.meLoading && Date.now() - (photoGateCheck.at || 0) > 60000){ photoGateCheck.at = Date.now(); await refreshMe(); } return; }
+  let later = 0; try { later = Number(localStorage.getItem('photoLaterAt')) || 0; } catch {}
+  if(state.photoMust || Date.now() - later > 20 * 3600000) renderPhotoGate(state.photoMust);
+}
+setInterval(photoGateCheck, 4000);
 // 🎨 Avatar maker: pick a skin tone, an icon and a background colour; it is drawn to a small round picture and saved as the member's profile picture (so it shows everywhere a photo does).
-function openAvatarMaker(welcome){
-  const sess = getCmSession(); if(!sess || !sess.id || !sess.token) return;
-  const first = String(sess.name || '').trim().split(/\s+/)[0] || 'friend';
+function openAvatarMaker(onPick){ // onPick = just hand the picture back (sign-up form, before there is an account)
+  const sess = getCmSession(); if(!onPick && (!sess || !sess.id || !sess.token)) return;
   const SKINS = [['', '#f6d9b8', 'Light'], ['\u{1F3FC}', '#e8c39a', 'Light-medium'], ['\u{1F3FD}', '#c99a6b', 'Medium'], ['\u{1F3FE}', '#9a6a43', 'Medium-dark'], ['\u{1F3FF}', '#5e3b24', 'Dark']];
   const ICONS = [['\u{1F9D5}', 1], ['\u{1F469}', 1], ['\u{1F64B}‍♀️', 1], ['\u{1F4AA}', 1], ['\u{1F338}', 0], ['\u{1F98B}', 0], ['\u{1F319}', 0], ['⭐', 0], ['\u{1F3F8}', 0], ['\u{1F4D6}', 0], ['\u{1F33F}', 0], ['\u{1F370}', 0], ['☕', 0], ['\u{1F431}', 0], ['\u{1F3A8}', 0], ['\u{1F49A}', 0]];
   const BGS = ['#f8d7da', '#fdebc8', '#fff3b0', '#d9ead3', '#d5f0ee', '#d9e8f5', '#e8dcf5', '#fbe0ec'];
@@ -11484,9 +11508,9 @@ function openAvatarMaker(welcome){
     return c.toDataURL('image/png'); };
   const circ = (on, bg, extra) => `border:3px solid ${on ? '#76220b' : 'transparent'};background:${bg};border-radius:50%;cursor:pointer;padding:0;${extra || ''}`;
   const { wrap, close } = ideaPopup(`<div style="text-align:center;">
-      <div style="font-size:38px;line-height:1;">${welcome ? '🌸' : '🎨'}</div>
-      <h3 style="margin:6px 0 4px;">${welcome ? `Welcome to 4DS, ${escapeCm(first)}! 💚` : 'Make your avatar'}</h3>
-      <p style="margin:0 0 10px;font-size:14px;">${welcome ? 'So glad you\'re here. Let\'s make your little profile picture — pick what feels like you. You can change it any time.' : 'Pick what feels like you.'}</p>
+      <div style="font-size:38px;line-height:1;">🎨</div>
+      <h3 style="margin:6px 0 4px;">Choose your emoji</h3>
+      <p style="margin:0 0 10px;font-size:14px;">Pick what feels like you. You can change it any time.</p>
       <div id="avPrev" style="width:112px;height:112px;border-radius:50%;margin:0 auto 12px;border:3px solid #76220b;overflow:hidden;"></div>
       <p style="margin:0 0 4px;font-size:12px;font-weight:800;color:#776867;">SKIN TONE</p>
       <div id="avSkin" style="display:flex;gap:8px;justify-content:center;margin-bottom:10px;"></div>
@@ -11495,7 +11519,8 @@ function openAvatarMaker(welcome){
       <p style="margin:0 0 4px;font-size:12px;font-weight:800;color:#776867;">BACKGROUND</p>
       <div id="avBg" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:12px;"></div>
       <div id="avMsg" style="font-size:13px;min-height:16px;color:#c00;"></div>
-      <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn" id="avSave" style="flex:2;text-align:center;background:var(--brand-rose);color:#fff;">Save my avatar</button><button type="button" class="club-guide-btn" id="avSkip" style="flex:1;text-align:center;background:#fff;">${welcome ? 'Later' : 'Cancel'}</button></div></div>`);
+      <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn" id="avSave" style="flex:2;text-align:center;background:var(--brand-rose);color:#fff;">${onPick ? 'Use this one' : 'Save my avatar'}</button><button type="button" class="club-guide-btn" id="avSkip" style="flex:1;text-align:center;background:#fff;">Cancel</button></div></div>`);
+  if(document.getElementById('photoGate')) wrap.style.zIndex = '20001';
   const paint = () => {
     wrap.querySelector('#avPrev').innerHTML = `<img src="${draw()}" alt="" style="width:100%;height:100%;display:block;">`;
     wrap.querySelector('#avSkin').innerHTML = SKINS.map((k, i) => `<button type="button" data-i="${i}" aria-label="${k[2]}" style="${circ(st.skin === i, k[1], 'width:38px;height:38px;')}"></button>`).join('');
@@ -11506,6 +11531,7 @@ function openAvatarMaker(welcome){
   paint();
   wrap.querySelector('#avSkip').addEventListener('click', close);
   wrap.querySelector('#avSave').addEventListener('click', async () => {
+    if(onPick){ const d = draw(); close(); onPick(d); return; }
     const b = wrap.querySelector('#avSave'), msg = wrap.querySelector('#avMsg'); b.disabled = true; b.textContent = 'Saving…'; msg.textContent = '';
     try {
       const updated = await cmApiRaw('/api/users/' + encodeURIComponent(sess.id), { method:'PUT', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + sess.token }, body: JSON.stringify({ photo: draw() }) });
@@ -12936,14 +12962,14 @@ document.addEventListener('toggle', e => {
 }, true);
 // ONE notifications section: join requests + submitted events + submitted resources together.
 function admSubCount(){ return (state.cmAdminEventSugs || []).length + (state.cmAdminResSugs || []).length + (state.apSugs || []).length; } // submitted events / resources waiting for approval
-function admJoinCount(){ return (state.cmAdminJoinRequests || []).length; } // people asking to join a club
+function admJoinCount(){ return joinPeople(state.cmAdminJoinRequests).length; } // people asking to join a club
 function admInboxCount(){
-  return (state.cmAdminJoinRequests || []).length + admSubCount();
+  return admJoinCount() + admSubCount();
 }
 function inboxAdminHtml(lead, mode){ // mode 'subs' = submitted events/resources only, 'joins' = club requests only, else both
   const n = mode === 'subs' ? admSubCount() : mode === 'joins' ? admJoinCount() : admInboxCount();
   const body = [mode !== 'subs' && (state.cmAdminJoinRequests || []).length ? joinRequestsAdminHtml() : '', (!lead && mode !== 'joins' && (state.cmAdminEventSugs || []).length) ? eventSuggestionsAdminHtml() : '', (!lead && mode !== 'joins' && (state.cmAdminResSugs || []).length) ? resourceSuggestionsAdminHtml() : '', (!lead && mode !== 'joins') ? apSugHtml() : ''].join('');
-  const refresh = `<button type="button" class="club-guide-btn" id="inboxRefresh" style="padding:6px 14px;font-size:12px;margin:0 0 8px;">↻ Check for new</button><span style="display:block;font-size:11px;color:#776867;line-height:1.4;margin:0 0 8px;">Refreshes when you open this page — you also get one email per person, a few minutes after they send it.</span>`;
+  const refresh = `<button type="button" class="club-guide-btn" id="inboxRefresh" style="padding:6px 14px;font-size:12px;margin:0 0 8px;">↻ Check for new</button><span style="display:block;font-size:11px;color:#776867;line-height:1.4;margin:0 0 8px;">Refreshes when you open this page — ${mode === 'joins' ? 'you also get one email a day at 12 pm when someone new signed up.' : 'you also get one email per person, a few minutes after they send it.'}</span>`;
   return admSec('inbox', `${mode === 'subs' ? '📥 Submissions' : mode === 'joins' ? '🙋 Club requests' : '🔔 Notifications'}${n ? `<span class="adm-badge">${n}</span>` : ''}`, refresh + (n ? body : '<p class="av-msg" style="margin:0;">Nothing waiting — you\'re all caught up. 🎉</p>'), n > 0, 'flat');
 }
 function clubLeadsAdminHtml(){
@@ -13168,7 +13194,7 @@ async function openAdminProfile(userId){
         <div style="font-weight:800;margin-bottom:4px;">📝 What they wrote on the sign-up form${u.form.at ? ` <span style="font-weight:500;font-size:12px;">(${escapeCm(new Date(u.form.at).toLocaleDateString('en-CA', { month:'short', day:'numeric' }))})</span>` : ''}</div>
         ${(u.form.ranked || []).length ? `<div><strong>Clubs they picked:</strong> ${(u.form.ranked || []).map((c, i) => `${i + 1}. ${escapeCm(c)}`).join(' &nbsp; ')}</div>` : ''}
         ${u.form.other ? `<div><strong>Other club idea:</strong> ${escapeCm(u.form.other)}</div>` : ''}
-        ${u.form.lead ? `<div><strong>Interested in leading:</strong> ${escapeCm(u.form.lead)}</div>` : ''}
+        ${u.form.lead ? `<div><strong>Interested in leading:</strong> ${escapeCm(u.form.lead)}</div>` : ''}${u.form.chitchat ? '<div><strong>ChitChat group:</strong> yes, wants to be added</div>' : ''}
         <div style="margin-top:4px;"><strong>Comments:</strong> ${u.form.why ? `<span style="white-space:pre-wrap;">${escapeCm(u.form.why)}</span>` : '<span style="opacity:.7;">none left</span>'}</div>
       </div>` : ''}
       ${(u.pending || []).length ? row('Requested', tags(u.pending)) : ''}
@@ -13365,16 +13391,46 @@ function eventSuggestionsAdminHtml(){
       <span style="min-width:0;"><strong>${escapeCm(x.name)}</strong>${(x.by || x.email || x.contact) ? `<br><span style="font-size:13px;">${x.by && x.by.name ? '👤 ' + escapeCm(x.by.name) + (x.by.phone ? ' · 📞 ' + escapeCm(x.by.phone) : '') : ''}${(x.email||x.contact) ? (x.by && x.by.name ? ' · ' : '') + '✉️ ' + escapeCm(x.email||x.contact) : ''}</span>` : ''}${(x.extra || []).length ? `<br><span style="font-size:12px;">${x.extra.map(q => `<b>${escapeCm(richPlain(q.label))}:</b> ${escapeCm(q.value)}`).join(' · ')}</span>` : ''}<br><span style="font-size:12px;color:#776867;">${escapeCm(x.date)} · ${escapeCm(x.city)}${x.genre ? ' · ' + escapeCm(x.genre === 'other' ? 'Other: ' + (x.genreOther || '') : x.genre) : ''}${(x.audience || []).length ? ' · 👥 ' + escapeCm(x.audience.join(', ')) : ''}${x.time ? ' · ⏰ ' + escapeCm(x.time) : ''}${x.repeat && x.repeat !== 'none' ? ' · 🔁 ' + escapeCm(x.repeat) : ''}</span><br><a href="${escapeCm(x.link)}" target="_blank" rel="noopener" style="font-size:12px;overflow-wrap:anywhere;">${escapeCm(x.link)}</a>${x.comments ? `<br><em style="font-size:12px;">“${escapeCm(x.comments)}”</em>` : ''}</span>
       <span style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="club-guide-btn sug-approve" data-kind="event" data-sugid="${escapeCm(x.id)}" data-url="${escapeCm(x.reviewUrl || '')}" style="padding:8px 14px;background:#d9f0d8;text-align:center;">✅ Approve</button>${x.reviewUrl ? `<a class="club-guide-btn" href="${escapeCm(x.reviewUrl)}" target="_blank" rel="noopener" style="padding:8px 14px;background:var(--brand-blush);text-align:center;text-decoration:none;">👀 Review</a>` : ''}<button type="button" class="club-guide-btn event-sug-dismiss" data-sugid="${escapeCm(x.id)}" style="padding:8px 14px;background:transparent;text-align:center;">❌ Reject</button></span></div>`).join('') : '<p style="font-size:13px;margin:0;">No submitted events.</p>'}</div>`;
 }
+// One card per PERSON: every club they picked, favourites first. The first ones come ticked; tick or untick any, then accept them all together.
+function joinPeople(list){
+  const by = new Map(); (list || []).forEach(r => { if(!by.has(r.userId)) by.set(r.userId, []); by.get(r.userId).push(r); });
+  return [...by.values()];
+}
+function joinTicks(rs){ // what is ticked for this person (kept while the page redraws)
+  const all = state.joinTicks = state.joinTicks || {}, id = rs[0].userId, picks = rs[0].picks || [];
+  if(!all[id]) all[id] = picks.filter(p => p.tick).map(p => p.id);
+  return all[id].filter(x => picks.some(p => p.id === x));
+}
+const joinGoLabel = n => n ? `✅ Accept ${n === 1 ? '1 club' : n + ' clubs'}` : 'Tick a club to accept';
+function joinPersonHtml(rs){
+  const r = rs[0], picks = r.picks || [], on = joinTicks(rs), photo = (rs.find(x => x.photo) || {}).photo;
+  const whys = [...new Set(rs.map(x => x.why).filter(Boolean))], when = Math.min(...rs.map(x => x.at || Date.now()));
+  const tags = [rs.some(x => x.commit) ? '✅ Can commit for the next month' : '', r.lead && /yes/i.test(r.lead) ? '🌟 ' + r.lead.replace(/^yes,?\s*/i, '').replace(/^leading$/i, 'interested in leading').replace(/^new idea$/i, 'has a new club idea') : '', r.chitchat ? '💬 Wants the ChitChat group' : ''].filter(Boolean);
+  return `<div class="jp-card" data-uid="${escapeCm(r.userId)}">
+    <div class="jp-top">${photo ? `<img class="jp-pic" src="${escapeCm(photo)}" alt="">` : `<span class="jp-pic">${escapeCm((r.name || '?').slice(0, 1).toUpperCase())}</span>`}<div style="min-width:0;"><button type="button" class="adm-profile-link jp-name" data-user-id="${escapeCm(r.userId)}">${escapeCm(r.name)}</button>
+      <div class="jp-sub">@${escapeCm(r.username)}${admAgo(when) ? ' · ' + escapeCm(admAgo(when)) : ''}${r.phone ? ` · <a href="tel:${escapeCm(String(r.phone).replace(/[^\d+]/g, ''))}" style="color:inherit;">${escapeCm(r.phone)}</a>` : r.email ? ' · ' + escapeCm(r.email) : ''}</div></div></div>
+    ${whys.map(w => `<div class="jp-why">“${escapeCm(w.length > 300 ? w.slice(0, 300) + '…' : w)}”</div>`).join('')}
+    ${tags.length ? `<div class="jp-tags">${tags.map(t => `<span>${escapeCm(t)}</span>`).join('')}</div>` : ''}
+    ${r.startClubs && r.inClubs >= r.startClubs ? `<div class="jp-tags"><span style="background:#fff7e0;color:#7a5400;">🌱 Already in ${r.inClubs} clubs. Tick more once they've shown commitment.</span></div>` : ''}
+    <p class="jp-h">Clubs they picked, favourites first</p>
+    <div class="jp-list">${picks.map((p, i) => `<label class="jp-club"><input type="checkbox" class="jp-tick" value="${escapeCm(p.id)}" ${on.includes(p.id) ? 'checked' : ''}><span><b>${i + 1}. ${escapeCm(p.title)}</b>${p.link ? '' : '<small>no WhatsApp group yet</small>'}</span></label>`).join('')}</div>
+    <div class="jp-acts"><button type="button" class="club-guide-btn jp-go" ${on.length ? '' : 'disabled'}>${joinGoLabel(on.length)}</button><button type="button" class="club-guide-btn jp-no">Decline</button></div></div>`;
+}
+document.addEventListener('change', e => {
+  const t = e.target.closest('.jp-tick'); if(!t) return;
+  const card = t.closest('.jp-card'), ids = [...card.querySelectorAll('.jp-tick:checked')].map(x => x.value), go = card.querySelector('.jp-go');
+  (state.joinTicks = state.joinTicks || {})[card.dataset.uid] = ids; go.disabled = !ids.length; go.textContent = joinGoLabel(ids.length);
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('.jp-go, .jp-no'); if(!b || b.disabled) return;
+  const card = b.closest('.jp-card'), no = b.classList.contains('jp-no');
+  admAnswerPerson(card.dataset.uid, no ? [] : [...card.querySelectorAll('.jp-tick:checked')].map(x => x.value), no);
+});
 function joinRequestsAdminHtml(){
-  const reqs = state.cmAdminJoinRequests;
-  if(!reqs) return '';
-  return `<div class="cp-box"><h4 style="margin:0 0 6px;">Join requests${reqs.length ? ` (${reqs.length})` : ''}</h4>
-    ${reqs.length ? reqs.map(r => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(0,0,0,0.1);">
-      <span><button type="button" class="adm-profile-link" data-user-id="${escapeCm(r.userId)}" style="border:none;background:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit;">${escapeCm(r.name)}</button> <span style="color:#776867;font-size:12px;">${escapeCm(r.username)}</span><br>wants to join <strong>${escapeCm(r.clubTitle)}</strong>${r.phone ? ` · <a href="tel:${escapeCm(String(r.phone).replace(/[^\d+]/g, ''))}" style="color:inherit;">${escapeCm(r.phone)}</a>` : ''}
-        ${(r.ranked || []).length ? `<br><span style="font-size:12px;"><strong>Their picks:</strong> ${(r.ranked || []).map((c, i) => `${i + 1}. ${escapeCm(c)}`).join(' &nbsp; ')}</span>` : ''}${r.startClubs && r.inClubs >= r.startClubs ? `<br><span style="font-size:12px;font-weight:700;color:#9a6a00;">🌱 Already in ${r.inClubs} clubs. Accept once commitment is shown.</span>` : ''}
-        ${r.why ? `<br><span style="font-size:12px;color:#776867;white-space:pre-wrap;">“${escapeCm(r.why.length > 300 ? r.why.slice(0, 300) + '…' : r.why)}”</span>` : ''}${r.commit ? `<br><span style="font-size:12px;color:#2a7a4a;font-weight:700;">✅ Can commit for the next month</span>` : ''}
-        ${r.lead && /yes/i.test(r.lead) ? `<br><span style="font-size:12px;">🌟 Interested in leading</span>` : ''}</span>
-      <span style="display:flex;gap:6px;"><button type="button" class="club-guide-btn join-req-accept" data-club-id="${escapeCm(r.clubId)}" data-user-id="${escapeCm(r.userId)}" style="padding:8px 14px;background:var(--brand-blush);text-align:center;">Accept</button><button type="button" class="club-guide-btn join-req-decline" data-club-id="${escapeCm(r.clubId)}" data-user-id="${escapeCm(r.userId)}" style="padding:8px 14px;background:transparent;text-align:center;">Decline</button></span></div>`).join('') : '<p style="font-size:13px;margin:0;">No pending requests.</p>'}
+  if(!state.cmAdminJoinRequests) return '';
+  const people = joinPeople(state.cmAdminJoinRequests);
+  return `<div class="cp-box"><h4 style="margin:0 0 6px;">Club requests${people.length ? ` (${people.length})` : ''}</h4>
+    ${people.length ? '<p class="ideas-hint" style="text-align:left;margin:0 0 10px;">Tick the clubs to accept. You then get one WhatsApp message with those group links. Clubs you leave unticked are saved for later.</p>' + people.map(joinPersonHtml).join('') : '<p style="font-size:13px;margin:0;">No pending requests.</p>'}
     <p id="joinReqAdminStatus" style="color:#c00;font-size:12px;margin:6px 0 0;"></p></div>`;
 }
 // ---------------------------------------------------------------------------------------------------------
@@ -13606,14 +13662,11 @@ function admRenderPanel(){
   const card = wrap.querySelector('.idea-pop-card');
   const seen = admSeenAt();
   const ago = ms => { const m = Math.floor((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' d ago'; };
+  const joins = joinPeople(admNotif.items.filter(i => i.kind === 'join').map(i => i.r)), shown = new Set();
   const rows = admNotif.items.map(i => {
     const isNew = i.at > admNotif.openedWithSeen;
     const dot = isNew ? '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#d93025;margin-right:6px;"></span>' : '';
-    if(i.kind === 'join'){
-      const r = i.r;
-      return `<div style="padding:12px 0;border-top:1px solid #0001;">${dot}<button type="button" class="adm-profile-link" data-user-id="${escapeCm(r.userId)}" style="border:none;background:none;padding:0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit;">${escapeCm(r.name)}</button> wants to join <strong>${escapeCm(r.clubTitle)}</strong> <span style="font-size:12px;color:var(--muted);">· ${ago(r.at)}</span>
-        <div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="club-guide-btn adm-join-act" data-act="accept" data-club-id="${escapeCm(r.clubId)}" data-user-id="${escapeCm(r.userId)}" style="flex:1;padding:10px;background:#d9f0d8;text-align:center;">✅ Accept</button><button type="button" class="club-guide-btn adm-join-act" data-act="decline" data-club-id="${escapeCm(r.clubId)}" data-user-id="${escapeCm(r.userId)}" style="flex:1;padding:10px;background:#f9dcdc;text-align:center;">❌ Decline</button></div></div>`;
-    }
+    if(i.kind === 'join'){ if(shown.has(i.r.userId)) return ''; shown.add(i.r.userId); return `<div style="padding:12px 0 0;border-top:1px solid #0001;">${dot}${joinPersonHtml(joins.find(g => g[0].userId === i.r.userId))}</div>`; }
     const x = i.x, isEv = i.kind === 'event';
     return `<div style="padding:12px 0;border-top:1px solid #0001;">${dot}<strong>${escapeCm(isEv ? x.name : x.title)}</strong> <span style="font-size:12px;color:var(--muted);">· ${isEv ? 'event' : 'resource'} · ${ago(x.at)}</span><br><span style="font-size:13px;color:var(--muted);">${isEv ? escapeCm(x.date + ' · ' + x.city) : escapeCm(x.city)}</span>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><button type="button" class="club-guide-btn sug-approve" data-kind="${isEv ? 'event' : 'resource'}" data-sugid="${escapeCm(x.id)}" data-url="${escapeCm(x.reviewUrl || '')}" style="flex:1;padding:10px;background:#d9f0d8;text-align:center;">✅ Approve</button><a class="club-guide-btn" href="${escapeCm(x.reviewUrl || '#')}" target="_blank" rel="noopener" style="flex:1;padding:10px;background:var(--brand-blush);text-align:center;text-decoration:none;">👀 Review</a><button type="button" class="club-guide-btn sug-reject" data-kind="${isEv ? 'event' : 'resource'}" data-sugid="${escapeCm(x.id)}" style="flex:1;padding:10px;background:#f9dcdc;text-align:center;">❌ Reject</button></div></div>`;
@@ -13622,7 +13675,6 @@ function admRenderPanel(){
     <p class="ideas-hint" style="margin:0 0 6px;text-align:left;">${admNotif.items.length ? 'Join requests and submitted events / resources.' : ''}</p>
     ${rows || '<p class="av-msg">Nothing waiting — you\'re all caught up. 🎉</p>'}`;
   card.querySelectorAll('.adm-profile-link').forEach(b => b.addEventListener('click', () => openAdminProfile(b.dataset.userId)));
-  card.querySelectorAll('.adm-join-act').forEach(b => b.addEventListener('click', () => { b.disabled = true; admAnswerJoin(b.dataset.clubId, b.dataset.userId, b.dataset.act); }));
 }
 function admOpenPanel(){
   if(admNotif.panel && document.body.contains(admNotif.panel)) return;
@@ -13648,73 +13700,38 @@ function waWelcomeAll(name, clubs){ // one welcome for every club accepted toget
   const t = list ? tpl : tpl.split('\n').filter(l => !l.includes('{link}')).join('\n');
   return t.replace(/\{first\}/g, first).replace(/\{name\}/g, String(name || '')).replace(/\{club\}/g, joined).replace(/\{link\}/g, list);
 }
-// Clubs they picked but aren't getting yet (their sign-up picks, saved-for-later and other waiting requests).
-function waExtraClubs(req, userId, accepted, others){
-  const title = x => (clubsData.find(c => c.id === x || c.title === x) || {}).title || x;
-  const have = new Set(accepted.map(c => c.title));
-  clubsData.forEach(c => { if(((state.cmAdminAllMembers || {})[c.id] || []).some(m => m.id === userId)) have.add(c.title); });
-  const picked = [].concat(req.ranked || [], req.standby || [], others.map(o => o.clubTitle)).map(title);
-  return [...new Set(picked)].filter(t => t && !have.has(t));
-}
-function waStartLimitText(text, extra, limit){
+function waStartLimitText(text, extra, limit){ // the clubs they picked but aren't getting yet (limit = 0 when they didn't get exactly the starting number)
   if(!extra.length) return text;
   const list = extra.length === 1 ? extra[0] : extra.slice(0, -1).join(', ') + ' and ' + extra[extra.length - 1];
-  const note = `🌱 You also picked ${list}. Everyone starts with ${limit} clubs, and you’ll be able to join more once you can commit and show you’re active 💛`;
+  const note = limit ? `🌱 You also picked ${list}. Everyone starts with ${limit} clubs, and you’ll be able to join more once you can commit and show you’re active 💛` : `🌱 You also picked ${list}. We saved ${extra.length === 1 ? 'it' : 'them'} for later, and you’ll be able to join more once you can commit and show you’re active 💛`;
   const at = text.indexOf('\n\nA few good-to-knows');
   return at < 0 ? text + '\n\n' + note : text.slice(0, at) + '\n\n' + note + text.slice(at);
 }
-async function admAnswerJoin(clubId, userId, action, batch){
-  const id = `j:${clubId}:${userId}`;
-  const req = (admNotif.items.find(i => i.id === id) || {}).r || (state.cmAdminJoinRequests || []).find(r => r.clubId === clubId && r.userId === userId);
-  if(action === 'accept' && !batch && req && req.startClubs && req.inClubs >= req.startClubs && !confirm((req.name || 'This member') + ' is already in ' + req.inClubs + ' clubs (members start with ' + req.startClubs + ').\n\nAccept this extra club?')) return;
-  let others = [], waiting = [];
-  if(action === 'accept' && !batch && req){
-    const seen = new Set([clubId]);
-    others = (state.cmAdminJoinRequests || []).concat(admNotif.items.map(i => i.r).filter(Boolean)).filter(r => r.userId === userId && r.clubId && !seen.has(r.clubId) && seen.add(r.clubId));
-    // Only up to the starting number (2) is accepted together, favourites first; the rest stay waiting.
-    const rank = o => { const i = (req.ranked || []).indexOf(o.clubTitle); return i < 0 ? 99 : i; };
-    others.sort((a, b) => rank(a) - rank(b));
-    waiting = others.slice();
-    others = others.slice(0, Math.max(0, (req.startClubs || startClubs()) - (req.inClubs || 0) - 1));
-    if(others.length && !confirm(`${req.name} also asked to join ${waiting.map(o => o.clubTitle).join(' and ')}.\n\nOK = accept ${[req.clubTitle].concat(others.map(o => o.clubTitle)).join(' and ')} and send ONE welcome message.\nCancel = accept ${req.clubTitle} only.`)) others = [];
-  }
-  // INSTANT: the row disappears the moment you tap; the server call runs in the background and the row returns only if it fails.
-  admHideRequestRows({ 'club-id': clubId, 'user-id': userId });
-  const keepItems = admNotif.items, keepReqs = state.cmAdminJoinRequests;
-  admNotif.dismissed.add(id);
-  admNotif.items = admNotif.items.filter(i => i.id !== id);
-  state.cmAdminJoinRequests = (state.cmAdminJoinRequests || []).filter(r => !(r.clubId === clubId && r.userId === userId));
-  admUpdateBell(); if(admNotif.panel) admRenderPanel();
-  setTimeout(() => { if(state.tab === 'clubs' || state.tab === 'admin') render(); }, 30);
+// The card disappears the moment you tap; the server call runs in the background and it comes back only if that fails.
+async function admAnswerPerson(userId, accept, decline){
+  const rs = (state.cmAdminJoinRequests || []).concat(admNotif.items.map(i => i.r)).filter(r => r && r.userId === userId); if(!rs.length) return;
+  const r = rs[0], picks = r.picks || [], asked = picks.filter(p => p.asked).map(p => p.title), clubs = picks.filter(p => accept.includes(p.id));
+  if(decline && !confirm(`Decline ${r.name}'s request${asked.length > 1 ? 's' : ''} for ${asked.join(' and ')}?`)) return;
+  const keepItems = admNotif.items, keepReqs = state.cmAdminJoinRequests, ids = [...new Set(rs.map(x => `j:${x.clubId}:${userId}`))];
+  const redraw = () => { admUpdateBell(); if(admNotif.panel) admRenderPanel(); if(state.tab === 'clubs' || state.tab === 'admin') render(); };
+  ids.forEach(x => admNotif.dismissed.add(x));
+  admNotif.items = admNotif.items.filter(i => !(i.r && i.r.userId === userId)); state.cmAdminJoinRequests = (state.cmAdminJoinRequests || []).filter(x => x.userId !== userId);
+  redraw();
   try {
-    const res = await fetch('/api/admin/join-requests/' + encodeURIComponent(clubId) + '/' + encodeURIComponent(userId) + '/' + action, { method:'POST', credentials:'include' });
-    const data = await res.json().catch(() => ({}));
-    if(!res.ok && res.status !== 404) throw new Error(data.error || 'Could not update that request');
-    if(action === 'accept'){ cmAdminLoadAllMembers().then(() => { const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName); if((state.tab === 'clubs' || state.tab === 'admin') && !typing) render(); }); }
-    if(batch) return true;
-    const clubs = req ? [{ id: clubId, title: req.clubTitle }] : [];
-    for(const o of others) if(await admAnswerJoin(o.clubId, userId, 'accept', true)) clubs.push({ id: o.clubId, title: o.clubTitle });
-    let welcome = '';
-    if(req && action === 'accept'){
-      const limit = req.startClubs || startClubs(), total = (req.inClubs || 0) + clubs.length;
-      welcome = waWelcomeAll(req.name, clubs);
-      if(total >= limit) welcome = waStartLimitText(welcome, waExtraClubs(req, userId, clubs, waiting), limit);
-      // their other waiting requests now count these clubs too
-      (state.cmAdminJoinRequests || []).concat(admNotif.items.map(i => i.r).filter(Boolean)).forEach(r => { if(r.userId === userId && r !== req) r.inClubs = total; });
-    }
-    const waText = !req ? '' : action === 'accept' ? welcome : waMsg('joinDecline', req.name, req.clubTitle, '', { link: ((clubsData.find(c => c.id === clubId) || {}).signup || '') });
-    admToast(`${action === 'accept' ? '✅ Accepted' : '❌ Declined'}${req ? ' · ' + escapeCm(req.name) : ''} — they'll see a notice next time they open the app.`);
-    if(req && waText) admWaPrompt(action === 'accept' ? `✅ ${req.name} is in!` : `❌ ${req.name} declined`, req.name, req.phone, waText);
+    const d = await cmApiRaw('/api/admin/join-requests/' + encodeURIComponent(userId) + '/answer', { method:'POST', credentials:'include', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(decline ? { decline: true } : { accept }) });
+    if(state.joinTicks) delete state.joinTicks[userId];
+    let text;
+    if(decline) text = waMsg('joinDecline', r.name, '\u0001', '', {}).replace(/\u0001 club\b/i, m => asked.length > 1 ? '\u0001 clubs' : m).replace(/\u0001/g, asked.length > 1 ? asked.slice(0, -1).join(', ') + ' and ' + asked[asked.length - 1] : asked[0] || '');
+    else { const limit = r.startClubs || startClubs(); text = waStartLimitText(waWelcomeAll(r.name, clubs), picks.filter(p => !accept.includes(p.id)).map(p => p.title), (r.inClubs || 0) + clubs.length === limit ? limit : 0); }
+    if(!decline) cmAdminLoadAllMembers().then(() => { const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName); if((state.tab === 'clubs' || state.tab === 'admin') && !typing) render(); }).catch(() => {});
+    admToast(`${decline ? '❌ Declined' : '✅ Accepted'} · ${escapeCm(r.name)}${decline ? '' : ' → ' + escapeCm(clubs.map(c => c.title).join(', '))}. They'll see a notice next time they open the app.`);
+    admWaPrompt(decline ? `❌ ${r.name} declined` : `✅ ${r.name} is in!`, r.name, r.phone, text, decline ? 'this message' : '');
   } catch(err){
-    admNotif.dismissed.delete(id); admNotif.items = keepItems; state.cmAdminJoinRequests = keepReqs;
-    admUpdateBell();
+    ids.forEach(x => admNotif.dismissed.delete(x)); admNotif.items = keepItems; state.cmAdminJoinRequests = keepReqs; redraw();
     const st = document.getElementById('joinReqAdminStatus'); if(st) st.textContent = err.message;
-    admToast('⚠️ ' + escapeCm(err.message) + ' — the request is back in the list.');
-    if(admNotif.panel) admRenderPanel();
-    if(state.tab === 'clubs' || state.tab === 'admin') render();
+    admToast('⚠️ ' + escapeCm(err.message) + ' The request is back in the list.');
   }
 }
-async function cmAdminAnswerJoinRequest(clubId, userId, action){ return admAnswerJoin(clubId, userId, action); }
 
 async function cmAdminSelectClub(clubId){
   state.cmAdminClub = clubId;
@@ -15210,8 +15227,6 @@ function wireClubAdminPanel(){
   if(!state.cmAdminOpen) return;
   const cpBtn = document.getElementById('cpCreateBtn');
   if(cpBtn) cpBtn.addEventListener('click', cmAdminCreateProfile);
-  document.querySelectorAll('.join-req-accept').forEach(b => b.addEventListener('click', () => { b.disabled = true; cmAdminAnswerJoinRequest(b.dataset.clubId, b.dataset.userId, 'accept'); }));
-  document.querySelectorAll('.join-req-decline').forEach(b => b.addEventListener('click', () => { b.disabled = true; cmAdminAnswerJoinRequest(b.dataset.clubId, b.dataset.userId, 'decline'); }));
   wirePushAdmin();
   wireLeadsAdmin();
   wireLabelsAdmin();
@@ -16436,7 +16451,7 @@ setTimeout(a11yLabels, 800);
 function wizardizeSignup(){
   const f = document.getElementById('fallSignupForm'); if(!f || f.dataset.wiz) return; f.dataset.wiz = '1';
   const secs = [...f.querySelectorAll(':scope > .fall-section')]; if(secs.length < 4) return;
-  const groups = [secs.slice(0, 3), secs.slice(3, 6), secs.slice(6)], titles = ['About you', 'Your clubs', 'Good to know'];
+  const groups = [secs.slice(0, 4), secs.slice(4, 7), secs.slice(7)], titles = ['About you', 'Your clubs', 'Good to know'];
   const submit = f.querySelector('.fall-submit-btn, button[type=submit]'); let cur = 0;
   const bar = document.createElement('div'); bar.className = 'su-steps'; bar.innerHTML = groups.map(() => '<i></i>').join(''); f.insertBefore(bar, f.firstChild);
   const nav = document.createElement('div'); nav.className = 'su-nav'; nav.innerHTML = '<button type="button" class="su-prev">← Back</button><button type="button" class="su-next">Next →</button>';
@@ -16447,7 +16462,8 @@ function wizardizeSignup(){
     if(cur === 0){ const need = [...groups[0][0].querySelectorAll('input')].find(i => i.type !== 'hidden' && !i.value.trim()) || [...groups[0][1].querySelectorAll('input')].find(i => !i.value.trim()); if(need){ need.focus(); need.scrollIntoView({ block:'center' }); return; }
       const wa = f.querySelector('[name=whatsapp]'), em = f.querySelector('[name=contactEmail]'), st = document.getElementById('fallSubmitStatus');
       if(wa && em && !wa.value.trim() && !em.value.trim()){ if(st){ st.textContent = 'Please add a phone number or an email so organizers can reach you.'; st.classList.add('fall-status-error'); } wa.focus(); wa.scrollIntoView({ block:'center' }); return; }
-      if(st && st.textContent.startsWith('Please add a phone number or an email')){ st.textContent = ''; st.classList.remove('fall-status-error'); } }
+      const pb = document.getElementById('fallPicBox'); if(pb && !pb.querySelector('.pic-prev.on')){ pb.querySelector('.pic-msg').textContent = 'Please add a photo or choose an emoji.'; pb.scrollIntoView({ block:'center' }); return; }
+      if(st && /^Please add a phone number or an email|a photo or choose an emoji/.test(st.textContent)){ st.textContent = ''; st.classList.remove('fall-status-error'); } }
     if(cur < groups.length - 1){ cur++; show(); } });
   show();
 }
