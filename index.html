@@ -6882,10 +6882,10 @@ function clubCalTbdHtml(){
     const meta = `<small style="color:#776867;">🏷 ${escapeCm(e.clubTitle || avClubTitle(e.clubId))}${e.time ? ' · ⏰ ' + escapeCm(e.time) : ''}${e.place ? ' · 📍 ' + escapeCm(e.place) : ''}</small>`;
     const n = adm ? (e.interest || []).length : (e.interested || 0);
     const act = adm
-      ? `<button type="button" class="fb-mini tbd-manage" data-ceid="${escapeCm(e.id)}">👥 Interested (${n}) · edit</button>`
+      ? `<div class="fb-row" style="margin-top:8px;"><button type="button" class="fb-mini tbd-edit" data-ceid="${escapeCm(e.id)}">✏️ Edit / set the date</button><button type="button" class="fb-mini tbd-manage" data-ceid="${escapeCm(e.id)}">👥 Interested (${n})</button></div>`
       : `<button type="button" class="club-guide-btn tbd-interest" data-ceid="${escapeCm(e.id)}" style="margin-top:8px;text-align:center;${e.mine ? 'background:#e6f4ea;border-color:#2a7a4a;' : 'background:var(--brand-rose);color:#fff;'}">${e.mine ? '✓ You\'re interested — tap to undo' : '🙋 Show interest'}</button>`;
-    return `<div class="fb-card" style="border-color:${col.fg};box-shadow:3px 3px 0 ${col.fg};margin-top:8px;"><strong style="font-size:16px;overflow-wrap:break-word;">${escapeCm(e.title)}</strong><br>${meta}${e.desc ? `<p style="margin:6px 0 0;font-size:14px;white-space:pre-wrap;">${escapeCm(e.desc)}</p>` : ''}
-      <small style="display:block;margin-top:6px;">🙋 <b>${n}</b> interested</small>${act}</div>`;
+    return `<div class="fb-card"${adm ? ` data-tbdcard="${escapeCm(e.id)}"` : ''} style="border-color:${col.fg};box-shadow:3px 3px 0 ${col.fg};margin-top:8px;${adm ? 'cursor:pointer;' : ''}"><strong style="font-size:16px;overflow-wrap:break-word;">${escapeCm(e.title)}</strong><br>${meta}${e.desc ? `<p style="margin:6px 0 0;font-size:14px;white-space:pre-wrap;">${escapeCm(e.desc)}</p>` : ''}
+      ${adm ? '' : `<small style="display:block;margin-top:6px;">🙋 <b>${n}</b> interested</small>`}${act}</div>`;
   }).join('');
   return `<h3 class="clubs-popular-title" style="margin-top:22px;">🕒 TO BE SCHEDULED</h3><p class="ideas-hint" style="text-align:center;margin:0 0 4px;">${adm ? 'No date yet — members of the club can show interest.' : 'No date yet — show interest (and make sure your availability is filled in) so we can pick a time that works.'}</p>${cards}`;
 }
@@ -6900,6 +6900,14 @@ async function tbdShowInterest(id, on){
   };
   try { await send(); } catch(err){ alert(err.message); }
 }
+// These cards sit on several pages (Clubs, Home, Admin), so one listener covers them all. Admin: tapping the card opens the editor.
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('.tbd-interest, .tbd-manage, .tbd-edit, [data-tbdcard]'); if(!t) return;
+  const id = t.dataset.ceid || t.dataset.tbdcard, ev = (state.clubCalTbd || []).find(x => x.id === id); if(!ev) return;
+  if(t.classList.contains('tbd-interest')) tbdShowInterest(id, !ev.mine);
+  else if(t.classList.contains('tbd-manage')) tbdManage(id);
+  else if(calIsAdmin()) clubCalForm(ev);
+});
 // Admin: who is interested in an undated event, plus Edit (set the date there to schedule it).
 function tbdManage(id){
   const ev = (state.clubCalTbd || []).find(e => e.id === id); if(!ev) return;
@@ -6970,8 +6978,6 @@ function wireClubCal(){
   }));
   const add = document.getElementById('calAddBtn');
   if(add) add.addEventListener('click', () => clubCalForm(null));
-  document.querySelectorAll('.tbd-interest').forEach(b => b.addEventListener('click', () => { const e = (state.clubCalTbd || []).find(x => x.id === b.dataset.ceid); tbdShowInterest(b.dataset.ceid, !(e && e.mine)); }));
-  document.querySelectorAll('.tbd-manage').forEach(b => b.addEventListener('click', () => tbdManage(b.dataset.ceid)));
 }
 function clubCalOpenAny(id){ clubCalOpen(id); } // clubCalOpen asks the server itself, so it doesn't need the list loaded
 function clubCalIdeaPopup(e){
