@@ -433,6 +433,22 @@
       "id": "k2-base-camp-expedition"
     },
     {
+      "title": "Kazakhstan Horse Trek & Road Trip",
+      "section": "trips",
+      "eventDate": "2027-05-15",
+      "date": "Saturday, May 15, 2027",
+      "location": "Kazakhstan",
+      "virtual": false,
+      "link": "https://www.instagram.com/oceandunes.escapes/",
+      "desc": "Women-only horse trek and road trip through Kazakhstan, max 8 riders. 10 days, May 15-24, 2027.",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "oceandunes.escapes",
+      "endDate": "2027-05-24",
+      "id": "kazakhstan-horse-trek-road-trip"
+    },
+    {
       "title": "Kyrgyzstan: 6-Day Sisters-Only Deen Retreat",
       "section": "trips",
       "eventDate": "2027-08-25",
@@ -783,6 +799,22 @@
       "id": "red-sea-treasures-ancient-wonders-cruise"
     },
     {
+      "title": "RIS Travel: Antalya Family Retreat",
+      "section": "trips",
+      "eventDate": "2027-05-24",
+      "date": "Monday, May 24, 2027",
+      "location": "Antalya, Türkiye",
+      "virtual": false,
+      "link": "https://www.instagram.com/risconvention/",
+      "desc": "RIS Travel family retreat in Antalya, Türkiye. May 24-29, 2027. Register at ristravel.com/antalya.",
+      "audienceType": [
+        "Muslim Family"
+      ],
+      "organizedBy": "RIS Travel",
+      "endDate": "2027-05-29",
+      "id": "ris-travel-antalya-family-retreat"
+    },
+    {
       "id": "sakinah-cappadocia-2026",
       "title": "Sakinah Retreats - Cappadocia Turkey",
       "date": "September 24-28, 2026",
@@ -1076,6 +1108,22 @@
       "id": "switzerland-7-day-sisters-only-deen-retreat"
     },
     {
+      "title": "Tending Your Inner Garden (Pre-Ramadan Retreat)",
+      "section": "trips",
+      "eventDate": "2027-01-28",
+      "date": "Thursday, January 28, 2027",
+      "location": "Alpujarras, Spain",
+      "virtual": false,
+      "link": "https://www.instagram.com/azahara.international/",
+      "desc": "Pre-Ramadan women's retreat in the Alpujarras, Spain. 4 days, January 28 - February 1, 2027.",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "Azahara International",
+      "endDate": "2027-02-01",
+      "id": "tending-your-inner-garden-pre-ramadan-retreat"
+    },
+    {
       "section": "trips",
       "title": "The Dallas Ramadan Retreat 2027",
       "audienceType": [],
@@ -1106,6 +1154,22 @@
       "lat": 32.7767,
       "lng": -96.797,
       "id": "the-dallas-ramadan-retreat-2027"
+    },
+    {
+      "title": "The Holy Lands Are Calling",
+      "section": "trips",
+      "eventDate": "2027-03-14",
+      "date": "Sunday, March 14, 2027",
+      "location": "Jerusalem / Makkah / Madinah",
+      "virtual": false,
+      "link": "https://www.instagram.com/nuhcanada/",
+      "desc": "15-day trip visiting Jerusalem, Makkah and Madinah, organized by NUH Canada in partnership with Third Pillar charity. March 14-28, 2027.",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "organizedBy": "NUH Canada, in partnership with Third Pillar",
+      "endDate": "2027-03-28",
+      "id": "the-holy-lands-are-calling"
     },
     {
       "title": "The Retreat — Ta Collective (Shoreham, Kent)",

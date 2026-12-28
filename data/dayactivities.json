@@ -53,6 +53,24 @@
       "calDate": "2026-08-23"
     },
     {
+      "title": "Coffee & Vision Boards",
+      "section": "activities",
+      "eventDate": "2027-01-09",
+      "date": "Saturday, January 9, 2027",
+      "location": "MOTW Café, Oakville, ON",
+      "virtual": false,
+      "link": "https://www.instagram.com/thesisterscorner_gta/",
+      "desc": "Coffee, conversation and vision boards to start the new year. 10am-12pm at MOTW Café, Oakville.",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "The Sisters Corner GTA",
+      "time": "10:00",
+      "endTime": "12:00",
+      "id": "coffee-vision-boards",
+      "tag": "Coffee & Vision Boards"
+    },
+    {
       "section": "activities",
       "title": "Crochet with Purpose | ICCO Winter Program for Youth Girls",
       "audienceType": [
