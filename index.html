@@ -6687,7 +6687,7 @@ async function refreshClubCalItems(){
   try {
     const r = await fetch('/api/club-calendar', { cache:'no-store' });
     if(!r.ok) return;
-    const every = calNoteGoto((await r.json()).events), toItems = list => list.flatMap(e => calDaysOf(e).map(day => ({ id:'clubcal:' + e.id, title:(e.kind === 'idea' && e.emoji ? e.emoji + ' ' : '') + e.title, tag:'Club', section:'clubevents', calDate:day, eventDate:day, date:calDateLabel(day), time:e.time || '', allDay:!e.time, virtual:false,
+    const every = calNoteGoto((await r.json()).events), toItems = list => list.flatMap(e => calDaysOf(e).map(day => ({ id:'clubcal:' + e.id, title:(e.kind === 'idea' && e.emoji ? e.emoji + ' ' : '') + calDayTitle(e, day), tag:'Club', section:'clubevents', calDate:day, eventDate:day, date:calDateLabel(day), time:e.time || '', allDay:!e.time, virtual:false,
       location:e.clubTitle ? e.clubTitle + ' club' : 'Club event', desc:'', clubCal:true, clubIds:e.clubIds || [e.clubId], hosts:e.hosts || [] })));
     CLUB_CAL_ITEMS = toItems(calShown(every)); CLUB_CAL_HIDDEN = toItems((every || []).filter(e => e.calHide));
     if(state.tab === 'events' && (state.categoryFilter === 'clubs' || state.categoryFilter === 'all')) render();
@@ -6706,7 +6706,7 @@ async function calGuestEdit(id, g, t){
   catch(err){ wrap.querySelector('.mem-pop-card').innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button><p class="av-msg" style="color:#c00;">${escapeCm(err.message)}</p>`; return; }
   const card = wrap.querySelector('.mem-pop-card'), cleanUrl = () => { try { history.replaceState(null, '', location.pathname + location.hash); } catch {} };
   const draw = (note) => {
-    card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button><h3 style="margin:0 0 2px;">📝 Your registration</h3><p class="ideas-hint" style="text-align:left;margin:0 0 8px;"><b>${escapeCm(d.event.title)}</b> · ${escapeCm(calDateLabel(d.event.date))}${d.event.time ? ' · ' + escapeCm(d.event.time) : ''}<br>${escapeCm(d.name)} · ${d.status === 'going' ? '✅ Going' : d.status === 'waitlist' ? '⏳ Waitlist' : escapeCm(d.status || '')}</p>
+    card.innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button><h3 style="margin:0 0 2px;">📝 Your registration</h3><p class="ideas-hint" style="text-align:left;margin:0 0 8px;"><b>${escapeCm(d.event.title)}</b> · ${escapeCm(calOpts(d.event).length ? calRangeLong(d.event) : calDateLabel(d.event.date))}${d.event.time ? ' · ' + escapeCm(d.event.time) : ''}<br>${escapeCm(d.name)} · ${d.status === 'going' ? '✅ Going' : d.status === 'waitlist' ? '⏳ Waitlist' : escapeCm(d.status || '')}</p>
       ${d.past ? '<p class="av-msg">This event has already happened, so answers can no longer be changed.</p>' : '<p class="ideas-hint" style="text-align:left;margin:0 0 6px;">These are your answers. Change what you need and tap <b>Send my change</b> — the organizers are notified.</p>'}
       ${d.pay && !d.past ? d.pay.receipt ? RC_GOT : `<button type="button" class="club-guide-btn gfRc" style="width:100%;text-align:center;margin:0 0 10px;">${RC_BTN}</button>` : ''}
       <div class="gfBox">${calFormFieldsHtml(d.form, d.answers, false)}${calPriced(d.form) ? '<div class="calCart"></div>' : ''}</div>
@@ -6744,7 +6744,7 @@ function calRegisteredPrompt(o){
 }
 // Someone without an account, on the device they signed up from.
 async function calGuestPrompt(box, id, d){
-  const list = calRegs()[d.id] || []; if(!list.length || calIsPast(d.endDate || d.date)) return;
+  const list = calRegs()[d.id] || []; if(!list.length || calIsPast(calLast(d))) return;
   const mine = list[0], api = '/api/club-calendar/' + encodeURIComponent(id) + '/mine';
   try { const r = await fetch(api + '?g=' + encodeURIComponent(mine.g) + '&t=' + encodeURIComponent(mine.t), { cache:'no-store' });
     if(r.status === 404 || r.status === 403){ calRegSave(d.id, list.slice(1)); return calGuestPrompt(box, id, d); } if(!r.ok) return; } catch { return; }
@@ -6831,8 +6831,8 @@ function clubCalReload(){ state.clubCal = null; state.clubCalIsAdminData = false
 function clubCalRowHtml(e, today){
   const col = clubCol(e.clubId), rs = e.rsvps || [], going = rs.filter(r => r.status === 'going').length, pend = rs.length - going;
   return `<button type="button" class="cal-row" data-calid="${escapeCm(e.id)}" style="border-color:${col.fg};">
-    <span class="cal-date" style="background:${col.bg};color:${col.fg};">${escapeCm(calDateLabel(e.date))}${e.date < today ? '<br><small>past</small>' : ''}</span>
-    <span class="cal-main"><strong>${escapeCm(e.title)}</strong><small>🏷 ${escapeCm(e.clubTitle || avClubTitle(e.clubId))}${e.time ? ' · ' + escapeCm(e.time) : ''}${state.clubCalIsAdminData ? ` · 👥 ${going}${calIsPast(e.endDate || e.date) ? ' attended' : ''}${pend ? ` · <b style="color:#b3261e;">${pend} waiting</b>` : ''}` : ''}</small></span>
+    <span class="cal-date" style="background:${col.bg};color:${col.fg};">${escapeCm(calDateLabel(e.date))}${calOpts(e).slice(1).map(o => '<br><small>or ' + escapeCm(calDateLabel(o.date)) + '</small>').join('')}${(calOpts(e).length ? calLast(e) : e.date) < today ? '<br><small>past</small>' : ''}</span>
+    <span class="cal-main"><strong>${escapeCm(e.title)}</strong><small>🏷 ${escapeCm(e.clubTitle || avClubTitle(e.clubId))}${e.time ? ' · ' + escapeCm(e.time) : ''}${state.clubCalIsAdminData ? ` · 👥 ${going}${calIsPast(calLast(e)) ? ' attended' : ''}${pend ? ` · <b style="color:#b3261e;">${pend} waiting</b>` : ''}` : ''}</small></span>
     <span class="cal-go">›</span></button>`;
 }
 // A small month grid (cute, not the big main calendar): coloured dots show which clubs have something on; tap a day to see its events.
@@ -6840,7 +6840,7 @@ function clubCalGridHtml(list){
   const m = state.clubCalMonth || (list.length ? (list.find(e => e.date >= new Date().toISOString().slice(0, 10)) || list[list.length - 1]).date.slice(0, 7) : new Date().toISOString().slice(0, 7));
   state.clubCalMonth = m;
   const [y, mo] = m.split('-').map(Number), first = new Date(y, mo - 1, 1), dim = new Date(y, mo, 0).getDate();
-  const byDay = {}; list.forEach(e => { calDaysOf(e).forEach(day => { if(day.startsWith(m)) (byDay[day] = byDay[day] || []).push(e); }); });
+  const byDay = {}; list.forEach(e => { calDaysOf(e).forEach(day => { if(day.startsWith(m)) (byDay[day] = byDay[day] || []).push(calOpts(e).length ? { ...e, title: calDayTitle(e, day) } : e); }); });
   const todayK = new Date().toISOString().slice(0, 10);
   // Same look as the main calendar (its month grid: 4 days across on a phone, full titles wrapped, club colours) so 4DS events read the same everywhere.
   const mobile = window.matchMedia('(max-width:480px)').matches, dayFull = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -6866,7 +6866,7 @@ function clubCalSectionHtml(compact){
   if(state.clubCalError && !list) body = `<p class="av-msg" style="color:#c00;text-align:center;">${escapeCm(state.clubCalError)}</p>`;
   else if(!list) body = `<p class="av-msg" style="text-align:center;">Loading events…</p>`;
   else if(!list.length && !calIsAdmin()) body = `<p class="av-msg" style="text-align:center;">${mineOn ? 'Nothing coming up for your clubs yet — switch to “All clubs” to see everything.' : 'No club events yet — check back soon!'}</p>`;
-  else body = view === 'cal' ? clubCalGridHtml(list) : (() => { const isPast = e => (e.endDate || e.date) < today, up = list.filter(e => !isPast(e)), old = list.filter(isPast).reverse(); return `<div class="cal-list">${up.map(e => clubCalRowHtml(e, today)).join('') || '<p class="av-msg" style="text-align:center;">Nothing new on the calendar yet. Check back soon!</p>'}${old.length ? `<details class="cal-old"><summary>Past events (${old.length})</summary>${old.map(e => clubCalRowHtml(e, today)).join('')}</details>` : ''}</div>`; })();
+  else body = view === 'cal' ? clubCalGridHtml(list) : (() => { const isPast = e => calLast(e) < today, up = list.filter(e => !isPast(e)), old = list.filter(isPast).reverse(); return `<div class="cal-list">${up.map(e => clubCalRowHtml(e, today)).join('') || '<p class="av-msg" style="text-align:center;">Nothing new on the calendar yet. Check back soon!</p>'}${old.length ? `<details class="cal-old"><summary>Past events (${old.length})</summary>${old.map(e => clubCalRowHtml(e, today)).join('')}</details>` : ''}</div>`; })();
   const tog = (v, l) => `<button type="button" class="filter-chip${view === v ? ' active' : ''}" data-calview="${v}">${l}</button>`;
   return `${inkTitle('tearcal', 'CLUB CALENDAR')}
     ${compact ? '' : `<p class="ideas-hint" style="text-align:center;margin:0 0 8px;">Tap an event to see details and RSVP.</p>`}
@@ -6913,7 +6913,7 @@ function tbdManage(id){
 }
 // Tapping a day shows EVERY event that day with its full details right away (no second tap): members get the RSVP button, admins a manage button, visitors a log-in / sign-up prompt.
 function clubCalDayPopup(key){
-  const evs = calShown(state.clubCal).filter(e => e.date === key);
+  const evs = calShown(state.clubCal).filter(e => calDaysOf(e).includes(key));
   const member = !!getCmSession(), staff = calIsAdmin() && state.clubCalIsAdminData;
   if(staff && !evs.length){ clubCalForm(null, key); return; } // an empty day: straight to 'add event' with that date filled in
   if(!staff && evs.length === 1 && !String(evs[0].id).startsWith('idea:')){ clubCalOpen(evs[0].id); return; }
@@ -6940,7 +6940,7 @@ function clubCalDayPopup(key){
         <p style="margin:4px 0;font-weight:700;color:#76220b;">⏳ ${e.rsvpBy ? 'Last day to RSVP: ' + escapeCm(ideaLongDate(e.rsvpBy)) : 'No RSVP deadline'}</p>
         ${e.desc ? `<p style="margin:6px 0;white-space:pre-wrap;">${escapeCm(e.desc)}</p>` : ''}
         <p style="margin:4px 0;font-size:13px;color:#776867;">📝 ${e.form ? `Form: ${e.form.fields.length} question${e.form.fields.length === 1 ? '' : 's'})` : (e.hasForm ? 'Has a form (no access)' : 'No form — plain RSVP')}</p>
-        <div style="margin:8px 0 2px;"><strong style="font-size:13px;">${calIsPast(e.endDate || e.date) ? '✅ Attended' : '✅ Going'} (${goingL.length})</strong><div>${goingL.length ? chips(goingL, '#e6f4ea') : '<small style="color:#776867;">Nobody yet.</small>'}</div></div>
+        <div style="margin:8px 0 2px;"><strong style="font-size:13px;">${calIsPast(calLast(e)) ? '✅ Attended' : '✅ Going'} (${goingL.length})</strong><div>${goingL.length ? chips(goingL, '#e6f4ea') : '<small style="color:#776867;">Nobody yet.</small>'}</div></div>
         ${pendL.length ? `<div style="margin:6px 0 2px;"><strong style="font-size:13px;color:#b3261e;">⏳ Waiting for approval (${pendL.length})</strong><div>${chips(pendL, '#fdecea')}</div></div>` : ''}
         <button type="button" class="club-guide-btn cdManage" style="width:100%;margin-top:8px;text-align:center;">👥 Manage attendees / ✏️ edit</button>`;
       sec.querySelector('.cdManage').addEventListener('click', () => { close(); clubCalManage(e); });
@@ -6986,8 +6986,15 @@ function clubCalIdeaPopup(e){
 const CAL_GOTO = {}; // a tournament night -> its sign-up page
 function calNoteGoto(list){ (list || []).forEach(e => { if(e && e.goto) CAL_GOTO[e.id] = e.goto; else if(e) delete CAL_GOTO[e.id]; }); return list || []; }
 const calShown = list => (list || []).filter(e => !e.calHide); // the separate sign-up entry is reached through the night itself
-function calDaysOf(e){ const out = [e.date]; if(e.endDate && e.endDate > e.date){ const d = new Date(e.date + 'T12:00:00Z'); for(let i = 0; i < 31; i++){ d.setUTCDate(d.getUTCDate() + 1); const k = d.toISOString().slice(0, 10); out.push(k); if(k >= e.endDate) break; } } return out; }
-function calRangeLong(e){ return e.endDate && e.endDate > e.date ? ideaLongDate(e.date) + ' – ' + ideaLongDate(e.endDate) : ideaLongDate(e.date); }
+// 📅 "Pick your weekend": e.altDates = the other dates it's offered on (e.date is the earliest). KEEP the labels the same as calOptLabel / calAnyLabel in the worker.
+const calOpts = e => e && !e.tbd && e.date && (e.altDates || []).length ? [{ date: e.date, endDate: e.endDate || '' }, ...e.altDates] : [];
+const calLast = e => [e.endDate || e.date || '', ...calOpts(e).map(o => o.endDate || o.date)].sort().pop();
+const calOptLabel = o => { const f = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', timeZone:'UTC' }); return f(o.date) + (o.endDate ? ' – ' + f(o.endDate) : ''); };
+const calDatesQ = o => ({ id:'dateopt', type:'choice', label:'📅 Which dates work for you?', required:true, options:[...o.map(calOptLabel), o.length > 2 ? 'Any of these works for me' : 'Either one works for me'] });
+const calDayTitle = (e, day) => { const o = calOpts(e), i = o.findIndex(x => day >= x.date && day <= (x.endDate || x.date)); return o.length && i >= 0 ? e.title + ' (option ' + (i + 1) + ')' : e.title; };
+function calDaysOf(e){ const o = calOpts(e); return o.length ? [...new Set(o.flatMap(calDaysOf1))] : calDaysOf1(e); }
+function calDaysOf1(e){ const out = [e.date]; if(e.endDate && e.endDate > e.date){ const d = new Date(e.date + 'T12:00:00Z'); for(let i = 0; i < 31; i++){ d.setUTCDate(d.getUTCDate() + 1); const k = d.toISOString().slice(0, 10); out.push(k); if(k >= e.endDate) break; } } return out; }
+function calRangeLong(e){ const o = calOpts(e); return o.length ? o.map(calOptLabel).join(' or ') : e.endDate && e.endDate > e.date ? ideaLongDate(e.date) + ' – ' + ideaLongDate(e.endDate) : ideaLongDate(e.date); }
 // Invite-only events: the secret invite code rides along in the link (#/form/<event>/<code>)
 function calInviteQs(){ return state.formInvite ? '?invite=' + encodeURIComponent(state.formInvite) : ''; }
 function calInviteGate(d){ if(d && d.inviteOnly && !d.inviteOk && !d.mine){ d.form = null; d.publicForm = false; d.lockedInvite = true; } }
@@ -7038,7 +7045,7 @@ async function clubCalPublicCard(box, id, opt){
     const d = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + qs()); calUpgradeUrl(d); calInviteGate(d);
     const inp = 'class="fb-in"';
     if(!d.form){ // no sign-up form: the same page, with Log in / Sign up to RSVP
-      const past = calIsPast(d.endDate || d.date);
+      const past = calIsPast(calLast(d));
       const clubP = `<p class="av-msg" style="margin-bottom:4px;">🏷 ${escapeCm(d.clubTitle)}</p>`;
       box.innerHTML = calCompose(d, [['cover', calCoverHtml(d)], ['hosts', calHostsHtml(d)], ['club', clubP], ['title', `<h3 style="margin:0 0 6px;${calTitleStyle(d)}">${escapeCm(d.title)}</h3>`],
         ['date', `<p class="idea-pop-date">📅 ${escapeCm(calRangeLong(d))}${d.time ? ' · ⏰ ' + escapeCm(d.time) : ''}</p>${calNativeBtn(d)}`], ['price', calPriceHtml(d)],
@@ -7230,18 +7237,18 @@ async function clubCalMemberCard(box, id){
     let syncCancel = () => {};
     const paint = () => {
       syncCancel();
-      const past = calIsPast(d.endDate || d.date);
+      const past = calIsPast(calLast(d));
       const label = past ? (d.mine === 'going' ? '✅ You attended' : '🔒 This event has passed') : d.mine === 'going' ? "✅ You're going — tap to cancel" : d.mine === 'waitlist' ? `⏳ You're on the waitlist${d.waitPos ? ' (#' + d.waitPos + ')' : ''} — tap to leave` : d.mine === 'pending' ? '⏳ Requested — waiting for approval (tap to cancel)' : d.inClub ? (d.capacity && !d.spotsLeft ? '🎟️ Join the waitlist' : '🎟️ RSVP — I\'m going') : '🎟️ Request to RSVP';
       const actionHtml = d.lockedInvite ? CAL_LOCKED_HTML : (d.signup === 'msg' && d.contactUrl) ? calMsgBtnHtml(d, past) : `${d.form ? `<p style="margin:6px 0;font-weight:700;">${past ? (d.mine === 'going' ? '✅ You attended' : '🔒 This event has passed') : d.mine === 'going' ? "✅ You're going" : d.mine === 'waitlist' ? `⏳ You're on the waitlist${d.waitPos ? ' (#' + d.waitPos + ')' : ''} — we'll move you up if a spot opens` : d.mine === 'pending' ? '⏳ Requested — waiting for approval' : d.closed ? '🔒 Sign-ups are closed' : d.capacity && !d.spotsLeft ? 'Fill in the form below to join the waitlist 👇' : 'Fill in the form below to sign up 👇'}</p>${d.mine && !past ? '<button type="button" class="av-link calRsvpBtn">Cancel my RSVP</button>' : ''}` : (!d.inClub && !d.mine && !past ? `<a class="club-guide-btn calAskWa" href="https://wa.me/u/${ORGANISER_WA_USERNAME}?text=${waEnc(calAskMessage(d))}" target="_blank" rel="noopener" style="display:block;box-sizing:border-box;width:100%;text-align:center;text-decoration:none;background:#25a244;color:#fff;border-color:#1c7a33;">💬 Ask on WhatsApp if there's a spot</a><p class="ideas-hint" style="margin:6px 0 0;">This event is for ${escapeCm(d.clubTitle || 'a club')} members. Tap to message us — a note is already written for you.</p>` : `<button type="button" class="club-guide-btn calRsvpBtn" ${(d.closed || past) && !d.mine ? 'disabled' : ''} style="width:100%;text-align:center;${d.mine ? '' : 'background:var(--brand-rose);color:#fff;'}">${d.closed && !d.mine ? '🔒 RSVPs closed' : label}</button>`)}
         <div class="calRsvpMsg" style="font-size:13px;color:#c00;min-height:18px;margin-top:6px;"></div>
-        ${(!past && d.mine === 'going') ? '<button type="button" class="club-guide-btn calAddCal" style="width:100%;min-height:46px;margin-top:4px;">📆 Add to my calendar</button>' : ''}`;
+        ${(!past && d.mine === 'going' && (!calOpts(d).length || calOpts(d).some(o => o.date === d.myPick))) ? '<button type="button" class="club-guide-btn calAddCal" style="width:100%;min-height:46px;margin-top:4px;">📆 Add to my calendar</button>' : ''}`;
       top.innerHTML = calCompose(d, [['cover', calCoverHtml(d)], ['hosts', calHostsHtml(d)], ['club', `<p class="av-msg" style="margin-bottom:4px;">🏷 ${escapeCm(d.clubTitle)}</p>`], ['title', `<h3 style="margin:0 0 6px;${calTitleStyle(d)}">${escapeCm(d.title)}</h3>`],
         ['date', `<p class="idea-pop-date">📅 ${escapeCm(calRangeLong(d))}${d.time ? ' · ⏰ ' + escapeCm(d.time) : ''}</p>${calNativeBtn(d)}`], ['price', calPriceHtml(d)],
         ['place', calPlaceHtml(d)], ['map', calMapHtml(d)], ['desc', calDescHtml(d, true)],
         ['rsvpby', calRsvpByHtml(d)],
         ['going', d.countHidden || d.going == null ? '' : `<p class="ideas-hint" style="margin:8px 0;">👥 ${d.going} ${past ? 'attended' : 'going'}</p>`], ['spots', past ? '' : calSpotsHtml(d)], ['action', actionHtml]]);
       wireCalCopy(top);
-      { const ac = top.querySelector('.calAddCal'); if(ac) ac.addEventListener('click', () => openEventIcs(d.id)); }
+      { const ac = top.querySelector('.calAddCal'); if(ac) ac.addEventListener('click', () => openEventIcs(d.id, d.myPick)); }
       const rsvpBtn = top.querySelector('.calRsvpBtn'); // (an event with a form has no RSVP button until you've signed up — only a 'Cancel my RSVP' link)
       if(rsvpBtn) rsvpBtn.addEventListener('click', async e => {
         e.target.disabled = true;
@@ -7255,7 +7262,7 @@ async function clubCalMemberCard(box, id){
     paint();
     // Already signed up (or just did): offer the four things people want to do next.
     const prompt = justNow => {
-      if((!justNow && state.tab !== 'eventform') || !d.mine || calIsPast(d.endDate || d.date)) return;
+      if((!justNow && state.tab !== 'eventform') || !d.mine || calIsPast(calLast(d))) return;
       calRegisteredPrompt({ title: d.title, heading: d.mine === 'waitlist' ? '⏳ You’re on the waitlist' : d.mine === 'pending' ? '⏳ Request sent' : '✅ You’re registered',
         onChange: d.form ? () => { const f = formBox.querySelector('.calFormSend'); (formBox.querySelector('.calFormSend') ? formBox : box).scrollIntoView({ behavior:'smooth', block:'start' }); if(f) admToastLite('Change your answers, then tap Update'); } : null,
         onCancel: () => calCancelFlow(d, id, () => { paint(); syncCancel(); admToastLite('Registration cancelled'); }),
@@ -7273,7 +7280,7 @@ async function clubCalMemberCard(box, id){
         <button type="button" class="club-guide-btn calCancelReg" hidden style="width:100%;min-height:46px;text-align:center;background:#fdecea;border-color:#b3261e;color:#b3261e;margin-top:4px;">❌ Cancel my registration</button>
         ${calFormFooterHtml(d.form)}<div class="calPayBox">${d.form.payment && d.myAnswers ? calPayBoxHtml(d) : ''}</div></div>`;
       const cxBtn = formBox.querySelector('.calCancelReg'), sendBtn = formBox.querySelector('.calFormSend');
-      syncCancel = () => { const past = calIsPast(d.endDate || d.date); const pf = formBox.querySelector('.calPayInForm'); if(pf) pf.hidden = !!(d.mine || d.paid || d.claimedPaid); cxBtn.hidden = !(d.mine && !past); sendBtn.textContent = d.closed && !d.mine ? '🔒 Sign-ups closed' : d.mine ? 'Update my answers' : d.myAnswers ? 'Register again' : 'Submit & RSVP'; calSyncSendLabel(formBox); };
+      syncCancel = () => { const past = calIsPast(calLast(d)); const pf = formBox.querySelector('.calPayInForm'); if(pf) pf.hidden = !!(d.mine || d.paid || d.claimedPaid); cxBtn.hidden = !(d.mine && !past); sendBtn.textContent = d.closed && !d.mine ? '🔒 Sign-ups closed' : d.mine ? 'Update my answers' : d.myAnswers ? 'Register again' : 'Submit & RSVP'; calSyncSendLabel(formBox); };
       cxBtn.addEventListener('click', () => calCancelFlow(d, id, () => { paint(); syncCancel(); admToastLite('Registration cancelled'); }));
       formBox._full = calIsFull(d); formBox._calForm = d.form; syncCancel(); prompt();
       wireCalAddons(formBox, d.form); calMountLocations(formBox);
@@ -7355,6 +7362,13 @@ async function calLoadUsers(){
   try { const r = await fetch('/api/admin/users', { credentials:'include' }); if(r.ok) return (await r.json()).users || []; } catch {}
   return [];
 }
+// Several weekends offered: how many can make each one, and the button to choose the final dates
+function calDatesCard(ev){
+  const o = calOpts(ev); if(!o.length) return '';
+  const rs = (ev.rsvps || []).filter(r => r.status === 'going' || r.status === 'waitlist'), any = rs.filter(r => r.pick === 'any').length, none = rs.filter(r => !r.pick).length, n = o.map(x => rs.filter(r => r.pick === x.date).length), top = Math.max(1, ...n.map(k => k + any));
+  return `<div class="calDates" style="margin:10px 0;padding:12px;border-radius:14px;border:2px solid #ce8491;background:#fef7f4;"><p style="margin:0 0 8px;font-weight:800;">📅 Which dates people picked</p>${o.map((x, i) => `<div style="margin:0 0 10px;"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><b>${escapeCm(calOptLabel(x))}</b><span><b>${n[i] + any}</b> can come <small style="color:#776867;">(${n[i]} picked it${any ? ' + ' + any + ' flexible' : ''})</small></span></div><div style="height:10px;border-radius:99px;background:#f2d8d7;overflow:hidden;margin:4px 0 6px;"><div style="height:100%;width:${Math.round((n[i] + any) / top * 100)}%;background:#ce8491;"></div></div><button type="button" class="fb-mini calPickDate" data-d="${x.date}">✅ Go with these dates</button></div>`).join('')}${none ? `<p style="margin:0;font-size:13px;color:#776867;">${none} ${none === 1 ? 'person was' : 'people were'} added without picking a date.</p>` : ''}<p style="margin:6px 0 0;font-size:13px;color:#776867;">Running it on every date? Leave this alone: people are reminded for the date they picked.${any ? ' Flexible people only get reminders once you choose.' : ''}</p></div>`;
+}
+const calPickTag = (ev, r) => { const m = calOpts(ev).find(o => o.date === r.pick); return m || r.pick === 'any' ? ` <small style="background:#f2d8d7;color:#76220b;border-radius:999px;padding:2px 8px;font-weight:700;white-space:nowrap;">📅 ${m ? escapeCm(calOptLabel(m)) : 'Flexible'}</small>` : r.pickedOther ? ` <small style="background:#fdecea;color:#b3261e;border-radius:999px;padding:2px 8px;font-weight:700;">⚠️ had picked ${escapeCm(r.pickedOther)}</small>` : ''; };
 function clubCalManage(ev){
   let usersCache = Array.isArray(state.cmAdminAllUsers) ? state.cmAdminAllUsers : null;
   const { wrap, close } = ideaPopup('');
@@ -7371,9 +7385,9 @@ function clubCalManage(ev){
       return;
     }
     const rs = ev.rsvps || [], going = rs.filter(r => r.status === 'going'), pend = rs.filter(r => r.status === 'pending'), wait = rs.filter(r => r.status === 'waitlist').sort((a, b) => (a.at || 0) - (b.at || 0));
-    const past = ev.date < new Date().toISOString().slice(0, 10);
+    const past = (calOpts(ev).length ? calLast(ev) : ev.date) < new Date().toISOString().slice(0, 10);
     const row = (r, pending, wl) => { const hasPay = !!(ev.form && ev.form.payment), how = r.volunteer ? '🙋 Volunteer · fee waived' : r.paid ? (r.paidVia === 'stripe' ? '💳 Paid by card' + (r.paidAmount ? ' ' + calMoney(r.paidAmount) : '') : '🏦 e-Transfer · you marked it paid') : r.claimedPaid ? (r.receipt ? '🧾 Uploaded an e-Transfer receipt — check your bank, then Mark paid' : '⏳ Says e-Transfer sent — check your bank, then Mark paid') : '❌ Not paid yet', tl = (r.log || []).slice(); tl.push({ at: r.at, what: r.added ? 'You added her' : r.viaForm ? 'Signed up and sent the form' : 'Signed up' }); if(r.claimedPaid && r.claimedPaid > 1) tl.push({ at: r.claimedPaid, what: 'Said they sent the payment' }); if(r.paidAt && !pplNear(r.log || [], r.paidAt)) tl.push({ at: r.paidAt, what: r.paidVia === 'stripe' ? 'Paid by card (Stripe)' : 'Marked paid' });
-      return `<div style="padding:6px 0;border-top:1px solid rgba(0,0,0,.1);"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="flex:1;font-weight:600;min-width:120px;">${escapeCm(r.name)}</span>
+      return `<div style="padding:6px 0;border-top:1px solid rgba(0,0,0,.1);"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="flex:1;font-weight:600;min-width:120px;">${escapeCm(r.name)}${calPickTag(ev, r)}</span>
       ${pending ? `<button type="button" class="calrs" data-a="accept" data-u="${escapeCm(r.id)}" style="border:2px solid #2a7a4a;background:#e6f4ea;border-radius:999px;padding:4px 10px;cursor:pointer;">${wl ? '⬆ Let in' : '✓ Accept'}</button>` : ''}${r.receipt ? `<button type="button" class="fb-mini rcView" data-url="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" data-name="${escapeCm(r.name)}">🧾 Receipt</button>` : ''}${!pending && r.claimedPaid && !r.paid && !r.receipt ? '<span title="They say they have paid — tap Mark paid to confirm" style="font-size:12px;background:#fff3cd;border-radius:999px;padding:3px 8px;">💬 says paid</span>' : ''}
       ${!pending ? `<button type="button" class="calwa" data-k="eventRemind" data-u="${escapeCm(r.id)}" aria-label="WhatsApp reminder" title="WhatsApp reminder" style="border:2px solid #25a244;background:#fff;border-radius:999px;padding:4px 8px;cursor:pointer;">💬</button>` : ''}
       ${!pending && !r.paid && ev.form && ev.form.payment ? `<button type="button" class="calwa" data-k="payRemind" data-u="${escapeCm(r.id)}" aria-label="Payment reminder" title="Payment reminder on WhatsApp" style="border:2px solid #25a244;background:#fff;border-radius:999px;padding:4px 8px;cursor:pointer;">💳💬</button>` : ''}
@@ -7384,7 +7398,7 @@ function clubCalManage(ev){
       ${calHostsHtml(ev)}<p class="av-msg" style="margin-bottom:4px;">🏷 ${escapeCm(ev.clubTitle)}</p>
       <h3 style="margin:0 0 6px;">${escapeCm(ev.title)}</h3>
       <p class="idea-pop-date">📅 ${escapeCm(calRangeLong(ev))}${ev.time ? ' · ⏰ ' + escapeCm(ev.time) : ''}${past ? ' · <strong>(past)</strong>' : ''}</p>
-      ${ev.place ? `<p style="margin:4px 0;">📍 ${escapeCm(ev.place)}</p>` : ''}${calMapHtml(ev)}
+      ${ev.place ? `<p style="margin:4px 0;">📍 ${escapeCm(ev.place)}</p>` : ''}${calMapHtml(ev)}${past ? '' : calDatesCard(ev)}
       ${ev.capacity ? `<p style="margin:4px 0;font-weight:700;color:${going.length >= ev.capacity ? '#b3261e' : '#2a7a4a'};">🎟️ ${going.length} of ${ev.capacity} spots taken${wait.length ? ` · ${wait.length} on the waitlist` : ''}</p>` : ''}
       ${calDescHtml(ev)}
       <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;"><button type="button" class="club-guide-btn" id="calDelBtn" style="flex:1 1 120px;text-align:center;background:#fdecea;">🗑 Remove this event</button></div><span id="calEditBtn" hidden></span>
@@ -7400,6 +7414,13 @@ function clubCalManage(ev){
       ${ev.form ? `<p style="margin:8px 0 0;"><button type="button" class="fb-mini" id="calOpenPage">📄 Open the form page</button></p>` : ''}
       ${!ev.form && ev.hasForm ? `<div style="margin-top:12px;padding:10px;border-radius:12px;background:#fdecea;">🔒 This event has a form — ask the main admin to give you access to it.</div>` : ev.form ? `<p class="idea-pop-h" style="margin-top:12px;">📝 ${escapeCm(ev.form.title)} (${ev.form.fields.length} question${ev.form.fields.length === 1 ? '' : 's'})</p><div class="fb-row" style="margin:0 0 6px;"><button type="button" class="fb-mini" id="calRespBtn">View answers</button><button type="button" class="fb-mini" id="calFormEdit">✏️ Edit the form</button>${state.cmAdminLoggedIn === true ? '<button type="button" class="fb-mini" id="calLeadAcc">🔑 Leader access</button>' : ''}</div><div id="calRespBox" style="margin-top:6px;"></div>` : `<div style="margin-top:12px;padding:10px;border-radius:12px;background:#fff3cd;"><strong>No form on this event yet</strong> — people can only press RSVP.<br><button type="button" class="club-guide-btn" id="calFormEdit" style="margin-top:6px;padding:6px 16px;min-height:0;text-align:center;">📝 Create a form (saves right away)</button></div>`}
       <div id="calMsg" style="font-size:13px;color:#c00;min-height:18px;margin-top:6px;"></div>`;
+    wrap.querySelectorAll('.calPickDate').forEach(b => b.addEventListener('click', async () => {
+      const o = calOpts(ev).find(x => x.date === b.dataset.d), other = (ev.rsvps || []).filter(r => r.pick && r.pick !== 'any' && r.pick !== o.date);
+      if(!confirm(`Go with ${calOptLabel(o)}?\n\nThe other dates come off the calendar and new sign-ups no longer choose.${other.length ? `\n\n${other.length} ${other.length === 1 ? 'person' : 'people'} picked another date (${other.slice(0, 8).map(r => r.name).join(', ')}${other.length > 8 ? '…' : ''}). They stay on the list with a ⚠️ so you can ask them.` : ''}\n\nNobody is messaged. Use “Message everyone going” after to tell them.`)) return;
+      b.disabled = true;
+      try { const j = await clubCalAdminCall('/' + encodeURIComponent(ev.id) + '/choose-date', 'POST', { date: o.date }); Object.assign(ev, j.event); const i = state.clubCal.findIndex(e => e.id === ev.id); if(i >= 0) state.clubCal[i] = ev; admToastLite('✓ The dates are set: ' + calOptLabel(o)); refreshClubCalItems(); paint(); if(state.tab === 'clubs' || state.tab === 'admin') render(); }
+      catch(err){ b.disabled = false; wrap.querySelector('#calMsg').textContent = err.message; }
+    }));
     const la = wrap.querySelector('#calLeadAcc'); if(la) la.addEventListener('click', () => clubCalLeaderAccess(ev));
     const op = wrap.querySelector('#calOpenPage'); if(op) op.addEventListener('click', () => { close(); openEventFormPage(ev.id); });
     const fe = wrap.querySelector('#calFormEdit');
@@ -7626,7 +7647,7 @@ function calFormUrl(id){ return location.origin + '/form/' + encodeURIComponent(
 // 🔴 "X spots left" badge in the top-right corner of an event page. The admin can type their own number (the real count is then not shown anywhere).
 function calSpotsAlertSync(d){
   document.querySelectorAll('.cal-alert').forEach(x => x.remove());
-  if(!d || !d.spotsAlert || state.tab !== 'eventform' || (d.date && calIsPast(d.endDate || d.date))) return false;
+  if(!d || !d.spotsAlert || state.tab !== 'eventform' || (d.date && calIsPast(calLast(d)))) return false;
   const a = d.spotsAlert, realFull = !!(d.capacity && (d.spotsLeft || 0) <= 0);
   let txt = '';
   if(a.mode === 'custom') txt = realFull ? '🔴 FULL · join the waitlist' : `🔴 ${a.n} spot${a.n === 1 ? '' : 's'} left`;
@@ -8776,7 +8797,7 @@ function calPageEditorOld(ev, opts){
   const preview = () => {
     const g = gather(), form = g.form, w = document.createElement('div'); w.className = 'fb-page'; w.style.zIndex = '10001';
     const d = { ...g, form, clubTitle: '', clubId: (g.clubIds || [])[0] };
-    w.innerHTML = `<div class="fb-wrap"><div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;"><button type="button" class="fb-mini" id="pvClose">← Back to editing</button><strong>Preview</strong></div><div class="fb-card">${calCoverHtml(d)}${calHostsHtml(d)}<h3 style="margin:0 0 4px;${calTitleStyle(d)}">${escapeCm(g.title || 'Your event')}</h3><p class="idea-pop-date">📅 ${escapeCm(g.date ? ideaLongDate(g.date) : 'Date to be decided')}${g.time ? ' · ⏰ ' + escapeCm(g.time) : ''}</p>${calPriceHtml(d)}${g.place ? `<p style="margin:4px 0;">📍 ${escapeCm(g.place)}</p>` : ''}${g.mapUrl ? calMapHtml({ mapUrl: g.mapUrl, place: g.place, title: g.title }) : ''}${calDescHtml(d)}${form ? `<div class="fb-card" style="box-shadow:none;margin-top:10px;"><h3 style="margin:0 0 4px;">📝 Sign up</h3>${form.intro ? `<div style="margin:0 0 10px;">${richHtml(form.intro)}</div>` : ''}${calFormFieldsHtml(form, {}, false)}${calAddonsHtml(form, [])}<button type="button" class="club-guide-btn" disabled style="width:100%;text-align:center;">Submit (preview)</button>${calFormFooterHtml(form)}</div>` : ''}</div></div>`;
+    w.innerHTML = `<div class="fb-wrap"><div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;"><button type="button" class="fb-mini" id="pvClose">← Back to editing</button><strong>Preview</strong></div><div class="fb-card">${calCoverHtml(d)}${calHostsHtml(d)}<h3 style="margin:0 0 4px;${calTitleStyle(d)}">${escapeCm(g.title || 'Your event')}</h3><p class="idea-pop-date">📅 ${escapeCm(g.date ? calRangeLong(g) : 'Date to be decided')}${g.time ? ' · ⏰ ' + escapeCm(g.time) : ''}</p>${calPriceHtml(d)}${g.place ? `<p style="margin:4px 0;">📍 ${escapeCm(g.place)}</p>` : ''}${g.mapUrl ? calMapHtml({ mapUrl: g.mapUrl, place: g.place, title: g.title }) : ''}${calDescHtml(d)}${form ? `<div class="fb-card" style="box-shadow:none;margin-top:10px;"><h3 style="margin:0 0 4px;">📝 Sign up</h3>${form.intro ? `<div style="margin:0 0 10px;">${richHtml(form.intro)}</div>` : ''}${calFormFieldsHtml(form, {}, false)}${calAddonsHtml(form, [])}<button type="button" class="club-guide-btn" disabled style="width:100%;text-align:center;">Submit (preview)</button>${calFormFooterHtml(form)}</div>` : ''}</div></div>`;
     document.body.appendChild(w); calWireSignatures(w); w.querySelector('#pvClose').addEventListener('click', () => w.remove());
   };
   const save = async () => {
@@ -8966,7 +8987,8 @@ function calEventEditor(ev, opts){
   const groups = allBlocks.filter(b => b.type === 'photos' || (b.type === 'image' && b.img)).map(b => b.type === 'photos' ? { id: b.id, layout: b.layout, imgs: b.imgs.slice() } : { id: b.id, layout: 'one', imgs: [b.img] });
   const orig = {}; // uploaded photo id -> the original file (so it can be re-cropped from full size)
   const form0 = ev && ev.form;
-  const qs = form0 ? form0.fields.filter(f => !CAL_TERM_ID(f)).map(f => ({ ...f, options: f.options ? f.options.slice() : undefined })) : [];
+  const altD = ((ev && ev.altDates) || []).map(o => ({ ...o })); // other weekends people can pick from
+  const qs = form0 ? form0.fields.filter(f => !CAL_TERM_ID(f) && f.id !== 'dateopt').map(f => ({ ...f, options: f.options ? f.options.slice() : undefined })) : [];
   const evTerms = form0 ? form0.fields.filter(f => /^etrm/.test(f.id)).map(f => f.label) : [];
   let mode = ev && ev.signup === 'msg' ? 'msg' : (form0 && form0.payment ? 'pay' : 'one');
   let inviteOn = !!(ev && ev.inviteOnly);
@@ -8977,6 +8999,7 @@ function calEventEditor(ev, opts){
   const sec = (n, id, title, help, inner) => `<div class="pgSec ee-sec" id="${id}"><div class="ee-h"><span class="ee-n">${n}</span><h3>${title}</h3></div>${help ? `<p class="ideas-hint" style="text-align:left;margin:0 0 10px;">${help}</p>` : ''}${inner}</div>`;
   const details = `${lab('Event name')}<input id="cfTitle" type="text" maxlength="80" placeholder="e.g. Pottery night" value="${escapeCm(ev ? ev.title : '')}" style="${F}">
     <div class="ee-2"><div>${lab('Date')}<input id="cfDate" type="date" value="${escapeCm(ev && !ev.tbd ? ev.date : (opts.presetDate || ''))}" style="${F}">${lab('Last day (optional — multi-day)')}<input id="cfEndDate" type="date" value="${escapeCm(ev && ev.endDate ? ev.endDate : '')}" style="${F}"></div><div>${lab('Time (optional)')}<input id="cfTime" type="text" maxlength="30" placeholder="e.g. 6:30 – 9 PM" value="${escapeCm(ev ? ev.time : '')}" style="${F}"></div></div>
+    <div id="cfAlt"></div>
     <label class="ee-chk"><input type="checkbox" id="cfTbd" ${ev && ev.tbd ? 'checked' : ''}> 🕒 Date to be decided</label>
     ${lab('🎟️ Ticket price (e.g. $15 — or write Free)')}<input id="eePrice" maxlength="30" placeholder="e.g. $15 or Free" value="${escapeCm(form0 && form0.payment ? (form0.payment.amount || '') : (ev && ev.priceText ? ev.priceText : ''))}" style="${F}">
     ${lab('Location')}<input id="cfPlace" type="hidden" value="${escapeCm(ev ? ev.place : '')}"><div id="cfPlaceSlot"></div><div id="cfPlaceChosen" class="ev-loc-chosen${ev && ev.place ? '' : ' empty'}" style="margin:0 0 8px;">${ev && ev.place ? '📍 ' + escapeCm(ev.place) : 'No place chosen yet'}</div>
@@ -9146,6 +9169,17 @@ function calEventEditor(ev, opts){
   q('#cfRepeat').addEventListener('change', paintRep); q('#cfRepUntil').addEventListener('change', paintRep); q('#cfDate').addEventListener('change', paintRep);
   q('#cfRepAdd').addEventListener('click', () => { const v = val('#cfRepDate'); if(v && !repPicked.includes(v)) repPicked.push(v); q('#cfRepDate').value = ''; paintRep(); });
   q('#cfRepChips').addEventListener('click', e => { const b = e.target.closest('.cfRepX'); if(!b) return; repPicked.splice(repPicked.indexOf(b.dataset.d), 1); paintRep(); });
+  // ---- other dates to choose from ----
+  const paintAlt = () => {
+    const box = q('#cfAlt'); box.hidden = q('#cfTbd').checked;
+    box.innerHTML = altD.map((o, i) => `<div style="margin:0 0 10px;padding:10px 12px;border-radius:12px;border:2px dashed #ce8491;background:#fef7f4;"><div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 6px;"><b style="color:#76220b;">📅 Option ${i + 2}</b><button type="button" class="fb-mini altX" data-i="${i}" aria-label="Remove this option">✕ Remove</button></div><div class="ee-2"><div>${lab('Date')}<input type="date" class="altF" data-i="${i}" data-k="date" value="${escapeCm(o.date || '')}" style="${F}"></div><div>${lab('Last day (optional)')}<input type="date" class="altF" data-i="${i}" data-k="endDate" value="${escapeCm(o.endDate || '')}" style="${F}"></div></div></div>`).join('')
+      + (altD.length < 5 ? `<button type="button" class="fb-mini" id="altAdd" style="margin:0 0 8px;">➕ ${altD.length ? 'Add one more option' : 'Offer another weekend to choose from'}</button>` : '')
+      + (altD.length ? `<p class="ideas-hint" style="text-align:left;margin:0 0 10px;">It shows on the calendar on every option. When people sign up they must pick the one they prefer, or “${altD.length > 1 ? 'Any of these' : 'Either one'} works for me”. See the picks in 👥 People, then choose the final dates there.</p>` : '');
+  };
+  q('#cfAlt').addEventListener('click', e => { const x = e.target.closest('.altX'); if(x){ altD.splice(+x.dataset.i, 1); dirty = true; paintAlt(); return; }
+    if(e.target.closest('#altAdd')){ const wk = k => { if(!k) return ''; const d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); }, l = altD[altD.length - 1] || { date: val('#cfDate'), endDate: val('#cfEndDate') }; altD.push({ date: wk(l.date), endDate: wk(l.endDate) }); dirty = true; paintAlt(); } }); // starts as the weekend after
+  q('#cfAlt').addEventListener('change', e => { const f = e.target.closest('.altF'); if(f) altD[+f.dataset.i][f.dataset.k] = f.value; });
+  q('#cfTbd').addEventListener('change', paintAlt); paintAlt();
   // ---- gather / validate / save ----
   const fallbackClub = () => oldIds[0] || ((typeof adminClubs === 'function' ? adminClubs() : [])[0] || clubs[0] || {}).id;
   const gather = () => {
@@ -9157,7 +9191,7 @@ function calEventEditor(ev, opts){
     const theme = { hide: ['club'], order: ['hosts', 'title', 'date', 'price', 'rsvpby', 'place', 'map', ...photoBlocks.map(b => 'b:' + b.id), 'desc', ...oldBlocks.filter(b => b.id).map(b => 'b:' + b.id), 'spots', 'going', 'action', 'form', 'link'] };
     const payment = mode === 'pay' || (mode !== 'msg' && qs.some(f => f.prices && Object.keys(f.prices).length)) ? (() => { const p = { amount: pay.amount, link: pay.link || '', note: pay.note || '' }; p.required = true; const ao = pay.addons.filter(a => String(a.label || '').trim() && a.price !== '' && Number.isFinite(Number(a.price))).map(a => ({ id: a.id || nid(), label: String(a.label).trim(), price: Number(a.price) })); if(ao.length) p.addons = ao; if(pay.tip){ p.tip = true; if(pay.tipTo) p.tipTo = pay.tipTo; } return p; })() : undefined;
     const form = mode === 'msg' ? null : calFormWithTerms({ title: form0 && form0.title, fields: qs.map(({ _rows, ...f }) => ({ ...f, label: String(f.label || '').trim() })) }, gTerms, evTerms, payment || null);
-    return { title: val('#cfTitle').trim(), tbd, date: tbd ? '' : val('#cfDate'), endDate: tbd ? '' : val('#cfEndDate'), time: val('#cfTime').trim(), place: val('#cfPlace'), mapUrl: cleanMapLink(val('#cfMap') || ''), placePrivate: q('#cfPlacePriv').checked,
+    return { title: val('#cfTitle').trim(), tbd, date: tbd ? '' : val('#cfDate'), endDate: tbd ? '' : val('#cfEndDate'), altDates: tbd ? [] : altD.map(o => ({ date: o.date || '', endDate: o.endDate || '' })), time: val('#cfTime').trim(), place: val('#cfPlace'), mapUrl: cleanMapLink(val('#cfMap') || ''), placePrivate: q('#cfPlacePriv').checked,
       spotsAlert: alertMode === 'real' ? { mode: 'real' } : alertMode === 'custom' && parseInt(alertN, 10) >= 1 ? { mode: 'custom', n: parseInt(alertN, 10) } : null,
       capacity: mode === 'msg' ? 0 : (parseInt(keepCap, 10) || 0), rsvpBy: mode === 'msg' || tbd ? '' : keepRsvp, rsvpHide: !showRsvp, clubIds: ids, hosts: hostsOut, blocks, theme, desc: val('#eeDesc'),
       signup: mode === 'msg' ? 'msg' : form ? 'form' : 'rsvp', inviteOnly: mode !== 'msg' && inviteOn, contactUrl: mode === 'msg' ? keepContact.trim() : '', form, priceText: payment ? '' : (calIsFreeText(val('#eePrice')) ? (val('#eePrice').trim().slice(0, 30)) : ''), slug: val('#eeSlug').trim() };
@@ -9166,10 +9200,11 @@ function calEventEditor(ev, opts){
   const validate = g => {
     if(g.title.length < 3) return fail('Give the event a name (3+ letters).', 'eeDetails');
     if(!g.tbd && !g.date) return fail('Pick a date (or tick “Date to be decided”).', 'eeDetails');
+    { const all = [{ date: g.date, endDate: g.endDate }, ...g.altDates]; if(g.altDates.some(o => !o.date)) return fail('Pick the date for each option (or remove it).', 'eeDetails'); if(new Set(all.map(o => o.date)).size < all.length) return fail('Two options start on the same day. Change one of them.', 'eeDetails'); if(all.some(o => o.endDate && o.endDate < o.date)) return fail('One of the last days is before its first day.', 'eeDetails'); if(g.altDates.length && q('#cfRepeat').value) return fail('Use either “another weekend to choose from” or “Repeat this event”, not both.', 'eeDetails'); }
     if(!g.clubIds.length) return fail('Pick a hosting club (or ✕ for no host).', 'eeHosts');
     if(orgs.some(o => !o.name.trim() && (o.link || o.logo))) return fail('Give the outside organization a name.', 'eeHosts');
     if(orgs.some(o => o.link && !/^(https:\/\/|mailto:|tel:)/i.test(o.link))) return fail('An organization link must start with https://', 'eeHosts');
-    if(g.rsvpBy && g.date && g.rsvpBy > (g.endDate || g.date)) return fail('The last day to RSVP is after the event — pick an earlier day.', 'eeSignup');
+    if(g.rsvpBy && g.date && g.rsvpBy > [g, ...g.altDates].map(o => o.endDate || o.date).sort().pop()) return fail('The last day to RSVP is after the event — pick an earlier day.', 'eeSignup');
     if(mode === 'pay' && !pay.amount && !qs.some(f => f.prices && Object.keys(f.prices).length)) return fail('Add the ticket price (in Details) for a paid event.', 'eeDetails');
     if(mode === 'pay' && !/\d/.test(pay.amount) && !qs.some(f => f.prices && Object.keys(f.prices).length)) return fail('Type the ticket price as a number, e.g. $15 — or write Free.', 'eeDetails');
     if(mode === 'pay' && pay.link && !/^https:\/\//i.test(pay.link)) return fail('The payment link must start with https://', 'eeSignup');
@@ -9181,8 +9216,8 @@ function calEventEditor(ev, opts){
   const close = force => { if(!force && dirty && !confirm('Close without saving your changes?')) return; if(!inline){ host.remove(); document.body.style.overflow = prevOv; try { localStorage.removeItem('evEditOpen'); } catch {} } };
   const preview = () => {
     const g = gather(), w = document.createElement('div'); w.className = 'fb-page'; w.style.zIndex = '10090';
-    const d = { ...g, clubTitle: '', clubId: g.clubIds[0] }; if(g.rsvpHide) d.rsvpBy = '';
-    w.innerHTML = `<div class="fb-wrap"><div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;"><button type="button" class="fb-mini" id="pvClose">← Back to editing</button><strong>Preview</strong></div><div class="fb-card" style="display:flex;flex-direction:column;">${calCompose(d, [['hosts', calHostsHtml(d)], ['title', `<h3 style="margin:0 0 4px;">${escapeCm(g.title || 'Your event')}</h3>`], ['rsvpby', calRsvpByHtml(d)], ['date', `<p class="idea-pop-date">📅 ${escapeCm(g.date ? ideaLongDate(g.date) : 'Date to be decided')}${g.time ? ' · ⏰ ' + escapeCm(g.time) : ''}</p>`], ['price', calPriceHtml(d)], ['place', g.place ? `<p style="margin:4px 0;">📍 ${escapeCm(g.place)}</p>` : ''], ['map', g.mapUrl ? calMapHtml({ mapUrl: g.mapUrl, place: g.place, title: g.title }) : ''], ['desc', calDescHtml(d, true)],
+    const d = { ...g, clubTitle: '', clubId: g.clubIds[0] }; if(g.rsvpHide) d.rsvpBy = ''; if(g.altDates.length && g.signup !== 'msg') g.form = { ...(g.form || { title: 'Sign-up form', intro: '' }), fields: [calDatesQ([{ date: g.date, endDate: g.endDate }, ...g.altDates].filter(o => o.date).sort((a, b) => a.date.localeCompare(b.date))), ...((g.form && g.form.fields) || [])] };
+    w.innerHTML = `<div class="fb-wrap"><div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;"><button type="button" class="fb-mini" id="pvClose">← Back to editing</button><strong>Preview</strong></div><div class="fb-card" style="display:flex;flex-direction:column;">${calCompose(d, [['hosts', calHostsHtml(d)], ['title', `<h3 style="margin:0 0 4px;">${escapeCm(g.title || 'Your event')}</h3>`], ['rsvpby', calRsvpByHtml(d)], ['date', `<p class="idea-pop-date">📅 ${escapeCm(g.date ? calRangeLong(g) : 'Date to be decided')}${g.time ? ' · ⏰ ' + escapeCm(g.time) : ''}</p>`], ['price', calPriceHtml(d)], ['place', g.place ? `<p style="margin:4px 0;">📍 ${escapeCm(g.place)}</p>` : ''], ['map', g.mapUrl ? calMapHtml({ mapUrl: g.mapUrl, place: g.place, title: g.title }) : ''], ['desc', calDescHtml(d, true)],
       ['action', g.signup === 'msg' ? calMsgBtnHtml({ ...d, contactUrl: /^\+?[\d\s().-]{7,}$/.test(g.contactUrl) ? 'https://wa.me/' + g.contactUrl.replace(/\D/g, '') : g.contactUrl }, false) : ''],
       ['form', g.form ? `<div class="fb-card" style="box-shadow:none;margin-top:10px;"><h3 style="margin:0 0 4px;">📝 Sign up</h3>${calFormFieldsHtml(g.form, {}, false)}${calAddonsHtml(g.form, [])}${calPriced(g.form) ? '<div class="calCart"></div>' : ''}<button type="button" class="club-guide-btn" disabled style="width:100%;text-align:center;">Submit (preview)</button></div>` : (g.signup === 'rsvp' ? '<button type="button" class="club-guide-btn" disabled style="width:100%;text-align:center;">Count me in (preview)</button>' : '')]])}</div></div>`;
     document.body.appendChild(w); if(g.form) wireCalAddons(w, g.form); else calWireSignatures(w); w.querySelector('#pvClose').addEventListener('click', () => w.remove());
@@ -9471,6 +9506,7 @@ function nativeFeat(){ try { return isNativeApp() && window.Capacitor.Plugins &&
 const _calNative = {};
 function calNativeBtn(d){
   if(!nativeFeat() || !d || !d.date) return '';
+  { const o = calOpts(d), m = o.find(x => x.date === d.myPick); if(o.length && !m) return ''; if(m) d = { ...d, ...m, altDates: [] }; }
   _calNative[d.id || d.slug || d.title] = d;
   return `<div style="margin:6px 0;"><button type="button" class="fb-mini calAddNative" data-id="${escapeCm(d.id || d.slug || d.title)}">📅 Add to my Calendar</button></div>`;
 }
@@ -10691,8 +10727,8 @@ function goBadminton(){
 document.addEventListener('click', e => { const sb = e.target.closest('a[href="#bmstandings"]'); if(sb){ e.preventDefault(); document.querySelectorAll('.mem-pop').forEach(x => x.remove()); openBadmintonStandings(); return; } const a = e.target.closest('a[href="/badminton"],[data-href="/badminton"]'); if(a){ e.preventDefault(); e.stopPropagation(); goBadminton(); } }, true);
 
 /* ---- Native app extras: links that open the app, event reminders, the unread badge, the "please update" gate ---- */
-function openEventIcs(id){
-  const url = location.origin + '/api/event-ics/' + encodeURIComponent(id);
+function openEventIcs(id, day){
+  const url = location.origin + '/api/event-ics/' + encodeURIComponent(id) + (day && day !== 'any' ? '?d=' + encodeURIComponent(day) : '');
   try { const B = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Browser; if(B && B.open){ B.open({ url }); return; } } catch {}
   window.open(url, '_blank');
 }
@@ -12296,7 +12332,7 @@ async function admCeTogglePin(id){
     else {
       if(!ev) return;
       if(list.length >= 3){ const old = (state.clubCal || []).find(e => e.id === list[0].id); if(!confirm(`Only 3 events can be featured. Replace “${old ? old.title : 'the older one'}” with “${ev.title}”?`)) return; list = list.slice(1); }
-      list = list.concat([{ id, until: ev.endDate || ev.date }]);
+      list = list.concat([{ id, until: calLast(ev) }]);
     }
     state.admFeat = await admFeatApi('PUT', { pins: { ...d.pins, hosted: list } }); state.featuredAt = 0; state.featured = null;
     if(!on && !state.admFeat.pins.hosted.some(p => p.id === id)) throw new Error("That event can't be featured (it needs a date that hasn't passed).");
@@ -12306,7 +12342,7 @@ async function admCeTogglePin(id){
 function admCeListHtml(){
   const all = (state.clubCal || []).filter(e => !String(e.id).startsWith('idea:'));
   const today = new Date().toISOString().slice(0, 10), f = state.admCeFilter || 'upcoming', q = (state.admCeQ || '').trim().toLowerCase();
-  const list = all.filter(e => (f === 'all' || (f === 'past' ? e.date < today : e.date >= today)) && (!q || `${e.title} ${e.clubTitle || ''} ${e.place || ''}`.toLowerCase().includes(q)))
+  const list = all.filter(e => (f === 'all' || (f === 'past' ? (calOpts(e).length ? calLast(e) : e.date) < today : (calOpts(e).length ? calLast(e) : e.date) >= today)) && (!q || `${e.title} ${e.clubTitle || ''} ${e.place || ''}`.toLowerCase().includes(q)))
     .sort((a, b) => f === 'past' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date));
   if(!state.clubCal) return '<p class="av-msg">Loading events…</p>';
   if(state.cmAdminLoggedIn === true && !state.admFeat) admCeLoadFeat();
@@ -12315,10 +12351,10 @@ function admCeListHtml(){
   const card = e => {
     const rs = e.rsvps || [], going = rs.filter(r => r.status === 'going').length, pend = rs.length - going, col = clubCol(e.clubId);
     return `<div class="fb-card" style="border-color:${col.fg};box-shadow:3px 3px 0 ${col.fg};">
-      <div style="display:flex;gap:10px;align-items:flex-start;"><span class="cal-date" style="background:${col.bg};color:${col.fg};flex:0 0 74px;">${escapeCm(calDateLabel(e.date))}${e.date < today ? '<br><small>past</small>' : ''}</span>
+      <div style="display:flex;gap:10px;align-items:flex-start;"><span class="cal-date" style="background:${col.bg};color:${col.fg};flex:0 0 74px;">${escapeCm(calDateLabel(e.date))}${calOpts(e).slice(1).map(o => '<br><small>or ' + escapeCm(calDateLabel(o.date)) + '</small>').join('')}${(calOpts(e).length ? calLast(e) : e.date) < today ? '<br><small>past</small>' : ''}</span>
         <span style="flex:1;min-width:0;"><strong style="font-size:16px;overflow-wrap:break-word;">${escapeCm(e.title)}</strong><br><small style="color:#776867;">🏷 ${escapeCm(e.clubTitle || avClubTitle(e.clubId))}${e.time ? ' · ⏰ ' + escapeCm(e.time) : ''}${e.place ? ' · 📍 ' + escapeCm(e.place) : ''}</small><br>
-        <small>👥 <b>${going}</b> ${calIsPast(e.endDate || e.date) ? 'attended' : 'going'}${pend ? ` · <b style="color:#b3261e;">${pend} waiting</b>` : ''} · ${e.form ? `📝 form (${e.form.fields.length} question${e.form.fields.length === 1 ? '' : 's'})` : (e.hasForm ? '🔒 has a form (no access)' : '<span style="color:#776867;">no form</span>')}${(e.formLeads || []).length ? ` · 🔑 ${e.formLeads.length} leader${e.formLeads.length === 1 ? '' : 's'}` : ''}${e.rsvpBy ? ` · RSVP by ${escapeCm(calDateLabel(e.rsvpBy))}` : ''}</small></span></div>
-      <div class="fb-row"><button type="button" class="fb-mini ce-edit" data-ceid="${escapeCm(e.id)}">✏️ Edit event &amp; form</button>${state.cmAdminLoggedIn === true && e.form ? `<button type="button" class="fb-mini ce-lead" data-ceid="${escapeCm(e.id)}">🔑 Leader access</button>` : ''}<button type="button" class="fb-mini ce-att" data-ceid="${escapeCm(e.id)}">👥 Attendees</button>${state.cmAdminLoggedIn === true && !e.tbd && (pins.includes(e.id) || (e.endDate || e.date) >= admCeDay()) ? `<button type="button" class="fb-mini ce-pin" data-ceid="${escapeCm(e.id)}" style="${pins.includes(e.id) ? 'background:#fde9a8;font-weight:800;' : ''}">${pins.includes(e.id) ? '⭐ Featured · tap to remove' : '⭐ Feature on Home'}</button>` : ''}</div></div>`;
+        <small>👥 <b>${going}</b> ${calIsPast(calLast(e)) ? 'attended' : 'going'}${pend ? ` · <b style="color:#b3261e;">${pend} waiting</b>` : ''} · ${e.form ? `📝 form (${e.form.fields.length} question${e.form.fields.length === 1 ? '' : 's'})` : (e.hasForm ? '🔒 has a form (no access)' : '<span style="color:#776867;">no form</span>')}${(e.formLeads || []).length ? ` · 🔑 ${e.formLeads.length} leader${e.formLeads.length === 1 ? '' : 's'}` : ''}${e.rsvpBy ? ` · RSVP by ${escapeCm(calDateLabel(e.rsvpBy))}` : ''}</small></span></div>
+      <div class="fb-row"><button type="button" class="fb-mini ce-edit" data-ceid="${escapeCm(e.id)}">✏️ Edit event &amp; form</button>${state.cmAdminLoggedIn === true && e.form ? `<button type="button" class="fb-mini ce-lead" data-ceid="${escapeCm(e.id)}">🔑 Leader access</button>` : ''}<button type="button" class="fb-mini ce-att" data-ceid="${escapeCm(e.id)}">👥 Attendees</button>${state.cmAdminLoggedIn === true && !e.tbd && (pins.includes(e.id) || calLast(e) >= admCeDay()) ? `<button type="button" class="fb-mini ce-pin" data-ceid="${escapeCm(e.id)}" style="${pins.includes(e.id) ? 'background:#fde9a8;font-weight:800;' : ''}">${pins.includes(e.id) ? '⭐ Featured · tap to remove' : '⭐ Feature on Home'}</button>` : ''}</div></div>`;
   };
   return (pinned.length ? `<p style="margin:4px 0 6px;font-weight:800;">⭐ Featured on Home <small style="font-weight:400;color:#776867;">(everyone sees these)</small></p>${pinned.map(card).join('')}${rest.length ? '<p style="margin:14px 0 6px;font-weight:800;">Everything else</p>' : ''}` : '') + rest.map(card).join('');
 }
@@ -12562,7 +12598,7 @@ ${g.subs ? g.subs.map(x => `<div style="margin:10px 0 0;padding:5px 12px;font-we
     document.getElementById('prDoc').innerHTML = `<div style="text-align:center;padding-bottom:12px;margin-bottom:16px;border-bottom:${C.rule};color:${C.ink};font-family:system-ui,-apple-system,sans-serif;">
       <div style="font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:${C.soft};">Check-in list</div>
       <div style="font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:700;color:${C.head};margin:4px 0;overflow-wrap:break-word;">${escapeCm(ev.title)}</div>
-      <div style="font-size:14px;color:${C.soft};">${escapeCm(calDateLabel(ev.date))}${ev.time ? ' · ' + escapeCm(ev.time) : ''}${ev.place ? ' · ' + escapeCm(ev.place) : ''}</div>
+      <div style="font-size:14px;color:${C.soft};">${escapeCm(calOpts(ev).length ? calRangeLong(ev) : calDateLabel(ev.date))}${ev.time ? ' · ' + escapeCm(ev.time) : ''}${ev.place ? ' · ' + escapeCm(ev.place) : ''}</div>
       <div style="font-size:13px;margin-top:4px;color:${C.ink};"><b>${list.length}</b> ${list.length === 1 ? 'person' : 'people'}${by ? ' · grouped by ' + escapeCm(shortL(by).toLowerCase()) : ''} · tick the box as each guest arrives</div>${o.spots ? spotsBox() : ''}</div>
       <div style="font-family:system-ui,-apple-system,sans-serif;">${groups.map(grp).join('') || '<p style="text-align:center;color:' + C.soft + ';">Nobody to list yet.</p>'}${waitBox()}</div>
       <div style="text-align:center;font-size:11px;color:${C.soft};margin-top:10px;font-family:system-ui,sans-serif;">Printed ${escapeCm(new Date().toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }))}</div>`;
@@ -12640,9 +12676,9 @@ async function wireAdmForms(){
     (ev.rsvps || []).forEach(addT); resp.forEach(addT);
     const signed = u => taken.has(String(u.id)) || names.has(nrm(u.name)) || (key2(u.name) && key2(u.name).length > 2 && keys.has(key2(u.name))) || (dig(u.phone).length >= 10 && phones.has(dig(u.phone))) || (u.email && mails.has(String(u.email).trim().toLowerCase()));
     const all = (users || []).filter(u => !u.archived && !signed(u));
-    const details = [calDateLabel(ev.date), ev.time, ev.place ? '@ ' + ev.place : ''].filter(Boolean).join(' · ');
+    const details = [calOpts(ev).length ? calRangeLong(ev) : calDateLabel(ev.date), ev.time, ev.place ? '@ ' + ev.place : ''].filter(Boolean).join(' · ');
     const evCity = (() => { if(ev.city && !/\d/.test(ev.city)) return String(ev.city).trim().split(',')[0].trim(); const pl = String(ev.place || ''); if(!pl) return ''; const known = ['Toronto', 'Mississauga', 'Brampton', 'Etobicoke', 'Scarborough', 'North York', 'Markham', 'Vaughan', 'Richmond Hill', 'Oakville', 'Burlington', 'Milton', 'Hamilton', 'Pickering', 'Ajax', 'Whitby', 'Oshawa', 'Waterloo', 'Kitchener', 'Guelph', 'London', 'Ottawa', 'Niagara Falls', 'Newmarket', 'Aurora', 'Caledon', 'Georgetown', 'Stouffville', 'Cambridge']; const hit = known.find(c => new RegExp('\\b' + c + '\\b', 'i').test(pl)); if(hit) return hit; const parts = pl.split(',').map(x => x.trim()).filter(Boolean), pi = parts.findIndex(x => /^(ON|Ont\.?|Ontario)\b/i.test(x) || /\b[A-Z]\d[A-Z]\s?\d[A-Z]\d\b/.test(x)); const c = pi > 0 ? parts[pi - 1] : ''; return c && !/\d/.test(c) && c.split(' ').length <= 3 ? c : ''; })();
-    const msgFor = u => `Salam ${String(u.name || '').split(' ')[0] || ''}, are you down for ${ev.title} on ${calDateLabel(ev.date)}${evCity ? ' in ' + evCity : ''}? lmk!`.replace('  ', ' ');
+    const msgFor = u => `Salam ${String(u.name || '').split(' ')[0] || ''}, are you down for ${ev.title} on ${calOpts(ev).length ? calRangeLong(ev) : calDateLabel(ev.date)}${evCity ? ' in ' + evCity : ''}? lmk!`.replace('  ', ' ');
     const ago = t => { if(!t) return 'never'; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? d + ' days ago' : d < 365 ? Math.floor(d / 30) + ' mo ago' : '1y+ ago'; };
     const clubIds = [...new Set(all.flatMap(u => u.clubs || []))];
     let fClub = ev.clubId && clubIds.includes(ev.clubId) ? ev.clubId : 'all', sort = 'active';
@@ -13298,7 +13334,7 @@ function waEventMsg(key, name, ev){
   const t = (state.waTemplates && state.waTemplates[key]) || WA_DEFAULTS[key];
   const first = String(name || '').trim().split(/\s+/)[0] || 'there';
   return t.replace(/\{first\}/g, first).replace(/\{name\}/g, String(name || '')).replace(/\{event\}/g, ev.title || 'the event')
-    .replace(/\{date\}/g, ideaLongDate(ev.date)).replace(/\{time\}/g, ev.time ? ' at ' + ev.time : '').replace(/\{place\}/g, ev.place ? ' · ' + ev.place : '')
+    .replace(/\{date\}/g, calOpts(ev).length ? calRangeLong(ev) : ideaLongDate(ev.date)).replace(/\{time\}/g, ev.time ? ' at ' + ev.time : '').replace(/\{place\}/g, ev.place ? ' · ' + ev.place : '')
     .replace(/\{amount\}/g, ((ev.form || {}).payment || {}).amount || 'the amount due');
 }
 async function loadWaTemplates(){

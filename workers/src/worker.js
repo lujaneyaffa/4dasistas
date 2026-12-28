@@ -690,7 +690,7 @@ const homePulseData = async (env) => {
   const users = (await listAllUsers(env)).filter((u) => u && u.name && u.username && u.username !== "test" && !(u.archived && u.archived.reason !== "travelling"));
   const wk = Date.now() - 7 * 86400000, fresh = users.filter((u) => u.createdAt && u.createdAt >= wk).sort((a, b) => b.createdAt - a.createdAt);
   const annivs = []; for (const u of users) { if (!u.createdAt) continue; const cd = new Date(u.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }); if (cd.slice(5) === md && cy > Number(cd.slice(0, 4))) annivs.push({ name: pubName(u.name, u.username), years: cy - Number(cd.slice(0, 4)) }); }
-  let eventsToday = 0, goingToday = 0; try { for (const e of await readClubCal(env)) if (!e.tbd && e.date === todayT && e.kind !== "idea") { eventsToday++; goingToday += (e.rsvps || []).filter((r) => r.status === "going").length; } } catch {}
+  let eventsToday = 0, goingToday = 0; try { for (const e of calEach(await readClubCal(env))) if (!e.tbd && e.date === todayT && e.kind !== "idea") { eventsToday++; goingToday += (e.rsvps || []).filter((r) => r.status === "going").length; } } catch {}
   const data = { total: users.length, newCount: fresh.length, newNames: fresh.slice(0, 6).map((u) => pubName(u.name, u.username)), bdays: users.filter((u) => u.bday === md && u.bdayShow).map((u) => pubName(u.name, u.username)).slice(0, 10), annivs: annivs.slice(0, 10), today: { events: eventsToday, going: goingToday } };
   _pulseMemo = { at: Date.now(), data }; return data;
 };
@@ -1468,7 +1468,7 @@ const featPools = async (env, today) => {
     pub.ok.add(String(it.id)); if (f !== "trips") pub.pick.push(String(it.id));
   }
   const hosted = { pick: [], ok: new Set() };
-  for (const e of await readClubCal(env)) if (e && !e.tbd && (e.endDate || e.date) >= today && e.id) { hosted.pick.push(e.id); hosted.ok.add(e.id); }
+  for (const e of await readClubCal(env)) if (e && !e.tbd && calLast(e) >= today && e.id) { hosted.pick.push(e.id); hosted.ok.add(e.id); }
   const biz = { pick: [], ok: new Set() };
   for (const r of await readItems("resources")) {
     if (!r || !r.id) continue; biz.ok.add(String(r.id));
@@ -1658,7 +1658,7 @@ const calShareImage = (env, ev) => {
 const calSharePage = (env, ev, pageUrl, dest) => {
   const site = env.SITE_ORIGIN || "https://4dasistas.ca", photo = calShareImage(env, ev), img = photo || `${site}/assets/og-4ds.png`;
   const title = ev ? `${ev.title}` : "4DASISTAS";
-  const when = ev && !ev.tbd && ev.date ? new Date(ev.date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) : "";
+  const when = calOpts(ev).length ? calWhen(ev) : ev && !ev.tbd && ev.date ? new Date(ev.date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) : "";
   const about = ev ? calPlain(ev.desc || "").replace(/(^|\n)\s*(#+|[-•]|>)\s*/g, "$1").replace(/\s+/g, " ").trim() : "";
   const desc = (ev ? [when, ev.time || "", ev.placePrivate ? "" : ev.place || "", about].filter(Boolean).join(" · ") : "Community events for Muslim women in the GTA.").slice(0, 200);
   const m = (k, v) => `<meta ${k.startsWith("og:") ? "property" : "name"}="${k}" content="${escapeHtml(v)}">`;
@@ -1748,7 +1748,7 @@ const calImgSave = async (request, env, evId) => {
   await env.DB.prepare("INSERT INTO cal_images (id, ev, ctype, b64, at) VALUES (?, ?, ?, ?, ?)").bind(id, evId || "", ctype, btoa(bin), Date.now()).run();
   return { id, url: `/api/cal-img/${id}` };
 };
-const calEditSnap = (ev) => ({ at: Date.now(), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", rsvpBy: ev.rsvpBy || "", rsvpHide: !!ev.rsvpHide, blocks: ev.blocks || null, theme: ev.theme || null, hosts: ev.hosts || null, form: ev.form || null });
+const calEditSnap = (ev) => ({ at: Date.now(), title: ev.title, date: ev.date, endDate: ev.endDate || "", altDates: ev.altDates || [], time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", rsvpBy: ev.rsvpBy || "", rsvpHide: !!ev.rsvpHide, blocks: ev.blocks || null, theme: ev.theme || null, hosts: ev.hosts || null, form: ev.form || null });
 // Check one person's answers against the form; returns {answers} or {error}.
 // Which add-ons were ticked + the total owed: base ticket + priced choices in the answers + add-ons. Prices always come from the form, never the browser.
 const calAddonSelection = (form, ids, answers) => {
@@ -1794,7 +1794,7 @@ const calConfirmEmail = (env, ctx, ev, p) => ctx.waitUntil((async () => {
     const origin = env.SITE_ORIGIN || "https://4dasistas.ca", url = `${origin}/#/form/${ev.slug || ev.id}`, pay = (ev.form && ev.form.payment) || null, wl = p.status === "waitlist";
     const mineUrl = p.gid ? `${origin}/?reg=${encodeURIComponent(ev.id)}&g=${encodeURIComponent(p.gid)}&t=${await calGuestPayTok(env, ev.id, p.gid)}#/form/${ev.slug || ev.id}` : "";
     const money = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, "")}`;
-    const rows = emailRow("Event", escapeHtml(ev.title)) + (ev.date ? emailRow("Date", escapeHtml(new Date(ev.date + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }))) : "") + (ev.time ? emailRow("Time", escapeHtml(ev.time)) : "")
+    const rows = emailRow("Event", escapeHtml(ev.title)) + (calOpts(ev).length ? emailRow("Date", escapeHtml(calWhen(ev, calPickOf(ev, p.answers).pick))) : ev.date ? emailRow("Date", escapeHtml(new Date(ev.date + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }))) : "") + (ev.time ? emailRow("Time", escapeHtml(ev.time)) : "")
       + (ev.place && !wl ? emailRow("Place", escapeHtml(ev.place) + (ev.mapUrl ? ` · <a href="${escapeHtml(ev.mapUrl)}">map</a>` : "")) : "") + emailRow("Name", escapeHtml(p.name)) + emailRow("Status", wl ? "⏳ On the waitlist — we'll let you know if a spot opens" : "✅ You're going")
       + (p.addons && p.addons.length ? emailRow("Add-ons", escapeHtml(p.addons.join(", "))) : "") + (p.total != null && pay ? emailRow("Total", `<strong>${escapeHtml(money(p.total))}</strong> CAD`) : "")
       + ((ev.form && (ev.form.fields || []).some((f) => f.type === "agree" || f.type === "signature")) ? emailRow("Terms", "✓ Agreed &amp; signed") : "");
@@ -1821,7 +1821,7 @@ const calPaidNotify = (env, ctx, ev, r, quiet) => ctx.waitUntil((async () => {
     if (!email) email = okEmail(entry.contact);
     if (!email && quiet) return; // you marked it yourself: no copy to you, and nobody to send to
     const total = Number(r.paidAmount) > 0 ? Number(r.paidAmount) : Number(entry.total), amt = Number.isFinite(total) ? `$${total.toFixed(2).replace(/\.00$/, "")} CAD${Number(r.paidAmount) > 0 && Number(entry.total) > 0 && r.paidAmount > entry.total ? " (includes the card processing fee)" : ""}` : "";
-    const rows = emailRow("Event", escapeHtml(ev.title)) + (ev.date ? emailRow("Date", escapeHtml(ev.date)) : "") + emailRow("Name", escapeHtml(r.name || "")) + (amt ? emailRow("Paid", `<strong>${escapeHtml(amt)}</strong>`) : "") + emailRow("How", r.paidVia === "stripe" ? "Card / Apple Pay / Google Pay (Stripe)" : "Confirmed by the organiser") + emailRow("When", escapeHtml(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto", dateStyle: "medium", timeStyle: "short" })));
+    const rows = emailRow("Event", escapeHtml(ev.title)) + (ev.date ? emailRow("Date", escapeHtml(calOpts(ev).length ? calWhen(ev, r.pick) : ev.date)) : "") + emailRow("Name", escapeHtml(r.name || "")) + (amt ? emailRow("Paid", `<strong>${escapeHtml(amt)}</strong>`) : "") + emailRow("How", r.paidVia === "stripe" ? "Card / Apple Pay / Google Pay (Stripe)" : "Confirmed by the organiser") + emailRow("When", escapeHtml(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto", dateStyle: "medium", timeStyle: "short" })));
     const html = emailShell(env, { emoji: "💚", title: "Payment received", preheader: ev.title, body: `<p style="margin:0 0 12px">Hi ${escapeHtml(String(r.name || "there").split(/\s+/)[0])}, thank you! We've received your payment — you're all set.</p>${emailTable(rows)}<p style="margin:16px 0 4px">${emailBtn(`${origin}/#/form/${ev.slug || ev.id}`, "Open the event page →")}</p>`, footer: "Keep this email as your receipt. Questions? Write to admin@4dasistas.ca." });
     await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [email || CAL_ADMIN_MAIL], ...(email && !quiet ? { bcc: [CAL_ADMIN_MAIL] } : {}), subject: `Payment received: ${ev.title}${email ? "" : " — " + (r.name || "")}`, html, reply_to: CAL_ADMIN_MAIL });
   } catch (e) { console.error("payment email failed", String(e && e.message || e)); }
@@ -2052,7 +2052,7 @@ const calMigrateAnswers = (env, evId, oldForm, newForm) => calWithLock(env, "cal
   if (!oldForm || !newForm) return 0;
   const maps = {};
   for (const nf of newForm.fields || []) {
-    if ((nf.type !== "choice" && nf.type !== "multi") || nf.unique) continue;
+    if ((nf.type !== "choice" && nf.type !== "multi") || nf.unique || nf.id === CAL_DQ) continue;
     const of = (oldForm.fields || []).find((x) => x.id === nf.id && x.type === nf.type); if (!of) continue;
     const O = of.options || [], N = nf.options || [], gone = O.filter((o) => !N.includes(o)), fresh = N.filter((o) => !O.includes(o)); if (!gone.length || !fresh.length) continue;
     const m = {}, used = new Set();
@@ -2159,20 +2159,20 @@ const calSendReminders = async (env, ctx) => {
   const soonT = new Date(Date.parse(todayT + "T12:00:00Z") + 2 * 86400000).toISOString().slice(0, 10);
   let budget = 10;
   const ydayT = new Date(Date.parse(todayT + "T12:00:00Z") - 86400000).toISOString().slice(0, 10);
-  if (hr >= 10 && hr < 20) for (const ev of await readClubCal(env)) { // 💗 the day after: "How was it?" to everyone who went
+  if (hr >= 10 && hr < 20) for (const ev of calEach(await readClubCal(env))) { // 💗 the day after: "How was it?" to everyone who went
     if (budget <= 0) break; if (ev.tbd || ev.date !== ydayT) continue;
-    const key = `evrem:${ev.id}:review`; let st = {}; try { st = JSON.parse((await env.SITE_DATA.get(key)) || "{}") || {}; } catch {} if (st.done) continue;
+    const key = `evrem:${ev.id}${ev.remKey || ""}:review`; let st = {}; try { st = JSON.parse((await env.SITE_DATA.get(key)) || "{}") || {}; } catch {} if (st.done) continue;
     const sent = new Set(st.sent || []), todo = (ev.rsvps || []).filter((r) => r.status === "going" && !String(r.id).startsWith("g:") && !sent.has(r.id)).slice(0, budget);
     for (const r of todo) { try { await sendPushToUser(env, r.id, { cat: "eventreminders", title: `How was ${ev.title}? 💗`, body: "Tap to rate it with hearts — and add your photos from the day 📸", url: "/#/rate", cat: "events" }); } catch {} sent.add(r.id); budget--; }
     const left = (ev.rsvps || []).filter((r) => r.status === "going" && !String(r.id).startsWith("g:") && !sent.has(r.id)).length;
     await env.SITE_DATA.put(key, JSON.stringify({ sent: [...sent], done: left === 0 }), { expirationTtl: 259200 });
   }
-  for (const ev of await readClubCal(env)) {
+  for (const ev of calEach(await readClubCal(env))) {
     if (budget <= 0) break;
     if (ev.tbd || !ev.date || (ev.date !== todayT && ev.date !== soonT)) continue;
     const sm = ev.date === todayT ? startMin(ev.time) : null, hoursSoon = sm != null && nowMin > sm - 150 && nowMin <= sm - 45;
     if (!daytime && !hoursSoon) continue;
-    const kind = hoursSoon ? "hours" : ev.date === todayT ? "day" : "soon", key = `evrem:${ev.id}:${kind}`;
+    const kind = hoursSoon ? "hours" : ev.date === todayT ? "day" : "soon", key = `evrem:${ev.id}${ev.remKey || ""}:${kind}`;
     let st = {}; try { st = JSON.parse((await env.SITE_DATA.get(key)) || "{}") || {}; } catch {}
     if (st.done) continue;
     if (kind === "day" && sm != null && nowMin > sm - 150) continue; // too close to the start: the "starting soon" one covers it
@@ -2194,9 +2194,53 @@ const calContactUrl = (v) => { const t = String(v || "").trim(); if (!t) return 
 // Last day to RSVP: sign-ups stay open through that day (Toronto time). The organiser can keep the date off the page (rsvpHide); it still closes.
 const calClosed = (ev) => !!(ev && !ev.tbd && /^\d{4}-\d{2}-\d{2}$/.test(ev.rsvpBy || "") && bmToronto() > ev.rsvpBy);
 const calRsvpOut = (ev) => ({ rsvpBy: ev.rsvpHide ? "" : ev.rsvpBy || "", closed: calClosed(ev) });
-const calFields = (b) => ({ rsvpHide: b.rsvpHide === true, mapUrl: b.mapUrl ? (isGoogleMapsUrl(b.mapUrl) || "") : "", title: cleanCalText(b.title, 80), date: String(b.date || ""), time: cleanCalText(b.time, 30), place: cleanCalText(b.place, 200), rsvpBy: /^\d{4}-\d{2}-\d{2}$/.test(String(b.rsvpBy || "")) ? String(b.rsvpBy) : "", desc: String(b.desc || "").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, " ").trim().slice(0, 3000), capacity: Math.max(0, Math.min(5000, parseInt(b.capacity, 10) || 0)), placePrivate: b.placePrivate === true, signup: ["rsvp", "form", "msg"].includes(b.signup) ? b.signup : "", contactUrl: calContactUrl(b.contactUrl), spotsAlert: calSpotsAlert(b.spotsAlert), priceText: cleanCalText(b.priceText, 30), inviteOnly: b.inviteOnly === true, endDate: (/^\d{4}-\d{2}-\d{2}$/.test(String(b.endDate || "")) && String(b.endDate) > String(b.date || "") && (Date.parse(String(b.endDate)) - Date.parse(String(b.date))) <= 30 * 86400000) ? String(b.endDate) : "" })
+const calFields = (b) => calNormDates(calFieldsRaw(b), b.altDates);
+const calFieldsRaw = (b) => ({ rsvpHide: b.rsvpHide === true, mapUrl: b.mapUrl ? (isGoogleMapsUrl(b.mapUrl) || "") : "", title: cleanCalText(b.title, 80), date: String(b.date || ""), time: cleanCalText(b.time, 30), place: cleanCalText(b.place, 200), rsvpBy: /^\d{4}-\d{2}-\d{2}$/.test(String(b.rsvpBy || "")) ? String(b.rsvpBy) : "", desc: String(b.desc || "").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, " ").trim().slice(0, 3000), capacity: Math.max(0, Math.min(5000, parseInt(b.capacity, 10) || 0)), placePrivate: b.placePrivate === true, signup: ["rsvp", "form", "msg"].includes(b.signup) ? b.signup : "", contactUrl: calContactUrl(b.contactUrl), spotsAlert: calSpotsAlert(b.spotsAlert), priceText: cleanCalText(b.priceText, 30), inviteOnly: b.inviteOnly === true, endDate: (/^\d{4}-\d{2}-\d{2}$/.test(String(b.endDate || "")) && String(b.endDate) > String(b.date || "") && (Date.parse(String(b.endDate)) - Date.parse(String(b.date))) <= 30 * 86400000) ? String(b.endDate) : "" })
 // 🔒 "Only people who signed up see the location": blank the place / map (and map blocks) for everyone else.
 const calHidePlace = (ev, out, canSee) => { if (!ev.placePrivate || canSee) return { ...out, placePrivate: !!ev.placePrivate }; return { ...out, place: "", mapUrl: "", placeHidden: true, placePrivate: true, blocks: (out.blocks || []).filter((b) => b && b.type !== "map") }; };;
+// 📅 "Pick your weekend": an event can be offered on several dates (altDates = the other ones; `date` is always the earliest). People choose one, or say any of them works.
+// The choice is a normal form question (id "dateopt") that the server keeps in step with the dates; a copy sits on each sign-up as `pick` ("YYYY-MM-DD" or "any").
+const CAL_DQ = "dateopt";
+const calNormDates = (f, alt) => {
+  const all = [{ date: f.date, endDate: f.endDate || "" }];
+  if (isValidDateString(f.date)) for (const x of (Array.isArray(alt) ? alt : []).slice(0, 5)) {
+    const d = String((x && x.date) || ""), e = String((x && x.endDate) || ""); if (!isValidDateString(d) || all.some((o) => o.date === d)) continue;
+    all.push({ date: d, endDate: isValidDateString(e) && e > d && Date.parse(e) - Date.parse(d) <= 30 * 86400000 ? e : "" });
+  }
+  all.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return { ...f, date: all[0].date, endDate: all[0].endDate, altDates: all.slice(1) };
+};
+const calOpts = (ev) => (ev && !ev.tbd && ev.date && Array.isArray(ev.altDates) && ev.altDates.length ? [{ date: ev.date, endDate: ev.endDate || "" }, ...ev.altDates] : []);
+const calLast = (ev) => [ev.endDate || ev.date || "", ...calOpts(ev).map((o) => o.endDate || o.date)].sort().pop(); // the last day it could still be on
+const calOptLabel = (o) => { const f = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }); return f(o.date) + (o.endDate ? " – " + f(o.endDate) : ""); };
+const calAnyLabel = (n) => (n > 2 ? "Any of these works for me" : "Either one works for me");
+const calWhen = (ev, pick) => { const o = calOpts(ev), m = o.find((x) => x.date === pick); return m ? calOptLabel(m) : o.length ? o.map(calOptLabel).join(" or ") : ev && ev.date ? calOptLabel(ev) : ""; };
+const calPickOf = (ev, answers) => { const o = calOpts(ev), v = o.length ? String((answers || {})[CAL_DQ] || "") : ""; if (!v) return {}; const m = o.find((x) => calOptLabel(x) === v); return { pick: m ? m.date : "any" }; };
+const calSetPick = (env, ev, pid, answers) => { const p = calPickOf(ev, answers).pick; return p ? calMutate(env, ev.id, (e) => { const r = (e.rsvps || []).find((x) => x.id === pid); if (r) r.pick = p; }) : null; };
+// The event as THIS person has it: on the dates they picked (if they're flexible: the next one still to come).
+const calFor = (e, uid) => { const o = calOpts(e); if (!o.length) return e; const r = (e.rsvps || []).find((x) => x.id === uid), m = (r && o.find((x) => x.date === r.pick)) || o.find((x) => (x.endDate || x.date) >= bmToronto()) || o[o.length - 1]; return { ...e, date: m.date, endDate: m.endDate, altDates: [] }; };
+// One entry per date, each with only the people who picked that date (flexible people are reminded once the organizer has chosen).
+const calEach = (list) => list.flatMap((e) => { const o = calOpts(e); return o.length ? o.map((x) => ({ ...e, date: x.date, endDate: x.endDate, altDates: [], remKey: ":" + x.date, rsvps: (e.rsvps || []).filter((r) => r.pick === x.date) })) : [e]; });
+const calDateForm = (ev) => { // keep the question on the form in step with the dates
+  const o = calOpts(ev), f = ev.form, rest = ((f && f.fields) || []).filter((x) => x.id !== CAL_DQ);
+  if (o.length && ev.signup !== "msg") {
+    ev.form = { ...(f || { title: "Sign-up form", intro: "" }), fields: [{ id: CAL_DQ, type: "choice", label: "📅 Which dates work for you?", required: true, options: [...o.map(calOptLabel), calAnyLabel(o.length)] }, ...rest] };
+    if (ev.signup === "rsvp") ev.signup = "form";
+  } else if (f && rest.length !== f.fields.length) {
+    if (rest.length || f.payment) ev.form = { ...f, fields: rest }; else { delete ev.form; if (ev.signup === "form") ev.signup = "rsvp"; }
+  }
+};
+// The organizer changed the dates after people signed up: move everyone's choice along (same date, else the same place in the list).
+const calMoveDates = async (env, ev, was) => {
+  const now = calOpts(ev); if (!was.length || !now.length || JSON.stringify(was) === JSON.stringify(now)) return;
+  const to = (d) => now.find((x) => x.date === d) || (was.length === now.length ? now[was.findIndex((x) => x.date === d)] : null);
+  for (const r of ev.rsvps || []) if (r.pick && r.pick !== "any") { const t = to(r.pick); if (t) r.pick = t.date; else delete r.pick; }
+  await calWithLock(env, "calform:" + ev.id, async () => {
+    const map = (await readForm(env, ev.id)) || {}; let n = 0;
+    for (const ent of Object.values(map)) { const v = ent && ent.answers && ent.answers[CAL_DQ]; if (!v) continue; const w = was.find((x) => calOptLabel(x) === v), t = w && to(w.date), nv = w ? (t ? calOptLabel(t) : "") : calAnyLabel(now.length); if (nv === v) continue; if (nv) ent.answers[CAL_DQ] = nv; else delete ent.answers[CAL_DQ]; n++; }
+    if (n) await writeForm(env, ev.id, map);
+  });
+};
 const isValidDateString = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + "T00:00:00Z"));
 
 const dateRange = (startDate, endDate) => {
@@ -3105,7 +3149,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         const u = await readUser(env, uid); if (!u) break;
         const roster = await readClubRoster(env), mine = await allClubIdsContaining(env, uid);
         const todayIso = new Date().toISOString().slice(0, 10);
-        const activities = (await readClubCal(env)).filter((e) => !e.tbd && e.date < todayIso && (e.rsvps || []).some((x) => x.id === uid && x.status === "going"))
+        const activities = (await readClubCal(env)).map((e) => calFor(e, uid)).filter((e) => !e.tbd && e.date < todayIso && (e.rsvps || []).some((x) => x.id === uid && x.status === "going"))
           .sort((a, b) => b.date.localeCompare(a.date)).map((e) => ({ title: e.title, date: e.date, clubs: calClubs(e).map((cid) => (roster.find((c) => c.id === cid) || {}).title).filter(Boolean) }));
         return jsonResponse({ first: pubName(u.name, u.username), joined: u.createdAt ? new Date(u.createdAt).toISOString().slice(0, 10) : "", clubs: mine.map((id) => (roster.find((c) => c.id === id) || {}).title).filter(Boolean), activities }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
       }
@@ -3141,7 +3185,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (editMatch) {
       const tok = editMatch[1], all0 = await readClubCal(env), ev0 = all0.find((e) => e.editToken === tok);
       if (!ev0) return jsonResponse({ error: "This edit link isn't active any more — ask the organiser for a new one" }, 404, corsHeaders);
-      const view = (e) => ({ priceText: e.priceText || "", placePrivate: !!e.placePrivate, inviteOnly: !!e.inviteOnly, endDate: e.endDate || "", signup: e.signup || "", contactUrl: e.contactUrl || "", spotsAlert: e.spotsAlert || null, id: e.id, slug: e.slug || "", title: e.title, date: e.date, time: e.time || "", place: e.place || "", mapUrl: e.mapUrl || "", desc: e.desc || "", rsvpBy: e.rsvpBy || "", rsvpHide: !!e.rsvpHide, tbd: !!e.tbd, blocks: e.blocks || [], theme: e.theme || null, hosts: e.hosts || [], clubIds: calClubs(e), form: e.form ? { title: e.form.title, intro: e.form.intro || "", footer: e.form.footer || "", fields: e.form.fields } : null, hasPayment: !!(e.form && e.form.payment), clubTitle: calClubs(e).map((c) => (roster0.find((r) => r.id === c) || {}).title || "").filter(Boolean).join(" × ") });
+      const view = (e) => ({ priceText: e.priceText || "", placePrivate: !!e.placePrivate, inviteOnly: !!e.inviteOnly, endDate: e.endDate || "", altDates: e.altDates || [], signup: e.signup || "", contactUrl: e.contactUrl || "", spotsAlert: e.spotsAlert || null, id: e.id, slug: e.slug || "", title: e.title, date: e.date, time: e.time || "", place: e.place || "", mapUrl: e.mapUrl || "", desc: e.desc || "", rsvpBy: e.rsvpBy || "", rsvpHide: !!e.rsvpHide, tbd: !!e.tbd, blocks: e.blocks || [], theme: e.theme || null, hosts: e.hosts || [], clubIds: calClubs(e), form: e.form ? { title: e.form.title, intro: e.form.intro || "", footer: e.form.footer || "", fields: e.form.fields } : null, hasPayment: !!(e.form && e.form.payment), clubTitle: calClubs(e).map((c) => (roster0.find((r) => r.id === c) || {}).title || "").filter(Boolean).join(" × ") });
       const roster0 = await readClubRoster(env);
       if (editMatch[2] === "/image" && request.method === "POST") { const r = await calImgSave(request, env, ev0.id); return r.error ? jsonResponse({ error: r.error }, 400, corsHeaders) : jsonResponse(r, 201, corsHeaders); }
       if (!editMatch[2] && request.method === "GET") return jsonResponse({ event: view(ev0) }, 200, corsHeaders);
@@ -3163,6 +3207,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (newSlug && newSlug !== ev.slug) { ev.oldSlugs = [...new Set([...(ev.oldSlugs || []), ev.slug].filter(Boolean))].slice(-5); ev.slug = newSlug; }
           calApplyDesign(ev, design);
           if (formGiven && cf) ev.form = cf;
+          calDateForm(ev);
           ev.editedAt = Date.now(); ev.editedVia = "link";
         });
         if (!out) return jsonResponse({ error: "Busy right now — try again in a moment" }, 503, corsHeaders);
@@ -3202,7 +3247,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         const calAll = await readClubCal(env); if (calEnsureSlugs(calAll)) ctx.waitUntil(calBackfillSlugs(env));
         const links = await bmCalLinks(env, calAll);
         const events = calAll.filter((e) => !e.tbd).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)))
-          .map((e) => ({ ...(links.get(e.id) || {}), id: e.id, slug: e.slug, clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, endDate: e.endDate || "", time: e.time || "", hasForm: !!e.form, publicForm: !!e.form }));
+          .map((e) => ({ ...(links.get(e.id) || {}), id: e.id, slug: e.slug, clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, endDate: e.endDate || "", ...(calOpts(e).length ? { altDates: e.altDates } : {}), time: e.time || "", hasForm: !!e.form, publicForm: !!e.form }));
         // Idea bubbles that the admin gave a DATE also show on the calendars (cached ~2 minutes so this stays cheap).
         if (!_calIdeaCache || Date.now() - _calIdeaCache.at > 120000) {
           const items = [];
@@ -3217,7 +3262,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (calMatch[1] && calMatch[2] === "/attendees" && M === "GET") {
         const ev0 = calFind(await readClubCal(env), calMatch[1]);
         if (!ev0) return jsonResponse({ error: "Event not found" }, 404, corsHeaders);
-        if (ev0.tbd || ev0.date >= new Date().toISOString().slice(0, 10)) return jsonResponse({ past: false, attendees: [] }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+        if (ev0.tbd || (calOpts(ev0).length ? calLast(ev0) : ev0.date) >= new Date().toISOString().slice(0, 10)) return jsonResponse({ past: false, attendees: [] }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
         const out = [];
         for (const r of (ev0.rsvps || []).filter((x) => x.status === "going")) {
           if (String(r.id).startsWith("g:")) { out.push({ first: pubName(r.name) }); continue; } // no profile: a first name only
@@ -3274,7 +3319,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (!invOk && M === "POST" && (calMatch[2] === "/form" || calMatch[2] === "/rsvp")) return jsonResponse({ error: "This event is invite only — ask the organizers for your invite link." }, 403, corsHeaders);
         if (!who || !(who.id.startsWith("m:") || (who.id === "admin" && M === "GET" && !calMatch[2]))) { // (the main admin without a member login fills forms like anyone else)
           // A PUBLICIZED event (publicForm): anyone can open its form straight away and submit it with just a name — no account needed.
-          if (!calMatch[2] && M === "GET") return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, cardPay: stripeOn(env), inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], clubIds: calClubs(ev), publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", signup: ev.signup || "", guest: true, ...calPublicCap(ev), ...calRsvpOut(ev) }, false), 200, corsHeaders);
+          if (!calMatch[2] && M === "GET") return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, cardPay: stripeOn(env), inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], clubIds: calClubs(ev), publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", signup: ev.signup || "", guest: true, ...calPublicCap(ev), ...calRsvpOut(ev) }, false), 200, corsHeaders);
           if (ev.form && calMatch[2] === "/mine" && (M === "GET" || M === "POST")) { // a guest (no account) looks at their own answers and changes them, via the private link in their confirmation email
             let rb = {}; if (M === "POST") { try { rb = await request.json(); } catch { rb = {}; } }
             const gid = String((M === "GET" ? url.searchParams.get("g") : rb.g) || ""), tok = String((M === "GET" ? url.searchParams.get("t") : rb.t) || "");
@@ -3283,9 +3328,9 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             const ge = gmap[gid], gr = (ev.rsvps || []).find((x) => x.id === gid);
             if (!gr && (ev.rsvps || []).some((x) => x.was === gid)) return jsonResponse({ error: "This registration is on your 4DS profile now. Log in to see or change it." }, 404, corsHeaders);
             if (!ge || !gr) return jsonResponse({ error: "We couldn't find your registration — it may have been cancelled. Please sign up again." }, 404, corsHeaders);
-            if (M === "GET") return jsonResponse({ ok: true, name: ge.name, status: gr.status, addons: ge.addons || [], answers: ge.answers || {}, form: await calFormWithLeft(env, ev), event: { title: ev.title, date: ev.date, time: ev.time || "" }, past: (ev.endDate || ev.date) < new Date().toISOString().slice(0, 10), pay: ev.form.payment && gr.status === "going" && !gr.paid && !gr.volunteer && (ge.total > 0 || ge.total == null) ? { receipt: !!gr.receipt, total: ge.total ?? null } : null }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+            if (M === "GET") return jsonResponse({ ok: true, name: ge.name, status: gr.status, addons: ge.addons || [], answers: ge.answers || {}, form: await calFormWithLeft(env, ev), event: { title: ev.title, date: ev.date, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), time: ev.time || "" }, past: calLast(ev) < new Date().toISOString().slice(0, 10), pay: ev.form.payment && gr.status === "going" && !gr.paid && !gr.volunteer && (ge.total > 0 || ge.total == null) ? { receipt: !!gr.receipt, total: ge.total ?? null } : null }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
             if (!ideaRateOk(ideaIp)) return jsonResponse({ error: "Slow down a little — try again in a minute" }, 429, corsHeaders);
-            if ((ev.endDate || ev.date) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
+            if (calLast(ev) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
             if (rb.action === "cancel") {
               await calNoteCancel(env, ctx, ev, gid, gr); await calDropRsvp(env, ev.id, gid); ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, gid));
               return jsonResponse({ ok: true, cancelled: true }, 200, corsHeaders);
@@ -3295,6 +3340,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             const gTot = calPriced(ev.form) ? calAddonSelection(ev.form, ge.addons, gchk.answers).total : null;
             if (gTot != null && gr.paid && gTot !== calAddonSelection(ev.form, ge.addons, ge.answers).total) return jsonResponse({ error: "You've already paid, and this change would alter your total. Please message the organizer to change your activities." }, 400, corsHeaders);
             await calFormPut(env, ev.id, gid, { ...ge, answers: gchk.answers, ...(gTot != null ? { total: gTot } : {}), at: ge.at || Date.now(), editedAt: Date.now() });
+            await calSetPick(env, ev, gid, gchk.answers);
             { const vv = (v) => Array.isArray(v) ? v.join(", ") : (v && typeof v === "object" ? String(v.address || "") : (/^data:image\//.test(String(v)) ? "(signed)" : String(v)));
               const rows = ((ev.form && ev.form.fields) || []).filter((f) => f.type !== "agree" && gchk.answers[f.id] !== undefined).map((f) => emailRow(escapeHtml(calPlain(f.label)), `${ge.answers && JSON.stringify(ge.answers[f.id]) !== JSON.stringify(gchk.answers[f.id]) ? "✏️ " : ""}${escapeHtml(vv(gchk.answers[f.id]))}`)).join("");
               sendAdminEmail(env, ctx, `Answers changed: ${ev.title} — ${ge.name}`, emailShell(env, { emoji: "✏️", title: "A registration was changed", preheader: `${ge.name} · ${ev.title}`, body: `<p style="margin:0 0 10px"><strong>${escapeHtml(ge.name)}</strong> changed their answers for <strong>${escapeHtml(ev.title)}</strong> (${escapeHtml(ev.date)}). ✏️ marks what changed.</p>${emailTable(rows)}`, footer: "Open Admin → Event attendees to see everyone." })); }
@@ -3305,7 +3351,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               if (!ideaRateOk(ideaIp)) return jsonResponse({ error: "Slow down a little — try again in a minute" }, 429, corsHeaders);
               let fb; try { fb = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
               if (calClosed(ev)) return jsonResponse({ error: "Sign-ups for this event are closed" }, 400, corsHeaders);
-              if ((ev.endDate || ev.date) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
+              if (calLast(ev) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
               if (fb && fb.pin !== undefined) {
                 // Base member details came with the form: create the account (and sign them in), then record the sign-up as theirs.
                 const chk0 = checkCalAnswers(ev.form, fb.answers);
@@ -3322,7 +3368,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
                 if (rc0.r) fb.receiptId = await receiptSave(env, ev.id, made.user.id, rc0.r);
                 { const sel = calAddonSelection(ev.form, fb.addons, chk0.answers); await calFormPut(env, ev.id, made.user.id, { name: made.user.name, email: made.user.email || "", answers: chk0.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
                 const st0 = await calSpotStatus(env, ev, made.user.id);
-                { const c0 = await calAddRsvp(env, ev.id, { id: made.user.id, name: made.user.name, email: made.user.email || "", status: st0, at: Date.now(), viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); if (c0) ev.rsvps = c0.rsvps; }
+                { const c0 = await calAddRsvp(env, ev.id, { id: made.user.id, name: made.user.name, email: made.user.email || "", status: st0, ...calPickOf(ev, chk0.answers), at: Date.now(), viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); if (c0) ev.rsvps = c0.rsvps; }
                 notifyAdminOfFormSignup(env, ctx, ev, { name: made.user.name, phone: made.user.phone, contact: made.user.email || "", newAccount: true }, chk0.answers, calAddonSelection(ev.form, fb.addons, chk0.answers), fb);
                 { const sel = calAddonSelection(ev.form, fb.addons, chk0.answers); calConfirmEmail(env, ctx, ev, { answers: chk0.answers, receiptId: fb && fb.receiptId, name: made.user.name, email: made.user.email, status: st0, total: sel.total, addons: sel.labels }); }
                 return jsonResponse({ ok: true, created: true, eventStatus: st0, ...(ev.placePrivate && st0 === "going" ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}), token: made.token, ...publicUser(made.user), clubs: [], waitlist: [] }, 201, corsHeaders);
@@ -3344,7 +3390,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               if (rc.r) { try { fb.receiptId = await receiptSave(env, ev.id, gid, rc.r); } catch (e) { console.error("receipt", String(e)); await calClaimPicks(env, ev, gid, {}); return jsonResponse({ error: "Your screenshot didn't save. Please try again." }, 503, corsHeaders); } }
               { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); await calFormPut(env, ev.id, gid, { name: nm, contact, email: gEmail, answers: chk.answers, at: Date.now(), guest: true, ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
               const stG = await calSpotStatus(env, ev, gid);
-              await calAddRsvp(env, ev.id, { id: gid, name: nm, email: gEmail, status: stG, at: Date.now(), guest: true, viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); // shows in the attendee list too
+              await calAddRsvp(env, ev.id, { id: gid, name: nm, email: gEmail, status: stG, ...calPickOf(ev, chk.answers), at: Date.now(), guest: true, viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); // shows in the attendee list too
               notifyAdminOfFormSignup(env, ctx, ev, { name: nm, contact: contact + (gEmail ? " · " + gEmail : "") }, chk.answers, calAddonSelection(ev.form, fb && fb.addons, chk.answers), fb);
               { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { gid, answers: chk.answers, receiptId: fb && fb.receiptId, name: nm, email: gEmail, status: stG, total: sel.total, addons: sel.labels }); }
               return jsonResponse({ ok: true, regId: gid, regTok: await calGuestPayTok(env, ev.id, gid), eventStatus: stG, ...(ev.form.payment && stG === "going" ? { payId: gid, payTok: await calGuestPayTok(env, ev.id, gid) } : {}), ...(ev.placePrivate && stG === "going" ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}) }, 200, corsHeaders);
@@ -3369,8 +3415,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (uid) for (const cid of calClubs(ev)) if ((await readClubMemberIds(env, cid)).includes(uid)) { inClub = true; break; }
         const mine = (ev.rsvps || []).find((r) => r.id === uid);
         if (!calMatch[2] && M === "GET") {
-          return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubId: ev.clubId, clubIds: calClubs(ev), clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], signup: ev.signup || "", ...calRsvpOut(ev),
-            going: calPublicCap(ev).countHidden ? null : calGoingN(ev), mine: mine ? mine.status : null, inClub,
+          return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubId: ev.clubId, clubIds: calClubs(ev), clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], signup: ev.signup || "", ...calRsvpOut(ev),
+            going: calPublicCap(ev).countHidden ? null : calGoingN(ev), mine: mine ? mine.status : null, myPick: (mine && mine.pick) || "", inClub,
             publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", ...calPublicCap(ev), waitPos: mine && mine.status === "waitlist" ? calWaitPos(ev, uid) : 0, claimedPaid: !!(mine && mine.claimedPaid), receipt: !!(mine && mine.receipt), paid: !!(mine && mine.paid), volunteer: !!(mine && mine.volunteer), cardPay: stripeOn(env), myAddons: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).addons || []) : [], myAnswers: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).answers || null) : null }, who.id === "admin" || !!(mine && mine.status === "going")), 200, corsHeaders);
         }
         if (calMatch[2] === "/form" && M === "POST") {
@@ -3387,7 +3433,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
           const wasIn = (ev.rsvps || []).find((r) => r.id === uid);
           if (!wasIn && calClosed(ev)) return jsonResponse({ error: "Sign-ups for this event are closed" }, 400, corsHeaders);
-          if (!wasIn && (ev.endDate || ev.date) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
+          if (!wasIn && calLast(ev) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
           const rc = wasIn ? { r: null } : calReceiptIn(ev, fb, env, chk.answers); if (rc.error) return jsonResponse(rc, 400, corsHeaders);
           if (wasIn && wasIn.paid && calPriced(ev.form) && map[uid] && calAddonSelection(ev.form, fb && fb.addons, chk.answers).total !== calAddonSelection(ev.form, map[uid].addons, map[uid].answers).total) return jsonResponse({ error: "You've already paid, and this change would alter your total. Please message the organizer to change your activities." }, 400, corsHeaders);
           let mEmail = okEmail(fb && fb.email); // the confirmation goes here; saved on the member's profile for next time
@@ -3398,10 +3444,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); map = await calFormPut(env, ev.id, uid, { name: who.name, ...(mEmail ? { email: mEmail } : {}), answers: chk.answers, at: Date.now(), ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
           // Submitting the form IS the RSVP: club members are going at once, people from other clubs wait for approval.
           let status = wasIn ? wasIn.status : null;
+          if (wasIn) await calSetPick(env, ev, uid, chk.answers);
           if (wasIn) { const rowsM = ((ev.form && ev.form.fields) || []).filter((f) => f.type !== "agree" && chk.answers[f.id] !== undefined).map((f) => { const vv = (v) => Array.isArray(v) ? v.join(", ") : (v && typeof v === "object" ? String(v.address || "") : (/^data:image\//.test(String(v)) ? "(signed)" : String(v))); return emailRow(escapeHtml(calPlain(f.label)), escapeHtml(vv(chk.answers[f.id]))); }).join(""); sendAdminEmail(env, ctx, `Answers changed: ${ev.title} — ${who.name}`, emailShell(env, { emoji: "✏️", title: "A registration was changed", preheader: `${who.name} · ${ev.title}`, body: `<p style="margin:0 0 10px"><strong>${escapeHtml(who.name)}</strong> updated their answers for <strong>${escapeHtml(ev.title)}</strong> (${escapeHtml(ev.date)}).</p>${emailTable(rowsM)}`, footer: "Open Admin → Event attendees to see everyone." })); }
           if (!wasIn) {
             status = await calSpotStatus(env, ev, uid); // a form sign-up is open to everyone: filling it in IS the RSVP (past the limit = waitlist)
-            { const c1 = await calAddRsvp(env, ev.id, { id: uid, name: who.name, ...(mEmail ? { email: mEmail } : {}), status, at: Date.now(), viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); if (c1) ev.rsvps = c1.rsvps; }
+            { const c1 = await calAddRsvp(env, ev.id, { id: uid, name: who.name, ...(mEmail ? { email: mEmail } : {}), status, ...calPickOf(ev, chk.answers), at: Date.now(), viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); if (c1) ev.rsvps = c1.rsvps; }
             notifyAdminOfFormSignup(env, ctx, ev, { name: who.name, contact: mEmail || "", newAccount: false }, chk.answers, calAddonSelection(ev.form, fb && fb.addons, chk.answers), fb);
             { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { answers: chk.answers, receiptId: fb && fb.receiptId, name: who.name, email: mEmail, status, total: sel.total, addons: sel.labels }); }
           }
@@ -3443,7 +3490,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (!uid) return jsonResponse({ error: "Sign in as a member to RSVP" }, 403, corsHeaders);
           if (!ideaRateOk(ideaIp)) return jsonResponse({ error: "Slow down a little — try again in a minute" }, 429, corsHeaders);
           if (M === "POST" && calClosed(ev) && !(ev.rsvps || []).some((r) => r.id === uid)) return jsonResponse({ error: "RSVPs for this event are closed" }, 400, corsHeaders);
-          if (M === "POST" && (ev.endDate || ev.date) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
+          if (M === "POST" && calLast(ev) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
           let status = null;
           if (M === "DELETE") { const prevR = (ev.rsvps || []).find((r) => r.id === uid); ctx.waitUntil(calNoteCancel(env, ctx, ev, uid, prevR)); const c2 = await calDropRsvp(env, ev.id, uid); ev.rsvps = c2 ? c2.rsvps : (ev.rsvps || []).filter((r) => r.id !== uid); ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, uid)); }
           else {
@@ -3690,7 +3737,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     // ---- 🏠 The member's own home card: next events, things to rate, badges, invites ----
     if (path === "/api/me/home" && request.method === "GET") {
       const me = await memberIdFromRequest(); const u = me ? await readUser(env, me) : null; if (!u) return jsonResponse({ error: "Not signed in" }, 401, corsHeaders);
-      const todayT = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" }), roster = await readClubRoster(env), all = await readClubCal(env);
+      const todayT = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" }), roster = await readClubRoster(env), all = (await readClubCal(env)).map((e) => calFor(e, me));
       const cTitle = (e) => calClubs(e).map((id) => (roster.find((c) => c.id === id) || {}).title).filter(Boolean).join(" × ");
       const went = all.filter((e) => !e.tbd && e.date && e.date < todayT && (e.rsvps || []).some((r) => r.id === me && r.status === "going"));
       const next = all.filter((e) => !e.tbd && e.date && e.date >= todayT && (e.rsvps || []).some((r) => r.id === me && (r.status === "going" || r.status === "waitlist")))
@@ -4011,12 +4058,13 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     // "Add to my calendar": a one-event .ics for a club-calendar event (opened in the phone's own calendar sheet)
     { const icsM = path.match(/^\/api\/event-ics\/([^/]+)\/?$/);
       if (icsM && request.method === "GET") {
-        const ev = calFind(await readClubCal(env), decodeURIComponent(icsM[1]));
+        let ev = calFind(await readClubCal(env), decodeURIComponent(icsM[1])); { const want = new URL(request.url).searchParams.get("d"), o = ev && calOpts(ev).find((x) => x.date === want); if (o) ev = { ...ev, ...o }; }
         if (!ev || !ev.date) return new Response("Event not found", { status: 404 });
         const esc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/[,;]/g, (m) => "\\" + m).replace(/\r?\n/g, "\\n");
         const d0 = ev.date.replace(/-/g, ""), tm = String(ev.time || "").match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
         let dt, dtEnd;
-        if (tm) { let h = Number(tm[1]) % 12 + (/pm/i.test(tm[3]) ? 12 : 0); const mi = tm[2] || "00", h2 = (h + 2) % 24, pad = (n) => String(n).padStart(2, "0"); dt = `DTSTART;TZID=America/Toronto:${d0}T${pad(h)}${mi}00`; dtEnd = `DTEND;TZID=America/Toronto:${d0}T${pad(h2)}${mi}00`; }
+        if (ev.endDate) { const nx = new Date(ev.endDate + "T12:00:00Z"); nx.setUTCDate(nx.getUTCDate() + 1); dt = `DTSTART;VALUE=DATE:${d0}`; dtEnd = `DTEND;VALUE=DATE:${nx.toISOString().slice(0, 10).replace(/-/g, "")}`; } // several days: the whole stretch
+        else if (tm) { let h = Number(tm[1]) % 12 + (/pm/i.test(tm[3]) ? 12 : 0); const mi = tm[2] || "00", h2 = (h + 2) % 24, pad = (n) => String(n).padStart(2, "0"); dt = `DTSTART;TZID=America/Toronto:${d0}T${pad(h)}${mi}00`; dtEnd = `DTEND;TZID=America/Toronto:${d0}T${pad(h2)}${mi}00`; }
         else { const nx = new Date(ev.date + "T12:00:00Z"); nx.setUTCDate(nx.getUTCDate() + 1); dt = `DTSTART;VALUE=DATE:${d0}`; dtEnd = `DTEND;VALUE=DATE:${nx.toISOString().slice(0, 10).replace(/-/g, "")}`; }
         const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//4DS//EN", "BEGIN:VEVENT", `UID:${esc(ev.id)}@4dasistas.ca`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`, dt, dtEnd, `SUMMARY:${esc(ev.title)}`, (ev.place && !ev.placePrivate) ? `LOCATION:${esc(ev.place)}` : "", `DESCRIPTION:${esc((ev.desc || "") + "\n\nhttps://4dasistas.ca")}`, "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
         return new Response(body, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `inline; filename="event.ics"`, "Cache-Control": "no-store" } });
@@ -4035,7 +4083,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const eventId = String(b.eventId || "").slice(0, 120), rating = Math.round(Number(b.rating)), comment = String(b.comment || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").trim().slice(0, 600);
       if (!eventId || !(rating >= 1 && rating <= 5)) return jsonResponse({ error: "Pick 1 to 5 hearts" }, 400, corsHeaders);
       const ev = (await readClubCal(env)).find((e) => e.id === eventId);
-      if (!ev || !(ev.rsvps || []).some((x) => x.id === meId && x.status === "going") || ev.date >= new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "You can only review activities you attended" }, 403, corsHeaders);
+      if (!ev || !(ev.rsvps || []).some((x) => x.id === meId && x.status === "going") || calFor(ev, meId).date >= new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "You can only review activities you attended" }, 403, corsHeaders);
       await env.DB.prepare("INSERT INTO event_reviews (user_id, event_id, title, ev_date, rating, comment, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, event_id) DO UPDATE SET rating = excluded.rating, comment = excluded.comment, at = excluded.at").bind(meId, eventId, String(ev.title || "").slice(0, 120), ev.date, rating, comment, Date.now()).run();
       return jsonResponse({ ok: true }, 200, corsHeaders);
     }
@@ -4043,7 +4091,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const meId = await memberIdFromRequest();
       if (!meId) return jsonResponse({ error: "Not signed in" }, 401, corsHeaders);
       const todayIso = new Date().toISOString().slice(0, 10), roster = await readClubRoster(env);
-      const activities = (await readClubCal(env)).filter((e) => !e.tbd && e.date < todayIso && (e.rsvps || []).some((x) => x.id === meId && x.status === "going"))
+      const activities = (await readClubCal(env)).map((e) => calFor(e, meId)).filter((e) => !e.tbd && e.date < todayIso && (e.rsvps || []).some((x) => x.id === meId && x.status === "going"))
         .sort((a, b) => b.date.localeCompare(a.date)).map((e) => ({ id: e.id, title: e.title, date: e.date, clubs: calClubs(e).map((cid) => (roster.find((c) => c.id === cid) || {}).title).filter(Boolean) }));
       return jsonResponse({ activities }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
     }
@@ -4053,7 +4101,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const today = new Date().toISOString().slice(0, 10), roster = await readClubRoster(env), mineClubs = [];
       for (const c of roster) if ((await readClubMemberIds(env, c.id)).includes(meId)) mineClubs.push(c.id);
       const title = (e) => calClubs(e).map((id) => (roster.find((c) => c.id === id) || {}).title).filter(Boolean).join(" × ");
-      const all = await readClubCal(env), next = [], unpaid = [], tbd = [];
+      const all = (await readClubCal(env)).map((e) => calFor(e, meId)), next = [], unpaid = [], tbd = [];
       for (const e of all) {
         if (e.tbd) { if (calClubs(e).some((c) => mineClubs.includes(c)) && !(e.interest || []).some((i) => i.id === meId)) tbd.push({ id: e.id, title: e.title, clubTitle: title(e) }); continue; }
         if (!e.date || e.date < today) continue;
@@ -5813,7 +5861,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (!user) return jsonResponse({ error: "Not found" }, 404, corsHeaders);
       // The last 5 events of their clubs that have happened: were they on the list or not?
       const inClubs = await allClubIdsContaining(env, user.id), todayIso = bmToronto(), roster = await readClubRoster(env), joinedIso = user.createdAt ? new Date(user.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }) : "";
-      const recent = (await readClubCal(env)).filter((e) => !e.tbd && e.kind !== "idea" && e.date && e.date < todayIso && (!joinedIso || e.date >= joinedIso || (e.rsvps || []).some((x) => x.id === user.id && x.status === "going")) && calClubs(e).some((c) => inClubs.includes(c)))
+      const recent = (await readClubCal(env)).map((e) => calFor(e, user.id)).filter((e) => !e.tbd && e.kind !== "idea" && e.date && e.date < todayIso && (!joinedIso || e.date >= joinedIso || (e.rsvps || []).some((x) => x.id === user.id && x.status === "going")) && calClubs(e).some((c) => inClubs.includes(c)))
         .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
         .map((e) => ({ id: e.id, title: e.title, date: e.date, club: calClubs(e).map((cid) => (roster.find((c) => c.id === cid) || {}).title).filter(Boolean).join(" × "), attended: (e.rsvps || []).some((x) => x.id === user.id && x.status === "going") }));
       return jsonResponse({
@@ -6089,7 +6137,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (f.type === "choice") { if (f.options.includes(String(val))) ent.answers[fid] = String(val); else if (val === "" || val == null) delete ent.answers[fid]; }
         else { const arr = (Array.isArray(val) ? val : []).map(String).filter((o) => f.options.includes(o)); if (arr.length) ent.answers[fid] = arr; else delete ent.answers[fid]; }
       }
-      await writeForm(env, ev.id, map);
+      await writeForm(env, ev.id, map); await calSetPick(env, ev, uid, ent.answers);
       return jsonResponse({ ok: true, answers: ent.answers }, 200, corsHeaders);
     }
     if (path === "/api/admin/club-cal/sync-rallies" && request.method === "POST") { // make the calendar's "ISNA Rallies" events follow the Thursday leaderboard schedule
@@ -6222,7 +6270,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       calConfirmEmail(env, ctx, ev, { mode: ["updated", "reminder"].includes(b.mode) ? b.mode : "", customMsg: String(b.message || "").slice(0, 3000), subject: String(b.subject || "").replace(/[\r\n]+/g, " ").trim(), changes: Array.isArray(b.changes) ? b.changes.slice(0, 10).map((x) => String(x).slice(0, 300)) : [], answers: ent.answers, name: ent.name, email, status: r.status, paid: !!r.paid, total: ent.total, addons: (pay.addons || []).filter((a) => (ent.addons || []).includes(a.id)).map((a) => a.label) });
       return jsonResponse({ ok: true, to: email }, 200, corsHeaders);
     }
-    const adminCalMatch = path.match(/^\/api\/admin\/club-cal(?:\/([^/]+)(?:\/rsvp\/([^/]+)\/(accept|decline|remove|add|paid|unpaid|wa|nowa|vol|unvol)|\/(message|edit-link|restore))?)?\/?$/);
+    const adminCalMatch = path.match(/^\/api\/admin\/club-cal(?:\/([^/]+)(?:\/rsvp\/([^/]+)\/(accept|decline|remove|add|paid|unpaid|wa|nowa|vol|unvol)|\/(message|edit-link|restore|choose-date))?)?\/?$/);
     if (adminCalMatch) {
       const M = request.method;
       const canClub = (cid) => !leadCtx || leadCtx.clubs.includes(cid);
@@ -6231,7 +6279,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const canEv = (e) => calClubs(e).some(canClub) || canForm(e);
       const roster = await readClubRoster(env);
       const clubTitle = (id) => (roster.find((c) => c.id === id) || {}).title || "";
-      const view = (e) => ({ priceText: e.priceText || "", placePrivate: !!e.placePrivate, inviteOnly: !!e.inviteOnly, endDate: e.endDate || "", signup: e.signup || "", contactUrl: e.contactUrl || "", spotsAlert: e.spotsAlert || null, id: e.id, slug: e.slug || "", clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, time: e.time || "", place: e.place || "", mapUrl: e.mapUrl || "", desc: e.desc || "", blocks: e.blocks || [], theme: e.theme || null, hosts: e.hosts || [], editToken: canForm(e) ? (e.editToken || "") : "", histN: e.histN || 0, rsvpBy: e.rsvpBy || "", rsvpHide: !!e.rsvpHide, form: canForm(e) ? (e.form || null) : null, hasForm: !!e.form, canForm: canForm(e), ...(leadCtx ? {} : { formLeads: e.formLeads || [] }), publicForm: !!e.publicForm, capacity: calCap(e), rsvps: e.rsvps || [], ...(e.tbd ? { tbd: true, interest: e.interest || [] } : {}) });
+      const view = (e) => ({ priceText: e.priceText || "", placePrivate: !!e.placePrivate, inviteOnly: !!e.inviteOnly, endDate: e.endDate || "", altDates: e.altDates || [], signup: e.signup || "", contactUrl: e.contactUrl || "", spotsAlert: e.spotsAlert || null, id: e.id, slug: e.slug || "", clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, time: e.time || "", place: e.place || "", mapUrl: e.mapUrl || "", desc: e.desc || "", blocks: e.blocks || [], theme: e.theme || null, hosts: e.hosts || [], editToken: canForm(e) ? (e.editToken || "") : "", histN: e.histN || 0, rsvpBy: e.rsvpBy || "", rsvpHide: !!e.rsvpHide, form: canForm(e) ? (e.form || null) : null, hasForm: !!e.form, canForm: canForm(e), ...(leadCtx ? {} : { formLeads: e.formLeads || [] }), publicForm: !!e.publicForm, capacity: calCap(e), rsvps: e.rsvps || [], ...(e.tbd ? { tbd: true, interest: e.interest || [] } : {}) });
       const all = await readClubCal(env);
       if (!adminCalMatch[1] && M === "GET") { const links = await bmCalLinks(env, all); return jsonResponse({ events: all.filter(canEv).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ ...view(e), ...(links.get(e.id) || {}) })) }, 200, corsHeaders); }
       let body = {};
@@ -6245,9 +6293,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         const f = calFields(body);
         if (f.title.length < 3) return jsonResponse({ error: "Give the event a name (3+ letters)" }, 400, corsHeaders);
         const tbd = !!body.tbd; // "date to be decided": members of the club can show interest instead of RSVPing
-        if (tbd) { f.date = ""; f.rsvpBy = ""; } else if (!isValidDateString(f.date)) return jsonResponse({ error: "Pick a date" }, 400, corsHeaders);
+        if (tbd) { f.date = ""; f.rsvpBy = ""; f.altDates = []; } else if (!isValidDateString(f.date)) return jsonResponse({ error: "Pick a date" }, 400, corsHeaders);
         const ev = { id: crypto.randomUUID(), clubId, clubIds, ...f, ...calDesignFieldsObj(body), ...(tbd ? { tbd: true, interest: [] } : {}), rsvps: [], at: Date.now() };
         { const cf = sanitizeCalForm(body.form); if (cf && !tbd) { if (cf.rsvpBy !== undefined) { ev.rsvpBy = cf.rsvpBy || ev.rsvpBy || ""; } if (cf.desc !== undefined) ev.desc = cf.desc; delete cf.rsvpBy; delete cf.desc; ev.form = cf; if (leadCtx) ev.formLeads = [leadCtx.username]; } }
+        calDateForm(ev);
         if (body.publicForm) ev.publicForm = true;
         // Attendees chosen right in the "Add event" form: members (by id) and people without a profile (by name).
         for (const at of (Array.isArray(body.attendees) ? body.attendees : []).slice(0, 200)) {
@@ -6270,8 +6319,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         const f = calFields({ ...ev, ...body });
         if (f.title.length < 3) return jsonResponse({ error: "Give the event a name (3+ letters)" }, 400, corsHeaders);
         const wantTbd = body.tbd !== undefined ? !!body.tbd : !!ev.tbd;
-        if (wantTbd) { f.date = ""; f.rsvpBy = ""; } else if (!isValidDateString(f.date)) return jsonResponse({ error: "Pick a date" }, 400, corsHeaders);
-        let migrated = 0; const capBefore = calCap(ev), titleBefore = ev.title;
+        if (wantTbd) { f.date = ""; f.rsvpBy = ""; f.altDates = []; } else if (!isValidDateString(f.date)) return jsonResponse({ error: "Pick a date" }, 400, corsHeaders);
+        let migrated = 0; const capBefore = calCap(ev), titleBefore = ev.title, optsBefore = calOpts(ev);
 
         Object.assign(ev, f); calApplyDesign(ev, calDesignFields(body));
         if (ev.slug && ev.title !== titleBefore && !ev.slugCustom) { ev.oldSlugs = [...new Set([...(ev.oldSlugs || []), ev.slug])].slice(-5); ev.slug = ""; ev.slug = calMakeSlug(all, ev); } // renamed: new readable link, the old one still works
@@ -6292,6 +6341,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (canForm(ev)) { const oldForm = ev.form; if (cf) ev.form = cf; else delete ev.form; if (cf && oldForm) { try { migrated = await calMigrateAnswers(env, ev.id, oldForm, cf); } catch (e) { console.error('migrate answers', String(e && e.message || e)); } } }
           else if (!ev.form && cf) { ev.form = cf; ev.formLeads = [...new Set([...(ev.formLeads || []), leadCtx.username])]; } // they created the form, so it's theirs
         }
+        calDateForm(ev); await calMoveDates(env, ev, optsBefore);
         if (body.formLeads !== undefined && !leadCtx) {
           const names = [...new Set((Array.isArray(body.formLeads) ? body.formLeads : []).map(String))].slice(0, 30), good = [];
           for (const u of names) if (await env.SITE_DATA.get(`clublead:${u}`)) good.push(u);
@@ -6309,14 +6359,25 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         await writeClubCal(env, all);
         return jsonResponse({ ok: true, editToken: ev.editToken || "" }, 200, corsHeaders);
       }
+      if (adminCalMatch[4] === "choose-date" && M === "POST") { // several weekends were offered: this is the one it's on. Everyone stays signed up; whoever picked another date is marked.
+        if (!canForm(ev)) return jsonResponse({ error: "Ask the main admin to give you access to this event's form" }, 403, corsHeaders);
+        const o = calOpts(ev).find((x) => x.date === String(body.date || "")); if (!o) return jsonResponse({ error: "Pick one of the event's dates" }, 400, corsHeaders);
+        const opts = calOpts(ev), lab = calOptLabel(o);
+        for (const r of ev.rsvps || []) { const w = r.pick && r.pick !== o.date && opts.find((x) => x.date === r.pick); if (w) { r.pickedOther = calOptLabel(w); r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what: `Picked ${r.pickedOther}, but you chose ${lab}` }].slice(-30); } delete r.pick; }
+        if (ev.form && !ev.form.payment && !ev.form.fields.some((x) => x.id !== CAL_DQ)) ev.form.fields.push({ id: "datenote", type: "text", label: "Anything we should know?", required: false }); // the dates were its only question: keep the sign-up form open to everyone
+        ev.date = o.date; ev.endDate = o.endDate; ev.altDates = []; calDateForm(ev);
+        await writeClubCal(env, all);
+        return jsonResponse({ ok: true, event: view(ev) }, 200, corsHeaders);
+      }
       if (adminCalMatch[4] === "restore" && M === "POST") { // undo the last edit made through the edit link
         if (!canForm(ev)) return jsonResponse({ error: "Ask the main admin to give you access to this event's form" }, 403, corsHeaders);
         const hk = `calhist:${ev.id}`; let h = []; try { h = JSON.parse((await env.SITE_DATA.get(hk)) || "[]"); } catch {}
         if (!h.length) return jsonResponse({ error: "Nothing to undo" }, 400, corsHeaders);
         const sn = h.shift(), keepPay = ev.form && ev.form.payment;
-        Object.assign(ev, { title: sn.title, date: sn.date, time: sn.time, place: sn.place, mapUrl: sn.mapUrl, desc: sn.desc, rsvpBy: sn.rsvpBy, rsvpHide: !!sn.rsvpHide });
+        Object.assign(ev, { title: sn.title, ...(sn.altDates ? { endDate: sn.endDate || "", altDates: sn.altDates } : {}), date: sn.date, time: sn.time, place: sn.place, mapUrl: sn.mapUrl, desc: sn.desc, rsvpBy: sn.rsvpBy, rsvpHide: !!sn.rsvpHide });
         for (const k of ["blocks", "theme", "hosts"]) { if (sn[k]) ev[k] = sn[k]; else delete ev[k]; }
         if (sn.form) { ev.form = sn.form; if (keepPay) ev.form.payment = keepPay; else delete ev.form.payment; } else delete ev.form;
+        calDateForm(ev);
         ev.histN = h.length; await writeClubCal(env, all); await env.SITE_DATA.put(hk, JSON.stringify(h));
         return jsonResponse({ ok: true, event: view(ev) }, 200, corsHeaders);
       }

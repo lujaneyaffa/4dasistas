@@ -1,6 +1,16 @@
 {
   "updates": [
     {
+      "no": 59,
+      "date": "2026-12-28",
+      "title": "Pick the weekend that works for you",
+      "items": [
+        {
+          "text": "✨ Some trips and events are now offered on more than one weekend. They show on the calendar on each one, and when you sign up you pick the dates you prefer, or say either one works."
+        }
+      ]
+    },
+    {
       "no": 58,
       "date": "2026-12-24",
       "title": "Tidier event cards, and 8 Championship games a night",
