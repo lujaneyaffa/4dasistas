@@ -1,4 +1,4 @@
-// 🍲 The potluck list on a 4DS event: people add their name and what they're bringing, everyone on the event page sees it.
+// 🍲 The potluck list on a 4DS event: people add their name and what they're bringing. Only people who opened the event with its secret link (and the main admin) see it.
 // On by itself when the title says "potluck" (typos included); the event editor can force it on or off (ev.potluck true / false).
 // Each dish is its own row, so two people adding at the same moment never overwrite each other. h = helpers handed over by worker.js.
 let ready = null;
@@ -12,16 +12,16 @@ export const potluckDrop = async (env, evId) => { if (!env.DB) return; await ens
 export const potluckForget = async (env, uid) => { await ensure(env); await env.DB.prepare("DELETE FROM cal_potluck WHERE uid = ?").bind(uid).run(); }; // someone deleted their account
 export const potluckMove = async (env, from, to) => { await ensure(env); await env.DB.prepare("UPDATE cal_potluck SET uid = ? WHERE uid = ?").bind(to, from).run(); }; // two accounts became one
 
-// who = { uid, admin, ok } (ok = allowed to see an invite-only event)
+// who = { uid, admin, ok, link } (ok = opened with the secret link; link = that link, for the main admin only)
 export const potluckApi = async (request, ev, env, who, json, h) => {
   const M = request.method;
   if (!potluckOn(ev)) return json({ error: "This event has no potluck list" }, 404);
-  if (!who.ok && !who.admin) return json({ error: "This event is invite only", locked: true }, 403);
+  if (!who.ok && !who.admin) return json({ error: "Only people with the potluck link can open this list", locked: true }, 403);
   await ensure(env);
   const past = !ev.tbd && h.lastDay(ev) < h.today();
   const list = async (extra) => {
     const rows = (await env.DB.prepare("SELECT id, uid, name, item, at, edited FROM cal_potluck WHERE ev = ? ORDER BY at, id").bind(ev.id).all()).results || [];
-    return json({ ok: true, past, admin: !!who.admin, items: rows.map((r) => ({ id: r.id, name: r.name, item: r.item, at: r.at, edited: r.edited || 0, ...(who.uid && r.uid === who.uid ? { mine: true } : {}) })), ...(extra || {}) });
+    return json({ ok: true, past, admin: !!who.admin, ...(who.admin && who.link ? { link: who.link } : {}), items: rows.map((r) => ({ id: r.id, name: r.name, item: r.item, at: r.at, edited: r.edited || 0, ...(who.uid && r.uid === who.uid ? { mine: true } : {}) })), ...(extra || {}) });
   };
   if (M === "GET") return list();
   if (!["POST", "PUT", "DELETE"].includes(M)) return json({ error: "Not allowed" }, 405);
