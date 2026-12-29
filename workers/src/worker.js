@@ -2321,7 +2321,7 @@ const calSendReminders = async (env, ctx) => {
 };
 // 🔴 "X spots left" alert shown top-right on the event page: the real number, or a number the admin picks (null = off).
 const calSpotsAlert = (v) => { if (!v || typeof v !== "object") return null; if (v.mode === "real") return { mode: "real" }; if (v.mode === "custom") { const n = Math.round(Number(v.n)); return Number.isFinite(n) && n >= 1 && n <= 999 ? { mode: "custom", n } : null; } return null; };
-const calContactUrl = (v) => { const t = String(v || "").trim(); if (!t) return ""; if (/^@[\w.]{3,35}$/.test(t)) return "https://wa.me/u/" + t.slice(1).toLowerCase(); /* a WhatsApp username, e.g. @4dasistas */ const dg = t.replace(/[\s().-]/g, ""); if (/^\+?\d{7,15}$/.test(dg)) return "https://wa.me/" + dg.replace(/^\+/, "").replace(/^(\d{10})$/, "1$1"); if (/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(t)) return "mailto:" + t; return calLinkOk(t); };
+const calContactUrl = (v) => { const t = String(v || "").trim(); if (!t) return ""; if (/^@[\w.]{3,35}$/.test(t)) return "https://wa.me/" + t.slice(1).toLowerCase(); /* a WhatsApp username, e.g. @4dasistas */ const dg = t.replace(/[\s().-]/g, ""); if (/^\+?\d{7,15}$/.test(dg)) return "https://wa.me/" + dg.replace(/^\+/, "").replace(/^(\d{10})$/, "1$1"); if (/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(t)) return "mailto:" + t; return calLinkOk(t); };
 // Last day to RSVP: sign-ups stay open through that day (Toronto time). The organiser can keep the date off the page (rsvpHide); it still closes.
 const calClosed = (ev) => !!(ev && !ev.tbd && /^\d{4}-\d{2}-\d{2}$/.test(ev.rsvpBy || "") && bmToronto() > ev.rsvpBy);
 const calRsvpOut = (ev) => ({ rsvpBy: ev.rsvpHide ? "" : ev.rsvpBy || "", closed: calClosed(ev) });
@@ -5900,7 +5900,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (new URL(request.url).searchParams.get("notify") === "1" && memberIds.includes(userId) && env.RESEND_API_KEY) {
           const u = await readUser(env, userId), to = u ? okEmail(u.email) : "", club = (await readClubRoster(env)).find((c) => c.id === clubId);
           if (to && club) {
-            const wa = "https://wa.me/u/4dasistas";
+            const wa = "https://wa.me/4dasistas";
             const html = emailShell(env, { emoji: "💛", title: "We're sorry to see you go", preheader: `Your ${club.title} membership`,
               body: `<p style="margin:0 0 10px">Hi ${escapeHtml(String(u.name || "").split(" ")[0])}, you've been removed from the <strong>${escapeHtml(club.title)}</strong> club. We're sorry to see you go.</p><p style="margin:0 0 10px">If you have any questions, please reply to this email or message 4DASISTAS on WhatsApp.</p><p style="margin:16px 0 4px">${emailBtn(wa, "Message us on WhatsApp", "#25a244")}</p>`,
               footer: "Your 4DASISTAS profile and any other clubs stay as they are." });
