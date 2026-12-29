@@ -702,6 +702,22 @@
       "section": "trips"
     },
     {
+      "title": "PAKISTAN: The Family Adventure",
+      "section": "trips",
+      "eventDate": "2027-07-10",
+      "date": "Saturday, July 10, 2027",
+      "location": "Pakistan (international trip)",
+      "virtual": false,
+      "link": "https://www.instagram.com/beyondborderexpeditions/",
+      "desc": "International family adventure trip to Pakistan, July 10-24, 2027. New dates just added. See Beyond Border Expeditions' Instagram for full itinerary, pricing and registration.",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "organizedBy": "Beyond Border Expeditions",
+      "endDate": "2027-07-24",
+      "id": "pakistan-the-family-adventure"
+    },
+    {
       "section": "trips",
       "title": "Patagonia",
       "audienceType": [
@@ -1186,6 +1202,22 @@
       "organizedBy": "Ta Collective",
       "endDate": "2027-04-25",
       "id": "the-retreat-ta-collective-shoreham-kent"
+    },
+    {
+      "title": "Uplift our Ummah Retreat",
+      "section": "trips",
+      "eventDate": "2027-03-20",
+      "date": "Saturday, March 20, 2027",
+      "location": "Cox's Bazaar, Bangladesh (international trip)",
+      "virtual": false,
+      "link": "https://www.instagram.com/sahraandsoul/",
+      "desc": "Women-only retreat to Cox's Bazaar, Bangladesh, March 20-April 3, 2027. See Sahra & Soul's Instagram for itinerary, pricing and registration.",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "Sahra & Soul",
+      "endDate": "2027-04-03",
+      "id": "uplift-our-ummah-retreat"
     },
     {
       "section": "trips",

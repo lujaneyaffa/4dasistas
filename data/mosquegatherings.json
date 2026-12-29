@@ -1231,6 +1231,23 @@
       "id": "pillars-sisters-lessons-from-muslim-women-in-leadership"
     },
     {
+      "title": "Preparing Our Hearts for Ramadan",
+      "section": "mosqueprograms",
+      "eventDate": "2027-01-24",
+      "date": "Sunday, January 24, 2027",
+      "location": "Petrescue Hall, Carmen Corbasson Community Centre, Mississauga",
+      "virtual": false,
+      "link": "https://www.instagram.com/thesunnahsisterhood/",
+      "desc": "Sisters only, ages 7+. $38 early-bird. 4:00-8:30pm.",
+      "audienceType": [
+        "Women Only"
+      ],
+      "organizedBy": "The Sunnah Sisterhood",
+      "time": "16:00",
+      "endTime": "20:30",
+      "id": "preparing-our-hearts-for-ramadan"
+    },
+    {
       "section": "mosqueprograms",
       "title": "Purification of the Heart",
       "audienceType": [
@@ -1564,6 +1581,23 @@
       "eventDate": "2026-08-28",
       "title": "The Deadly Weight of \"Honour\" ",
       "id": "the-deadly-weight-of-honour"
+    },
+    {
+      "title": "The Politics of Hijab",
+      "section": "mosqueprograms",
+      "eventDate": "2027-01-02",
+      "date": "Saturday, January 2, 2027",
+      "location": "Masjid Al-Ezz, Mississauga",
+      "virtual": false,
+      "link": "https://www.instagram.com/mwja.mississauga/",
+      "desc": "Discussion event, 4:30-6:30pm.",
+      "audienceType": [
+        "All Welcome"
+      ],
+      "organizedBy": "MWJA Mississauga",
+      "time": "16:30",
+      "endTime": "18:30",
+      "id": "the-politics-of-hijab"
     },
     {
       "section": "mosqueprograms",
