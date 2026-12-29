@@ -87,6 +87,7 @@
  *   wrangler deploy
  */
 import { financeApi, financeBackup } from "./finance.js";
+import { regMail, rmTicket, rmBox, rmList, rmBtn, rmLink } from "./regmail.js";
 import { receiptRead, receiptSave, receiptMove, receiptDrop, receiptFiles, receiptResponse } from "./receipts.js";
 
 
@@ -1837,31 +1838,78 @@ const stripeVerify = async (env, raw, header) => {
 // "Payment received" message: a push for members, an email for guests who left an email address. Sent when the organiser ticks Paid or when Stripe confirms a card payment.
 const CAL_ADMIN_MAIL = "admin@4dasistas.ca";
 const okEmail = (v) => { const t = String(v || "").trim().toLowerCase(); return /^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$/.test(t) ? t.slice(0, 120) : ""; };
+const calFirst = (n) => String(n || "").trim().split(/\s+/)[0] || "there";
+// What an event's ticket shows (see regmail.js): poster or day, date, time and place. Rows are [label, HTML, plain text for the inbox preview].
+const calTicketBits = (env, ev, pick, showPlace) => {
+  const o = calOpts(ev), one = o.find((x) => x.date === pick) || (o.length || ev.tbd || !ev.date ? null : { date: ev.date, endDate: ev.endDate || "" }), at = (d, f) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { ...f, timeZone: "UTC" });
+  const when = ev.tbd ? "To be announced" : one && !one.endDate ? at(one.date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : calWhen(ev, pick), rows = [];
+  if (when) rows.push(["Date", escapeHtml(when)]);
+  if (ev.time) rows.push(["Time", escapeHtml(ev.time)]);
+  if (ev.place && showPlace) rows.push(["Place", `${escapeHtml(ev.place)}<br>${rmLink(escapeHtml(ev.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.place)}`), "Open the map")}`, escapeHtml(ev.place)]);
+  return { title: escapeHtml(ev.title), img: escapeHtml(calShareImage(env, ev)), day: one ? { m: at(one.date, { month: "short" }), d: at(one.date, { day: "numeric" }), w: at(one.date, { weekday: "long" }) } : null, rows };
+};
 // 📧 Registration confirmation: one email to the person who signed up (no copy to the admin: the separate 'Sign-up' notification already goes to the admin).
 const calConfirmEmail = (env, ctx, ev, p) => ctx.waitUntil((async () => {
   try {
     if (!env.RESEND_API_KEY || !p.email) return;
     const origin = env.SITE_ORIGIN || "https://4dasistas.ca", url = `${origin}/#/form/${ev.slug || ev.id}`, pay = (ev.form && ev.form.payment) || null, wl = p.status === "waitlist";
     const mineUrl = p.gid ? `${origin}/?reg=${encodeURIComponent(ev.id)}&g=${encodeURIComponent(p.gid)}&t=${await calGuestPayTok(env, ev.id, p.gid)}#/form/${ev.slug || ev.id}` : "";
-    const money = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, "")}`;
-    const rows = emailRow("Event", escapeHtml(ev.title)) + (calOpts(ev).length ? emailRow("Date", escapeHtml(calWhen(ev, calPickOf(ev, p.answers).pick))) : ev.date ? emailRow("Date", escapeHtml(new Date(ev.date + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }))) : "") + (ev.time ? emailRow("Time", escapeHtml(ev.time)) : "")
-      + (ev.place && !wl ? emailRow("Place", escapeHtml(ev.place) + (ev.mapUrl ? ` · <a href="${escapeHtml(ev.mapUrl)}">map</a>` : "")) : "") + emailRow("Name", escapeHtml(p.name)) + emailRow("Status", wl ? "⏳ On the waitlist — we'll let you know if a spot opens" : "✅ You're going")
-      + (p.addons && p.addons.length ? emailRow("Add-ons", escapeHtml(p.addons.join(", "))) : "") + (p.total != null && pay ? emailRow("Total", `<strong>${escapeHtml(money(p.total))}</strong> CAD`) : "")
-      + ((ev.form && (ev.form.fields || []).some((f) => f.type === "agree" || f.type === "signature")) ? emailRow("Terms", "✓ Agreed &amp; signed") : "");
+    const money = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, "")}`, first = escapeHtml(calFirst(p.name)), fields = (ev.form && ev.form.fields) || [];
     const ansVal = (v) => Array.isArray(v) ? v.join(", ") : (v && typeof v === "object" ? String(v.address || "") : (/^data:image\//.test(String(v)) ? "(signed)" : String(v)));
-    const qa = ((ev.form && ev.form.fields) || []).filter((f) => f.type !== "agree" && p.answers && p.answers[f.id] !== undefined && String(ansVal(p.answers[f.id])).trim() !== "").map((f) => emailAnswer(escapeHtml(calPlain(f.label)), escapeHtml(ansVal(p.answers[f.id])))).join("");
-    const planRows = (p.mode === "reminder" || p.mode === "updated") ? ((ev.form && ev.form.fields) || []).filter((f) => (f.type === "choice" || f.type === "multi") && p.answers && p.answers[f.id] !== undefined && String(ansVal(p.answers[f.id])).trim() !== "").map((f) => emailRow(escapeHtml(calPlain(f.label)), escapeHtml(ansVal(p.answers[f.id])))).join("") : "";
-    const planBit = planRows ? `<div style="margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#fef7f4;border:1px solid #f2d8d7"><div style="font-size:13px;font-weight:700;color:#76220b;letter-spacing:.6px;text-transform:uppercase">Your plan</div>${emailTable(planRows)}</div>` : "";
-    const ansBit = qa ? `<div style="margin:18px 0 4px;font-size:13px;font-weight:700;color:#76220b;letter-spacing:.6px;text-transform:uppercase">Your answers</div>${emailTable(qa)}` : "";
-    const payBit = p.receiptId ? `<p style="margin:14px 0 6px"><strong>Payment:</strong> we got your e-Transfer receipt (attached). An organizer will check it and confirm.</p>` : !wl && pay && p.total > 0 && !p.paid ? `<p style="margin:14px 0 6px"><strong>Payment:</strong> ${calCardOn(env, ev) ? "if you haven't paid yet, you can pay by card, Apple Pay or Google Pay from your event page." : "please pay using the details on your event page."}${payEtTo(pay) ? ` You can ${calCardOn(env, ev) ? "also " : ""}e-Transfer <strong>${payEtTo(pay)}</strong>, then add your receipt on the event page.` : ""}</p>${pay.link ? `<p style="margin:0 0 6px">Payment link: <a href="${escapeHtml(pay.link)}">${escapeHtml(pay.link)}</a></p>` : ""}${pay.note && !pay.noEt ? `<p style="margin:0 0 6px;white-space:pre-wrap">${escapeHtml(pay.note)}</p>` : ""}` : "";
-    const html = emailShell(env, { emoji: p.mode === "updated" ? "✏️" : p.mode === "reminder" ? "⏰" : wl ? "⏳" : "🎉", title: p.mode === "updated" ? "Your registration was updated" : p.mode === "reminder" ? "Reminder: you're coming!" : wl ? "You're on the waitlist" : "You're registered!", preheader: ev.title, body: `${p.customMsg ? `<p style="margin:0 0 12px">${escapeHtml(String(p.customMsg).replace(/\{name\}/gi, String(p.name || "there").split(/\s+/)[0])).replace(/\n/g, "<br>")}</p>` : `<p style="margin:0 0 12px">Hi ${escapeHtml(String(p.name || "there").split(/\s+/)[0])}, ${p.mode === "updated" ? "we updated your registration. Here is what it looks like now:" : p.mode === "reminder" ? "a friendly reminder about the event you signed up for. Here are your details:" : "thank you for signing up. Here's your confirmation:"}</p>`}${p.mode === "updated" && p.changes && p.changes.length ? `<div style="margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#fef7f4;border:1px solid #f2d8d7"><strong>What changed</strong><br>${p.changes.map((c) => escapeHtml(c)).join("<br>")}</div>` : ""}${planBit}${emailTable(rows)}${ansBit}${payBit}<p style="margin:16px 0 4px">${emailBtn(url, "Open the event page →")}</p>${mineUrl ? `<p style="margin:10px 0 4px">Need to change something? <a href="${escapeHtml(mineUrl)}">View your answers &amp; request a change</a> — keep this link private, it is yours.</p>` : ""}`, footer: "Keep this email as your confirmation. Questions? Just reply or write to admin@4dasistas.ca." });
+    const answered = fields.filter((f) => f.type !== "agree" && p.answers && p.answers[f.id] !== undefined && String(ansVal(p.answers[f.id])).trim() !== "");
+    const isPlan = (f) => (p.mode === "reminder" || p.mode === "updated") && (f.type === "choice" || f.type === "multi"); // on reminders and updates their choices come first
+    const qa = (list) => list.map((f) => [escapeHtml(calPlain(f.label)), escapeHtml(ansVal(p.answers[f.id]))]);
+    const due = !wl && pay && p.total > 0 && !p.paid, stub = [["Name", escapeHtml(p.name)]];
+    if (p.addons && p.addons.length) stub.push(["Add-ons", escapeHtml(p.addons.join(", "))]);
+    if (p.total != null && pay) stub.push(["Total", `${escapeHtml(money(p.total))} CAD${p.paid && p.total > 0 ? " · paid ✓" : ""}`]);
+    if (fields.some((f) => f.type === "agree" || f.type === "signature")) stub.push(["Terms", "Agreed &amp; signed ✓"]);
+    const t = calTicketBits(env, ev, calPickOf(ev, p.answers).pick, !wl);
+    const ticket = rmTicket({ ...t, link: escapeHtml(url), pill: wl ? "On the waitlist" : "You're going ✓", stub });
+    const changes = p.mode === "updated" && p.changes && p.changes.length ? rmBox("What changed", p.changes.map((c) => escapeHtml(c)).join("<br>")) : "";
+    const payBit = p.receiptId ? rmBox("Payment", "We got your e-Transfer receipt (attached). An organizer will check it and confirm.") : due ? rmBox("Payment", `${calCardOn(env, ev) ? "If you haven't paid yet, you can pay by card, Apple Pay or Google Pay from your event page." : "Please pay using the details on your event page."}${payEtTo(pay) ? ` You can ${calCardOn(env, ev) ? "also " : ""}e-Transfer <strong>${payEtTo(pay)}</strong>, then add your receipt on the event page.` : ""}${pay.link ? `<br>Payment link: ${rmLink(escapeHtml(pay.link), escapeHtml(pay.link))}` : ""}${pay.note && !pay.noEt ? `<div style="margin-top:8px;white-space:pre-wrap">${escapeHtml(pay.note)}</div>` : ""}`) : "";
+    const heading = p.mode === "updated" ? "Your sign-up was updated" : p.mode === "reminder" ? `See you soon, ${first}!` : wl ? "You're on the waitlist" : `You're in, ${first}!`;
+    const intro = p.customMsg ? `<div style="text-align:left">${escapeHtml(String(p.customMsg).replace(/\{name\}/gi, calFirst(p.name))).replace(/\n/g, "<br>")}</div>`
+      : p.mode === "updated" ? `Hi ${first}, here's what your sign-up looks like now.` : p.mode === "reminder" ? "A friendly reminder about the event you signed up for." : wl ? `Hi ${first}, this event is full right now. We'll let you know if a spot opens up.` : "Thank you for signing up. Here's your ticket.";
+    const html = regMail(origin, { icon: p.mode === "updated" ? "updated" : p.mode === "reminder" ? "reminder" : wl ? "waitlist" : "going", heading, intro, preheader: [escapeHtml(ev.title), ...t.rows.map((r) => r[2] || r[1])].join(" · "),
+      body: changes + ticket + rmList("Your plan", qa(answered.filter(isPlan))) + payBit, more: rmList("Your answers", qa(answered.filter((f) => !isPlan(f)))),
+      buttons: rmBtn(escapeHtml(url), "Open the event page") + (mineUrl ? rmBtn(escapeHtml(mineUrl), "View or change my answers", true) : ""),
+      after: mineUrl ? "The “View or change my answers” link is just for you, so please don't share it." : "",
+      footer: "Keep this email as your confirmation. Questions? Just reply, or write to admin@4dasistas.ca." });
     const att = await receiptFiles(env, p.receiptId, p.name);
     await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [p.email], subject: p.subject ? String(p.subject).slice(0, 150) : p.mode === "updated" ? `Updated: ${ev.title}` : p.mode === "reminder" ? `Reminder: ${ev.title}` : `${wl ? "Waitlist" : "Registration confirmed"}: ${ev.title}`, html, reply_to: CAL_ADMIN_MAIL, ...(att.length ? { attachments: att } : {}) });
   } catch (e) { console.error("registration email failed", String(e && e.message || e)); }
 })());
+// 💛 A cancelled spot, or a cancelled event (dates = every date this person had, for a repeating event).
+const regCancelMail = (env, ev, o) => {
+  const origin = env.SITE_ORIGIN || "https://4dasistas.ca", t = calTicketBits(env, ev, o.pick, false), several = (o.dates || []).length > 1;
+  if (several) t.rows = [["Dates", escapeHtml(o.dates.join(" · "))], ...t.rows.filter((x) => x[0] !== "Date")];
+  return regMail(origin, { icon: "cancelled", heading: o.heading, preheader: [escapeHtml(ev.title), ...t.rows.map((x) => x[1])].join(" · "), intro: `Hi ${escapeHtml(calFirst(o.name))}, ${o.intro}`,
+    body: rmTicket({ ...t, img: "", day: several ? null : t.day, link: origin, pill: "Cancelled", off: true }) + (o.note ? rmBox("A note from us", escapeHtml(o.note).replace(/\n/g, "<br>")) : "") + (o.paid ? rmBox("Already paid?", "Reply to this email about your payment.") : ""),
+    buttons: rmBtn(origin, "See upcoming events"), after: "We hope to see you at another event soon!", footer: "Questions? Just reply, or write to admin@4dasistas.ca." });
+};
+const regPaidHtml = (env, ev, r, amt) => {
+  const origin = env.SITE_ORIGIN || "https://4dasistas.ca";
+  const link = escapeHtml(`${origin}/#/form/${ev.slug || ev.id}`), t = calTicketBits(env, ev, r.pick, true);
+  return regMail(origin, { icon: "paid", heading: "Payment received", preheader: [amt && escapeHtml(amt), escapeHtml(ev.title)].filter(Boolean).join(" · "), intro: `Thank you, ${escapeHtml(calFirst(r.name))}! Your payment came through and you're all set.`,
+    body: rmTicket({ ...t, link, pill: "Paid ✓", stub: [["Name", escapeHtml(r.name || "")], ...(amt ? [["Paid", escapeHtml(amt)]] : []), ["How", r.paidVia === "stripe" ? "Card / Apple Pay / Google Pay (Stripe)" : "Confirmed by the organizer"], ["When", escapeHtml(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto", dateStyle: "medium", timeStyle: "short" }))]] }),
+    buttons: rmBtn(link, "Open the event page"), footer: "Keep this email as your receipt. Questions? Just reply, or write to admin@4dasistas.ca." });
+};
+// Admin → email previews: made-up sign-ups through the real emails.
+const REG_KINDS = [["reg-going", "🎟️ Event sign-up: registered"], ["reg-poster", "🎟️ Event sign-up: with a poster"], ["reg-waitlist", "⏳ Event sign-up: waitlist"], ["reg-reminder", "⏰ Event reminder"], ["reg-updated", "✏️ Sign-up updated"], ["reg-paid", "💚 Payment received"], ["reg-cancelled", "💛 Spot cancelled"], ["reg-eventoff", "💛 Event cancelled"]];
+const regMailSample = async (penv, kind) => {
+  const cap = penv.__capture, wait = []; const ctx = { waitUntil: (x) => wait.push(x) }, who = { name: "Aaliyah K.", email: "preview@example.com" };
+  const ev = { id: "sample", slug: "sample", title: "Matcha & Murder Mystery Night", date: "2027-01-08", time: "6pm", place: "Downtown, Toronto, Ontario", form: { payment: { amount: "12", note: "" }, fields: [{ id: "a", type: "choice", label: "Which team are you joining?", options: ["Detectives"] }, { id: "b", type: "text", label: "Any allergies we should know about?" }, { id: "c", type: "agree", label: "I agree" }] } };
+  if (kind === "reg-poster") { const pic = (await readClubCal(penv).catch(() => [])).find((e) => calShareImage(penv, e)); if (pic) ev.theme = { cover: calShareImage(penv, pic).split("/").pop() }; }
+  const p = { ...who, gid: "g:sample", answers: { a: "Detectives", b: "Nuts" }, total: 12, status: "going" };
+  if (kind === "reg-paid") cap.push({ html: regPaidHtml(penv, ev, { name: who.name, paidVia: "stripe" }, "$12.67 CAD (includes the card processing fee)") });
+  else if (kind === "reg-cancelled") cap.push({ html: regCancelMail(penv, ev, { name: who.name, heading: "Your spot was cancelled", intro: "we're so sorry, we can't keep your spot for this event, so your registration has been cancelled.", note: "The venue lowered how many people can come." }) });
+  else if (kind === "reg-eventoff") cap.push({ html: regCancelMail(penv, ev, { name: who.name, heading: "This event is cancelled", intro: "we're sorry, this event is cancelled. You don't need to do anything.", paid: true }) });
+  else calConfirmEmail(penv, ctx, ev, { ...p, ...(kind === "reg-waitlist" ? { status: "waitlist" } : kind === "reg-reminder" ? { mode: "reminder", paid: true } : kind === "reg-updated" ? { mode: "updated", paid: true, changes: ["Your team: Suspects → Detectives"] } : {}) });
+  await Promise.all(wait); return cap[0];
+};
 // 💚 Payment confirmation: to the person who paid + a copy to admin@4dasistas.ca (the admin always gets it, even if we have no email for them).
 const calPaidNotify = (env, ctx, ev, r, quiet) => ctx.waitUntil((async () => {
-  const origin = env.SITE_ORIGIN || "https://4dasistas.ca", title = "Payment received 💚", text = `Thank you! Your payment for "${ev.title}" is confirmed — you're all set.`;
+  const title = "Payment received 💚", text = `Thank you! Your payment for "${ev.title}" is confirmed — you're all set.`;
   if (!String(r.id).startsWith("g:")) { try { await sendPushToUser(env, r.id, { title, body: text, url: `/#/form/${ev.slug || ev.id}`, cat: "events" }); } catch {} }
   try {
     if (!env.RESEND_API_KEY) return;
@@ -1871,8 +1919,7 @@ const calPaidNotify = (env, ctx, ev, r, quiet) => ctx.waitUntil((async () => {
     if (!email) email = okEmail(entry.contact);
     if (!email && quiet) return; // you marked it yourself: no copy to you, and nobody to send to
     const total = Number(r.paidAmount) > 0 ? Number(r.paidAmount) : Number(entry.total), amt = Number.isFinite(total) ? `$${total.toFixed(2).replace(/\.00$/, "")} CAD${Number(r.paidAmount) > 0 && Number(entry.total) > 0 && r.paidAmount > entry.total ? " (includes the card processing fee)" : ""}` : "";
-    const rows = emailRow("Event", escapeHtml(ev.title)) + (ev.date ? emailRow("Date", escapeHtml(calOpts(ev).length ? calWhen(ev, r.pick) : ev.date)) : "") + emailRow("Name", escapeHtml(r.name || "")) + (amt ? emailRow("Paid", `<strong>${escapeHtml(amt)}</strong>`) : "") + emailRow("How", r.paidVia === "stripe" ? "Card / Apple Pay / Google Pay (Stripe)" : "Confirmed by the organiser") + emailRow("When", escapeHtml(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto", dateStyle: "medium", timeStyle: "short" })));
-    const html = emailShell(env, { emoji: "💚", title: "Payment received", preheader: ev.title, body: `<p style="margin:0 0 12px">Hi ${escapeHtml(String(r.name || "there").split(/\s+/)[0])}, thank you! We've received your payment — you're all set.</p>${emailTable(rows)}<p style="margin:16px 0 4px">${emailBtn(`${origin}/#/form/${ev.slug || ev.id}`, "Open the event page →")}</p>`, footer: "Keep this email as your receipt. Questions? Write to admin@4dasistas.ca." });
+    const html = regPaidHtml(env, ev, r, amt);
     await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [email || CAL_ADMIN_MAIL], ...(email && !quiet ? { bcc: [CAL_ADMIN_MAIL] } : {}), subject: `Payment received: ${ev.title}${email ? "" : " — " + (r.name || "")}`, html, reply_to: CAL_ADMIN_MAIL });
   } catch (e) { console.error("payment email failed", String(e && e.message || e)); }
 })());
@@ -6001,13 +6048,14 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const sampleEvent = { id: "sample-1", name: "Sunset Picnic at Trillium Park", date: "2026-10-18", city: "Toronto", genre: "functions", link: "https://instagram.com/p/sample", comments: "Bring a blanket — women-only, free entry!", at: Date.now() };
       const sampleRes = { id: "sample-2", title: "Sweet Saffron Bakery", type: "cafes", city: "Mississauga", link: "https://instagram.com/sweetsaffron", comments: "Halal, woman-owned, does custom cakes.", at: Date.now() };
       let msg = null;
-      if (kind === "join") { notifyAdminOfJoinRequest(penv, pctx, user, club); msg = cap[0]; }
+      if (kind === "join") { notifyAdminOfJoinRequest(penv, pctx, user, club); await sleepMs(20); msg = cap[0]; }
       else if (kind === "event") { await notifyAdminOfSuggestion(penv, pctx, "event", sampleEvent); msg = cap[0]; }
       else if (kind === "resource") { await notifyAdminOfSuggestion(penv, pctx, "resource", sampleRes); msg = cap[0]; }
       else if (kind === "backup") { await sendBackupEmail(penv, "Daily backup"); msg = cap[0]; }
       else if (kind === "digest") msg = { subject: "What's on today", html: digestEmailHtml(env, "Sunday, October 18", [{ title: "Pilates at the Lake", date: "Today · 10:00 AM", location: "Toronto" }, { title: "Sisters Quran circle", date: "Today · 7:30 PM", location: "Mississauga" }], "#", "#") };
+      else if (REG_KINDS.some((x) => x[0] === kind)) msg = await regMailSample(penv, kind);
       if (kind === "index" || !msg) {
-        const links = [["join", "🙋‍♀️ Club sign-ups (once a day, 12 pm)"], ["event", "🗓️ Event submitted"], ["resource", "🛍️ Resource submitted"], ["backup", "🛟 Daily backup"], ["digest", "☀️ Daily digest (subscribers)"]];
+        const links = [...REG_KINDS, ["join", "🙋‍♀️ Club sign-ups (once a day, 12 pm)"], ["event", "🗓️ Event submitted"], ["resource", "🛍️ Resource submitted"], ["backup", "🛟 Daily backup"], ["digest", "☀️ Daily digest (subscribers)"]];
         return new Response(`<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Arial;background:#fef7f4;padding:24px"><h2 style="color:#76220b">Email previews</h2><p>Nothing is sent — these are examples with made-up people.</p>${links.map(([k, l]) => `<p><a href="?kind=${k}" style="color:#76220b;font-size:18px">${l}</a></p>`).join("")}</body>`, { headers: { "Content-Type": "text/html; charset=UTF-8", "Cache-Control": "no-store" } });
       }
       return new Response(msg.html, { headers: { "Content-Type": "text/html; charset=UTF-8", "Cache-Control": "no-store" } });
@@ -6289,7 +6337,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (email && env.RESEND_API_KEY) {
         emailed = true;
         const origin = env.SITE_ORIGIN || "https://4dasistas.ca";
-        const html = emailShell(env, { emoji: "💛", title: "Your registration was cancelled", preheader: ev.title, body: `<p style="margin:0 0 12px">Hi ${escapeHtml(name.split(/\s+/)[0])}, we are so sorry — we are not able to keep your spot for <strong>${escapeHtml(ev.title)}</strong>${ev.date ? ` on ${escapeHtml(new Date(ev.date + "T12:00:00Z").toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }))}` : ""}, so your registration has been cancelled.</p>${reason ? emailNote(escapeHtml(reason).replace(/\n/g, "<br>")) : ""}<p style="margin:12px 0">If you have any questions, just reply to this email. We hope to see you at another event soon! 💛</p><p style="margin:16px 0 4px">${emailBtn(origin, "See upcoming events →")}</p>`, footer: "Questions? Reply to this email or write to admin@4dasistas.ca." });
+        const html = regCancelMail(env, ev, { name, pick: r && r.pick, heading: "Your spot was cancelled", intro: "we're so sorry, we can't keep your spot for this event, so your registration has been cancelled.", note: reason });
         ctx.waitUntil(postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [email], bcc: [CAL_ADMIN_MAIL], subject: `Registration cancelled: ${ev.title}`, html, reply_to: CAL_ADMIN_MAIL }).catch(() => {}));
       }
       return jsonResponse({ ok: true, emailed, to: emailed ? email : "", event: ev }, 200, corsHeaders);
@@ -6468,7 +6516,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (gone.length !== ids.length) return jsonResponse({ error: "Some of these dates changed. Refresh the page and try again." }, 409, corsHeaders);
         if (body.step === "tell") {
           const ppl = new Map(); // one message per person, listing all their dates
-          for (const e of gone) for (const r of e.rsvps || []) { if (!["going", "waitlist", "pending"].includes(r.status)) continue; const p = ppl.get(r.id) || { id: r.id, name: r.name || "", email: okEmail(r.email), dates: [], paid: false, evs: [] }; p.dates.push(e.tbd ? "" : calWhen(e, r.pick)); p.evs.push(e.id); p.paid = p.paid || !!((r.paid && !r.volunteer) || r.claimedPaid); ppl.set(r.id, p); }
+          for (const e of gone) for (const r of e.rsvps || []) { if (!["going", "waitlist", "pending"].includes(r.status)) continue; const p = ppl.get(r.id) || { id: r.id, name: r.name || "", email: okEmail(r.email), dates: [], paid: false, evs: [] }; p.dates.push(e.tbd ? "" : calWhen(e, r.pick)); p.evs.push(e.id); if (!p.ev) { p.ev = e; p.pick = r.pick; } p.paid = p.paid || !!((r.paid && !r.volunteer) || r.claimedPaid); ppl.set(r.id, p); }
           const list = [...ppl.values()].sort((a, b) => a.id.localeCompare(b.id)), off = Math.max(0, parseInt(body.offset, 10) || 0), missed = []; let sent = 0;
           const note = String(body.note || "").replace(/[\x00-\x08\x0b-\x1f\x7f<>]/g, " ").trim().slice(0, 500);
           for (const p of list.slice(off, off + 4)) {
@@ -6477,7 +6525,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             if (!p.email && member) { const u = await readUser(env, p.id); p.email = okEmail(u && u.email); }
             const when = [...new Set(p.dates.filter(Boolean))].join(", "); let ok = false;
             if (p.email && env.RESEND_API_KEY) {
-              const html = emailShell(env, { emoji: "💛", title: "This event is cancelled", preheader: ev.title, body: `<p style="margin:0 0 12px">Hi ${escapeHtml(p.name.split(/\s+/)[0] || "there")}, we're sorry: <strong>${escapeHtml(ev.title)}</strong>${when ? ` (${escapeHtml(when)})` : ""} is cancelled, so you don't need to do anything.</p>${note ? emailNote(escapeHtml(note).replace(/\n/g, "<br>")) : ""}${p.paid ? `<p style="margin:12px 0"><strong>Already paid?</strong> Reply to this email about your payment.</p>` : ""}<p style="margin:12px 0">We hope to see you at another event soon! 💛</p><p style="margin:16px 0 4px">${emailBtn(env.SITE_ORIGIN || "https://4dasistas.ca", "See upcoming events →")}</p>`, footer: "Questions? Reply to this email or write to admin@4dasistas.ca." });
+              const html = regCancelMail(env, p.ev, { name: p.name, pick: p.pick, dates: [...new Set(p.dates.filter(Boolean))], heading: "This event is cancelled", intro: "we're sorry, this event is cancelled. You don't need to do anything.", note, paid: p.paid });
               try { const rs = await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [p.email], subject: `Cancelled: ${ev.title}`, html, reply_to: CAL_ADMIN_MAIL }); ok = rs.ok; } catch {}
               await sleepMs(550); // the email service takes about 2 a second
             }
