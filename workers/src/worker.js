@@ -1509,7 +1509,7 @@ let _featPools = null;
 const featPools = async (env, today) => {
   if (_featPools && _featPools.day === today && Date.now() - _featPools.at < 600000) return _featPools.v;
   const readItems = async (f) => { try { const r = await fetchSiteFile(env, `/data/${f}.json`); const j = await r.json(); return Array.isArray(j.items) ? j.items : []; } catch { return []; } };
-  const futureItem = (it) => (it.days && it.days.length) ? (!it.recurEnd || it.recurEnd >= today) : (!!(it.eventDate || it.calDate) && String(it.endDate || it.eventDate || it.calDate) >= today);
+  const futureItem = (it) => it.onHold ? false : (it.days && it.days.length) ? (!it.recurEnd || it.recurEnd >= today) : (!!(it.eventDate || it.calDate) && String(it.endDate || it.eventDate || it.calDate) >= today);
   const pub = { pick: [], ok: new Set() };
   for (const f of ["sports", "gatherings", "dayactivities", "mosquegatherings", "trips"]) for (const it of await readItems(f)) {
     if (!it || !it.id || !futureItem(it)) continue;
@@ -2536,6 +2536,7 @@ const monthlyRuleMatches = (item, dateString) => {
 };
 
 const eventIsOnDate = (item, dateString) => {
+  if (item.onHold || (item.skipDates || []).includes(dateString)) return false; // paused by the host / not on that date
   if (item.calDate === dateString || item.eventDate === dateString) return true;
   if (monthlyRuleMatches(item, dateString)) return true;
   if (!Array.isArray(item.days) || !item.days.length) return false;
@@ -2552,6 +2553,25 @@ const eventIsOnDate = (item, dateString) => {
   return item.days.some(day => weekdayNumbers[String(day).toLowerCase()] === weekdayForDate(dateString));
 };
 
+// Is this submission already on the calendar? Same day with a similar name, or the same day, start time and place (however it was named).
+const DUP_STOP = new Set("the a an and or of for in at on to with by our us is event events day night only sisters sister womens women woman ladies lady muslim 4ds 4dasistas toronto gta mississauga brampton oakville".split(" "));
+const dupWords = (t) => [...new Set(String(t || "").toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((x) => x.length > 1 && !DUP_STOP.has(x)).map((x) => (x.length > 4 ? x.replace(/(ings?|s)$/, "") : x)))];
+const dupScore = (a, b) => { const x = dupWords(a), y = new Set(dupWords(b)); return x.length && y.size ? x.filter((q) => y.has(q)).length / Math.min(x.length, y.size) : 0; };
+const findPublishedTwins = (items, ev) => {
+  const out = [], place = (v) => String(v || "").toLowerCase().split(",")[0].replace(/[^a-z0-9]+/g, " ").trim();
+  for (const it of items) {
+    if (!it || !it.title || !(eventIsOnDate(it, ev.date) || (it.extraDates || []).some((d) => (d && d.date ? d.date : d) === ev.date))) continue;
+    const score = dupScore(ev.title, it.title), sameTime = !!ev.time && ev.time === it.time, a = place(ev.location), b = place(it.location);
+    if (score >= 0.5 || (sameTime && (score >= 0.34 || (a.length > 5 && !ev.virtual && a === b)))) out.push({ title: it.title, date: ev.date, by: it.organizedBy || "" });
+  }
+  return out.slice(0, 3);
+};
+const publishedEvents = async (env) => {
+  const by = new Map();
+  for (const f of [...EVENT_FILES, "supportprograms"]) { try { const j = await (await fetchSiteFile(env, `/data/${f}.json`)).json(); for (const it of j.items || []) by.set(String(it.id), it); } catch {} }
+  try { const { results } = await env.DB.prepare("SELECT data FROM fresh_items WHERE at > ?").bind(Date.now() - 2 * 864e5).all(); for (const r of results || []) { const x = JSON.parse(r.data); if (x.section !== "resources" && x.item) by.set(String(x.item.id), x.item); } } catch {}
+  return [...by.values()];
+};
 const readTodayEvents = async (env) => {
   const origin = env.SITE_ORIGIN || "https://4dasistas.ca";
   const dateString = torontoDate();
@@ -2629,10 +2649,11 @@ export default {
 const KIND=${JSON.stringify(kind)},ID=${JSON.stringify(id)},SIG=${JSON.stringify(sig)},PRE=${JSON.stringify(a)};
 const $=i=>document.getElementById(i);
 function vals(){const o={title:$('f_title').value,link:$('f_link').value,city:$('f_city').value,virtual:$('f_virtual').checked};if(KIND==='event'){o.date=$('f_date').value;o.section=$('f_section').value;o.audience=[...document.querySelectorAll('.f_aud:checked')].map(x=>x.value)}else o.type=$('f_type').value;return o}
-async function act(action){
+async function act(action,dupOk){
   if(action==='deny'&&!confirm('Deny this submission'+(${JSON.stringify(!!sug.email)}?' and email the submitter':'')+'?'))return;
   document.querySelectorAll('button').forEach(b=>b.disabled=true);$('msg').style.color='#373d3b';$('msg').textContent='Working…';
-  try{const r=await fetch('/api/review/'+KIND+'/'+encodeURIComponent(ID),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sig:SIG,action,fields:vals(),reason:$('f_reason').value})});const d=await r.json().catch(()=>({}));
+  try{const r=await fetch('/api/review/'+KIND+'/'+encodeURIComponent(ID),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sig:SIG,action,fields:vals(),reason:$('f_reason').value,confirmDup:!!dupOk})});const d=await r.json().catch(()=>({}));
+    if(r.status===409&&d.similar){if(confirm('This looks like it is already on the calendar:\\n\\n'+d.similar.map(x=>'• '+x.title+(x.by?', by '+x.by:'')).join('\\n')+'\\n\\nAdd it anyway?'))return act(action,true);throw new Error('Not added. It looks like it is already on the calendar. You can press Deny.')}
     if(!r.ok)throw new Error(d.error||'Something went wrong');
     $('msg').style.color=action==='accept'?'#2a7a4a':'#b3261e';$('msg').textContent=action==='accept'?'Approved — it is on the site now.':'Denied and removed.'+(${JSON.stringify(!!sug.email)}?' The submitter was emailed.':'');
   }catch(e){$('msg').style.color='#b3261e';$('msg').textContent=e.message;document.querySelectorAll('button').forEach(b=>b.disabled=false)}
@@ -2680,6 +2701,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           ...(rp !== "none" && sug.recurEnd ? { recurEnd: sug.recurEnd } : {}), ...((sug.extraDates || []).length ? { extraDates: sug.extraDates.map((d) => ({ date: d })) } : {}), ...(sug.sport && f.section === "sports" ? { sportKey: sug.sport } : {}) };
         baseSlug = slugify(title);
         filePath = calendarFilePath;
+        if (body.confirmDup !== true) {
+          const twins = findPublishedTwins(await publishedEvents(env), { title, date, time: content.time || "", location: city, virtual });
+          if (twins.length) return jsonResponse({ error: "This looks like it is already on the calendar", similar: twins }, 409, corsHeaders);
+        }
       } else {
         if (!(await resourceGenres(env)).all.includes(f.type)) return jsonResponse({ error: "Please pick a type" }, 400, corsHeaders);
         const isIg = /(^|\.)instagram\.com$/i.test(new URL(link).hostname.replace(/^www\./, ""));

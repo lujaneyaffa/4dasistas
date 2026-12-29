@@ -24,5 +24,6 @@
   "desc": "",
   "sportKey": "",
   "alsoSportKeys": [],
-  "alsoShowIn": []
+  "alsoShowIn": [],
+  "onHold": true
 }

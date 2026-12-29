@@ -188,6 +188,7 @@
       "sportKey": "",
       "alsoSportKeys": [],
       "alsoShowIn": [],
+      "onHold": true,
       "id": "basketball-run"
     },
     {
@@ -1204,6 +1205,9 @@
       "sportKey": "skating",
       "alsoSportKeys": [],
       "alsoShowIn": [],
+      "skipDates": [
+        "2027-01-01"
+      ],
       "id": "womens-ice-skating"
     },
     {

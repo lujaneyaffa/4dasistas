@@ -2479,7 +2479,13 @@ function everyOkOnDate(item, ds){
   if(!anchor) return true;
   return ((weekIdx(ds) - weekIdx(anchor)) % n + n) % n === 0;
 }
+// "Dates it's NOT on" (skipDates) and "On hold" (onHold): the host cancelled one date of a repeating event, or paused the whole thing.
 function occurrencesInMonth(item, year, month){
+  if(item.onHold) return [];
+  const all = occurrencesInMonthAll(item, year, month), skip = item.skipDates || [];
+  return skip.length ? all.filter(ds => !skip.includes(ds)) : all;
+}
+function occurrencesInMonthAll(item, year, month){
   let base = [];
   if(item.days && item.days.length){
     const dayNums = item.days.map(d => dayOrder.indexOf(d));
@@ -2516,6 +2522,41 @@ function occurrencesInMonth(item, year, month){
   return [...new Set([...base, ...extras])].sort();
 }
 
+// Holidays when repeating events often take a break (Ontario holidays, the end of December, and Eid give or take a day).
+function holidayName(ds){
+  const [y, m, d] = ds.split('-').map(Number), dt = new Date(Date.UTC(y, m - 1, d)), wd = dt.getUTCDay();
+  const fixed = { '1-1':"New Year's Day", '7-1':'Canada Day', '12-24':'Christmas Eve', '12-25':'Christmas Day', '12-26':'Boxing Day', '12-31':"New Year's Eve" }[m + '-' + d];
+  if(fixed) return fixed;
+  if(wd === 1){
+    if(m === 2 && d >= 15 && d <= 21) return 'Family Day';
+    if(m === 5 && d >= 18 && d <= 24) return 'Victoria Day';
+    if(m === 9 && d <= 7) return 'Labour Day';
+    if(m === 10 && d >= 8 && d <= 14) return 'Thanksgiving';
+  }
+  if(m === 3 || m === 4){ // Good Friday and Easter Sunday
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, k = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+    const diff = Math.round((dt - Date.UTC(y, Math.floor(k / 31) - 1, k % 31 + 1)) / 864e5);
+    if(diff === 0) return 'Easter Sunday'; if(diff === -2) return 'Good Friday';
+  }
+  try {
+    for(const off of [0, -1, 1]){
+      const pt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day:'numeric', month:'numeric', timeZone:'UTC' }).formatToParts(new Date(dt.getTime() + off * 864e5)), g = t => Number((pt.find(x => x.type === t) || {}).value);
+      if(g('month') === 10 && g('day') === 1) return 'around Eid al-Fitr';
+      if(g('month') === 12 && g('day') === 10) return 'around Eid al-Adha';
+    }
+  } catch {}
+  return '';
+}
+// Holidays a repeating event lands on in the next months that nobody has confirmed yet: [[date, name]]
+function unconfirmedHolidays(item, months){
+  if(item.onHold || !((item.days || []).length || item.recurFrequency === 'monthly')) return [];
+  const now = new Date(), t = now.toLocaleDateString('en-CA', { timeZone:'America/Toronto' }), out = [];
+  for(let i = 0; i < (months || 6); i++){
+    const dd = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    for(const ds of occurrencesInMonth(item, dd.getFullYear(), dd.getMonth())) if(ds >= t && !(item.okDates || []).includes(ds) && holidayName(ds)) out.push([ds, holidayName(ds)]);
+  }
+  return out;
+}
 function buildDateMap(items, year, month){
   const map = {};
   items.forEach(item => {
@@ -4942,7 +4983,7 @@ function generateCustomICS(){
   const now = new Date();
   const dtstamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
   let ics = 'BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//4DASISTAS//Custom Calendar//EN\nCALSCALE:GREGORIAN\nMETHOD:PUBLISH\nX-WR-CALNAME:4DASISTAS Custom\nX-WR-TIMEZONE:America/Toronto\n';
-  items.forEach(item => {
+  items.filter(item => !item.onHold).forEach(item => {
     const uid = (item.id || item.title).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '@4dasistas.ca';
     ics += 'BEGIN:VEVENT\nUID:' + uid + '\nDTSTAMP:' + dtstamp + '\n';
     if(item.calDate){
@@ -4957,6 +4998,9 @@ function generateCustomICS(){
       if(item.monthlyType === 'date') ics += 'RRULE:FREQ=MONTHLY;BYMONTHDAY=' + (Number(item.monthlyDate) || 1) + '\n';
       else ics += 'RRULE:FREQ=MONTHLY;BYDAY=' + (item.monthlyWeek === 'last' ? '-1' : (Number(item.monthlyWeek) || 1)) + (dm[item.monthlyDay] || 'MO') + '\n';
     }
+    const until = item.recurEnd && ((item.days && item.days.length) || isMonthlyItem(item)) ? ';UNTIL=' + item.recurEnd.replace(/-/g, '') : '';
+    if(until) ics = ics.replace(/\n$/, until + '\n');
+    if((item.skipDates || []).length) ics += 'EXDATE;VALUE=DATE:' + item.skipDates.map(x => x.replace(/-/g, '')).join(',') + '\n';
     const summary = (item.title || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,');
     ics += 'SUMMARY:' + summary + '\n';
     const desc = [item.date, item.desc].filter(Boolean).join('\n').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,');
@@ -5029,6 +5073,8 @@ function exitReviewMode(){
   renderFooterAdmin();
 }
 
+function futureSkips(e){ const t = new Date().toLocaleDateString('en-CA', { timeZone:'America/Toronto' }); return (e.skipDates || []).filter(d => d >= t).sort(); }
+function skipLabel(ds){ return new Date(ds + 'T12:00:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' }); }
 function renderDetail(id){
   const e = findItem(id);
   if(!e) return;
@@ -5093,6 +5139,8 @@ function renderDetail(id){
     <h2>${emojiTitle(e)}</h2>
     ${e.organizedBy ? `<div class="event-organizer">${e.organizedBy}</div>` : ''}
     <div class="detail-date">${e.date}</div>
+    ${e.onHold ? '<div class="detail-fact" style="margin:0 0 10px;"><b>On hold:</b> the host has paused this for now. Check with them before you go.</div>' : ''}
+    ${!e.onHold && futureSkips(e).length ? `<div class="detail-fact" style="margin:0 0 10px;"><b>Not on:</b> ${futureSkips(e).map(skipLabel).join(', ')}</div>` : ''}
     <div class="detail-desc">${e.desc || ''}</div>
     ${igPreview}
     <div class="detail-facts">${facts}</div>
@@ -5134,7 +5182,7 @@ const EVENT_EDIT_WEEKDAYS = [['sun','Sun'],['mon','Mon'],['tue','Tue'],['wed','W
 const EVENT_EDIT_AUDIENCE = ['All Welcome','Women Only','Muslim Women','Muslim Youth','Muslim Family','Hijabi Friendly','Family Event','All Women'];
 const EVENT_EDIT_SECTIONS = [['sports','Sports'],['activities','Activities'],['functions','Functions'],['trips','Trips'],['mosqueprograms','Knowledge']];
 const EVENT_EDIT_ALSOSHOWIN = [['sports','Sports'],['activities','Activities'],['functions','Functions'],['trips','Trips'],['mosqueprograms','Knowledge']];
-const EVENT_CREATE_DEFAULTS = { section:'', title:'', audienceType:[], emoji:'', organizedBy:'', eventDate:'', endDate:'', time:'', endTime:'', allDay:false, days:[], recurEvery:1, recurFrequency:'', monthlyType:'weekday', monthlyWeek:'1', monthlyDay:'sat', monthlyDate:'', recurStart:'', recurEnd:'', extraDates:[], virtual:false, location:'', link:'', desc:'', sportKey:'', alsoSportKeys:[], alsoShowIn:[] };
+const EVENT_CREATE_DEFAULTS = { section:'', title:'', audienceType:[], emoji:'', organizedBy:'', eventDate:'', endDate:'', time:'', endTime:'', allDay:false, days:[], recurEvery:1, recurFrequency:'', monthlyType:'weekday', monthlyWeek:'1', monthlyDay:'sat', monthlyDate:'', recurStart:'', recurEnd:'', extraDates:[], skipDates:[], onHold:false, virtual:false, location:'', link:'', desc:'', sportKey:'', alsoSportKeys:[], alsoShowIn:[] };
 
 async function openEventEdit(id){
   state.eventEditOpen = true;
@@ -5254,6 +5302,7 @@ function renderEventEditView(){
   const alsoShowIn = Array.isArray(d.alsoShowIn) ? d.alsoShowIn : [];
   const alsoSportKeys = Array.isArray(d.alsoSportKeys) ? d.alsoSportKeys : [];
   const extraDates = Array.isArray(d.extraDates) ? d.extraDates : [];
+  const skipDates = Array.isArray(d.skipDates) ? d.skipDates : [];
   const fieldStyle = 'width:100%;padding:8px;border-radius:8px;border:1.5px solid var(--brand-brown);margin-top:4px;box-sizing:border-box;';
   const labelStyle = 'font-size:12px;font-weight:700;flex:1;';
   // labels sitting side-by-side in a row: allow them to wrap onto their own line and shrink instead of overflowing
@@ -5366,6 +5415,17 @@ function renderEventEditView(){
           <input id="editRecurEnd" type="date" value="${d.recurEnd||''}" style="${fieldStyle}">
         </label>
       </div>
+      <div id="skipDatesBox" style="display:${recurFreq==='none'?'none':'block'};">
+        <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Dates it's NOT on (holidays, breaks)</div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          ${skipDates.map((x, i) => `<div style="display:flex;gap:6px;align-items:center;">
+            <input type="date" class="editSkipDate" aria-label="Date it is not on" value="${escapeCm(x || '')}" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid var(--brand-brown);box-sizing:border-box;">
+            <button type="button" class="removeSkipDateBtn link-btn secondary" data-idx="${i}" style="padding:6px 10px;font-size:11px;">Remove</button>
+          </div>`).join('')}
+        </div>
+        <button type="button" id="addSkipDateBtn" class="link-btn secondary" style="margin-top:6px;font-size:12px;padding:6px 12px;">+ Add a date it's not on</button>
+      </div>
+      <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="editOnHold" ${d.onHold?'checked':''}>On hold (hide it from the calendar until the host brings it back)</label>
       <div>
         <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Extra one-off dates (e.g. a 3-part workshop on specific days)</div>
         <div id="extraDatesRows" style="display:flex;flex-direction:column;gap:6px;">
@@ -5377,6 +5437,7 @@ function renderEventEditView(){
         <button type="button" id="addExtraDateBtn" class="link-btn secondary" style="margin-top:6px;font-size:12px;padding:6px 12px;">+ Add another date</button>
       </div>
       <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="editVirtual" ${d.virtual?'checked':''}>Virtual/online event (no physical location)</label>
+      <div id="editTzNote" style="font-size:12px;color:var(--muted);margin:-4px 0 4px;display:${d.virtual?'block':'none'};">Use Toronto time. If the host is somewhere else, change their time to Toronto time first.</div>
       <div id="editLocationBlock" style="display:${d.virtual?'none':'block'};">
         <div style="font-size:12px;font-weight:700;">Location${createMode ? ' <span style="color:#c00;">*</span>' : ''}${missing.includes('Location') ? ' <span style="color:#c00;">— missing</span>' : ''}</div>
         <div id="editLocationSlot"></div>
@@ -5453,6 +5514,7 @@ function renderEventEditView(){
     const evN = document.getElementById('recurEveryNote'); if(evN) evN.style.display = document.getElementById('editRecurEvery').value === '2' ? 'block' : 'none';
     document.getElementById('recurMonthlyBox').style.display = f === 'monthly' ? 'flex' : 'none';
     document.getElementById('recurRangeRow').style.display = f === 'none' ? 'none' : 'flex';
+    document.getElementById('skipDatesBox').style.display = f === 'none' ? 'none' : 'block';
     document.getElementById('monthlyWeekdayRow').style.display = mt === 'weekday' ? 'flex' : 'none';
     document.getElementById('monthlyDateRow').style.display = mt === 'date' ? 'block' : 'none';
     const prev = document.getElementById('monthlyPreview');
@@ -5467,6 +5529,7 @@ function renderEventEditView(){
   updateRecurUi();
   document.getElementById('editVirtual').addEventListener('change', e => {
     document.getElementById('editLocationBlock').style.display = e.target.checked ? 'none' : 'block';
+    document.getElementById('editTzNote').style.display = e.target.checked ? 'block' : 'none';
   });
   // Picking a new start date carries the end date along with it - single-day
   // events (the common case) stay in sync automatically; a multi-day event's
@@ -5491,6 +5554,16 @@ function renderEventEditView(){
   });
   const errMsg = document.getElementById('eventEditErrorMsg');
   if(errMsg) errMsg.scrollIntoView({ block:'center', behavior:'smooth' });
+  document.getElementById('addSkipDateBtn').addEventListener('click', () => {
+    Object.assign(state.eventEditData, collectEventFormFields());
+    state.eventEditData.skipDates.push('');
+    renderEventEditView();
+  });
+  document.querySelectorAll('.removeSkipDateBtn').forEach(btn => btn.addEventListener('click', () => {
+    const i = Number(btn.dataset.idx), keep = [...document.querySelectorAll('.editSkipDate')].map(x => x.value).filter((v, n) => n !== i);
+    Object.assign(state.eventEditData, collectEventFormFields(), { skipDates: keep });
+    renderEventEditView();
+  }));
   document.getElementById('addExtraDateBtn').addEventListener('click', () => {
     Object.assign(state.eventEditData, collectEventFormFields());
     state.eventEditData.extraDates.push({date:''});
@@ -5541,6 +5614,8 @@ function collectEventFormFields(){
     recurStart: freq === 'none' ? '' : document.getElementById('editRecurStart').value,
     recurEnd: freq === 'none' ? '' : document.getElementById('editRecurEnd').value,
     extraDates,
+    skipDates: freq === 'none' ? [] : [...new Set([...document.querySelectorAll('.editSkipDate')].map(x => x.value).filter(Boolean))].sort(),
+    onHold: document.getElementById('editOnHold').checked,
     virtual: document.getElementById('editVirtual').checked,
     location: document.getElementById('editLocation').value.trim(),
     link: document.getElementById('editLink').value.trim(),
@@ -5751,6 +5826,7 @@ function findSimilarEvents(title, date, excludeId){
   }
   return out.slice(0, 3);
 }
+function dupText(list){ return 'This looks like it is already on the calendar:\n\n' + list.map(x => `• ${x.title}${x.date ? ' (' + skipLabel(x.date) + ')' : ''}${x.by ? ', by ' + x.by : ''}`).join('\n') + '\n\nAdd it anyway?'; }
 function confirmNotDuplicate(list){
   if(!list || !list.length) return true;
   const day = d => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' }) : 'repeats weekly';
@@ -5791,6 +5867,16 @@ async function saveEventEdit(){
     }
     if(fields.virtual) fields.location = '';
     if(!confirmNotDuplicate(findSimilarEvents(fields.title, fields.eventDate, id))) return;
+  }
+  if(fields.endTime && fields.time && fields.endTime === fields.time) fields.endTime = '';
+  { // a repeating event that lands on a holiday: ask once, then remember the answer
+    const hol = unconfirmedHolidays({ ...state.eventEditData, ...fields });
+    if(hol.length){
+      const on = confirm('This repeats on:\n\n' + hol.map(([ds, n]) => `• ${skipLabel(ds)} (${n})`).join('\n') + "\n\nIs it really on then? Check the host's post.\n\nOK = yes, keep it.\nCancel = no, take it off those dates.");
+      const list = hol.map(x => x[0]);
+      if(on) fields.okDates = [...new Set([...(state.eventEditData.okDates || []), ...list])].sort(); else fields.skipDates = [...new Set([...fields.skipDates, ...list])].sort();
+      Object.assign(state.eventEditData, fields);
+    }
   }
   state.eventEditSaving = true;
   state.eventEditError = '';
@@ -12328,7 +12414,7 @@ function admEvResultsHtml(){
   if(q.length < 2) return '<p class="av-msg" style="margin:6px 0 0;">Type at least 2 letters to search every event.</p>';
   const hits = admEvEditable().filter(e => `${e.title} ${e.location || ''} ${e.organizedBy || ''} ${e.city || ''}`.toLowerCase().includes(q)).slice(0, 25);
   if(!hits.length) return '<p class="av-msg" style="margin:6px 0 0;">No event matches.</p>';
-  return hits.map(e => `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(0,0,0,.1);"><span style="flex:1;min-width:0;"><strong>${escapeCm(e.title)}</strong><br><small style="color:#776867;">${escapeCm(e.calDate || e.eventDate || e.date || 'recurring')} · ${escapeCm(e.section || '')}${e.location ? ' · ' + escapeCm(String(e.location).slice(0, 40)) : ''}</small></span><button type="button" class="club-guide-btn adm-ev-edit" data-evid="${escapeCm(e.id)}" style="padding:6px 14px;min-height:0;text-align:center;">✏️ Edit</button></div>`).join('');
+  return hits.map(e => `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(0,0,0,.1);"><span style="flex:1;min-width:0;"><strong>${escapeCm(e.title)}</strong><br><small style="color:#776867;">${e.onHold ? '<b>On hold</b> · ' : ''}${escapeCm(e.calDate || e.eventDate || e.date || 'recurring')} · ${escapeCm(e.section || '')}${e.location ? ' · ' + escapeCm(String(e.location).slice(0, 40)) : ''}</small></span><button type="button" class="club-guide-btn adm-ev-edit" data-evid="${escapeCm(e.id)}" style="padding:6px 14px;min-height:0;text-align:center;">✏️ Edit</button></div>`).join('');
 }
 function admEvMiniHtml(mode){ // the SAME month view as the public calendar (every event: dated, repeating, 4DS activities), but tapping opens the editor
   const m = state.admEvMonth || new Date().toISOString().slice(0, 7); state.admEvMonth = m;
@@ -13387,10 +13473,16 @@ document.addEventListener('click', e => {
       let res;
       if(yes){
         const sig = new URL(b.dataset.url, location.origin).searchParams.get('sig') || '';
-        res = await fetch('/api/review/' + kind + '/' + encodeURIComponent(id), { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ sig, action:'accept', quick:true }) });
+        const go = extra => fetch('/api/review/' + kind + '/' + encodeURIComponent(id), { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ sig, action:'accept', quick:true, ...extra }) });
+        res = await go({});
+        if(res.status === 409){ // already on the calendar?
+          const dd = await res.clone().json().catch(() => ({}));
+          if(dd.similar && !confirm(dupText(dd.similar))) throw new Error('Not added. It is still waiting for you, so you can reject it');
+          if(dd.similar) res = await go({ confirmDup:true });
+        }
       } else res = await fetch('/api/admin/' + kind + '-suggestions/' + encodeURIComponent(id) + '?outcome=rejected&reason=' + encodeURIComponent(why.trim()), { method:'DELETE', credentials:'include' });
       const d = await res.json().catch(() => ({}));
-      if(!res.ok && !(res.status === 404 && d.error === 'Already handled')) throw new Error((d.error || 'Something went wrong') + (yes ? '. Tap Review to fix it first.' : ''));
+      if(!res.ok && !(res.status === 404 && d.error === 'Already handled')) throw new Error((d.error || 'Something went wrong') + (yes && res.status !== 409 ? '. Tap Review to fix it first.' : ''));
       sugMarkDone(id); sugBusy.delete(id); state.admSubHist = null;
       if(yes) loadData().catch(() => {}); // the calendar picks it up quietly, ready for when you open it
     } catch(err){
@@ -14264,7 +14356,7 @@ const FEAT_COLS_UI = [['hosted', '🌸 Hosted by 4DS', 'Upcoming 4DS club events
 function admFeatDay(n){ const d = new Date(today); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
 function admFeatCandidates(col){
   const t = admFeatDay(0);
-  if(col === 'public') return [...sportsData, ...gatheringsData, ...dayActivitiesData, ...mosqueGatheringsData, ...tripsData].filter(i => i.id && (((i.days || []).length && (!i.recurEnd || i.recurEnd >= t)) || String(i.endDate || i.eventDate || i.calDate || '') >= t)).map(i => ({ id: String(i.id), label: emojiTitle(i), sub: (i.days || []).length ? 'weekly' : calDateLabel(i.eventDate || i.calDate), date: (i.days || []).length ? '' : (i.endDate || i.eventDate || i.calDate || '') }));
+  if(col === 'public') return [...sportsData, ...gatheringsData, ...dayActivitiesData, ...mosqueGatheringsData, ...tripsData].filter(i => i.id && !i.onHold && (((i.days || []).length && (!i.recurEnd || i.recurEnd >= t)) || String(i.endDate || i.eventDate || i.calDate || '') >= t)).map(i => ({ id: String(i.id), label: emojiTitle(i), sub: (i.days || []).length ? 'weekly' : calDateLabel(i.eventDate || i.calDate), date: (i.days || []).length ? '' : (i.endDate || i.eventDate || i.calDate || '') }));
   if(col === 'hosted') return calFeatItems().filter(e => e.calDate >= t).map(e => ({ id: e.id.replace(/^clubcal:/, ''), label: e.title, sub: calDateLabel(e.calDate), date: e.calDate }));
   return (resourcesData || []).filter(r => r.id && r.title).map(r => ({ id: String(r.id), label: r.title, sub: r.type || r.category || '', date: '' }));
 }

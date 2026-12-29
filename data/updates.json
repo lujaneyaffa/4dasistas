@@ -1,6 +1,19 @@
 {
   "updates": [
     {
+      "no": 60,
+      "date": "2026-12-29",
+      "title": "Holiday breaks on the calendar",
+      "items": [
+        {
+          "text": "✨ Weekly events now skip the dates they're not on, like New Year's Day. Open an event to see its “Not on” dates."
+        },
+        {
+          "text": "✨ Events the host has paused no longer show on the calendar until they're back."
+        }
+      ]
+    },
+    {
       "no": 59,
       "date": "2026-12-28",
       "title": "Pick your weekend, early bird prices, and easier paying",

@@ -154,6 +154,8 @@ def build_description(item):
 
 def event_to_ics(item, category):
     """Convert a JSON item to an ICS VEVENT string."""
+    if item.get("onHold"):  # paused by the host
+        return None
     uid = make_uid(item.get("id"), item.get("title"))
     now = datetime.utcnow()
     dtstamp = now.strftime("%Y%m%dT%H%M%SZ")
@@ -186,7 +188,8 @@ def event_to_ics(item, category):
         if byday:
             lines.append(f"DTSTART;VALUE=DATE:{cal_date.replace('-', '')}")
             interval = ";INTERVAL=2;WKST=SU" if str(item.get("recurEvery") or "1") == "2" else ""
-            lines.append(f"RRULE:FREQ=WEEKLY{interval};BYDAY={byday}")
+            until = parse_date(item.get("recurEnd")) if item.get("recurEnd") else None
+            lines.append(f"RRULE:FREQ=WEEKLY{interval};BYDAY={byday}" + (";UNTIL=" + until.replace("-", "") if until else ""))
     else:
         lines.append(f"DTSTART;VALUE=DATE:{cal_date.replace('-', '')}")
         if item.get("recurFrequency") == "monthly":
@@ -228,6 +231,10 @@ def event_to_ics(item, category):
             extra_dates.append(parsed.replace("-", ""))
     if extra_dates:
         lines.append(f"RDATE;VALUE=DATE:{','.join(extra_dates)}")
+
+    skip = [d.replace("-", "") for d in (parse_date(x) for x in item.get("skipDates") or []) if d]
+    if skip:
+        lines.append(f"EXDATE;VALUE=DATE:{','.join(skip)}")
 
     title = escape_ics(item.get("title", "Event"))
     lines.append(f"SUMMARY:{title}")

@@ -983,7 +983,7 @@
       ],
       "organizedBy": "Her Social Club and Siratal Wellness",
       "time": "10:00",
-      "endTime": "12:35",
+      "endTime": "12:00",
       "id": "sip-and-paint",
       "tag": "Sip and Paint"
     },
@@ -1022,7 +1022,7 @@
       "location": "Deewan Coffee House, 6251 Mayfield Rd Unit #136, Brampton ON",
       "virtual": false,
       "link": "https://www.ajniha.org/sisters-calligraphy",
-      "desc": "",
+      "desc": "$25, limited tickets. Proceeds go to AMI. With @jannahnkhaja.",
       "audienceType": [
         "Women Only"
       ],
@@ -1050,25 +1050,6 @@
       "endTime": "19:15",
       "id": "sisters-night-skating-fundraiser",
       "tag": "Sisters Night Skating Fundraiser"
-    },
-    {
-      "title": "Sisters-Only Calligraphy Workshop",
-      "section": "activities",
-      "eventDate": "2027-01-02",
-      "date": "Saturday, January 2, 2027",
-      "location": "Deewan Coffee House",
-      "virtual": false,
-      "link": "https://www.instagram.com/ajnihawelfaresociety/",
-      "desc": "$25. Limited tickets. Proceeds go to AMI. Hosted by @jannahnkhaja. The city was not given in the post, so please check the location.",
-      "audienceType": [
-        "Women Only",
-        "Muslim Women"
-      ],
-      "organizedBy": "Hosted by @jannahnkhaja (posted by @ajnihawelfaresociety)",
-      "time": "16:00",
-      "endTime": "18:00",
-      "id": "sisters-only-calligraphy-workshop",
-      "tag": "Sisters-Only Calligraphy Workshop"
     },
     {
       "section": "activities",

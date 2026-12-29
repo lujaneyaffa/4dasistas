@@ -28,5 +28,8 @@
   "desc": "",
   "sportKey": "skating",
   "alsoSportKeys": [],
-  "alsoShowIn": []
+  "alsoShowIn": [],
+  "skipDates": [
+    "2027-01-01"
+  ]
 }
