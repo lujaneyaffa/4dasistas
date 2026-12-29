@@ -667,6 +667,9 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .ee-h{ display:flex; align-items:center; gap:10px; margin:0 0 10px; } .ee-h h3{ margin:0; font-size:20px; }
   .ee-n{ flex:none; width:30px; height:30px; border-radius:50%; background:#ce8491; color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; }
   .ee-2{ display:grid; grid-template-columns:1fr 1fr; gap:0 12px; } @media (max-width:560px){ .ee-2{ grid-template-columns:1fr; } }
+  .potl{ width:100%; } .potl-h{ margin:0 0 6px !important; } .potl .potl-l{ list-style:none; margin:0 0 14px; padding:0; text-align:left; } .potl .potl-l li{ display:flex; gap:10px; align-items:center; margin:0; padding:10px 0; border-top:1px solid #f2d8d7; } .potl .potl-l li:first-child{ border-top:0; }
+  .potl-t{ flex:1; min-width:0; overflow-wrap:anywhere; } .potl-t b, .potl-t span, .potl-t small{ display:block; } .potl-t small{ color:#776867; font-size:12.5px; line-height:1.4; margin-top:1px; } .potl-b{ display:flex; gap:6px; flex:none; align-items:center; } .potl-b .fb-mini{ min-height:40px; } .potl .potl-l li.potl-ed{ display:block; } .potl-ed .potl-b{ margin-top:10px; }
+  .potl-f, .potl-ed{ text-align:left; } .potl-f{ border-top:2px dashed #f2d8d7; padding-top:12px; } .potl label{ display:block; font-weight:700; font-size:14px; margin:0 0 10px; } .potl .fb-card label input.fb-in{ margin-top:4px; font-weight:400; } .potl .club-guide-btn{ min-height:48px; text-align:center; padding:10px 22px; } .potl .ptAdd{ width:100%; } .potl-m{ color:#b3261e; font-size:14px; margin:6px 0 0; min-height:0; } .potl-f .ideas-hint{ margin:6px 0 0; text-align:left; }
   .ee-chk{ display:flex; gap:10px; align-items:center; margin:2px 0 10px; font-weight:700; font-size:15px; cursor:pointer; } .ee-chk input{ width:22px; height:22px; flex:none; }
   .ee-circles{ display:flex; flex-wrap:wrap; gap:14px 12px; margin:4px 0 12px; }
   .ee-c{ display:flex; flex-direction:column; align-items:center; gap:4px; width:84px; border:none; background:none; padding:0; cursor:pointer; font:inherit; color:inherit; }
@@ -6877,6 +6880,50 @@ async function calAlbumInto(container, id, date){
   };
   paint();
 }
+// 🍲 The potluck list on an event page: names, what they're bringing, when it was added / edited. Keep calPotTitle in step with potluckTitle in workers/src/potluck.js.
+function calPotTitle(t){ t = String(t || ''); return /pot[\s-]?lu?c?k/i.test(t) || t.toLowerCase().split(/[^a-z]+/).some(w => [...w.replace(/s$/, '')].sort().join('') === 'ckloptu'); }
+function calPotOn(ev){ return typeof ev.potluck === 'boolean' ? ev.potluck : calPotTitle(ev.title); }
+function calPotToks(evId, set){ let all = {}; try { all = JSON.parse(localStorage.getItem('evPot') || '{}') || {}; } catch {} if(set){ all[evId] = { ...(all[evId] || {}), ...set }; try { localStorage.setItem('evPot', JSON.stringify(all)); } catch {} } return all[evId] || {}; } // no account: the private codes that let this phone edit its own dishes
+function calPotWhen(t){ return new Date(t).toLocaleString('en-US', { timeZone:'America/Toronto', month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }); }
+async function calPotluckInto(container, d){
+  if(!d || !d.potluck || d.lockedInvite) return;
+  container.querySelectorAll('.potl').forEach(x => x.remove());
+  const box = document.createElement('div'); box.className = 'potl'; { const o = calSecOrder(d); box.style.order = String(Math.max(o.indexOf('form'), o.indexOf('action')) * 10 + 15); }
+  const url = '/api/club-calendar/' + encodeURIComponent(d.id) + '/potluck' + calInviteQs(), sess = getCmSession(), reg = (d._reg && d._reg.g ? [d._reg] : calRegs()[d.id] || [])[0];
+  const call = (method, body) => cmApiRaw(url, { method, cache:'no-store', headers: { ...ideaHeaders(), ...(reg ? { 'X-Signup': reg.g + '|' + reg.t } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  let j; try { j = await call('GET'); } catch(err){ if(err.data && err.data.locked) return; box.innerHTML = '<p class="av-msg">The potluck list didn’t load. Refresh the page to try again.</p>'; container.appendChild(box); return; }
+  if(j.past && !j.items.length) return;
+  let editing = '', name0 = ''; try { name0 = localStorage.getItem('evPotName') || ''; } catch {}
+  if(sess && sess.name) { const p = String(sess.name).trim().split(/\s+/); name0 = name0 || (p.length > 1 ? p[0] + ' ' + p[p.length - 1][0].toUpperCase() + '.' : p[0]); }
+  const mine = i => i.mine || !!calPotToks(d.id)[i.id];
+  const fields = i => `<label>Your name<input class="fb-in ptN" type="text" maxlength="30" autocomplete="name" value="${escapeCm(i ? i.name : name0)}"></label><label>What you’re bringing<input class="fb-in ptI" type="text" maxlength="160" autocomplete="off" placeholder="e.g. Chicken biryani, serves 8" value="${escapeCm(i ? i.item : '')}"></label>`;
+  const paint = () => {
+    const n = j.items.length;
+    box.innerHTML = `<div class="fb-card potl-card"><h3 class="ink-t potl-h">${inkIcon('pasta', '#fdeef1')}<span>Potluck list${n ? ` (${n})` : ''}</span></h3>
+      ${n ? `<ul class="potl-l">${j.items.map(i => editing === i.id ? `<li class="potl-ed" data-pot="${escapeCm(i.id)}">${fields(i)}<div class="potl-b"><button type="button" class="club-guide-btn ptSave">Save</button><button type="button" class="fb-mini ptNo">Cancel</button></div><p class="potl-m" role="alert"></p></li>`
+        : `<li data-pot="${escapeCm(i.id)}"><div class="potl-t"><b>${escapeCm(i.name)}</b><span>${escapeCm(i.item)}</span><small>Added ${escapeCm(calPotWhen(i.at))}</small>${i.edited ? `<small>Edited ${escapeCm(calPotWhen(i.edited))}</small>` : ''}</div>${(mine(i) && !j.past) || j.admin ? `<div class="potl-b">${mine(i) && !j.past ? '<button type="button" class="fb-mini ptEdit">Edit</button>' : ''}<button type="button" class="fb-mini ptDel">Remove</button></div>` : ''}</li>`).join('')}</ul>` : '<p class="av-msg" style="margin:6px 0 12px;">Nothing on the list yet. Be the first!</p>'}
+      ${j.past || editing ? '' : `<form class="potl-f" novalidate>${fields()}<button type="submit" class="club-guide-btn ptAdd">Add to the list</button><p class="potl-m" role="alert"></p><p class="ideas-hint">Everyone who can open this page sees your name and dish.${sess ? '' : ' You can edit yours later from this same phone or computer.'}</p></form>`}</div>`;
+  };
+  const run = async (btn, method, body, m, after) => {
+    btn.disabled = true; m.textContent = '';
+    try { j = await call(method, body); if(after) after(); editing = ''; paint(); }
+    catch(err){ btn.disabled = false; m.textContent = err.message; if(!m.isConnected) admToastLite(err.message); }
+  };
+  box.addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target, nm = f.querySelector('.ptN').value.trim(), it = f.querySelector('.ptI').value.trim(), m = f.querySelector('.potl-m');
+    if(nm.length < 2){ m.textContent = 'Add your name'; f.querySelector('.ptN').focus(); return; } if(it.length < 2){ m.textContent = 'Add what you’re bringing'; f.querySelector('.ptI').focus(); return; }
+    run(f.querySelector('.ptAdd'), 'POST', { name: nm, item: it }, m, () => { name0 = nm; try { localStorage.setItem('evPotName', nm); } catch {} if(j.tok) calPotToks(d.id, { [j.added]: j.tok }); admToastLite('✓ You’re on the list'); });
+  });
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'), li = e.target.closest('li'); if(!b || !li) return; const id = li.dataset.pot, it = j.items.find(x => x.id === id), tok = calPotToks(d.id)[id];
+    if(b.classList.contains('ptEdit')){ editing = id; paint(); const i = box.querySelector('.potl-ed .ptI'); if(i) i.focus(); }
+    else if(b.classList.contains('ptNo')){ editing = ''; paint(); }
+    else if(b.classList.contains('ptSave')) run(b, 'PUT', { id, tok, name: li.querySelector('.ptN').value.trim(), item: li.querySelector('.ptI').value.trim() }, li.querySelector('.potl-m'));
+    else if(b.classList.contains('ptDel') && it && confirm(`Take “${it.item}” (${it.name}) off the list?`)) run(b, 'DELETE', { id, tok }, document.createElement('p'));
+  });
+  box.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.closest('.potl-ed') && e.target.tagName === 'INPUT'){ e.preventDefault(); box.querySelector('.ptSave').click(); } });
+  paint(); container.appendChild(box);
+}
 async function calAttendeesInto(container, id, date){
   calAlbumInto(container, id, date);
   if(!calIsPast(date)) return;
@@ -7153,7 +7200,7 @@ async function clubCalPublicCard(box, id, opt){
         ['rsvpby', calRsvpByHtml(d)], ['spots', past ? '' : calSpotsHtml(d)],
         ['action', d.lockedInvite ? CAL_LOCKED_HTML : past ? '<p class="av-msg" style="margin:8px 0 0;">This event has already happened.</p>' : (d.signup === 'msg' && d.contactUrl) ? calMsgBtnHtml(d, past) : `<p class="av-msg" style="margin:10px 0;">Log in or sign up to RSVP.</p><div style="display:flex;gap:10px;"><button type="button" class="club-guide-btn pfL" style="flex:1;text-align:center;">Log In</button><button type="button" class="fall-cta-btn join-club-btn pfS" style="flex:1;">Sign Up</button></div>`],
         ['link', calLinkRowHtml('', calFormUrl(d.slug || d.id), '🔗 Share this page:')]]);
-      wireCalCopy(box); calAttendeesInto(box, id, d.date);
+      wireCalCopy(box); calAttendeesInto(box, id, d.date); calPotluckInto(box, d);
       const lb = box.querySelector('.pfL'); if(lb) lb.addEventListener('click', () => { calRememberOpen(id); document.querySelectorAll('.mem-pop').forEach(x => x.remove()); state.clubsLoginPickerOpen = true; state.clubsMyClubsPickerOpen = false; goToTab('clubs'); });
       const sb = box.querySelector('.pfS'); if(sb) sb.addEventListener('click', () => { calRememberOpen(id); document.querySelectorAll('.mem-pop').forEach(x => x.remove()); goToTab('fallsignup'); });
       return;
@@ -7190,7 +7237,7 @@ async function clubCalPublicCard(box, id, opt){
       ['place', calPlaceHtml(d)], ['map', calMapHtml(d)], ['desc', calDescHtml(d, true)],
       ['action', d.closed ? '<p style="font-weight:700;">🔒 Sign-ups are closed.</p>' : ''], ['spots', calSpotsHtml(d)], ['form', formHtml],
       ['link', calLinkRowHtml('', calFormUrl(d.slug || d.id), '🔗 Share this page:')]]);
-    box._full = calIsFull(d); wireCalCopy(box); wireCalAddons(box, d.form); if(!other) calKeepDraft(box, id, () => { const v = k => ((box.querySelector(`.pfGuestBox [data-base="${k}"]`) || {}).value || ''); return { answers: calFormCollect(box, d.form), ids: calAddonIds(box), base: { name: v('name'), phone: v('phone'), email: v('email') } }; }); calMountLocations(box); calAttendeesInto(box, d.id, d.date); bmTimelineMount(box, d);
+    box._full = calIsFull(d); wireCalCopy(box); wireCalAddons(box, d.form); if(!other) calKeepDraft(box, id, () => { const v = k => ((box.querySelector(`.pfGuestBox [data-base="${k}"]`) || {}).value || ''); return { answers: calFormCollect(box, d.form), ids: calAddonIds(box), base: { name: v('name'), phone: v('phone'), email: v('email') } }; }); calMountLocations(box); calAttendeesInto(box, d.id, d.date); calPotluckInto(box, d); bmTimelineMount(box, d);
     // Section 1 starts as two buttons; only the chosen path's fields appear: guest (name + phone), sign in (find yourself + PIN), or create an account.
     let mode = '';
     const boxes = { guest: box.querySelector('.pfGuestBox'), in: box.querySelector('.pfInBox'), new: box.querySelector('.pfNewBox') };
@@ -7251,7 +7298,7 @@ async function clubCalPublicCard(box, id, opt){
         calDraftSave(id, null); d.pic = ''; if(receipt) d.receipt = true;
         if(r && r.token){ setCmSession(r); renderNavAuth(); }
         d.myAnswers = calFormCollect(box, d.form); d.myAddons = chosenAddons; if(r.regId) d._reg = { g: r.regId, t: r.regTok };
-        const doneHtml = r2 => { box.innerHTML = calSignedUpHtml(d, r2, chosenAddons, quick) + `<div class="efLinkEnd">${calLinkRowHtml('', calFormUrl(d.slug || d.id), '🔗 Share this page:')}</div>`; wireCalCopy(box); };
+        const doneHtml = r2 => { box.innerHTML = calSignedUpHtml(d, r2, chosenAddons, quick) + `<div class="efLinkEnd">${calLinkRowHtml('', calFormUrl(d.slug || d.id), '🔗 Share this page:')}</div>`; wireCalCopy(box); calPotluckInto(box, d); };
         if(r.eventStatus === 'unpaid'){ // by card: nothing is final until the payment goes through
           const pay2 = r.payId ? { payId: r.payId, payTok: r.payTok } : null, hd = pay2 ? null : ideaHeaders();
           box.innerHTML = `<div style="text-align:center;padding:14px 0;"><div style="font-size:42px;">🔒</div><h3 style="margin:6px 0;">Almost there</h3><p class="av-msg">You’re <b>not signed up yet</b>. You get your spot for <strong>${escapeCm(d.title)}</strong> as soon as your payment goes through.</p></div>`; window.scrollTo({ top:0 });
@@ -7340,7 +7387,7 @@ async function clubCalMemberCard(box, id){
     top.className = 'efTop'; formBox.className = 'efs'; formBox.dataset.s = 'form'; formBox.style.order = String(calSecOrder(d).indexOf('form') * 10 + 10);
     linkEnd.className = 'efs'; linkEnd.dataset.s = 'link'; linkEnd.style.order = String(calSecOrder(d).indexOf('link') * 10 + 10); if(calHiddenSecs(d).includes('link')) linkEnd.hidden = true;
     box.append(top, formBox, linkEnd); bmTimelineMount(box, d); // details on top, then the form (and payment / description); the copyable link sits at the very bottom (efLinkEnd is ordered last)
-    calAttendeesInto(box, id, d.date);
+    calAttendeesInto(box, id, d.date); calPotluckInto(box, d);
     let syncCancel = () => {};
     const paint = () => {
       syncCancel();
@@ -7570,6 +7617,7 @@ function clubCalManage(ev){
       try { const j = await clubCalAdminCall('/' + encodeURIComponent(ev.id) + '/choose-date', 'POST', { date: o.date }); Object.assign(ev, j.event); const i = state.clubCal.findIndex(e => e.id === ev.id); if(i >= 0) state.clubCal[i] = ev; admToastLite('✓ The dates are set: ' + calOptLabel(o)); refreshClubCalItems(); paint(); if(state.tab === 'clubs' || state.tab === 'admin') render(); }
       catch(err){ b.disabled = false; wrap.querySelector('#calMsg').textContent = err.message; }
     }));
+    if(calPotOn(ev)) calPotluckInto(wrap.querySelector('.idea-pop-card'), { ...ev, potluck: true });
     const la = wrap.querySelector('#calLeadAcc'); if(la) la.addEventListener('click', () => clubCalLeaderAccess(ev));
     const op = wrap.querySelector('#calOpenPage'); if(op) op.addEventListener('click', () => { close(); openEventFormPage(ev.id); });
     const fe = wrap.querySelector('#calFormEdit');
@@ -9166,6 +9214,7 @@ function calEventEditor(ev, opts){
   const SEC = [['eePage', '🔗 Link & description'], ['eeDetails', '📌 Details'], ['eePhotos', '🖼 Photos'], ['eeHosts', '🤝 Hosts'], ['eeSignup', '✋ Sign-up'], ['eeQs', '📝 Questions'], ['eeTerms', '📜 Terms']];
   const sec = (n, id, title, help, inner) => `<div class="pgSec ee-sec" id="${id}"><div class="ee-h"><span class="ee-n">${n}</span><h3>${title}</h3></div>${help ? `<p class="ideas-hint" style="text-align:left;margin:0 0 10px;">${help}</p>` : ''}${inner}</div>`;
   const details = `${lab('Event name')}<input id="cfTitle" type="text" maxlength="80" placeholder="e.g. Pottery night" value="${escapeCm(ev ? ev.title : '')}" style="${F}">
+    <label class="ee-chk" style="margin-bottom:2px;"><input type="checkbox" id="cfPotluck" ${ev && calPotOn(ev) ? 'checked' : ''}> 🍲 Potluck list</label><p class="ideas-hint" style="text-align:left;margin:0 0 10px;">People add their name and what they’re bringing, and everyone on the page sees it. Turns on by itself when the name says “potluck”.</p>
     <div class="ee-2"><div>${lab('Date')}<input id="cfDate" type="date" value="${escapeCm(ev && !ev.tbd ? ev.date : (opts.presetDate || ''))}" style="${F}">${lab('Last day (optional — multi-day)')}<input id="cfEndDate" type="date" value="${escapeCm(ev && ev.endDate ? ev.endDate : '')}" style="${F}"></div><div>${lab('Time (optional)')}<input id="cfTime" type="text" maxlength="30" placeholder="e.g. 6:30 – 9 PM" value="${escapeCm(ev ? ev.time : '')}" style="${F}"></div></div>
     <div id="cfAlt"></div>
     <label class="ee-chk"><input type="checkbox" id="cfTbd" ${ev && ev.tbd ? 'checked' : ''}> 🕒 Date to be decided</label>
@@ -9197,6 +9246,9 @@ function calEventEditor(ev, opts){
   const q = s => host.querySelector(s), val = s => (q(s) || {}).value;
   const say = (t, ok) => { const m = q('#pgMsg'); m.textContent = t || ''; m.style.cssText = t ? `padding:6px 2px;font-weight:700;color:${ok ? '#2a7a4a' : '#b3261e'};` : 'min-height:0;'; };
   const touch = () => { dirty = true; };
+  let potSet = ev && typeof ev.potluck === 'boolean' ? ev.potluck : null; // null = follows the name; ticking the box yourself wins
+  q('#cfPotluck').addEventListener('change', e => { potSet = e.target.checked === calPotTitle(val('#cfTitle')) ? null : e.target.checked; touch(); });
+  q('#cfTitle').addEventListener('input', () => { if(potSet === null) q('#cfPotluck').checked = calPotTitle(val('#cfTitle')); });
   // ---- 🤝 hosts ----
   const circ = (inner, on, extra) => `<span class="ee-ci${on ? ' on' : ''}" ${extra || ''}>${inner}</span>`;
   const clubFace = c => c.logo ? `<img src="${escapeCm(c.logo)}" alt="">` : escapeCm(c.emoji || (c.title || '?').charAt(0));
@@ -9362,7 +9414,7 @@ function calEventEditor(ev, opts){
     const theme = { hide: ['club'], order: ['hosts', 'title', 'date', 'price', 'rsvpby', 'place', 'map', ...photoBlocks.map(b => 'b:' + b.id), 'desc', ...oldBlocks.filter(b => b.id).map(b => 'b:' + b.id), 'spots', 'going', 'action', 'form', 'link'] };
     const payment = mode === 'pay' || (mode !== 'msg' && qs.some(f => f.prices && Object.keys(f.prices).length)) ? (() => { const p = { amount: pay.amount, link: pay.link || '', note: pay.note || '' }; p.required = true; if(pay.later) p.later = true; if(pay.noCard) p.noCard = true; if(pay.noEt) p.noEt = true; if(pay.early && pay.early.amount && pay.early.until) p.early = { ...pay.early }; const ao = pay.addons.filter(a => String(a.label || '').trim() && a.price !== '' && Number.isFinite(Number(a.price))).map(a => ({ id: a.id || nid(), label: String(a.label).trim(), price: Number(a.price) })); if(ao.length) p.addons = ao; if(pay.tip){ p.tip = true; if(pay.tipTo) p.tipTo = pay.tipTo; } return p; })() : undefined;
     const form = mode === 'msg' ? null : calFormWithTerms({ title: form0 && form0.title, fields: qs.map(({ _rows, ...f }) => ({ ...f, label: String(f.label || '').trim() })) }, gTerms, evTerms, payment || null);
-    return { title: val('#cfTitle').trim(), tbd, date: tbd ? '' : val('#cfDate'), endDate: tbd ? '' : val('#cfEndDate'), altDates: tbd ? [] : altD.map(o => ({ date: o.date || '', endDate: o.endDate || '' })), time: val('#cfTime').trim(), place: val('#cfPlace'), mapUrl: cleanMapLink(val('#cfMap') || ''), placePrivate: q('#cfPlacePriv').checked,
+    return { title: val('#cfTitle').trim(), potluck: potSet, tbd, date: tbd ? '' : val('#cfDate'), endDate: tbd ? '' : val('#cfEndDate'), altDates: tbd ? [] : altD.map(o => ({ date: o.date || '', endDate: o.endDate || '' })), time: val('#cfTime').trim(), place: val('#cfPlace'), mapUrl: cleanMapLink(val('#cfMap') || ''), placePrivate: q('#cfPlacePriv').checked,
       spotsAlert: alertMode === 'real' ? { mode: 'real' } : alertMode === 'custom' && parseInt(alertN, 10) >= 1 ? { mode: 'custom', n: parseInt(alertN, 10) } : null,
       capacity: mode === 'msg' ? 0 : (parseInt(keepCap, 10) || 0), rsvpBy: mode === 'msg' || tbd ? '' : keepRsvp, rsvpHide: !showRsvp, clubIds: ids, hosts: hostsOut, blocks, theme, desc: val('#eeDesc'),
       signup: mode === 'msg' ? 'msg' : form ? 'form' : 'rsvp', inviteOnly: mode !== 'msg' && inviteOn, contactUrl: mode === 'msg' ? keepContact.trim() : '', form, priceText: payment ? '' : (calIsFreeText(val('#eePrice')) ? (val('#eePrice').trim().slice(0, 30)) : ''), slug: val('#eeSlug').trim() };
@@ -9392,7 +9444,7 @@ function calEventEditor(ev, opts){
     const d = { ...g, clubTitle: '', clubId: g.clubIds[0] }; if(g.rsvpHide) d.rsvpBy = ''; if(g.altDates.length && g.signup !== 'msg') g.form = { ...(g.form || { title: 'Sign-up form', intro: '' }), fields: [calDatesQ([{ date: g.date, endDate: g.endDate }, ...g.altDates].filter(o => o.date).sort((a, b) => a.date.localeCompare(b.date))), ...((g.form && g.form.fields) || [])] };
     w.innerHTML = `<div class="fb-wrap"><div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;"><button type="button" class="fb-mini" id="pvClose">← Back to editing</button><strong>Preview</strong></div><div class="fb-card" style="display:flex;flex-direction:column;">${calCompose(d, [['hosts', calHostsHtml(d)], ['title', `<h3 style="margin:0 0 4px;">${escapeCm(g.title || 'Your event')}</h3>`], ['rsvpby', calRsvpByHtml(d)], ['date', `<p class="idea-pop-date">📅 ${escapeCm(g.date ? calRangeLong(g) : 'Date to be decided')}${g.time ? ' · ⏰ ' + escapeCm(g.time) : ''}</p>`], ['price', calPriceHtml(d)], ['place', g.place ? `<p style="margin:4px 0;">📍 ${escapeCm(g.place)}</p>` : ''], ['map', g.mapUrl ? calMapHtml({ mapUrl: g.mapUrl, place: g.place, title: g.title }) : ''], ['desc', calDescHtml(d, true)],
       ['action', g.signup === 'msg' ? calMsgBtnHtml({ ...d, contactUrl: /^\+?[\d\s().-]{7,}$/.test(g.contactUrl) ? 'https://wa.me/' + g.contactUrl.replace(/\D/g, '') : g.contactUrl }, false) : ''],
-      ['form', g.form ? `<div class="fb-card" style="box-shadow:none;margin-top:10px;"><h3 style="margin:0 0 4px;">📝 Sign up</h3>${calFormFieldsHtml(g.form, {}, false)}${calAddonsHtml(g.form, [])}${calPriced(g.form) ? '<div class="calCart"></div>' : ''}<button type="button" class="club-guide-btn" disabled style="width:100%;text-align:center;">Submit (preview)</button></div>` : (g.signup === 'rsvp' ? '<button type="button" class="club-guide-btn" disabled style="width:100%;text-align:center;">Count me in (preview)</button>' : '')]])}</div></div>`;
+      ['form', g.form ? `<div class="fb-card" style="box-shadow:none;margin-top:10px;"><h3 style="margin:0 0 4px;">📝 Sign up</h3>${calFormFieldsHtml(g.form, {}, false)}${calAddonsHtml(g.form, [])}${calPriced(g.form) ? '<div class="calCart"></div>' : ''}<button type="button" class="club-guide-btn" disabled style="width:100%;text-align:center;">Submit (preview)</button></div>` : (g.signup === 'rsvp' ? '<button type="button" class="club-guide-btn" disabled style="width:100%;text-align:center;">Count me in (preview)</button>' : '')]])}${q('#cfPotluck').checked ? `<div class="potl" style="order:9000;"><div class="fb-card potl-card"><h3 class="ink-t potl-h">${inkIcon('pasta', '#fdeef1')}<span>Potluck list</span></h3><p class="av-msg" style="margin:0;">People add their name and dish here (preview)</p></div></div>` : ''}</div></div>`;
     document.body.appendChild(w); if(g.form) wireCalAddons(w, g.form); else calWireSignatures(w); w.querySelector('#pvClose').addEventListener('click', () => w.remove());
   };
   const save = async () => {

@@ -3,8 +3,11 @@
     {
       "no": 60,
       "date": "2026-12-29",
-      "title": "Holiday breaks on the calendar",
+      "title": "Potluck lists and holiday breaks",
       "items": [
+        {
+          "text": "✨ Potluck events now have a shared list. Add your name and what you're bringing, see everyone else's, and edit yours any time."
+        },
         {
           "text": "✨ Weekly events now skip the dates they're not on, like New Year's Day. Open an event to see its “Not on” dates."
         },

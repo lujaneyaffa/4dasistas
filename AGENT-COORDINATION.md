@@ -1552,3 +1552,8 @@ _(most recent first — add new entries to the top, trim past ~15)_
 
 ## 2026-11-05 — v329 (Claude)
 - Admin: Badminton and Steps are now two separate tabs (groups `badminton`, `steps`; old `programs` -> badminton). Quick-find entries point to the right one.
+
+## 2026-12-29 — v623 (Claude) Potluck list
+- 4DS events titled "potluck" (typos like POTLCUK too) get a public list: name + dish, time added, "Edited" time, own Edit/Remove; main admin can Remove any. Server: workers/src/potluck.js, table cal_potluck, route /api/club-calendar/:id/potluck. Page: calPotluckInto in index.html. Tick box "Potluck list" in the event editor (ev.potluck true/false wins, unset = follows the title). Title rule lives in BOTH potluckTitle (worker) and calPotTitle (index.html): change them together.
+- No account = a private code in that browser's localStorage (evPot) lets it edit its own. Invite-only events hide the list without the link. Past events are read only.
+- Never put data-id on elements inside event pages: a site-wide click handler opens #/event/<data-id>.

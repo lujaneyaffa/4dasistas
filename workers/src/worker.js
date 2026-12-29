@@ -89,6 +89,7 @@
 import { financeApi, financeBackup } from "./finance.js";
 import { regMail, rmTicket, rmBox, rmList, rmBtn, rmLink } from "./regmail.js";
 import { cohostNotify, cohostApi, cohostAdmin, cohostDrop, cohostPage } from "./cohost.js";
+import { potluckApi, potluckOn, potluckDrop, potluckForget, potluckMove } from "./potluck.js";
 import { receiptRead, receiptSave, receiptMove, receiptDrop, receiptFiles, receiptResponse } from "./receipts.js";
 
 
@@ -321,7 +322,7 @@ const writeUser = async (env, user) => {
 };
 
 const deleteUser = async (env, userId) => {
-  if (await d1On(env)) { await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId).run(); return; }
+  if (await d1On(env)) { await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId).run(); await potluckForget(env, userId).catch((e) => console.error("potluck clean-up", String(e))); return; }
   await env.SITE_DATA.delete(userKey(userId));
   _userIdxSeen.delete(userId);
   try { await removeFromIndex(env, USER_INDEX_KEY, userId); } catch {}
@@ -1345,7 +1346,7 @@ const mergeAccounts = async (env, groups) => {
     for (const t of ["steps_daily", "step_participants", "step_sources", "device_tokens", "event_reviews", "biz_reviews", "step_pledges"]) await run(`UPDATE OR IGNORE ${t} SET user_id = ? WHERE user_id = ?`, k, d);
     for (const t of ["cal_spots", "cal_picks"]) { await run(`UPDATE OR IGNORE ${t} SET pid = ? WHERE pid = ?`, k, d); await run(`DELETE FROM ${t} WHERE pid = ?`, d); }
     for (const t of ["steps_daily", "step_participants", "step_sources", "device_tokens", "event_reviews", "biz_reviews", "badge_counts", "member_seen"]) await run(`DELETE FROM ${t} WHERE user_id = ?`, d);
-    await receiptMove(env, d, k).catch(() => {});
+    await receiptMove(env, d, k).catch(() => {}); await potluckMove(env, d, k).catch((e) => console.error("potluck move", String(e)));
     await run("UPDATE fin_meta SET v = replace(v, ?, ?) WHERE instr(v, ?) > 0", `"${d}"`, `"${k}"`, `"${d}"`); // amounts typed in Finance
     if (await env.SITE_DATA.get(pushKey(d))) await env.SITE_DATA.delete(pushKey(d));
     await deleteUser(env, d);
@@ -2325,7 +2326,7 @@ const calContactUrl = (v) => { const t = String(v || "").trim(); if (!t) return 
 const calClosed = (ev) => !!(ev && !ev.tbd && /^\d{4}-\d{2}-\d{2}$/.test(ev.rsvpBy || "") && bmToronto() > ev.rsvpBy);
 const calRsvpOut = (ev) => ({ rsvpBy: ev.rsvpHide ? "" : ev.rsvpBy || "", closed: calClosed(ev) });
 const calFields = (b) => calNormDates(calFieldsRaw(b), b.altDates);
-const calFieldsRaw = (b) => ({ rsvpHide: b.rsvpHide === true, mapUrl: b.mapUrl ? (isGoogleMapsUrl(b.mapUrl) || "") : "", title: cleanCalText(b.title, 80), date: String(b.date || ""), time: cleanCalText(b.time, 30), place: cleanCalText(b.place, 200), rsvpBy: /^\d{4}-\d{2}-\d{2}$/.test(String(b.rsvpBy || "")) ? String(b.rsvpBy) : "", desc: String(b.desc || "").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, " ").trim().slice(0, 3000), capacity: Math.max(0, Math.min(5000, parseInt(b.capacity, 10) || 0)), placePrivate: b.placePrivate === true, signup: ["rsvp", "form", "msg"].includes(b.signup) ? b.signup : "", contactUrl: calContactUrl(b.contactUrl), spotsAlert: calSpotsAlert(b.spotsAlert), priceText: cleanCalText(b.priceText, 30), inviteOnly: b.inviteOnly === true, endDate: (/^\d{4}-\d{2}-\d{2}$/.test(String(b.endDate || "")) && String(b.endDate) > String(b.date || "") && (Date.parse(String(b.endDate)) - Date.parse(String(b.date))) <= 30 * 86400000) ? String(b.endDate) : "" })
+const calFieldsRaw = (b) => ({ rsvpHide: b.rsvpHide === true, mapUrl: b.mapUrl ? (isGoogleMapsUrl(b.mapUrl) || "") : "", title: cleanCalText(b.title, 80), potluck: typeof b.potluck === "boolean" ? b.potluck : undefined, date: String(b.date || ""), time: cleanCalText(b.time, 30), place: cleanCalText(b.place, 200), rsvpBy: /^\d{4}-\d{2}-\d{2}$/.test(String(b.rsvpBy || "")) ? String(b.rsvpBy) : "", desc: String(b.desc || "").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, " ").trim().slice(0, 3000), capacity: Math.max(0, Math.min(5000, parseInt(b.capacity, 10) || 0)), placePrivate: b.placePrivate === true, signup: ["rsvp", "form", "msg"].includes(b.signup) ? b.signup : "", contactUrl: calContactUrl(b.contactUrl), spotsAlert: calSpotsAlert(b.spotsAlert), priceText: cleanCalText(b.priceText, 30), inviteOnly: b.inviteOnly === true, endDate: (/^\d{4}-\d{2}-\d{2}$/.test(String(b.endDate || "")) && String(b.endDate) > String(b.date || "") && (Date.parse(String(b.endDate)) - Date.parse(String(b.date))) <= 30 * 86400000) ? String(b.endDate) : "" })
 // 🔒 "Only people who signed up see the location": blank the place / map (and map blocks) for everyone else.
 const calHidePlace = (ev, out, canSee) => { if (!ev.placePrivate || canSee) return { ...out, placePrivate: !!ev.placePrivate }; return { ...out, place: "", mapUrl: "", placeHidden: true, placePrivate: true, blocks: (out.blocks || []).filter((b) => b && b.type !== "map") }; };;
 // 📅 "Pick your weekend": an event can be offered on several dates (altDates = the other ones; `date` is always the earliest). People choose one, or say any of them works.
@@ -3376,7 +3377,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({ error: "Not allowed" }, 405, corsHeaders);
     }
 
-    const calMatch = path.match(/^\/api\/club-calendar(?:\/([^/]+)(\/rsvp|\/form|\/mine|\/attendees|\/interest|\/receipt|\/checkout|\/claim)?)?\/?$/);
+    const calMatch = path.match(/^\/api\/club-calendar(?:\/([^/]+)(\/rsvp|\/form|\/mine|\/attendees|\/interest|\/receipt|\/checkout|\/claim|\/potluck)?)?\/?$/);
     if (path === "/api/stripe/webhook" && request.method === "POST") {
       const raw = await request.text();
       if (!(await stripeVerify(env, raw, request.headers.get("Stripe-Signature")))) return jsonResponse({ error: "Bad signature" }, 400, corsHeaders);
@@ -3446,6 +3447,12 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (!ev) return jsonResponse({ error: "Event not found" }, 404, corsHeaders);
         // Invite-only events: signing up needs the secret invite link (people already on the list, and the main admin, are fine)
         const invOk = !ev.inviteOnly || (signedIn && signedIn.id === "admin") || url.searchParams.get("invite") === (await calInviteCode(env, ev)) || !!(signedIn && (ev.rsvps || []).some((r) => r.id === signedIn.id));
+        if (calMatch[2] === "/potluck") { // 🍲 who's bringing what
+          const isAdm = (signedIn && signedIn.id === "admin") || !!(await (async () => { const c = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)session=([^;]+)/), raw = c && (await env.SITE_DATA.get(`session:${c[1]}`)); if (!raw) return false; try { const x = JSON.parse(raw); return !(x.expiresAt && Date.now() > x.expiresAt); } catch { return false; } })());
+          let ok = invOk; if (!ok) { const [g, t] = String(request.headers.get("X-Signup") || "").split("|"); ok = /^g:[\w-]{4,20}$/.test(g || "") && (ev.rsvps || []).some((r) => r.id === g) && sameSig(t || "", await calGuestPayTok(env, ev.id, g)); } // signed up without an account through the invite link
+          return potluckApi(request, ev, env, { uid: signedIn && signedIn.id.startsWith("m:") ? signedIn.id.slice(2) : "", admin: isAdm, ok }, (o, st = 200) => jsonResponse(o, st, { ...corsHeaders, "Cache-Control": "no-store" }),
+            { lastDay: calLast, today: () => bmToronto(), rateOk: () => ideaRateOk(ideaIp), cleanName: sanitizePersonName, clean: cleanCalText, same: sameSig, token: (e, id) => hmacHex(`potluck:${env.ADMIN_PASSWORD || ""}`, `${e}:${id}`) });
+        }
         // ?other=1 = "register someone else": handled like a visitor, so it never overwrites the signed-in person's own sign-up. The private /mine link works whoever is signed in.
         const who = url.searchParams.get("other") === "1" || calMatch[2] === "/mine" ? null : signedIn;
         if (calMatch[2] === "/receipt" && M === "POST") { // already signed up and paying by e-Transfer now: members by their login, guests by the private token of their sign-up
@@ -3479,7 +3486,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (!invOk && M === "POST" && (calMatch[2] === "/form" || calMatch[2] === "/rsvp")) return jsonResponse({ error: "This event is invite only — ask the organizers for your invite link." }, 403, corsHeaders);
         if (!who || !(who.id.startsWith("m:") || (who.id === "admin" && M === "GET" && !calMatch[2]))) { // (the main admin without a member login fills forms like anyone else)
           // A PUBLICIZED event (publicForm): anyone can open its form straight away and submit it with just a name — no account needed.
-          if (!calMatch[2] && M === "GET") return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, cardPay: calCardOn(env, ev), inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], clubIds: calClubs(ev), publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", signup: ev.signup || "", guest: true, ...calPublicCap(ev), ...calRsvpOut(ev) }, false), 200, corsHeaders);
+          if (!calMatch[2] && M === "GET") return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, ...(potluckOn(ev) ? { potluck: true } : {}), cardPay: calCardOn(env, ev), inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], clubIds: calClubs(ev), publicForm: !!ev.form, form: await calFormWithLeft(env, ev), priceText: ev.priceText || "", signup: ev.signup || "", guest: true, ...calPublicCap(ev), ...calRsvpOut(ev) }, false), 200, corsHeaders);
           if (ev.form && calMatch[2] === "/mine" && (M === "GET" || M === "POST")) { // a guest (no account) looks at their own answers and changes them, via the private link in their confirmation email
             let rb = {}; if (M === "POST") { try { rb = await request.json(); } catch { rb = {}; } }
             const gid = String((M === "GET" ? url.searchParams.get("g") : rb.g) || ""), tok = String((M === "GET" ? url.searchParams.get("t") : rb.t) || "");
@@ -3581,7 +3588,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (uid) for (const cid of calClubs(ev)) if ((await readClubMemberIds(env, cid)).includes(uid)) { inClub = true; break; }
         const mine0 = (ev.rsvps || []).find((r) => r.id === uid), mine = mine0 && mine0.status !== "unpaid" ? mine0 : undefined; // held (not paid yet) = not signed up
         if (!calMatch[2] && M === "GET") {
-          return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubId: ev.clubId, clubIds: calClubs(ev), clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], signup: ev.signup || "", ...calRsvpOut(ev),
+          return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, ...(potluckOn(ev) ? { potluck: true } : {}), inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), inviteOk: invOk, signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubId: ev.clubId, clubIds: calClubs(ev), clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], signup: ev.signup || "", ...calRsvpOut(ev),
             going: calPublicCap(ev).countHidden ? null : calGoingN(ev), mine: mine ? mine.status : null, myPick: (mine && mine.pick) || "", inClub,
             holdPay: !!(mine0 && !mine), publicForm: !!ev.form, form: await calFormWithLeft(env, ev, mine && ev.form && uid ? (await readForm(env, ev.id))[uid] : null), priceText: ev.priceText || "", ...calPublicCap(ev), waitPos: mine && mine.status === "waitlist" ? calWaitPos(ev, uid) : 0, claimedPaid: !!(mine && mine.claimedPaid), receipt: !!(mine && mine.receipt), paid: !!(mine && mine.paid), volunteer: !!(mine && mine.volunteer), cardPay: calCardOn(env, ev), myAddons: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).addons || []) : [], myAnswers: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).answers || null) : null }, who.id === "admin" || !!(mine && mine.status === "going")), 200, corsHeaders);
         }
@@ -6472,7 +6479,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const canEv = (e) => calClubs(e).some(canClub) || canForm(e);
       const roster = await readClubRoster(env);
       const clubTitle = (id) => (roster.find((c) => c.id === id) || {}).title || "";
-      const view = (e) => ({ priceText: e.priceText || "", placePrivate: !!e.placePrivate, inviteOnly: !!e.inviteOnly, endDate: e.endDate || "", altDates: e.altDates || [], signup: e.signup || "", contactUrl: e.contactUrl || "", spotsAlert: e.spotsAlert || null, id: e.id, slug: e.slug || "", clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, time: e.time || "", place: e.place || "", mapUrl: e.mapUrl || "", desc: e.desc || "", blocks: e.blocks || [], theme: e.theme || null, hosts: e.hosts || [], editToken: canForm(e) ? (e.editToken || "") : "", histN: e.histN || 0, rsvpBy: e.rsvpBy || "", rsvpHide: !!e.rsvpHide, form: canForm(e) ? (e.form || null) : null, hasForm: !!e.form, canForm: canForm(e), ...(leadCtx ? {} : { formLeads: e.formLeads || [] }), publicForm: !!e.publicForm, capacity: calCap(e), rsvps: e.rsvps || [], ...(e.tbd ? { tbd: true, interest: e.interest || [] } : {}) });
+      const view = (e) => ({ ...(typeof e.potluck === "boolean" ? { potluck: e.potluck } : {}), priceText: e.priceText || "", placePrivate: !!e.placePrivate, inviteOnly: !!e.inviteOnly, endDate: e.endDate || "", altDates: e.altDates || [], signup: e.signup || "", contactUrl: e.contactUrl || "", spotsAlert: e.spotsAlert || null, id: e.id, slug: e.slug || "", clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, time: e.time || "", place: e.place || "", mapUrl: e.mapUrl || "", desc: e.desc || "", blocks: e.blocks || [], theme: e.theme || null, hosts: e.hosts || [], editToken: canForm(e) ? (e.editToken || "") : "", histN: e.histN || 0, rsvpBy: e.rsvpBy || "", rsvpHide: !!e.rsvpHide, form: canForm(e) ? (e.form || null) : null, hasForm: !!e.form, canForm: canForm(e), ...(leadCtx ? {} : { formLeads: e.formLeads || [] }), publicForm: !!e.publicForm, capacity: calCap(e), rsvps: e.rsvps || [], ...(e.tbd ? { tbd: true, interest: e.interest || [] } : {}) });
       const all = await readClubCal(env);
       if (!adminCalMatch[1] && M === "GET") { const links = await bmCalLinks(env, all); return jsonResponse({ events: all.filter(canEv).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ ...view(e), ...(links.get(e.id) || {}) })) }, 200, corsHeaders); }
       let body = {};
@@ -6545,7 +6552,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (calCap(ev) !== capBefore) ctx.waitUntil((async () => { await calSyncSpots(env, ev); await calPromote(env, ctx, ev.id); })()); // limit changed: rebuild the claims, and let waitlisted people in if there's room now
         return jsonResponse({ ok: true, event: view(ev) }, 200, corsHeaders);
       }
-      if (!adminCalMatch[2] && M === "DELETE") { await writeClubCal(env, all.filter((e) => e.id !== ev.id)); await docDel(env, calFormKey(ev.id)).catch(() => {}); if (env.DB) await cohostDrop(env, ev.id).catch((e) => console.error("co-host link clean-up", String(e))); await env.SITE_DATA.delete(`calhist:${ev.id}`).catch(() => {}); ctx.waitUntil(calSyncSpots(env, { id: ev.id, capacity: 0 }).catch(() => {})); return jsonResponse({ ok: true }, 200, corsHeaders); }
+      if (!adminCalMatch[2] && M === "DELETE") { await writeClubCal(env, all.filter((e) => e.id !== ev.id)); await docDel(env, calFormKey(ev.id)).catch(() => {}); if (env.DB) await cohostDrop(env, ev.id).catch((e) => console.error("co-host link clean-up", String(e))); await potluckDrop(env, ev.id).catch((e) => console.error("potluck clean-up", String(e))); await env.SITE_DATA.delete(`calhist:${ev.id}`).catch(() => {}); ctx.waitUntil(calSyncSpots(env, { id: ev.id, capacity: 0 }).catch(() => {})); return jsonResponse({ ok: true }, 200, corsHeaders); }
       if (adminCalMatch[4] === "edit-link" && M === "POST") { // make / replace / turn off the secret "anyone with this link can edit the page" link
         if (!canForm(ev)) return jsonResponse({ error: "Ask the main admin to give you access to this event's form" }, 403, corsHeaders);
         if (body.action === "off") delete ev.editToken; else ev.editToken = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -6578,7 +6585,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         // a copy is kept for 30 days in case it was a mistake (restored by hand)
         try { const forms = {}; for (const e of gone) forms[e.id] = await docGet(env, calFormKey(e.id)); await env.SITE_DATA.put(`calgone:${Date.now()}`, JSON.stringify({ events: gone, forms }), { expirationTtl: 30 * 86400 }); } catch (e) { console.error("cancel backup", String(e)); return jsonResponse({ error: "Couldn't save a safety copy, so nothing was cancelled. Please try again." }, 503, corsHeaders); }
         await writeClubCal(env, all.filter((e) => !ids.includes(e.id)));
-        for (const id of ids) { await docDel(env, calFormKey(id)).catch(() => {}); if (env.DB) await cohostDrop(env, id).catch((e) => console.error("co-host link clean-up", String(e))); await env.SITE_DATA.delete(`calhist:${id}`).catch(() => {}); }
+        for (const id of ids) { await docDel(env, calFormKey(id)).catch(() => {}); if (env.DB) await cohostDrop(env, id).catch((e) => console.error("co-host link clean-up", String(e))); await potluckDrop(env, id).catch((e) => console.error("potluck clean-up", String(e))); await env.SITE_DATA.delete(`calhist:${id}`).catch(() => {}); }
         ctx.waitUntil((async () => { for (const id of ids) await calSyncSpots(env, { id, capacity: 0 }).catch(() => {}); })());
         return jsonResponse({ ok: true, removed: ids.length }, 200, corsHeaders);
       }
