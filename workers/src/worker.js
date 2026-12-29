@@ -88,6 +88,7 @@
  */
 import { financeApi, financeBackup } from "./finance.js";
 import { regMail, rmTicket, rmBox, rmList, rmBtn, rmLink } from "./regmail.js";
+import { cohostNotify, cohostApi, cohostAdmin, cohostDrop, cohostPage } from "./cohost.js";
 import { receiptRead, receiptSave, receiptMove, receiptDrop, receiptFiles, receiptResponse } from "./receipts.js";
 
 
@@ -658,6 +659,8 @@ const notifyAdminOfSuggestion = async (env, ctx, kind, sug) => {
 const payEtTo = (pay) => !pay || pay.noEt || /[^\s@]+@[^\s@]+\.\w|\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(String(pay.note || "")) ? "" : "admin@4dasistas.ca";
 const calPayHowLabel = (ev, fb) => !(ev.form && ev.form.payment) ? "" : fb && fb.payHow === "card" ? "💳 Card (Stripe) — they chose to pay by card" : fb && fb.receiptId ? "🏦 e-Transfer — their receipt is attached, please check your bank" : "🏦 e-Transfer — not sent yet";
 const notifyAdminOfFormSignup = (env, ctx, ev, person, answers, sel, fb) => {
+  const payable = ev.form && ev.form.payment && !(sel && sel.total === 0), f0 = fb || {};
+  cohostNotify(env, ctx, ev, { name: person.name, contact: [person.phone, person.contact].filter(Boolean).join(" · "), answers, total: sel && sel.total, extras: sel && sel.labels, pay: !payable ? "" : f0.paidNow ? "Paid by card" : f0.receiptId ? "e-Transfer receipt sent, 4DS still has to confirm it" : "Not paid yet" }, cohostKit());
   if (!env.RESEND_API_KEY || !env.ADMIN_NOTIFY_EMAIL) return;
   const origin = env.SITE_ORIGIN || "https://4dasistas.ca";
   const form = calWithComment(ev.form) || { fields: [] }, pay = form.payment || {};
@@ -675,6 +678,7 @@ const notifyAdminOfFormSignup = (env, ctx, ev, person, answers, sel, fb) => {
     footer: "See everyone's answers, mark people paid and download a CSV under Admin → Club Events → 📋 Answers." });
   queueAdminNote(env, ctx, person.name, `signed up for ${ev.title}`, `Sign-up: ${person.name} → ${ev.title}`, part);
 };
+const cohostKit = (ip) => ({ postResend, calWhen, calPlain, calWithComment, readForm, readUser, readClubCal, okEmail, rateOk: ip === undefined || ideaRateOk(ip) }); // what the co-host list needs from here (see cohost.js)
 const notifyAdminOfEventSuggestion = (env, ctx, sug) => notifyAdminOfSuggestion(env, ctx, "event", sug);
 const notifyAdminOfResourceSuggestion = (env, ctx, sug) => notifyAdminOfSuggestion(env, ctx, "resource", sug);
 // Tell the person who submitted an event / resource what happened to it: accepted, or rejected with the admin's reason. (Older submissions have no email: nothing is sent.)
@@ -2151,7 +2155,7 @@ const calHoldDone = async (env, ctx, ev, r, o) => {
   const map = (await readForm(env, ev.id).catch(() => ({}))) || {}, ent = map[r.id] || map[r.was] || {}, pid = map[r.id] ? r.id : r.was && map[r.was] ? r.was : r.id;
   if (ent.hold) { const { hold, ...rest } = ent; await calFormPut(env, ev.id, pid, rest); }
   const sel = calAddonSelection(ev.form, ent.addons, ent.answers, calBaseOf(ev.form, ent)), email = okEmail(ent.email) || okEmail(r.email);
-  notifyAdminOfFormSignup(env, ctx, ev, { name: r.name || ent.name, contact: [ent.contact, email].filter(Boolean).join(" · ") }, ent.answers || {}, sel, { payHow: o.paid ? "card" : "etransfer", receiptId: o.receiptId });
+  notifyAdminOfFormSignup(env, ctx, ev, { name: r.name || ent.name, contact: [ent.contact, email].filter(Boolean).join(" · ") }, ent.answers || {}, sel, { payHow: o.paid ? "card" : "etransfer", paidNow: !!o.paid, receiptId: o.receiptId });
   calConfirmEmail(env, ctx, ev, { ...(String(r.id).startsWith("g:") ? { gid: r.id } : {}), answers: ent.answers || {}, receiptId: o.receiptId, paid: !!o.paid, name: r.name || ent.name, email, status: r.status, total: ent.total, addons: sel.labels });
 };
 // Stripe says this was paid (its message to us, or our own check right after they pay). Safe to run twice.
@@ -2587,6 +2591,11 @@ export default {
         const dest = `/#/form/${encodeURIComponent(dec(m1[1]))}${m1[2] ? "/" + encodeURIComponent(dec(m1[2])) : ""}${u1.search}`;
         return new Response(calSharePage(env, ev, `${u1.origin}${u1.pathname}`, dest), { headers: { "Content-Type": "text/html; charset=UTF-8", "Cache-Control": "no-store, must-revalidate" } });
       } }
+
+    // The live sign-up list for people co-hosting an event (see cohost.js)
+    { const pc = new URL(request.url).pathname;
+      if (/^\/cohost\/[^/]+\/?$/.test(pc) && (request.method === "GET" || request.method === "HEAD")) return cohostPage();
+      if (pc.startsWith("/api/cohost/")) return cohostApi(request, env, pc, (o, st = 200) => jsonResponse(o, st, { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }), cohostKit(request.method === "POST" ? request.headers.get("CF-Connecting-IP") || "?" : undefined)); }
 
     // Instagram (and some chat apps) turn the "#" in 4dasistas.ca/#/form/xyz into "%23", which the browser then asks the server for as a path. Send those to the real page.
     { const u0 = new URL(request.url); const m0 = u0.pathname.match(/^\/(?:%23|#)\/(.+)$/i);
@@ -3631,6 +3640,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             status = inClub ? await calSpotStatus(env, ev, uid) : "pending";
             const c3 = await calAddRsvp(env, ev.id, { id: uid, name: who.name, status, at: Date.now() }); ev.rsvps = c3 ? c3.rsvps : (ev.rsvps || []).filter((r) => r.id !== uid).concat([{ id: uid, name: who.name, status, at: Date.now() }]);
           }
+          if (M === "POST" && !mine) { const mu = await readUser(env, uid).catch(() => null); cohostNotify(env, ctx, ev, { name: who.name, contact: okEmail(mu && mu.email) || (mu && mu.phone) || "", answers: {}, ask: status === "pending" }, cohostKit()); }
           if (status === "pending" && !mine) {
             const origin = env.SITE_ORIGIN || "https://4dasistas.ca";
             const html = emailShell(env, { emoji: "🎟️", title: "RSVP request", preheader: `${who.name} → ${ev.title}`,
@@ -6310,6 +6320,12 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       await writeClubCal(env, all);
       return jsonResponse({ ok: true, moved, added, extra, total: future.length }, 200, corsHeaders);
     }
+    const adminCohostMatch = path.match(/^\/api\/admin\/club-cal\/([^/]+)\/cohost\/?$/);
+    if (adminCohostMatch) { // 🤝 the co-hosts' live link
+      if (leadCtx) return jsonResponse({ error: "Main admin only" }, 403, corsHeaders);
+      const ev = (await readClubCal(env)).find((e) => e.id === decodeURIComponent(adminCohostMatch[1])); if (!ev) return jsonResponse({ error: "Event not found" }, 404, corsHeaders);
+      return cohostAdmin(request, env, ev, (o, st = 200) => jsonResponse(o, st, { ...corsHeaders, "Cache-Control": "no-store" }));
+    }
     const adminCalInviteMatch = path.match(/^\/api\/admin\/club-cal\/([^/]+)\/invite-link\/?$/);
     if (adminCalInviteMatch && request.method === "GET") {
       const ev = (await readClubCal(env)).find((e) => e.id === adminCalInviteMatch[1]);
@@ -6504,7 +6520,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (calCap(ev) !== capBefore) ctx.waitUntil((async () => { await calSyncSpots(env, ev); await calPromote(env, ctx, ev.id); })()); // limit changed: rebuild the claims, and let waitlisted people in if there's room now
         return jsonResponse({ ok: true, event: view(ev) }, 200, corsHeaders);
       }
-      if (!adminCalMatch[2] && M === "DELETE") { await writeClubCal(env, all.filter((e) => e.id !== ev.id)); await docDel(env, calFormKey(ev.id)).catch(() => {}); await env.SITE_DATA.delete(`calhist:${ev.id}`).catch(() => {}); ctx.waitUntil(calSyncSpots(env, { id: ev.id, capacity: 0 }).catch(() => {})); return jsonResponse({ ok: true }, 200, corsHeaders); }
+      if (!adminCalMatch[2] && M === "DELETE") { await writeClubCal(env, all.filter((e) => e.id !== ev.id)); await docDel(env, calFormKey(ev.id)).catch(() => {}); if (env.DB) await cohostDrop(env, ev.id).catch((e) => console.error("co-host link clean-up", String(e))); await env.SITE_DATA.delete(`calhist:${ev.id}`).catch(() => {}); ctx.waitUntil(calSyncSpots(env, { id: ev.id, capacity: 0 }).catch(() => {})); return jsonResponse({ ok: true }, 200, corsHeaders); }
       if (adminCalMatch[4] === "edit-link" && M === "POST") { // make / replace / turn off the secret "anyone with this link can edit the page" link
         if (!canForm(ev)) return jsonResponse({ error: "Ask the main admin to give you access to this event's form" }, 403, corsHeaders);
         if (body.action === "off") delete ev.editToken; else ev.editToken = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -6537,7 +6553,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         // a copy is kept for 30 days in case it was a mistake (restored by hand)
         try { const forms = {}; for (const e of gone) forms[e.id] = await docGet(env, calFormKey(e.id)); await env.SITE_DATA.put(`calgone:${Date.now()}`, JSON.stringify({ events: gone, forms }), { expirationTtl: 30 * 86400 }); } catch (e) { console.error("cancel backup", String(e)); return jsonResponse({ error: "Couldn't save a safety copy, so nothing was cancelled. Please try again." }, 503, corsHeaders); }
         await writeClubCal(env, all.filter((e) => !ids.includes(e.id)));
-        for (const id of ids) { await docDel(env, calFormKey(id)).catch(() => {}); await env.SITE_DATA.delete(`calhist:${id}`).catch(() => {}); }
+        for (const id of ids) { await docDel(env, calFormKey(id)).catch(() => {}); if (env.DB) await cohostDrop(env, id).catch((e) => console.error("co-host link clean-up", String(e))); await env.SITE_DATA.delete(`calhist:${id}`).catch(() => {}); }
         ctx.waitUntil((async () => { for (const id of ids) await calSyncSpots(env, { id, capacity: 0 }).catch(() => {}); })());
         return jsonResponse({ ok: true, removed: ids.length }, 200, corsHeaders);
       }

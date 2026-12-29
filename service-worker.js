@@ -1,4 +1,4 @@
-const CACHE_NAME = '4dasistas-v620';
+const CACHE_NAME = '4dasistas-v621';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/app-icon.svg', '/assets/apple-touch-icon.png', '/assets/icon-192.png', '/assets/icon-512.png', '/assets/icons.svg?v=3'];
 
 // Everything the app needs to open and show its content with no connection. Data files are added one by one so a missing
@@ -65,7 +65,7 @@ self.addEventListener('fetch', event => {
   const path = url.pathname;
 
   // Never cache the CMS admin app, its config, or admin/private API calls — these must always be fresh.
-  if (path.startsWith('/admin') || path === '/editor') return;
+  if (path.startsWith('/admin') || path === '/editor' || path.startsWith('/cohost/')) return;
   if (path.startsWith('/api')) {
     if (url.origin === location.origin && CACHEABLE_API.test(path)) event.respondWith(networkFirstApi(event, url));
     return;
