@@ -2036,8 +2036,10 @@ const calClaimPicks = async (env, ev, pid, answers) => {
 };
 const calMovePicks = async (env, evId, from, to) => { try { await env.DB.prepare("UPDATE cal_picks SET pid = ? WHERE ev = ? AND pid = ?").bind(to, evId, from).run(); } catch {} };
 // The form as sent to people: each limited choice also says how many spots are left.
+const PHONE_MSG = "Please add your phone / WhatsApp number so the organizers can reach you about this event";
 const calFormWithLeft = async (env, ev, ent) => {
   let form = calWithComment(ev && ev.form); if (!form) return null;
+  form = { ...form, needPhone: true }; // every event needs a phone number: organizers have to be able to reach people about payment and changes
   if (form.payment && form.payment.noEt && !stripeOn(env)) { const { noEt, ...p } = form.payment; form = { ...form, payment: p }; }
   if (form.payment && form.payment.early) { const p = form.payment, on = bmToronto() <= p.early.until, mineP = ent && !ent.hold ? calBaseOf(form, ent) : undefined; form = { ...form, payment: { ...p, amount: mineP !== undefined ? mineP : calPayNow(p), early: { ...p.early, on, regular: p.amount } } }; }
   if (!(form.fields || []).some((f) => f.caps)) return form;
@@ -2348,7 +2350,7 @@ const calContactUrl = (v) => { const t = String(v || "").trim(); if (!t) return 
 const calClosed = (ev) => !!(ev && !ev.tbd && /^\d{4}-\d{2}-\d{2}$/.test(ev.rsvpBy || "") && bmToronto() > ev.rsvpBy);
 const calRsvpOut = (ev) => ({ rsvpBy: ev.rsvpHide ? "" : ev.rsvpBy || "", closed: calClosed(ev) });
 const calFields = (b) => calNormDates(calFieldsRaw(b), b.altDates);
-const calFieldsRaw = (b) => ({ rsvpHide: b.rsvpHide === true, mapUrl: b.mapUrl ? (isGoogleMapsUrl(b.mapUrl) || "") : "", title: cleanCalText(b.title, 80), potluck: typeof b.potluck === "boolean" ? b.potluck : undefined, date: String(b.date || ""), time: cleanCalText(b.time, 30), place: cleanCalText(b.place, 200), rsvpBy: /^\d{4}-\d{2}-\d{2}$/.test(String(b.rsvpBy || "")) ? String(b.rsvpBy) : "", desc: String(b.desc || "").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, " ").trim().slice(0, 3000), capacity: Math.max(0, Math.min(5000, parseInt(b.capacity, 10) || 0)), placePrivate: b.placePrivate === true, signup: ["rsvp", "form", "msg"].includes(b.signup) ? b.signup : "", contactUrl: calContactUrl(b.contactUrl), spotsAlert: calSpotsAlert(b.spotsAlert), priceText: cleanCalText(b.priceText, 30), inviteOnly: b.inviteOnly === true, waGroup: b.waGroup === true, endDate: (/^\d{4}-\d{2}-\d{2}$/.test(String(b.endDate || "")) && String(b.endDate) > String(b.date || "") && (Date.parse(String(b.endDate)) - Date.parse(String(b.date))) <= 30 * 86400000) ? String(b.endDate) : "" })
+const calFieldsRaw = (b) => ({ rsvpHide: b.rsvpHide === true, mapUrl: b.mapUrl ? (isGoogleMapsUrl(b.mapUrl) || "") : "", title: cleanCalText(b.title, 80), potluck: typeof b.potluck === "boolean" ? b.potluck : undefined, date: String(b.date || ""), time: cleanCalText(b.time, 30), place: cleanCalText(b.place, 200), rsvpBy: /^\d{4}-\d{2}-\d{2}$/.test(String(b.rsvpBy || "")) ? String(b.rsvpBy) : "", desc: String(b.desc || "").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, " ").trim().slice(0, 3000), capacity: Math.max(0, Math.min(5000, parseInt(b.capacity, 10) || 0)), placePrivate: b.placePrivate === true, signup: ["rsvp", "form", "msg"].includes(b.signup) ? b.signup : "", contactUrl: calContactUrl(b.contactUrl), spotsAlert: calSpotsAlert(b.spotsAlert), priceText: cleanCalText(b.priceText, 30), inviteOnly: b.inviteOnly === true, waGroup: b.waGroup === true, volEvent: b.volEvent === true, endDate: (/^\d{4}-\d{2}-\d{2}$/.test(String(b.endDate || "")) && String(b.endDate) > String(b.date || "") && (Date.parse(String(b.endDate)) - Date.parse(String(b.date))) <= 30 * 86400000) ? String(b.endDate) : "" })
 // 🔒 "Only people who signed up see the location": blank the place / map (and map blocks) for everyone else.
 const calHidePlace = (ev, out, canSee) => { if (!ev.placePrivate || canSee) return { ...out, placePrivate: !!ev.placePrivate }; return { ...out, place: "", mapUrl: "", placeHidden: true, placePrivate: true, blocks: (out.blocks || []).filter((b) => b && b.type !== "map") }; };;
 // 📅 "Pick your weekend": an event can be offered on several dates (altDates = the other ones; `date` is always the earliest). People choose one, or say any of them works.
@@ -3501,7 +3503,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if ((ev.rsvps || []).some((x) => x.id === uid)) return jsonResponse({ error: "Your profile was already signed up for this event, so both sign-ups were kept.", already: true }, 409, corsHeaders);
           const done = await calMutate(env, ev.id, (e) => { const r = (e.rsvps || []).find((x) => x.id === gid); if (!r) return; r.id = uid; r.was = gid; r.name = u.name; delete r.guest; r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what: "Added to their 4DS profile" }].slice(-30); }, (e) => (e.rsvps || []).some((x) => x.id === uid));
           if (!done) return jsonResponse({ error: "That didn't save. Please try again." }, 503, corsHeaders);
-          const f = await readForm(env, ev.id); if (f[gid]) { const { guest, contact, ...rest } = f[gid]; if (!f[uid]) f[uid] = { ...rest, name: u.name }; delete f[gid]; await writeForm(env, ev.id, f); }
+          const f = await readForm(env, ev.id); if (f[gid]) { const { guest, contact, ...rest } = f[gid]; { const ph = sanitizePhone(contact); if (ph && !u.phone) { u.phone = ph; await writeUser(env, u); } } if (!f[uid]) f[uid] = { ...rest, name: u.name }; delete f[gid]; await writeForm(env, ev.id, f); }
           await calMovePicks(env, ev.id, gid, uid); await receiptMove(env, gid, uid, ev.id).catch(() => {}); try { if (await spotsEnsure(env)) await env.DB.prepare("UPDATE OR REPLACE cal_spots SET pid = ? WHERE event_id = ? AND pid = ?").bind(uid, ev.id, gid).run(); } catch {}
           return jsonResponse({ ok: true }, 200, corsHeaders);
         }
@@ -3550,7 +3552,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
                 const hold0 = calHold(ev, fb, env, chk0.answers);
                 const rc0 = calReceiptIn(ev, fb, env, chk0.answers); if (rc0.error) return jsonResponse(rc0, 400, corsHeaders);
                 if (!okEmail(fb.email)) return jsonResponse({ error: "Please add your email so we can send your confirmation" }, 400, corsHeaders);
-                if (ev.form && ev.form.needPhone && !sanitizePhone(fb.phone)) return jsonResponse({ error: "This event needs your phone / WhatsApp number — we coordinate it in a WhatsApp group" }, 400, corsHeaders);
+                if (!sanitizePhone(fb.phone)) return jsonResponse({ error: PHONE_MSG }, 400, corsHeaders);
                 const tmpPid = `t:${crypto.randomUUID().slice(0, 10)}`;
                 { const ce = await calClaimPicks(env, ev, tmpPid, chk0.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
                 const made = await createMemberFromForm(env, ctx, ideaIp, fb);
@@ -3568,7 +3570,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               if (nm.length < 2) return jsonResponse({ error: "Please type your name" }, 400, corsHeaders);
               const contact = String((fb && fb.contact) || "").replace(/[\x00-\x1f\x7f<>]/g, " ").trim().slice(0, 80);
               const gEmail = okEmail(fb && fb.email); if (!gEmail) return jsonResponse({ error: "Please add your email so we can send your confirmation" }, 400, corsHeaders);
-              if (ev.form && ev.form.needPhone && !sanitizePhone(contact)) return jsonResponse({ error: "This event needs your phone / WhatsApp number — we coordinate it in a WhatsApp group" }, 400, corsHeaders);
+              if (!sanitizePhone(contact)) return jsonResponse({ error: PHONE_MSG }, 400, corsHeaders);
               const chk = checkCalAnswers(ev.form, fb && fb.answers);
               if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
               let map = {}; try { map = (await readForm(env, ev.id)) || {}; } catch {}
@@ -3621,7 +3623,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           let fb; try { fb = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
           const meU = await readUser(env, uid);
           const newPhone = meU && !meU.phone ? sanitizePhone(fb && fb.phone) : ""; // a missing phone number typed on the form is saved to the profile
-          if (ev.form && ev.form.needPhone && !newPhone && !(meU && meU.phone)) return jsonResponse({ error: "This event needs your phone / WhatsApp number — we coordinate it in a WhatsApp group" }, 400, corsHeaders);
+          if (!newPhone && !(meU && meU.phone)) return jsonResponse({ error: PHONE_MSG, needPhone: true }, 400, corsHeaders);
           const chk = checkCalAnswers(ev.form, calMeFill(ev.form, fb && fb.answers, { name: who.name, email: okEmail(fb && fb.email) || okEmail(meU && meU.email), phone: newPhone || (meU && meU.phone) }));
           if (chk.error) return jsonResponse({ error: chk.error }, 400, corsHeaders);
           { const ce = await calCapsPre(env, ev, uid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
@@ -3688,6 +3690,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           if (!ideaRateOk(ideaIp)) return jsonResponse({ error: "Slow down a little — try again in a minute" }, 429, corsHeaders);
           if (M === "POST" && calClosed(ev) && !(ev.rsvps || []).some((r) => r.id === uid)) return jsonResponse({ error: "RSVPs for this event are closed" }, 400, corsHeaders);
           if (M === "POST" && calLast(ev) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
+          if (M === "POST" && !(ev.rsvps || []).some((r) => r.id === uid && r.status !== "unpaid")) { // one-tap RSVP: the phone number comes from their profile, or they add it now
+            const pu = await readUser(env, uid);
+            if (pu && !pu.phone) { let rb = {}; try { rb = await request.json(); } catch {} const ph = sanitizePhone(rb && rb.phone); if (!ph) return jsonResponse({ error: PHONE_MSG, needPhone: true }, 400, corsHeaders); pu.phone = ph; await writeUser(env, pu); }
+          }
           let status = null;
           if (M === "DELETE") { const prevR = (ev.rsvps || []).find((r) => r.id === uid); ctx.waitUntil(calNoteCancel(env, ctx, ev, uid, prevR)); const c2 = await calDropRsvp(env, ev.id, uid); ev.rsvps = c2 ? c2.rsvps : (ev.rsvps || []).filter((r) => r.id !== uid); ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, uid)); }
           else {
@@ -6496,7 +6502,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       calConfirmEmail(env, ctx, ev, { mode: ["updated", "reminder"].includes(b.mode) ? b.mode : "", customMsg: String(b.message || "").slice(0, 3000), subject: String(b.subject || "").replace(/[\r\n]+/g, " ").trim(), changes: Array.isArray(b.changes) ? b.changes.slice(0, 10).map((x) => String(x).slice(0, 300)) : [], answers: ent.answers, name: ent.name, email, status: r.status, paid: !!r.paid, total: ent.total, addons: (pay.addons || []).filter((a) => (ent.addons || []).includes(a.id)).map((a) => a.label) });
       return jsonResponse({ ok: true, to: email }, 200, corsHeaders);
     }
-    const adminCalMatch = path.match(/^\/api\/admin\/club-cal(?:\/([^/]+)(?:\/rsvp\/([^/]+)\/(accept|decline|remove|add|paid|unpaid|wa|nowa|vol|unvol)|\/(message|edit-link|restore|choose-date|cancel))?)?\/?$/);
+    const adminCalMatch = path.match(/^\/api\/admin\/club-cal(?:\/([^/]+)(?:\/rsvp\/([^/]+)\/(accept|decline|remove|add|paid|unpaid|wa|nowa|help|nohelp|vol|unvol)|\/(message|edit-link|restore|choose-date|cancel))?)?\/?$/);
     if (adminCalMatch) {
       const M = request.method;
       const canClub = (cid) => !leadCtx || leadCtx.clubs.includes(cid);
@@ -6505,7 +6511,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const canEv = (e) => calClubs(e).some(canClub) || canForm(e);
       const roster = await readClubRoster(env);
       const clubTitle = (id) => (roster.find((c) => c.id === id) || {}).title || "";
-      const view = (e) => ({ ...(typeof e.potluck === "boolean" ? { potluck: e.potluck } : {}), waGroup: !!e.waGroup, priceText: e.priceText || "", placePrivate: !!e.placePrivate, inviteOnly: !!e.inviteOnly, endDate: e.endDate || "", altDates: e.altDates || [], signup: e.signup || "", contactUrl: e.contactUrl || "", spotsAlert: e.spotsAlert || null, id: e.id, slug: e.slug || "", clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, time: e.time || "", place: e.place || "", mapUrl: e.mapUrl || "", desc: e.desc || "", blocks: e.blocks || [], theme: e.theme || null, hosts: e.hosts || [], editToken: canForm(e) ? (e.editToken || "") : "", histN: e.histN || 0, rsvpBy: e.rsvpBy || "", rsvpHide: !!e.rsvpHide, form: canForm(e) ? (e.form || null) : null, hasForm: !!e.form, canForm: canForm(e), ...(leadCtx ? {} : { formLeads: e.formLeads || [] }), publicForm: !!e.publicForm, capacity: calCap(e), rsvps: e.rsvps || [], ...(e.tbd ? { tbd: true, interest: e.interest || [] } : {}) });
+      const view = (e) => ({ ...(typeof e.potluck === "boolean" ? { potluck: e.potluck } : {}), waGroup: !!e.waGroup, volEvent: !!e.volEvent, priceText: e.priceText || "", placePrivate: !!e.placePrivate, inviteOnly: !!e.inviteOnly, endDate: e.endDate || "", altDates: e.altDates || [], signup: e.signup || "", contactUrl: e.contactUrl || "", spotsAlert: e.spotsAlert || null, id: e.id, slug: e.slug || "", clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, time: e.time || "", place: e.place || "", mapUrl: e.mapUrl || "", desc: e.desc || "", blocks: e.blocks || [], theme: e.theme || null, hosts: e.hosts || [], editToken: canForm(e) ? (e.editToken || "") : "", histN: e.histN || 0, rsvpBy: e.rsvpBy || "", rsvpHide: !!e.rsvpHide, form: canForm(e) ? (e.form || null) : null, hasForm: !!e.form, canForm: canForm(e), ...(leadCtx ? {} : { formLeads: e.formLeads || [] }), publicForm: !!e.publicForm, capacity: calCap(e), rsvps: e.rsvps || [], ...(e.tbd ? { tbd: true, interest: e.interest || [] } : {}) });
       const all = await readClubCal(env);
       if (!adminCalMatch[1] && M === "GET") { const links = await bmCalLinks(env, all); return jsonResponse({ events: all.filter(canEv).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ ...view(e), ...(links.get(e.id) || {}) })) }, 200, corsHeaders); }
       let body = {};
@@ -6679,6 +6685,8 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         else if (adminCalMatch[3] === "unpaid") { delete r.paid; delete r.paidAt; delete r.volunteer; if (r.paidVia === "admin" || r.paidVia === "volunteer") delete r.paidVia; rlog("You marked it not paid"); }
         else if (adminCalMatch[3] === "vol") { r.paid = true; r.volunteer = Date.now(); r.paidVia = "volunteer"; r.paidAt = Date.now(); r.paidAmount = 0; delete r.claimedPaid; rlog("You marked her as a volunteer — fee waived"); }
         else if (adminCalMatch[3] === "unvol") { delete r.paid; delete r.volunteer; delete r.paidAt; delete r.paidAmount; if (r.paidVia === "volunteer") delete r.paidVia; rlog("You removed volunteer — fee applies again"); }
+        else if (adminCalMatch[3] === "help") { r.helper = Date.now(); rlog("You marked them as a volunteer"); } // already paid, or a free event: what they paid stays as it is
+        else if (adminCalMatch[3] === "nohelp") { delete r.helper; rlog("You unticked volunteer"); }
         else if (adminCalMatch[3] === "wa") { r.wa = Date.now(); rlog("You added her to the WhatsApp group"); }
         else if (adminCalMatch[3] === "nowa") { delete r.wa; rlog("You unticked the WhatsApp group"); }
         else { ev.rsvps = ev.rsvps.filter((x) => x.id !== r.id); freed = true; }

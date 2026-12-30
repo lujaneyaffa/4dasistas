@@ -678,7 +678,11 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .ppl-acts{ display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:8px; margin-top:8px; }
   .ppl-acts > button{ width:100%; min-width:0; min-height:44px; margin:0; padding:6px 8px; border:2px solid #76220b; border-radius:12px; background:#fff; color:#76220b; font:inherit; font-size:14px; font-weight:700; line-height:1.2; text-align:center; cursor:pointer; }
   .ppl-acts > .g{ border-color:#2a7a4a; color:#2a7a4a; } .ppl-acts > .g.on{ background:#2a7a4a; color:#fff; } .ppl-acts > .x{ border-color:#b3261e; color:#b3261e; }
-  @media (max-width:700px){ .ppl-acts{ grid-template-columns:repeat(2,minmax(0,1fr)); } .ppl-acts > :last-child:nth-child(odd){ grid-column:1 / -1; } }
+  .cp{ text-align:center; } .cp h3{ margin:0 0 6px; padding:0 28px; color:#76220b; } .cp p{ margin:0 0 12px; line-height:1.45; } .cp > .club-guide-btn{ display:block; width:100%; min-height:48px; margin:0 0 10px; text-align:center; } .cp > .cp-main{ background:var(--brand-rose); color:#fff; } .cp > .av-link{ min-height:40px; } .cp .claim-m{ margin:4px 0 0 !important; }
+  .cp-logos{ display:grid; grid-template-columns:repeat(5,48px); justify-content:center; gap:10px; margin:0 0 16px; } .cp-logos span, .cp-clubs span{ display:block; width:48px; height:48px; border-radius:50%; overflow:hidden; background:#fff; border:2px solid #f2d8d7; box-sizing:border-box; } .cp img{ width:100%; height:100%; object-fit:contain; display:block; }
+  .cp-clubs{ display:grid; grid-template-columns:repeat(auto-fill,minmax(66px,1fr)); gap:6px; margin:0 0 14px; } .cp-clubs button{ display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 2px; border:2px solid transparent; border-radius:14px; background:none; font:inherit; color:#373d3b; cursor:pointer; } .cp-clubs b{ font-size:10.5px; line-height:1.2; overflow-wrap:anywhere; } .cp-clubs button[aria-pressed="true"]{ border-color:#ce8491; background:#fdeef1; color:#76220b; } .cp-clubs button[aria-pressed="true"] span{ border-color:#ce8491; }
+  .ppl-count{ margin:2px 0 8px; font-size:14px; font-weight:700; color:#76220b; }
+  @media (max-width:700px){ .ppl-acts{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; } .ppl-acts > button{ min-height:38px; padding:4px 8px; font-size:13px; } .ppl-acts > :last-child:nth-child(odd){ grid-column:1 / -1; } .ppl-acts > :only-child{ grid-column:auto; justify-self:start; width:auto; min-height:34px; padding:4px 16px; border-radius:999px; } }
   .ee-chk{ display:flex; gap:10px; align-items:center; margin:2px 0 10px; font-weight:700; font-size:15px; cursor:pointer; } .ee-chk input{ width:22px; height:22px; flex:none; }
   .ee-circles{ display:flex; flex-wrap:wrap; gap:14px 12px; margin:4px 0 12px; }
   .ee-c{ display:flex; flex-direction:column; align-items:center; gap:4px; width:84px; border:none; background:none; padding:0; cursor:pointer; font:inherit; color:inherit; }
@@ -7296,7 +7300,7 @@ async function clubCalPublicCard(box, id, opt){
       const quick = mode === 'guest';
       if(base('name').trim().split(/\s+/).length < 2){ m.textContent = 'Please enter your first and last name.'; return; }
       if(!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(base('email').trim())){ m.textContent = 'Please add your email — your confirmation is sent there.'; return; }
-      if(calNeedPhone(d.form) && base('phone').replace(/\D/g, '').length < 7){ m.textContent = 'This event needs your phone / WhatsApp number — we coordinate it in a WhatsApp group.'; return; }
+      if(calNeedPhone(d.form) && base('phone').replace(/\D/g, '').length < 7){ m.textContent = 'Please add your phone / WhatsApp number so the organizers can reach you.'; return; }
       try { localStorage.setItem('ev_email', base('email').trim()); } catch {}
       if(!quick && !/^\d{4}$/.test(base('pin'))){ m.textContent = 'Choose a 4-digit PIN.'; return; }
       if(!quick && base('pin') !== base('pin2')){ m.textContent = "The two PINs don't match."; return; }
@@ -7316,13 +7320,13 @@ async function clubCalPublicCard(box, id, opt){
         if(r.eventStatus === 'unpaid'){ // by card: nothing is final until the payment goes through
           const pay2 = r.payId ? { payId: r.payId, payTok: r.payTok } : null, hd = pay2 ? null : ideaHeaders();
           box.innerHTML = `<div style="text-align:center;padding:14px 0;"><div style="font-size:42px;">🔒</div><h3 style="margin:6px 0;">Almost there</h3><p class="av-msg">You’re <b>not signed up yet</b>. You get your spot for <strong>${escapeCm(d.title)}</strong> as soon as your payment goes through.</p></div>`; window.scrollTo({ top:0 });
-          const hold = { body: pay2, headers: hd, done: x => { if(x.receipt) d.receipt = true; if(r.regId) calRegSave(d.id, (calRegs()[d.id] || []).filter(q => q.g !== r.regId).concat({ g: r.regId, t: r.regTok, name: who.name })); if(!r.regId) return openEventFormPage(id); doneHtml({ ...r, eventStatus: 'going', place: x.place || r.place, mapUrl: x.mapUrl || r.mapUrl }); calClaimMount(box, id, d, { g: r.regId, t: r.regTok }, who); } };
+          const hold = { body: pay2, headers: hd, done: x => { if(x.receipt) d.receipt = true; if(r.regId) calRegSave(d.id, (calRegs()[d.id] || []).filter(q => q.g !== r.regId).concat({ g: r.regId, t: r.regTok, name: who.name })); if(!r.regId) return openEventFormPage(id); doneHtml({ ...r, eventStatus: 'going', place: x.place || r.place, mapUrl: x.mapUrl || r.mapUrl }); calClaimPrompt(id, d, { g: r.regId, t: r.regTok }, who); } };
           const openCard = async () => { const j = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/checkout', { method:'POST', ...(hd ? { headers: hd } : {}), ...(pay2 ? { body: JSON.stringify(pay2) } : {}) }); if(!j || !j.clientSecret) throw new Error('The card form didn’t open'); await calOpenStripe(j, id, d, box, openCard, hold); };
           try { await openCard(); } catch(err){ admToastLite('Payment: ' + err.message); calAltPayBlock(box, d, id, openCard, hold); }
           return;
         }
         doneHtml(r);
-        if(r.regId) calClaimMount(box, id, d, { g: r.regId, t: r.regTok }, who); else window.scrollTo({ top:0 });
+        window.scrollTo({ top:0 }); if(r.regId) calClaimPrompt(id, d, { g: r.regId, t: r.regTok }, who);
         if(calCardOk(d) && payHow === 'card' && (r.eventStatus || 'going') === 'going' && (r.payId || r.token)){
           const openCard = async () => { const j = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/checkout', r.payId ? { method:'POST', body: JSON.stringify({ payId: r.payId, payTok: r.payTok }) } : { method:'POST', headers: ideaHeaders() }); if(j && j.clientSecret) await calOpenStripe(j, id, d, box, openCard); };
           try { await openCard(); }
@@ -7421,7 +7425,8 @@ async function clubCalMemberCard(box, id){
       if(rsvpBtn) rsvpBtn.addEventListener('click', async e => {
         e.target.disabled = true;
         try {
-          const r = await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/rsvp' + (d.mine ? '' : calInviteQs(d.id)), { method: d.mine ? 'DELETE' : 'POST', headers: ideaHeaders() });
+          const send = phone => cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/rsvp' + (d.mine ? '' : calInviteQs(d.id)), { method: d.mine ? 'DELETE' : 'POST', headers: ideaHeaders(), ...(phone ? { body: JSON.stringify({ phone }) } : {}) });
+          let r; try { r = await send(); } catch(err){ if(!(err.data && err.data.needPhone)) throw err; const ph = await calAskPhone(d.title); if(!ph){ e.target.disabled = false; return; } r = await send(ph); }
           d.mine = r.mine; d.going = r.going; d.waitPos = r.waitPos || 0; if(d.capacity && !d.countHidden) d.spotsLeft = Math.max(0, d.capacity - r.going); state.myTodo = null; paint(); admToastLite(r.mine ? (r.mine === 'going' ? "✓ You're going!" : r.mine === 'waitlist' ? "⏳ It's full — you're on the waitlist" : '⏳ Request sent — an admin will approve it') : 'RSVP cancelled');
           if(r.mine) prompt(true);
         } catch(err){ e.target.disabled = false; top.querySelector('.calRsvpMsg').textContent = err.message; }
@@ -7583,6 +7588,9 @@ const WA_GLYPH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 function pplAskHtml(ev, id, name){ return `<button type="button" class="ppl-ask" data-pev="${escapeCm(ev.id)}" data-u="${escapeCm(id)}" data-n="${escapeCm(name)}" aria-label="Message ${escapeCm(name)} on WhatsApp" title="Message on WhatsApp">${WA_GLYPH}</button>`; }
 function pplTopHtml(ev, id, name, extra){ return `<div class="ppl-top"><button type="button" class="ppl-name" data-pev="${escapeCm(ev.id)}" data-u="${escapeCm(id)}" data-n="${escapeCm(name)}">${escapeCm(name)}${extra || ''}</button>${pplAskHtml(ev, id, name)}</div>`; }
 const calPayWords = r => r.volunteer ? '🙋 Volunteer · fee waived' : r.paid ? (r.paidVia === 'stripe' ? '💳 Paid by card' + (r.paidAmount ? ' ' + calMoney(r.paidAmount) : '') : '🏦 e-Transfer · you marked it paid') : r.claimedPaid ? (r.receipt ? '🧾 Uploaded an e-Transfer receipt. Check your bank, then Mark paid' : '⏳ Says e-Transfer sent. Check your bank, then Mark paid') : '❌ Not paid yet';
+// "3 volunteers · 5 of 17 in the group chat" (only for what's switched on for the event), and the same per person
+function calTickCount(ev){ const g = (ev.rsvps || []).filter(r => r.status === 'going'), out = []; if(!g.length) return ''; if(ev.volEvent){ const n = g.filter(r => r.volunteer || r.helper).length; out.push(`🙋 ${n} volunteer${n === 1 ? '' : 's'}`); } if(ev.waGroup) out.push(`💬 ${g.filter(r => r.wa).length} of ${g.length} in the group chat`); return out.length ? `<p class="ppl-count">${out.join(' · ')}</p>` : ''; }
+function calTickTags(ev, id){ const r = (ev.rsvps || []).find(x => String(x.id) === String(id)); if(!r || r.status !== 'going') return ''; const t = []; if(ev.volEvent && (r.volunteer || r.helper)) t.push('🙋 Volunteer'); if(ev.waGroup) t.push(r.wa ? '💬 In the group chat' : '💬 Not in the group chat yet'); return t.length ? `<br><small>${t.join(' · ')}</small>` : ''; }
 function calTimes(r){ // everything that happened to one sign-up, for pplTimeline
   const tl = (r.log || []).slice(); tl.push({ at: r.at, what: r.added ? 'You added them' : r.viaForm ? 'Signed up and sent the form' : 'Signed up' });
   if(r.claimedPaid && r.claimedPaid > 1) tl.push({ at: r.claimedPaid, what: 'Said they sent the payment' });
@@ -7644,6 +7652,7 @@ function clubCalManage(ev){
         r.receipt ? `<button type="button" class="rcView" data-url="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" data-name="${escapeCm(r.name)}">See receipt</button>` : '',
         pending ? '' : `<button type="button" class="calwa g" data-k="eventRemind" data-u="${u}">Send reminder</button>`,
         !pending && !r.paid && hasPay ? `<button type="button" class="calwa g" data-k="payRemind" data-u="${u}">Ask to pay</button>` : '',
+        !pending && ev.volEvent && !r.volunteer ? (r.helper ? btn('nohelp', 'g on', 'Volunteer ✓') : btn(hasPay && !r.paid ? 'vol' : 'help', 'g', 'Volunteer')) : '',
         !pending && ev.waGroup ? btn(r.wa ? 'nowa' : 'wa', 'g' + (r.wa ? ' on' : ''), r.wa ? 'In group chat ✓' : 'Add to group chat') : '',
         btn(pending ? 'decline' : 'remove', 'x', pending && !wl ? '✕ Decline' : 'Remove')
       ].filter(Boolean).join('');
@@ -7660,7 +7669,7 @@ function clubCalManage(ev){
       ${wait.length ? `<p class="idea-pop-h" style="color:#b3261e;">⏳ Waitlist (${wait.length}) — first in line at the top</p>${wait.map(r => row(r, true, true)).join('')}` : ''}
       ${held.length ? `<p class="idea-pop-h" style="color:#776867;">🔒 Didn’t finish paying (${held.length})</p><p class="ideas-hint" style="text-align:left;margin:0;">They have no spot. If they pay, they move to Going by themselves.</p>${held.map(r => row(r, true, true)).join('')}` : ''}
       ${!past && going.length ? '<p style="margin:10px 0 0;"><button type="button" class="club-guide-btn" id="calMsgAll" style="width:100%;text-align:center;background:#fff3cd;">📣 Message everyone going</button></p>' : ''}
-      <p class="idea-pop-h">${past ? '✅ Who went' : '👥 Going'} (${going.length})</p>${going.length ? going.map(r => row(r, false)).join('') : '<p class="av-msg">Nobody yet.</p>'}
+      <p class="idea-pop-h">${past ? '✅ Who went' : '👥 Going'} (${going.length})</p>${calTickCount(ev)}${going.length ? going.map(r => row(r, false)).join('') : '<p class="av-msg">Nobody yet.</p>'}
       <p class="idea-pop-h" style="margin-top:12px;">➕ ${past ? 'Add someone who went' : 'Add an attendee'}</p>
       <input id="calAttSearch" type="search" placeholder="Search by name or last 4 digits of phone…" autocomplete="off" style="width:100%;padding:10px;border-radius:10px;border:2px solid var(--brand-brown);box-sizing:border-box;font-size:16px;">
       <div id="calAttResults" style="max-height:26vh;overflow:auto;"></div>
@@ -7719,10 +7728,11 @@ function clubCalManage(ev){
     }));
     wrap.querySelectorAll('.calrs').forEach(b => b.addEventListener('click', async () => {
       const a = b.dataset.a, r0 = (ev.rsvps || []).find(x => x.id === b.dataset.u), snap = r0 ? JSON.parse(JSON.stringify(r0)) : null;
-      if(r0 && ['paid', 'unpaid', 'vol', 'unvol', 'wa', 'nowa'].includes(a)){ // show the tick straight away, then confirm with the server
+      if(r0 && ['paid', 'unpaid', 'vol', 'unvol', 'wa', 'nowa', 'help', 'nohelp'].includes(a)){ // show the tick straight away, then confirm with the server
         if(a === 'paid'){ r0.paid = true; r0.paidAt = Date.now(); r0.paidVia = r0.paidVia || 'admin'; delete r0.claimedPaid; }
         else if(a === 'unpaid' || a === 'unvol'){ delete r0.paid; delete r0.volunteer; delete r0.paidAt; }
         else if(a === 'vol'){ r0.paid = true; r0.volunteer = Date.now(); delete r0.claimedPaid; }
+        else if(a === 'help') r0.helper = Date.now(); else if(a === 'nohelp') delete r0.helper;
         else if(a === 'wa') r0.wa = Date.now(); else delete r0.wa;
         paint();
       }
@@ -7779,9 +7789,17 @@ function calContactValue(f, me){
 }
 async function calMyContact(){ if(!getCmSession()) return null; try { return await cmApiRaw('/api/me/contact', { headers: ideaHeaders() }); } catch { return null; } }
 // The boxes for whatever the profile is missing (nothing at all when it has everything).
-// Events the organizer marked "needs everyone's phone": the phone box becomes required (same on the website and in the app).
+// Every event needs a phone number (the server says so on each event's form); a steps challenge only when its form is ticked. Same on the website and in the app.
 const calNeedPhone = form => !!(form && form.needPhone);
-const calPhoneLabel = form => calNeedPhone(form) ? 'Phone / WhatsApp number <span class="req">*</span> <small style="font-weight:400;color:#776867;">(needed for this event: we coordinate it in a WhatsApp group)</small>' : 'Phone / WhatsApp number <small style="font-weight:400;color:#776867;">(optional, but recommended so we can confirm your choices)</small>';
+const calPhoneLabel = form => calNeedPhone(form) ? 'Phone / WhatsApp number <span class="req">*</span> <small style="font-weight:400;color:#776867;">(so the organizers can reach you)</small>' : 'Phone / WhatsApp number <small style="font-weight:400;color:#776867;">(optional, but recommended so we can confirm your choices)</small>';
+function calAskPhone(title){ // a one-tap RSVP from someone with no phone number on their profile: ask once, it's saved for next time
+  return new Promise(done => {
+    const { wrap, close } = ideaPopup(`<h3 style="margin:0 0 6px;">Add your phone number</h3><p style="margin:0 0 10px;">So the organizers can reach you about <b>${escapeCm(title)}</b>. We’ll remember it.</p><input class="fb-in apIn" type="tel" maxlength="25" autocomplete="tel" inputmode="tel" aria-label="Phone / WhatsApp number" placeholder="Phone / WhatsApp number"><p class="apM" role="status" style="font-size:13px;color:#c00;min-height:18px;margin:6px 0;"></p><button type="button" class="club-guide-btn apGo" style="width:100%;min-height:48px;text-align:center;background:var(--brand-rose);color:#fff;">Save and RSVP</button>`);
+    const inp = wrap.querySelector('.apIn'); let v = ''; inp.focus();
+    wrap.querySelector('.apGo').addEventListener('click', () => { if(inp.value.replace(/\D/g, '').length < 7){ wrap.querySelector('.apM').textContent = 'Please type your phone number.'; return; } v = inp.value.trim(); close(); });
+    const t = setInterval(() => { if(!wrap.isConnected){ clearInterval(t); done(v); } }, 150);
+  });
+}
 function calMissingHtml(me, form){
   const q = (k, label, extra) => `<div class="fb-q" style="margin:8px 0 0;"><label>${label}</label><input class="fb-in" data-base="${k}" ${extra}></div>`;
   return (me.email ? '' : q('email', 'Email <span class="req">*</span> <small style="font-weight:400;color:#776867;">(we send your confirmation here)</small>', 'type="email" maxlength="120" autocomplete="email" inputmode="email" autocapitalize="none" placeholder="you@example.com"'))
@@ -7791,7 +7809,7 @@ function calMissingHtml(me, form){
 function calMissingRead(root, box, form, me, isNew){
   const em = root.querySelector('[data-base="email"]'), ph = root.querySelector('[data-base="phone"]'), email = em ? em.value.trim() : '', phone = ph ? ph.value.trim() : '';
   if(em && (isNew || email) && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return { error:'Please add your email — your confirmation is sent there.', el:em };
-  if(ph && (phone || calNeedPhone(form)) && phone.replace(/\D/g, '').length < 7) return { error: calNeedPhone(form) ? 'This event needs your phone / WhatsApp number — we coordinate it in a WhatsApp group.' : 'Please add your phone number.', el:ph };
+  if(ph && (phone || calNeedPhone(form)) && phone.replace(/\D/g, '').length < 7) return { error: calNeedPhone(form) ? 'Please add your phone / WhatsApp number so the organizers can reach you.' : 'Please add your phone number.', el:ph };
   const full = { name: me.name, email: email || me.email, phone: phone || me.phone };
   ((form && form.fields) || []).forEach(f => { if(!['email', 'phone'].includes(calContactKind(f))) return; const h = box.querySelector(`input[type="hidden"][data-fid="${f.id}"]`), v = calContactValue(f, full); if(h && v) h.value = v; });
   return { email, phone };
@@ -7929,25 +7947,37 @@ function calPayBoxHtml(d){
   if(d.receipt && !d.paid && !d.volunteer) return RC_GOT;
   return calPayHtml(d.form, '', d.myAddons, d.myAnswers) + cardBtn + (d.volunteer ? '<p style="margin:8px 0 0;font-weight:700;color:#2a7a4a;">🙋 Thank you for volunteering — your fee is waived!</p>' : d.paid ? '<p style="margin:8px 0 0;font-weight:700;color:#2a7a4a;">✅ Payment received — thank you!</p>' : d.form.payment.noEt && !d.claimedPaid ? '' : `<button type="button" class="club-guide-btn calRcBtn" style="width:100%;margin-top:8px;text-align:center;">${RC_BTN}</button>`);
 }
-// 💗 Signed up without an account? Offer to keep it on a 4DS profile: make one (only a PIN is missing), or log in to the one they have.
-function calClaimMount(box, id, d, reg, who){
-  const c = document.createElement('div'); c.className = 'claim'; box.prepend(c); let tab = '', busy = false, msg = '';
-  const pin = (cls, ph) => `<input class="fb-in ${cls}" type="password" inputmode="numeric" maxlength="4" placeholder="${ph}" autocomplete="${cls === 'clPin' ? 'new-password' : 'off'}">`;
-  const paint = () => { c.innerHTML = `${inkIcon('profile', '', '#a8505f')}<div class="claim-t"><h3>${tab ? tab === 'new' ? 'Make your 4DS profile' : 'Log in to your profile' : 'Keep this on a 4DS profile?'}</h3>
-    ${!tab ? `<p>See your events, change your answers, and get reminders. It’s free.</p><div class="claim-b"><button type="button" class="club-guide-btn" data-cl="new" style="background:var(--brand-rose);color:#fff;">Create my profile</button><button type="button" class="club-guide-btn" data-cl="in">I already have an account</button><button type="button" class="av-link" data-cl="no">No thanks</button></div>`
-      : tab === 'new' ? `<p><b>${escapeCm(who.name)}</b><br>${escapeCm([phoneNice(who.phone), who.email].filter(Boolean).join(' · '))}</p><p>Just pick a 4-digit PIN:</p><div class="claim-p">${pin('clPin', 'PIN')}${pin('clPin2', 'Same PIN again')}</div>`
-      : `<p>We’ll move this sign-up onto your profile.</p><div class="claim-p"><input class="fb-in clUser" placeholder="Username or phone number" autocapitalize="none" autocomplete="username" value="${escapeCm(who.user || '')}">${pin('clOld', 'Your PIN')}</div>`}
-    ${tab ? `<div class="claim-b"><button type="button" class="club-guide-btn" data-cl="go" style="background:var(--brand-rose);color:#fff;"${busy ? ' disabled' : ''}>${busy ? 'One moment…' : tab === 'new' ? 'Create and connect' : 'Log in and connect'}</button><button type="button" class="av-link" data-cl="${tab === 'new' ? 'in' : 'new'}">${tab === 'new' ? 'I already have an account' : 'I don’t have one'}</button></div>` : ''}<p class="claim-m" role="status">${escapeCm(msg)}</p></div>`; };
-  c.addEventListener('click', async e => { const b = e.target.closest('[data-cl]'); if(!b || busy) return; const a = b.dataset.cl; if(a === 'no'){ c.remove(); return; } if(a !== 'go'){ tab = a; msg = ''; paint(); const i = c.querySelector('input'); if(i) i.focus(); return; }
-    const v = k => ((c.querySelector(k) || {}).value || '').trim(); let u;
-    if(tab === 'new'){ if(!/^\d{4}$/.test(v('.clPin'))){ msg = 'Choose a 4-digit PIN.'; return paint(); } if(v('.clPin') !== v('.clPin2')){ msg = 'The two PINs don’t match.'; return paint(); } } else { who.user = v('.clUser'); if(!who.user || !/^\d{4}$/.test(v('.clOld'))){ msg = 'Type your username or phone number, and your 4-digit PIN.'; return paint(); } }
+// 💗 Signed up without an account? Ask them to make one (only a PIN is missing) or log in to theirs. Either way this sign-up moves onto their profile, and they can join clubs.
+function calClaimPrompt(id, d, reg, who){
+  if(getCmSession()) return; // a member signing up a friend: that sign-up is the friend's
+  const { wrap, close } = ideaPopup('<div class="cp"></div>'), c = wrap.querySelector('.cp'); let tab = '', busy = false, msg = ''; const picks = [];
+  wrap.classList.add('claim-pop');
+  const pin = (cls, ph) => `<input class="fb-in ${cls}" type="password" inputmode="numeric" maxlength="4" placeholder="${ph}" aria-label="${ph}" autocomplete="${cls === 'clPin' ? 'new-password' : 'off'}">`;
+  const clubs = (typeof clubsData !== 'undefined' ? clubsData : []).filter(x => x.logo), face = x => `<img src="${escapeCm(x.logo)}" alt="" loading="lazy" decoding="async">`;
+  const btn = (a, t, main) => `<button type="button" class="club-guide-btn${main ? ' cp-main' : ''}" data-cl="${a}"${busy ? ' disabled' : ''}>${t}</button>`;
+  const paint = () => {
+    c.innerHTML = !tab ? `<h3>Make your free 4DS account</h3><p>You’re all set for <b>${escapeCm(d.title)}</b>. With an account you can join over 5 different clubs, see all your events, and change your answers any time.</p>
+        <div class="cp-logos" aria-hidden="true">${clubs.slice(0, 10).map(x => `<span>${face(x)}</span>`).join('')}</div>${btn('new', 'Create my account', 1)}${btn('in', 'I already have an account')}<button type="button" class="av-link" data-cl="no">Not now</button>`
+      : tab === 'new' ? `<h3>Create your account</h3><p><b>${escapeCm(who.name)}</b><br>${escapeCm([phoneNice(who.phone), who.email].filter(Boolean).join(' · '))}</p><p>Pick a 4-digit PIN to log in with:</p><div class="claim-p">${pin('clPin', 'PIN')}${pin('clPin2', 'Same PIN again')}</div>
+        <p style="margin-top:12px;">Clubs you’d like to join <small>(optional)</small></p><div class="cp-clubs">${clubs.map(x => `<button type="button" data-club="${escapeCm(x.id)}" aria-pressed="${picks.includes(x.id)}"><span>${face(x)}</span><b>${escapeCm(x.title)}</b></button>`).join('')}</div>${btn('go', busy ? 'One moment…' : 'Create and connect', 1)}${btn('in', 'I already have an account')}`
+      : `<h3>Log in to connect it</h3><p>We’ll add this sign-up to your profile.</p><div class="claim-p"><input class="fb-in clUser" placeholder="Username or phone number" aria-label="Username or phone number" autocapitalize="none" autocomplete="username" value="${escapeCm(who.user || '')}">${pin('clOld', 'Your PIN')}</div>${btn('go', busy ? 'One moment…' : 'Log in and connect', 1)}${btn('new', 'I don’t have an account')}`;
+    c.insertAdjacentHTML('beforeend', `<p class="claim-m" role="status">${escapeCm(msg)}</p>`);
+  };
+  c.addEventListener('click', async e => {
+    const k = e.target.closest('[data-club]'); if(k){ const i = picks.indexOf(k.dataset.club); if(i >= 0) picks.splice(i, 1); else picks.push(k.dataset.club); k.setAttribute('aria-pressed', String(i < 0)); return; }
+    const b = e.target.closest('[data-cl]'); if(!b || busy) return; const a = b.dataset.cl;
+    if(a === 'no') return close(); if(a !== 'go'){ tab = a; msg = ''; paint(); const i = c.querySelector('input'); if(i) i.focus(); return; }
+    const v = q => ((c.querySelector(q) || {}).value || '').trim(), say = t => { msg = t; c.querySelector('.claim-m').textContent = t; }; let u;
+    if(tab === 'new'){ if(!/^\d{4}$/.test(v('.clPin'))) return say('Choose a 4-digit PIN.'); if(v('.clPin') !== v('.clPin2')) return say('The two PINs don’t match.'); }
+    else { who.user = v('.clUser'); if(!who.user || !/^\d{4}$/.test(v('.clOld'))) return say('Type your username or phone number, and your 4-digit PIN.'); }
     const p = tab === 'new' ? v('.clPin') : v('.clOld'); busy = true; msg = ''; paint();
-    try { u = tab === 'new' ? await cmApiRaw('/api/signup', { method:'POST', body: JSON.stringify({ name: who.name, phone: who.phone, email: who.email, pin: p, ref: refCode() }) }) : await cmApiRaw('/api/login', { method:'POST', body: JSON.stringify({ username: who.user, pin: p }) }); }
-    catch(err){ busy = false; msg = err.message; if(tab === 'new' && /already (have|an) an? ?account|already an account/i.test(err.message)) tab = 'in'; return paint(); }
-    setCmSession(u); renderNavAuth(); let note = '✓ Your sign-up is on your 4DS profile';
+    try { u = tab === 'new' ? await cmApiRaw('/api/signup', { method:'POST', body: JSON.stringify({ name: who.name, phone: who.phone, email: who.email, pin: p, ref: refCode(), ...(picks.length ? { clubId: picks[0], waitlist: picks.slice(1) } : {}) }) }) : await cmApiRaw('/api/login', { method:'POST', body: JSON.stringify({ username: who.user, pin: p }) }); }
+    catch(err){ busy = false; msg = err.message; if(tab === 'new' && ((err.data && err.data.hasAccount) || /already (have|an) an? ?account|already an account/i.test(err.message))) tab = 'in'; return paint(); }
+    setCmSession(u); renderNavAuth(); let note = '✓ Your sign-up is on your 4DS account';
     try { await cmApiRaw('/api/club-calendar/' + encodeURIComponent(id) + '/claim', { method:'POST', headers: ideaHeaders(), body: JSON.stringify(reg) }); calRegSave(d.id, (calRegs()[d.id] || []).filter(x => x.g !== reg.g)); } catch(err){ note = err.message; }
-    admToastLite(note); document.querySelectorAll('.cal-corner').forEach(x => x.remove()); state.myTodo = null; openEventFormPage(id); });
-  paint(); window.scrollTo({ top:0, behavior:'smooth' });
+    close(); admToastLite(note); document.querySelectorAll('.cal-corner').forEach(x => x.remove()); state.myTodo = null; openEventFormPage(id);
+  });
+  paint();
 }
 function calSignedUpHtml(d, r, addons, quick){
   const wl = r && r.eventStatus === 'waitlist';
@@ -8361,9 +8391,11 @@ async function renderEventEditPage(el){
   calPageEditor(e, { mode:'link', token: tok, into: box });
 }
 // ---- Hosts: round logos at the top of an event page (the event's clubs + any outside organisations), each can link somewhere ----
+const HOST_4DS = { id: '4ds', name: '4DASISTAS' }, HOST_4DS_LOGO = '/assets/logos/4ds-round.png'; // 4DS itself as a host (no club): one tap in the editor, next to the outside organizations
 function calHostLogo(row){
   const clubs = typeof clubsData !== 'undefined' ? clubsData : [], cl = id => clubs.find(c => c.id === id) || null;
   if(row.logo) return { src: '/api/cal-img/' + encodeURIComponent(row.logo), emoji: '' };
+  if(!row.club && row.id === HOST_4DS.id) return { src: HOST_4DS_LOGO, emoji: '' };
   const c = cl(row.logoClub) || cl(row.club);
   return { src: (c && c.logo) || '', emoji: (c && c.emoji) || '' };
 }
@@ -8759,7 +8791,7 @@ function openFormBuilder(initial, onDone, opts){
       <p class="ideas-hint" style="text-align:left;margin:0 0 10px;">${(opts && opts.hint) || 'Members fill this in from the event. Add as many questions as you like — you can edit it any time.'}</p>`}
       ${opts && opts.showRsvpBy && !opts.noDesc ? `<div class="fb-card"><strong style="font-size:14px;">📄 Event description</strong><p class="ideas-hint" style="text-align:left;margin:2px 0 6px;">Shown at the top of the page under the date — separate from the questions below.</p><textarea id="fbEvDesc" data-rich rows="5" maxlength="3000" placeholder="What the event is, what to bring, where to meet…">${escapeCm(form.desc || '')}</textarea></div>` : ''}
       <div class="fb-card"><strong style="font-size:14px;">📄 Intro above the questions (optional)</strong><textarea id="fbIntro" data-rich rows="3" maxlength="2000" placeholder="e.g. We can't wait to see you! Fill this in to save your spot." style="margin-top:6px;">${escapeCm(form.intro)}</textarea></div>
-      <div class="fb-card"><label style="display:flex;gap:10px;align-items:flex-start;margin:0;cursor:pointer;"><input type="checkbox" id="fbNeedPhone" ${form.needPhone ? 'checked' : ''} style="width:22px;height:22px;flex:none;margin-top:2px;"><span><strong style="font-size:14px;">📞 Everyone must give a phone / WhatsApp number</strong><br><span class="ideas-hint" style="text-align:left;">Tick for events you run in a WhatsApp group (e.g. paintball: ETAs, carpools, changes on the day). People see “needed for this event: we coordinate it in a WhatsApp group”. Leave it off and a phone or email is enough.</span></span></label></div>
+      <div class="fb-card" ${opts && opts.phoneTick ? '' : 'hidden'}><label style="display:flex;gap:10px;align-items:flex-start;margin:0;cursor:pointer;"><input type="checkbox" id="fbNeedPhone" ${form.needPhone ? 'checked' : ''} style="width:22px;height:22px;flex:none;margin-top:2px;"><span><strong style="font-size:14px;">📞 Everyone must give a phone / WhatsApp number</strong><br><span class="ideas-hint" style="text-align:left;">Tick for events you run in a WhatsApp group (e.g. paintball: ETAs, carpools, changes on the day). Leave it off and a phone or email is enough.</span></span></label></div>
       ${opts && opts.showRsvpBy ? `<div class="fb-card"><strong style="font-size:14px;">⏳ Last day to RSVP (optional)</strong><p class="ideas-hint" style="text-align:left;margin:2px 0 6px;">After this day the form closes — nobody new can sign up. It's the same date as the event's “last day to RSVP”.</p><input type="date" id="fbRsvpBy" value="${escapeCm(form.rsvpBy || '')}"></div>` : ''}
       ${cards || '<p class="av-msg" style="text-align:center;">No questions yet — add one below.</p>'}
       <div class="fb-card"><strong style="font-size:14px;">➕ Add a question</strong><div class="fb-row">${FB_TYPES.map(([k, l]) => `<button type="button" class="fb-mini fb-add" data-t="${k}">${l}</button>`).join('')}<button type="button" class="fb-mini" id="fbJersey">👕 Jersey number (one person each)</button>${opts && opts.noPayment ? '' : '<button type="button" class="fb-mini" id="fbPriced">💲 Priced activities</button>'}</div></div>
@@ -9259,8 +9291,9 @@ function calEventEditor(ev, opts){
   const hid = new Set(((ev && ev.hosts) || []).filter(h => h.club && h.hide).map(h => h.club));
   const sel = new Set(oldIds.filter(id => !hid.has(id)));
   if(isNew){ const own = (typeof adminClubs === 'function' ? adminClubs() : []).map(c => c.id); if(state.cmLead && own.length === 1) sel.add(own[0]); }
-  let noHost = !isNew && !sel.size;
-  const orgs = ((ev && ev.hosts) || []).filter(h => !h.club).map(h => ({ id: h.id || nid(), name: h.name || '', link: h.link || '', logo: h.logo || '' }));
+  let house = ((ev && ev.hosts) || []).some(h => !h.club && h.id === HOST_4DS.id);
+  const orgs = ((ev && ev.hosts) || []).filter(h => !h.club && h.id !== HOST_4DS.id).map(h => ({ id: h.id || nid(), name: h.name || '', link: h.link || '', logo: h.logo || '' }));
+  let noHost = !isNew && !sel.size && !house && !orgs.length;
   const allBlocks = (ev && ev.blocks) || [];
   let oldBlocks = allBlocks.filter(b => b.type !== 'photos' && !(b.type === 'image' && b.img));
   const groups = allBlocks.filter(b => b.type === 'photos' || (b.type === 'image' && b.img)).map(b => b.type === 'photos' ? { id: b.id, layout: b.layout, imgs: b.imgs.slice() } : { id: b.id, layout: 'one', imgs: [b.img] });
@@ -9278,7 +9311,8 @@ function calEventEditor(ev, opts){
   const sec = (n, id, title, help, inner) => `<div class="pgSec ee-sec" id="${id}"><div class="ee-h"><span class="ee-n">${n}</span><h3>${title}</h3></div>${help ? `<p class="ideas-hint" style="text-align:left;margin:0 0 10px;">${help}</p>` : ''}${inner}</div>`;
   const details = `${lab('Event name')}<input id="cfTitle" type="text" maxlength="80" placeholder="e.g. Pottery night" value="${escapeCm(ev ? ev.title : '')}" style="${F}">
     <label class="ee-chk" style="margin-bottom:2px;"><input type="checkbox" id="cfPotluck" ${ev && calPotOn(ev) ? 'checked' : ''}> 🍲 Potluck list</label><p class="ideas-hint" style="text-align:left;margin:0 0 10px;">People add their name and what they’re bringing. Only people with the potluck link can see it. Turns on by itself when the name says “potluck”.</p><div id="cfPotLink"></div>
-    <label class="ee-chk" style="margin-bottom:2px;"><input type="checkbox" id="cfWaGroup" ${ev && ev.waGroup ? 'checked' : ''}> 💬 This event has a WhatsApp group</label><p class="ideas-hint" style="text-align:left;margin:0 0 10px;">Adds an “Add to group chat” button to each attendee, so you can keep track of who’s in.</p>
+    <label class="ee-chk" style="margin-bottom:2px;"><input type="checkbox" id="cfWaGroup" ${ev && ev.waGroup ? 'checked' : ''}> 💬 Group chat required</label><p class="ideas-hint" style="text-align:left;margin:0 0 10px;">Adds an “Add to group chat” button to each attendee, and counts who’s in.</p>
+    <label class="ee-chk" style="margin-bottom:2px;"><input type="checkbox" id="cfVolEvent" ${ev && ev.volEvent ? 'checked' : ''}> 🙋 Volunteer event</label><p class="ideas-hint" style="text-align:left;margin:0 0 10px;">Adds a “Volunteer” button to each attendee, and counts them. If they haven’t paid yet, their fee is waived.</p>
     <div class="ee-2"><div>${lab('Date')}<input id="cfDate" type="date" value="${escapeCm(ev && !ev.tbd ? ev.date : (opts.presetDate || ''))}" style="${F}">${lab('Last day (optional — multi-day)')}<input id="cfEndDate" type="date" value="${escapeCm(ev && ev.endDate ? ev.endDate : '')}" style="${F}"></div><div>${lab('Time (optional)')}<input id="cfTime" type="text" maxlength="30" placeholder="e.g. 6:30 – 9 PM" value="${escapeCm(ev ? ev.time : '')}" style="${F}"></div></div>
     <div id="cfAlt"></div>
     <label class="ee-chk"><input type="checkbox" id="cfTbd" ${ev && ev.tbd ? 'checked' : ''}> 🕒 Date to be decided</label>
@@ -9325,26 +9359,28 @@ function calEventEditor(ev, opts){
   const circ = (inner, on, extra) => `<span class="ee-ci${on ? ' on' : ''}" ${extra || ''}>${inner}</span>`;
   const clubFace = c => c.logo ? `<img src="${escapeCm(c.logo)}" alt="">` : escapeCm(c.emoji || (c.title || '?').charAt(0));
   const syncOrg = () => { if(!ev || !ev.id) return; const on = calIsCollab({ clubIds: [...sel], hosts: orgs }); document.querySelectorAll('.orgLink').forEach(b => { if(b.dataset.ev === ev.id) b.style.display = on ? '' : 'none'; }); }; // the organizer link shows as soon as it's a collab
+  const hostPrev = () => calHostsHtml({ clubIds: [...sel], hosts: [...(house ? [HOST_4DS] : []), ...[...sel].map(id => ({ id: 'c-' + id, club: id })), ...orgs.filter(o => o.name)] });
   const paintHosts = () => {
-    q('#eeHo').innerHTML = `<div class="ee-circles">${clubs.map(c => `<button type="button" class="ee-c" data-club="${escapeCm(c.id)}" aria-pressed="${sel.has(c.id)}">${circ(clubFace(c), sel.has(c.id))}<span class="ee-cn">${escapeCm(c.title)}</span></button>`).join('')}
+    q('#eeHo').innerHTML = `<div class="ee-circles"><button type="button" class="ee-c" data-house aria-pressed="${house}">${circ(`<img src="${HOST_4DS_LOGO}" alt="">`, house)}<span class="ee-cn">4DASISTAS</span></button>${clubs.map(c => `<button type="button" class="ee-c" data-club="${escapeCm(c.id)}" aria-pressed="${sel.has(c.id)}">${circ(clubFace(c), sel.has(c.id))}<span class="ee-cn">${escapeCm(c.title)}</span></button>`).join('')}
       <button type="button" class="ee-c" data-none aria-pressed="${noHost}">${circ('✕', noHost, 'style="font-size:26px;color:#b3261e;"')}<span class="ee-cn">No host</span></button>
       <button type="button" class="ee-c" data-addorg>${circ('＋', false, 'style="font-size:30px;border-style:dashed;"')}<span class="ee-cn">Outside organization</span></button></div>
       ${orgs.map((o, i) => `<div class="fb-card ee-org" data-o="${i}"><div style="display:flex;gap:12px;align-items:center;"><button type="button" class="ee-c ee-orgLogo" data-o="${i}" title="Upload logo">${circ(o.logo ? `<img src="/api/cal-img/${encodeURIComponent(o.logo)}" alt="">` : '📷', !!o.logo)}<span class="ee-cn">${o.logo ? 'Change logo' : 'Upload logo'}</span></button>
         <div style="flex:1;min-width:0;"><input class="eeOrgN" data-o="${i}" maxlength="60" placeholder="Organization name" value="${escapeCm(o.name)}" style="${F}"><input class="eeOrgL" data-o="${i}" type="url" inputmode="url" autocapitalize="none" placeholder="Link (website, Instagram…) https://…" value="${escapeCm(o.link)}" style="${F}margin-bottom:0;"></div>
         <button type="button" class="fb-mini eeOrgX" data-o="${i}" aria-label="Remove" style="background:#fdecea;">🗑</button></div></div>`).join('')}
-      <div class="ee-hprev">${calHostsHtml({ clubIds: [...sel], hosts: [...[...sel].map(id => ({ id: 'c-' + id, club: id })), ...orgs.filter(o => o.name)] }) || '<p class="ideas-hint" style="margin:0;">No host logos will show on the page.</p>'}</div>`;
+      <div class="ee-hprev">${hostPrev() || '<p class="ideas-hint" style="margin:0;">No host logos will show on the page.</p>'}</div>`;
     syncOrg();
   };
   q('#eeHo').addEventListener('click', e => {
     const b = e.target.closest('.ee-c'); if(!b) return; touch();
     if(b.dataset.club){ const id = b.dataset.club; if(sel.has(id)) sel.delete(id); else sel.add(id); noHost = false; }
-    else if(b.hasAttribute('data-none')){ noHost = !noHost; if(noHost) sel.clear(); }
+    else if(b.hasAttribute('data-house')){ house = !house; if(house) noHost = false; }
+    else if(b.hasAttribute('data-none')){ noHost = !noHost; if(noHost){ sel.clear(); house = false; } }
     else if(b.hasAttribute('data-addorg')){ orgs.push({ id: nid(), name:'', link:'', logo:'' }); paintHosts(); const ins = host.querySelectorAll('.eeOrgN'); if(ins.length) ins[ins.length - 1].focus(); return; }
     else if(b.classList.contains('ee-orgLogo')){ pickPhoto(async file => { const blob = await calCropper(file, { aspect:'1' }); if(!blob) return; say('Uploading…', true); try { orgs[Number(b.dataset.o)].logo = await calUploadBlob(blob, upCtx); say(''); } catch(err){ say(err.message); } paintHosts(); }); return; }
     paintHosts();
   });
   q('#eeHo').addEventListener('click', e => { const x = e.target.closest('.eeOrgX'); if(x){ orgs.splice(Number(x.dataset.o), 1); touch(); paintHosts(); } });
-  q('#eeHo').addEventListener('input', e => { const i = Number(e.target.dataset.o); if(e.target.classList.contains('eeOrgN')) orgs[i].name = e.target.value; else if(e.target.classList.contains('eeOrgL')) orgs[i].link = e.target.value.trim(); else return; syncOrg(); const pv = q('.ee-hprev'); if(pv) pv.innerHTML = calHostsHtml({ clubIds: [...sel], hosts: [...[...sel].map(id => ({ id: 'c-' + id, club: id })), ...orgs.filter(o => o.name)] }); });
+  q('#eeHo').addEventListener('input', e => { const i = Number(e.target.dataset.o); if(e.target.classList.contains('eeOrgN')) orgs[i].name = e.target.value; else if(e.target.classList.contains('eeOrgL')) orgs[i].link = e.target.value.trim(); else return; syncOrg(); const pv = q('.ee-hprev'); if(pv) pv.innerHTML = hostPrev(); });
   // ---- 🖼 photos ----
   const fileIn = q('#eeFile'); let onFile = null;
   const pickPhoto = cb => { onFile = cb; fileIn.value = ''; fileIn.click(); };
@@ -9482,13 +9518,13 @@ function calEventEditor(ev, opts){
   const gather = () => {
     syncPay();
     const tbd = q('#cfTbd').checked, ids = sel.size ? [...sel] : (oldIds.length ? oldIds : [fallbackClub()].filter(Boolean));
-    const hostsOut = [...(sel.size ? [...sel].map(id => ({ id: 'c-' + id, club: id })) : ids.map(id => ({ id: 'c-' + id, club: id, hide: true }))), ...orgs.filter(o => o.name.trim()).map(o => ({ id: o.id, name: o.name.trim(), ...(o.link ? { link: o.link } : {}), ...(o.logo ? { logo: o.logo } : {}) }))];
+    const hostsOut = [...(house ? [HOST_4DS] : []), ...(sel.size ? [...sel].map(id => ({ id: 'c-' + id, club: id })) : ids.map(id => ({ id: 'c-' + id, club: id, hide: true }))), ...orgs.filter(o => o.name.trim()).map(o => ({ id: o.id, name: o.name.trim(), ...(o.link ? { link: o.link } : {}), ...(o.logo ? { logo: o.logo } : {}) }))];
     const photoBlocks = groups.filter(g => g.imgs.some(Boolean)).map(g => ({ id: g.id, type: 'photos', layout: g.layout, imgs: g.imgs.filter(Boolean) }));
     const blocks = [...photoBlocks, ...oldBlocks];
     const theme = { hide: ['club'], order: ['hosts', 'title', 'date', 'price', 'rsvpby', 'place', 'map', ...photoBlocks.map(b => 'b:' + b.id), 'desc', ...oldBlocks.filter(b => b.id).map(b => 'b:' + b.id), 'spots', 'going', 'action', 'form', 'link'] };
     const payment = mode === 'pay' || (mode !== 'msg' && qs.some(f => f.prices && Object.keys(f.prices).length)) ? (() => { const p = { amount: pay.amount, link: pay.link || '', note: pay.note || '' }; p.required = true; if(pay.later) p.later = true; if(pay.noCard) p.noCard = true; if(pay.noEt) p.noEt = true; if(pay.early && pay.early.amount && pay.early.until) p.early = { ...pay.early }; const ao = pay.addons.filter(a => String(a.label || '').trim() && a.price !== '' && Number.isFinite(Number(a.price))).map(a => ({ id: a.id || nid(), label: String(a.label).trim(), price: Number(a.price) })); if(ao.length) p.addons = ao; if(pay.tip){ p.tip = true; if(pay.tipTo) p.tipTo = pay.tipTo; } return p; })() : undefined;
     const form = mode === 'msg' ? null : calFormWithTerms({ title: form0 && form0.title, fields: qs.map(({ _rows, ...f }) => ({ ...f, label: String(f.label || '').trim() })) }, gTerms, evTerms, payment || null);
-    return { title: val('#cfTitle').trim(), potluck: potSet, waGroup: q('#cfWaGroup').checked, tbd, date: tbd ? '' : val('#cfDate'), endDate: tbd ? '' : val('#cfEndDate'), altDates: tbd ? [] : altD.map(o => ({ date: o.date || '', endDate: o.endDate || '' })), time: val('#cfTime').trim(), place: val('#cfPlace'), mapUrl: cleanMapLink(val('#cfMap') || ''), placePrivate: q('#cfPlacePriv').checked,
+    return { title: val('#cfTitle').trim(), potluck: potSet, waGroup: q('#cfWaGroup').checked, volEvent: q('#cfVolEvent').checked, tbd, date: tbd ? '' : val('#cfDate'), endDate: tbd ? '' : val('#cfEndDate'), altDates: tbd ? [] : altD.map(o => ({ date: o.date || '', endDate: o.endDate || '' })), time: val('#cfTime').trim(), place: val('#cfPlace'), mapUrl: cleanMapLink(val('#cfMap') || ''), placePrivate: q('#cfPlacePriv').checked,
       spotsAlert: alertMode === 'real' ? { mode: 'real' } : alertMode === 'custom' && parseInt(alertN, 10) >= 1 ? { mode: 'custom', n: parseInt(alertN, 10) } : null,
       capacity: mode === 'msg' ? 0 : (parseInt(keepCap, 10) || 0), rsvpBy: mode === 'msg' || tbd ? '' : keepRsvp, rsvpHide: !showRsvp, clubIds: ids, hosts: hostsOut, blocks, theme, desc: val('#eeDesc'),
       signup: mode === 'msg' ? 'msg' : form ? 'form' : 'rsvp', inviteOnly: inviteOn, contactUrl: mode === 'msg' ? keepContact.trim() : '', form, priceText: payment ? '' : (calIsFreeText(val('#eePrice')) ? (val('#eePrice').trim().slice(0, 30)) : ''), slug: val('#eeSlug').trim() };
@@ -13093,14 +13129,14 @@ async function wireAdmForms(){
       const sk = state.admFormSortKey ? state.admFormSortKey + '|' + (state.admFormSortDir || 'asc') : '', opt = (v, t) => `<option value="${escapeCm(v)}"${v === sk ? ' selected' : ''}>${escapeCm(t)}</option>`;
       tbl.innerHTML = orphHtml + `<select id="afmSortSel" aria-label="Sort" style="width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:2px solid var(--brand-brown);background:#fff;font:inherit;font-size:16px;margin-bottom:8px;">${opt('', 'Sort: as they signed up')}${opt('name|asc', 'Name A to Z')}${opt('at|desc', 'Newest sign-up first')}${opt('at|asc', 'Oldest sign-up first')}${fields.map(x => opt('f:' + x.id + '|desc', 'Answered: ' + richPlain(x.label).slice(0, 40))).join('')}</select>
         ${list.map(r => `<div class="ppl-row"><div class="ppl-top"><button type="button" class="ppl-name afm-row" data-i="${rs.indexOf(r)}">${escapeCm(r.name)}${r.guest ? ' <small style="font-weight:400;color:#776867;">(guest)</small>' : ''}${over(r).length ? ' ⚠️' : ''}</button>${pplAskHtml(ev, r.userId, r.name)}</div>
-          <p class="ppl-info">${stLabel(r)}${pay && r.total != null ? ' · ' + escapeCm(calMoney(r.total, sym)) : ''}${r.at ? ' <small>· ' + escapeCm(admWhen(r.at)) + '</small>' : ''}${r.contact ? '<br><small>' + escapeCm(r.contact) + '</small>' : ''}${!r.paid && r.claimedPaid ? '<br><small style="color:#8a5a00;">Says they paid</small>' : ''}</p>
+          <p class="ppl-info">${stLabel(r)}${pay && r.total != null ? ' · ' + escapeCm(calMoney(r.total, sym)) : ''}${r.at ? ' <small>· ' + escapeCm(admWhen(r.at)) + '</small>' : ''}${r.contact ? '<br><small>' + escapeCm(r.contact) + '</small>' : ''}${!r.paid && r.claimedPaid ? '<br><small style="color:#8a5a00;">Says they paid</small>' : ''}${calTickTags(calEvById(ev.id) || ev, r.userId)}</p>
           ${isPayable(r) && (pay || r.paid) || r.receipt ? `<div class="ppl-acts">${isPayable(r) && (pay || r.paid) ? `<button type="button" class="afm-pay g${r.paid ? ' on' : ''}" data-uid="${escapeCm(r.userId)}">${r.paid ? 'Paid ✓' : 'Mark paid'}</button>` : ''}${r.receipt ? `<button type="button" class="rcView" data-url="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" data-name="${escapeCm(r.name)}">See receipt</button>` : ''}</div>` : ''}</div>`).join('')}
         <p class="ideas-hint" style="text-align:left;margin:8px 0 0;">Showing ${list.length} of ${rs.length}. Tap a name to see their answers.</p>`;
       document.getElementById('afmSortSel').addEventListener('change', e => { const [k, dir] = e.target.value.split('|'); state.admFormSortKey = k || ''; state.admFormSortDir = dir || 'asc'; paint(); });
     } else
     tbl.innerHTML = orphHtml + `<div style="overflow:auto;max-height:70vh;border:2px solid var(--brand-brown);border-radius:12px;background:#fff;"><table style="border-collapse:collapse;min-width:100%;">
       <thead><tr><th class="afm-sort" data-sort="name" title="Tap to sort A–Z / Z–A" style="${th}left:0;z-index:2;cursor:pointer;">Name${sortMark('name')}</th><th style="${th}">Status</th><th style="${th}">Paid</th>${pay ? `<th style="${th}">Total</th>` : ''}<th style="${th}">Contact</th><th class="afm-sort" data-sort="at" title="Tap to sort earliest / latest" style="${th}cursor:pointer;">Signed up${sortMark('at')}</th>${fields.map(x => `<th class="afm-sort" data-sort="f:${escapeCm(x.id)}" title="${escapeCm(richPlain(x.label))} — tap to sort empty → filled in" style="${th}cursor:pointer;">${escapeCm(richPlain(x.label).slice(0, 40))}${sortMark('f:' + x.id)}</th>`).join('')}</tr></thead>
-      <tbody>${list.map(r => `<tr class="afm-row" data-i="${rs.indexOf(r)}" style="cursor:pointer;"><td style="${td}position:sticky;left:0;background:#fff;font-weight:700;"><span style="display:flex;align-items:center;gap:8px;"><span style="flex:1;">${escapeCm(r.name)}${r.guest ? ' <small style="font-weight:400;color:#776867;">(guest)</small>' : ''}${over(r).length ? ' <span title="Picked more than the limit">⚠️</span>' : ''}</span>${pplAskHtml(ev, r.userId, r.name)}</span></td><td style="${td}white-space:nowrap;">${stLabel(r)}</td><td style="${td}white-space:nowrap;">${payBtn(r)}</td>${pay ? `<td style="${td}white-space:nowrap;">${r.total != null ? escapeCm(calMoney(r.total, sym)) : ''}</td>` : ''}<td style="${td}">${escapeCm(r.contact || '')}</td><td style="${td}white-space:nowrap;">${escapeCm(admWhen(r.at))}</td>${fields.map(x => `<td style="${td}">${escapeCm(admFormFmt((r.answers || {})[x.id]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <tbody>${list.map(r => `<tr class="afm-row" data-i="${rs.indexOf(r)}" style="cursor:pointer;"><td style="${td}position:sticky;left:0;background:#fff;font-weight:700;"><span style="display:flex;align-items:center;gap:8px;"><span style="flex:1;">${escapeCm(r.name)}${r.guest ? ' <small style="font-weight:400;color:#776867;">(guest)</small>' : ''}${over(r).length ? ' <span title="Picked more than the limit">⚠️</span>' : ''}</span>${pplAskHtml(ev, r.userId, r.name)}</span></td><td style="${td}white-space:nowrap;">${stLabel(r)}${calTickTags(calEvById(ev.id) || ev, r.userId)}</td><td style="${td}white-space:nowrap;">${payBtn(r)}</td>${pay ? `<td style="${td}white-space:nowrap;">${r.total != null ? escapeCm(calMoney(r.total, sym)) : ''}</td>` : ''}<td style="${td}">${escapeCm(r.contact || '')}</td><td style="${td}white-space:nowrap;">${escapeCm(admWhen(r.at))}</td>${fields.map(x => `<td style="${td}">${escapeCm(admFormFmt((r.answers || {})[x.id]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <p class="ideas-hint" style="text-align:left;margin:6px 0 0;">Showing ${list.length} of ${rs.length}. Tap a name to see all their answers. Swipe sideways to see every question.</p>`;
     tbl.querySelectorAll('.afm-pay').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const r = rs.find(x => String(x.userId) === b.dataset.uid); if(r) setPaid(r, b); }));
     tbl.querySelectorAll('.afm-sort').forEach(h => h.addEventListener('click', () => { const k = h.dataset.sort; if(state.admFormSortKey === k) state.admFormSortDir = state.admFormSortDir === 'desc' ? 'asc' : 'desc'; else { state.admFormSortKey = k; state.admFormSortDir = 'asc'; } paint(); }));
@@ -13193,7 +13229,7 @@ function wireAdmCalendar(){
   const fe = document.getElementById('evFormEdit');
   if(fe){
     const save = async (cfg, msgEl) => { try { const r = await leadApi('PUT', '/api/admin/event-form-config', cfg); state.evFormCfg = { intro:r.intro, form:r.form }; if(msgEl){ msgEl.style.color = '#2a7a4a'; msgEl.textContent = 'Saved ✓'; } render(); } catch(err){ if(msgEl){ msgEl.style.color = '#c00'; msgEl.textContent = err.message; } } };
-    fe.addEventListener('click', () => openFormBuilder(state.evFormCfg.form, f => save({ intro: (document.getElementById('evFormIntro') || {}).value || state.evFormCfg.intro || '', form: f }, null), { noSpots: true }));
+    fe.addEventListener('click', () => openFormBuilder(state.evFormCfg.form, f => save({ intro: (document.getElementById('evFormIntro') || {}).value || state.evFormCfg.intro || '', form: f }, null), { noSpots: true, phoneTick: true }));
     document.getElementById('evFormSave').addEventListener('click', () => save({ intro: document.getElementById('evFormIntro').value, form: state.evFormCfg.form }, document.getElementById('evFormMsg')));
   }
 }
@@ -15451,7 +15487,7 @@ function wireStepsAdmin(){
       cur[i].form = f;
       try { await put(cur, i); render(); admToastLite(f ? '📝 Sign-up form saved' : 'Sign-up form removed'); }
       catch(e){ alert('The form was not saved: ' + e.message); }
-    }, { noPayLink: true, showRsvpBy: true, noDesc: true, backLabel:'← Back (without saving)', hint:'People log in or sign up, then fill this in to join the steps challenge. To charge a fee, use the 💳 Payment box. Tap ✓ Done to save.' });
+    }, { phoneTick: true, noPayLink: true, showRsvpBy: true, noDesc: true, backLabel:'← Back (without saving)', hint:'People log in or sign up, then fill this in to join the steps challenge. To charge a fee, use the 💳 Payment box. Tap ✓ Done to save.' });
   }));
   document.querySelectorAll('.sr-paste').forEach(b => b.addEventListener('click', async () => {
     const i = idx(b), cur = collect(), pick = await pickPastForm('steps:' + cur[i].id); if(!pick) return;
