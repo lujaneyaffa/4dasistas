@@ -16,6 +16,12 @@ const answerText = (f, v) => Array.isArray(v) ? v.join(", ") : v && typeof v ===
 const answerRows = (h, ev, answers) => ((h.calWithComment(ev.form) || {}).fields || []).map((f) => [h.calPlain(f.label), answerText(f, (answers || {})[f.id])]).filter((x) => x[1].trim() !== "");
 const linkOf = async (env, ev) => { await ensure(env); return env.DB.prepare("SELECT ev, tok, contacts, at, seen FROM cohost_links WHERE ev = ?").bind(ev).first(); };
 
+// Only collabs have this link: two or more clubs hosting, or an outside organization (same rule as calIsCollab in index.html). If an event stops being a collab, its link stops opening.
+export const isCollab = (ev) => {
+  const hosts = ev.hosts || [], hid = new Set(hosts.filter((x) => x.club && x.hide).map((x) => x.club)), clubs = (Array.isArray(ev.clubIds) && ev.clubIds.length ? ev.clubIds : [ev.clubId]).filter((c) => c && !hid.has(c));
+  return new Set(clubs).size > 1 || hosts.some((x) => !x.club && String(x.name || "").trim() && !/^\s*@?(4\s*da\s*sistas|4ds)(\.ca)?\s*$/i.test(x.name));
+};
+
 // How someone paid, in plain words. tone: ok (paid), wait (needs a check), no (nothing yet)
 const payOf = (ev, r, total) => {
   if (!(ev.form && ev.form.payment) || total === 0) return null;
@@ -48,7 +54,7 @@ const mailTo = async (env, h, to, subject, html) => { const r = await h.postRese
 
 // Someone just signed up: tell every co-host who asked to know. s = { name, contact, answers, total, extras, pay }
 export const cohostNotify = (env, ctx, ev, s, h) => {
-  if (env.__capture || !env.DB || !env.RESEND_API_KEY) return;
+  if (env.__capture || !env.DB || !env.RESEND_API_KEY || !isCollab(ev)) return;
   ctx.waitUntil((async () => {
     await ensure(env);
     const link = await linkOf(env, ev.id); if (!link) return;
@@ -70,7 +76,7 @@ export const cohostApi = async (request, env, path, json, h) => {
   if (!m || !TOK.test(m[1])) return off();
   await ensure(env);
   const link = await env.DB.prepare("SELECT ev, tok, contacts, seen FROM cohost_links WHERE tok = ?").bind(m[1]).first(); if (!link) return off();
-  const ev = (await h.readClubCal(env)).find((e) => e.id === link.ev); if (!ev) return off();
+  const ev = (await h.readClubCal(env)).find((e) => e.id === link.ev); if (!ev || !isCollab(ev)) return off();
   if (!m[2] && request.method === "GET") {
     if (Date.now() - (link.seen || 0) > 10 * 60000) await env.DB.prepare("UPDATE cohost_links SET seen = ? WHERE ev = ?").bind(Date.now(), ev.id).run().catch(() => {});
     return json({ event: { title: ev.title, when: ev.tbd ? "Date to be announced" : h.calWhen(ev), time: ev.time || "", place: ev.place || "", url: `/form/${encodeURIComponent(ev.slug || ev.id)}` }, contacts: !!link.contacts, ...(await listFor(env, ev, !!link.contacts, h)), now: Date.now() });
@@ -111,6 +117,7 @@ export const cohostAdmin = async (request, env, ev, json) => {
   if (request.method === "POST") {
     let b = {}; try { b = (await request.json()) || {}; } catch {}
     const cur = await linkOf(env, ev.id);
+    if ((b.action === "make" || b.action === "new") && !isCollab(ev)) return json({ error: "This link is only for collabs. Add the other club or organization under Hosts, press Save, then try again." }, 400);
     if (b.action === "make") { if (!cur) await env.DB.prepare("INSERT OR IGNORE INTO cohost_links (ev, tok, contacts, at) VALUES (?, ?, 1, ?)").bind(ev.id, newTok(), Date.now()).run(); }
     else if (b.action === "new") { await drop(); await env.DB.prepare("INSERT INTO cohost_links (ev, tok, contacts, at) VALUES (?, ?, ?, ?)").bind(ev.id, newTok(), cur ? cur.contacts : 1, Date.now()).run(); }
     else if (b.action === "off") await drop();

@@ -930,8 +930,8 @@
       "organizedBy": "HijabiBallers",
       "eventDate": "2026-11-06",
       "endDate": "2026-11-06",
-      "time": "",
-      "endTime": "",
+      "time": "09:30",
+      "endTime": "11:30",
       "allDay": false,
       "days": [
         "fri"
@@ -942,7 +942,7 @@
       "monthlyDay": "sat",
       "monthlyDate": "",
       "recurStart": "2026-11-06",
-      "recurEnd": "2027-02-26",
+      "recurEnd": "2027-02-05",
       "extraDates": [],
       "virtual": false,
       "location": "Thorncliffe Park, East York, ON, Canada",
@@ -951,6 +951,9 @@
       "sportKey": "",
       "alsoSportKeys": [],
       "alsoShowIn": [],
+      "skipDates": [
+        "2027-01-01"
+      ],
       "id": "rooted-in-play",
       "tag": "Rooted in Play"
     },
