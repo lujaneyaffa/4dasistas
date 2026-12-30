@@ -413,6 +413,8 @@ const reviewUrlFor = async (env, kind, id, action) => `${env.SITE_ORIGIN || "htt
 const postResend = (env, payload) => env.__capture
   ? (env.__capture.push(payload), Promise.resolve(new Response("{}", { status: 200 })))
   : fetch("https://api.resend.com/emails", { method: "POST", headers: { "Authorization": `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+// Up to 100 personal emails in one call (one person never sees the others).
+const postResendMany = (env, list) => fetch("https://api.resend.com/emails/batch", { method: "POST", headers: { "Authorization": `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(list) });
 // ---- Email theme: the same look as the website (cream page, rose header, brown outlines, rounded pills).
 const emailBtn = (href, label, bg = "#ce8491", color = "#fff") => `<a href="${escapeHtml(href)}" style="display:inline-block;margin:4px 6px 4px 0;padding:12px 20px;border-radius:999px;background:${bg};color:${color};border:2px solid #76220b;font-weight:700;text-decoration:none;font-size:15px;font-family:Arial,Helvetica,sans-serif">${label}</a>`;
 const emailRow = (label, value) => `<tr><td width="34%" style="padding:7px 12px 7px 0;color:#776867;font-size:12px;text-transform:uppercase;letter-spacing:.6px;vertical-align:top;word-break:break-word">${label}</td><td style="padding:7px 0;vertical-align:top;color:#373d3b;word-break:break-word;overflow-wrap:anywhere"><strong>${value}</strong></td></tr>`;
@@ -675,10 +677,10 @@ const notifyAdminOfFormSignup = (env, ctx, ev, person, answers, sel, fb) => {
     + (sel && sel.ids && sel.ids.length ? emailRow("Add-ons", escapeHtml(sel.labels.join(", "))) : "")
     ;
   const qa = (form.fields || []).filter((f) => answers && answers[f.id] !== undefined).map((f) => emailAnswer(escapeHtml(calPlain(f.label)), escapeHtml(val(answers[f.id])))).join("");
-  const part = ({ ...(fb && fb.receiptId ? { receipt: fb.receiptId } : {}), emoji: "📝", title: "New event sign-up", preheader: `${person.name} → ${ev.title}`,
+  const part = ({ ...(fb && fb.receiptId ? { receipt: fb.receiptId } : {}), emoji: f0.took ? "🎟️" : "📝", title: f0.took ? "Someone on the waitlist took a spot" : "New event sign-up", preheader: `${person.name} → ${ev.title}`,
     body: `${emailTable(details)}${qa ? `<div style="margin:18px 0 4px;font-size:13px;font-weight:700;color:#76220b;letter-spacing:.6px;text-transform:uppercase">Their answers</div>${emailTable(qa)}` : ""}<p style="margin:18px 0 4px">${emailBtn(`${origin}/#/admin`, "Open Club Events →")}</p>`,
     footer: "See everyone's answers, mark people paid and download a CSV under Admin → Club Events → 📋 Answers." });
-  queueAdminNote(env, ctx, person.name, `signed up for ${ev.title}`, `Sign-up: ${person.name} → ${ev.title}`, part);
+  queueAdminNote(env, ctx, person.name, f0.took ? `took a waitlist spot for ${ev.title}` : `signed up for ${ev.title}`, `${f0.took ? "Off the waitlist" : "Sign-up"}: ${person.name} → ${ev.title}`, part);
 };
 const cohostKit = (ip) => ({ postResend, calWhen, calPlain, calWithComment, readForm, readUser, readClubCal, okEmail, rateOk: ip === undefined || ideaRateOk(ip) }); // what the co-host list needs from here (see cohost.js)
 const notifyAdminOfEventSuggestion = (env, ctx, sug) => notifyAdminOfSuggestion(env, ctx, "event", sug);
@@ -1822,9 +1824,9 @@ const calAddonSelection = (form, ids, answers, atBase) => {
 // Card / Apple Pay / Google Pay ALWAYS add Stripe's fee on top so 4DS receives the full price: charged = (price + 0.30) / (1 - 2.9%). Same formula as calFee() in index.html.
 const CAL_FEE_PCT = 0.029, CAL_FEE_FIXED = 0.30;
 const calCardFee = (total) => Math.round(((total + CAL_FEE_FIXED) / (1 - CAL_FEE_PCT) - total) * 100) / 100;
-const calStripeSession = async (env, ev, uid, payerName, total) => { // embedded Stripe Checkout (card · Apple Pay · Google Pay) for one sign-up
+const calStripeSession = async (env, ev, uid, payerName, total, mins) => { // embedded Stripe Checkout (card · Apple Pay · Google Pay) for one sign-up
   const mk = (uiMode) => new URLSearchParams({ mode: "payment", ui_mode: uiMode, ...(uiMode === "embedded" ? { redirect_on_completion: "never" } : { return_url: `${env.SITE_ORIGIN || "https://4dasistas.ca"}/?paid=1${ev.backHash || `#/form/${ev.slug || ev.id}`}` }), client_reference_id: uid, "metadata[ev]": ev.id, "metadata[uid]": uid,
-    "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "cad", "line_items[0][price_data][unit_amount]": String(Math.round(total * 100)), "line_items[0][price_data][product_data][name]": String(ev.title).slice(0, 120), "line_items[1][quantity]": "1", "line_items[1][price_data][currency]": "cad", "line_items[1][price_data][unit_amount]": String(Math.round(calCardFee(total) * 100)), "line_items[1][price_data][product_data][name]": "Card processing fee (Stripe)", "payment_intent_data[description]": `${ev.title} — ${payerName}`.slice(0, 250) });
+    "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "cad", "line_items[0][price_data][unit_amount]": String(Math.round(total * 100)), "line_items[0][price_data][product_data][name]": String(ev.title).slice(0, 120), "line_items[1][quantity]": "1", "line_items[1][price_data][currency]": "cad", "line_items[1][price_data][unit_amount]": String(Math.round(calCardFee(total) * 100)), "line_items[1][price_data][product_data][name]": "Card processing fee (Stripe)", "payment_intent_data[description]": `${ev.title} — ${payerName}`.slice(0, 250), ...(mins ? { expires_at: String(Math.floor(Date.now() / 1000) + mins * 60) } : {}) });
   for (const m of ["embedded_page", "embedded"]) {
     const sr = await fetch("https://api.stripe.com/v1/checkout/sessions", { method: "POST", headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "Content-Type": "application/x-www-form-urlencoded" }, body: mk(m) });
     const sj = await sr.json().catch(() => ({})); if (sr.ok && sj.client_secret) return sj.client_secret;
@@ -1875,7 +1877,7 @@ const calConfirmEmail = (env, ctx, ev, p) => ctx.waitUntil((async () => {
     const payBit = p.receiptId ? rmBox("Payment", "We got your e-Transfer receipt (attached). An organizer will check it and confirm.") : due ? rmBox("Payment", `${calCardOn(env, ev) ? "If you haven't paid yet, you can pay by card, Apple Pay or Google Pay from your event page." : "Please pay using the details on your event page."}${payEtTo(pay) ? ` You can ${calCardOn(env, ev) ? "also " : ""}e-Transfer <strong>${payEtTo(pay)}</strong>, then add your receipt on the event page.` : ""}${pay.link ? `<br>Payment link: ${rmLink(escapeHtml(pay.link), escapeHtml(pay.link))}` : ""}${pay.note && !pay.noEt ? `<div style="margin-top:8px;white-space:pre-wrap">${escapeHtml(pay.note)}</div>` : ""}`) : "";
     const heading = p.mode === "updated" ? "Your sign-up was updated" : p.mode === "reminder" ? `See you soon, ${first}!` : wl ? "You're on the waitlist" : `You're in, ${first}!`;
     const intro = p.customMsg ? `<div style="text-align:left">${escapeHtml(String(p.customMsg).replace(/\{name\}/gi, calFirst(p.name))).replace(/\n/g, "<br>")}</div>`
-      : p.mode === "updated" ? `Hi ${first}, here's what your sign-up looks like now.` : p.mode === "reminder" ? "A friendly reminder about the event you signed up for." : wl ? `Hi ${first}, this event is full right now. We'll let you know if a spot opens up.` : "Thank you for signing up. Here's your ticket.";
+      : p.mode === "updated" ? `Hi ${first}, here's what your sign-up looks like now.` : p.mode === "reminder" ? "A friendly reminder about the event you signed up for." : wl ? `Hi ${first}, this event is full right now. We'll email you each time a spot opens, and the first person to take it gets it.` : "Thank you for signing up. Here's your ticket.";
     const html = regMail(origin, { icon: p.mode === "updated" ? "updated" : p.mode === "reminder" ? "reminder" : wl ? "waitlist" : "going", heading, intro, preheader: [escapeHtml(ev.title), ...t.rows.map((r) => r[2] || r[1])].join(" · "),
       body: changes + ticket + rmList("Your plan", qa(answered.filter(isPlan))) + payBit, more: rmList("Your answers", qa(answered.filter((f) => !isPlan(f)))),
       buttons: rmBtn(escapeHtml(url), "Open the event page") + (mineUrl ? rmBtn(escapeHtml(mineUrl), "View or change my answers", true) : ""),
@@ -1902,13 +1904,14 @@ const regPaidHtml = (env, ev, r, amt) => {
     buttons: rmBtn(link, "Open the event page"), footer: "Keep this email as your receipt. Questions? Just reply, or write to admin@4dasistas.ca." });
 };
 // Admin → email previews: made-up sign-ups through the real emails.
-const REG_KINDS = [["reg-going", "🎟️ Event sign-up: registered"], ["reg-poster", "🎟️ Event sign-up: with a poster"], ["reg-waitlist", "⏳ Event sign-up: waitlist"], ["reg-reminder", "⏰ Event reminder"], ["reg-updated", "✏️ Sign-up updated"], ["reg-paid", "💚 Payment received"], ["reg-cancelled", "💛 Spot cancelled"], ["reg-eventoff", "💛 Event cancelled"]];
+const REG_KINDS = [["reg-going", "🎟️ Event sign-up: registered"], ["reg-poster", "🎟️ Event sign-up: with a poster"], ["reg-waitlist", "⏳ Event sign-up: waitlist"], ["reg-spot", "🎉 Waitlist: a spot opened up"], ["reg-reminder", "⏰ Event reminder"], ["reg-updated", "✏️ Sign-up updated"], ["reg-paid", "💚 Payment received"], ["reg-cancelled", "💛 Spot cancelled"], ["reg-eventoff", "💛 Event cancelled"]];
 const regMailSample = async (penv, kind) => {
   const cap = penv.__capture, wait = []; const ctx = { waitUntil: (x) => wait.push(x) }, who = { name: "Aaliyah K.", email: "preview@example.com" };
   const ev = { id: "sample", slug: "sample", title: "Matcha & Murder Mystery Night", date: "2027-01-08", time: "6pm", place: "Downtown, Toronto, Ontario", form: { payment: { amount: "12", note: "" }, fields: [{ id: "a", type: "choice", label: "Which team are you joining?", options: ["Detectives"] }, { id: "b", type: "text", label: "Any allergies we should know about?" }, { id: "c", type: "agree", label: "I agree" }] } };
   if (kind === "reg-poster") { const pic = (await readClubCal(penv).catch(() => [])).find((e) => calShareImage(penv, e)); if (pic) ev.theme = { cover: calShareImage(penv, pic).split("/").pop() }; }
   const p = { ...who, gid: "g:sample", answers: { a: "Detectives", b: "Nuts" }, total: 12, status: "going" };
   if (kind === "reg-paid") cap.push({ html: regPaidHtml(penv, ev, { name: who.name, paidVia: "stripe" }, "$12.67 CAD (includes the card processing fee)") });
+  else if (kind === "reg-spot") cap.push({ html: calSpotMail(penv, ev, { name: who.name, room: 1, url: `${penv.SITE_ORIGIN || "https://4dasistas.ca"}/#/`, due: "$12 CAD" }) });
   else if (kind === "reg-cancelled") cap.push({ html: regCancelMail(penv, ev, { name: who.name, heading: "Your spot was cancelled", intro: "we're so sorry, we can't keep your spot for this event, so your registration has been cancelled.", note: "The venue lowered how many people can come." }) });
   else if (kind === "reg-eventoff") cap.push({ html: regCancelMail(penv, ev, { name: who.name, heading: "This event is cancelled", intro: "we're sorry, this event is cancelled. You don't need to do anything.", paid: true }) });
   else calConfirmEmail(penv, ctx, ev, { ...p, ...(kind === "reg-waitlist" ? { status: "waitlist" } : kind === "reg-reminder" ? { mode: "reminder", paid: true } : kind === "reg-updated" ? { mode: "updated", paid: true, changes: ["Your team: Suspects → Detectives"] } : {}) });
@@ -2059,7 +2062,9 @@ const spotsEnsure = async (env) => {
 const calCap = (ev) => Math.max(0, Number(ev && ev.capacity) || 0);
 const calGoingN = (ev) => (ev.rsvps || []).filter((r) => r.status === "going").length;
 const calWaitPos = (ev, pid) => { const w = (ev.rsvps || []).filter((r) => r.status === "waitlist").sort((a, b) => (a.at || 0) - (b.at || 0)); const i = w.findIndex((r) => r.id === pid); return i < 0 ? 0 : i + 1; };
-const calCapInfo = (ev) => { const cap = calCap(ev); return cap ? { capacity: cap, spotsLeft: Math.max(0, cap - calGoingN(ev)), waitCount: (ev.rsvps || []).filter((r) => r.status === "waitlist").length } : { capacity: 0 }; };
+const CAL_HOLD_MS = 35 * 60000; // someone on the waitlist is paying (card form open, or sending their e-Transfer): the spot is theirs for 35 minutes (Stripe's form closes after 31)
+const calHolding = (r) => !!(r && r.status === "waitlist" && r.holdAt && Date.now() - r.holdAt < CAL_HOLD_MS);
+const calCapInfo = (ev) => { const cap = calCap(ev); return cap ? { capacity: cap, spotsLeft: Math.max(0, cap - calGoingN(ev) - (ev.rsvps || []).filter(calHolding).length), waitCount: (ev.rsvps || []).filter((r) => r.status === "waitlist").length } : { capacity: 0 }; };
 // What visitors may see: real numbers only when the "spots left" setting says so. Otherwise nothing is sent but "it's full".
 const calPublicCap = (ev) => {
   const info = calCapInfo(ev), mode = ev.spotsAlert && ev.spotsAlert.mode;
@@ -2069,6 +2074,7 @@ const calPublicCap = (ev) => {
 // Take a spot (atomic). force = an admin adding/accepting someone: always allowed, even over the limit.
 const calClaimSpot = async (env, ev, pid, force) => {
   const cap = calCap(ev); if (!cap || !(await spotsEnsure(env))) return true;
+  for (const r of (ev.rsvps || []).filter((x) => x.status === "waitlist" && x.holdAt && !calHolding(x) && x.id !== pid)) await calReleaseSpot(env, ev.id, r.id); // opened the card form and never paid
   if (force) { await env.DB.prepare("INSERT OR IGNORE INTO cal_spots (event_id, pid, at) VALUES (?, ?, ?)").bind(ev.id, pid, Date.now()).run(); return true; }
   await env.DB.prepare("INSERT OR IGNORE INTO cal_spots (event_id, pid, at) SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM cal_spots WHERE event_id = ?) < ?").bind(ev.id, pid, Date.now(), ev.id, cap).run();
   return !!(await env.DB.prepare("SELECT 1 AS x FROM cal_spots WHERE event_id = ? AND pid = ?").bind(ev.id, pid).first());
@@ -2079,7 +2085,7 @@ const calReleaseSpot = async (env, evId, pid) => { try { if (await spotsEnsure(e
 const calSyncSpots = async (env, ev) => {
   if (!(await spotsEnsure(env))) return;
   const stmts = [env.DB.prepare("DELETE FROM cal_spots WHERE event_id = ?").bind(ev.id)];
-  if (calCap(ev)) for (const r of (ev.rsvps || []).filter((x) => x.status === "going")) stmts.push(env.DB.prepare("INSERT OR IGNORE INTO cal_spots (event_id, pid, at) VALUES (?, ?, ?)").bind(ev.id, r.id, r.at || Date.now()));
+  if (calCap(ev)) for (const r of (ev.rsvps || []).filter((x) => x.status === "going" || calHolding(x))) stmts.push(env.DB.prepare("INSERT OR IGNORE INTO cal_spots (event_id, pid, at) VALUES (?, ?, ?)").bind(ev.id, r.id, r.at || Date.now()));
   await env.DB.batch(stmts);
 };
 const sleepMs = (n) => new Promise((r) => setTimeout(r, n));
@@ -2159,16 +2165,16 @@ const calHoldOld = (ent) => !!(ent && ent.hold && Date.now() - ent.hold > 45 * 6
 const calHoldDone = async (env, ctx, ev, r, o) => {
   const map = (await readForm(env, ev.id).catch(() => ({}))) || {}, ent = map[r.id] || map[r.was] || {}, pid = map[r.id] ? r.id : r.was && map[r.was] ? r.was : r.id;
   if (ent.hold) { const { hold, ...rest } = ent; await calFormPut(env, ev.id, pid, rest); }
-  const sel = calAddonSelection(ev.form, ent.addons, ent.answers, calBaseOf(ev.form, ent)), email = okEmail(ent.email) || okEmail(r.email);
-  notifyAdminOfFormSignup(env, ctx, ev, { name: r.name || ent.name, contact: [ent.contact, email].filter(Boolean).join(" · ") }, ent.answers || {}, sel, { payHow: o.paid ? "card" : "etransfer", paidNow: !!o.paid, receiptId: o.receiptId });
+  const sel = calAddonSelection(ev.form, ent.addons, ent.answers, calBaseOf(ev.form, ent)), email = okEmail(ent.email) || okEmail(r.email) || (o.took ? await calMailOf(env, ent, r) : "");
+  notifyAdminOfFormSignup(env, ctx, ev, { name: r.name || ent.name, contact: [ent.contact, email].filter(Boolean).join(" · ") }, ent.answers || {}, sel, { payHow: o.paid ? "card" : "etransfer", paidNow: !!o.paid, receiptId: o.receiptId, took: !!o.took });
   calConfirmEmail(env, ctx, ev, { ...(String(r.id).startsWith("g:") ? { gid: r.id } : {}), answers: ent.answers || {}, receiptId: o.receiptId, paid: !!o.paid, name: r.name || ent.name, email, status: r.status, total: ent.total, addons: sel.labels });
 };
 // Stripe says this was paid (its message to us, or our own check right after they pay). Safe to run twice.
 const calCardPaid = async (env, ctx, evId, uid, cents) => {
-  let newly = false, held = false, rr = null;
-  const upd = await calMutate(env, evId, (e) => { const r = (e.rsvps || []).find((x) => x.id === uid || x.was === uid); if (!r) return; rr = r; if (r.paid) return; if (r.status === "unpaid") { r.status = "going"; held = true; } r.paid = true; r.paidVia = "stripe"; r.paidAt = Date.now(); r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what: "Paid by card (Stripe)" }].slice(-30); if (cents > 0) r.paidAmount = cents / 100; delete r.claimedPaid; newly = true; });
+  let newly = false, held = false, took = false, rr = null;
+  const upd = await calMutate(env, evId, (e) => { const r = (e.rsvps || []).find((x) => x.id === uid || x.was === uid); if (!r) return; rr = r; if (r.paid) return; if (r.status === "unpaid" || r.status === "waitlist") { took = r.status === "waitlist"; r.status = "going"; held = true; delete r.holdAt; delete r.wl; } r.paid = true; r.paidVia = "stripe"; r.paidAt = Date.now(); r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what: "Paid by card (Stripe)" }].slice(-30); if (cents > 0) r.paidAmount = cents / 100; delete r.claimedPaid; newly = true; });
   if (!rr) { sendAdminEmail(env, ctx, "⚠️ Card payment without a sign-up", emailShell(env, { emoji: "⚠️", title: "A card payment has no sign-up", preheader: "Please check Stripe", body: `<p style="margin:0 0 10px">Someone paid ${cents > 0 ? `<strong>$${(cents / 100).toFixed(2)}</strong> ` : ""}by card, but their sign-up isn't on the event any more (it may have been removed or the event cancelled). Look it up in Stripe, then add or refund them.</p>`, footer: `Event ${escapeHtml(String(evId))}` })); return false; }
-  if (newly && upd) { if (held) { await calClaimSpot(env, upd, rr.id, true); await calHoldDone(env, ctx, upd, rr, { paid: true }); } calPaidNotify(env, ctx, upd, rr); }
+  if (newly && upd) { if (held) { await calClaimSpot(env, upd, rr.id, true); await calHoldDone(env, ctx, upd, rr, { paid: true, took }); } calPaidNotify(env, ctx, upd, rr); }
   return true;
 };
 const calSessionPaid = async (env, ctx, evId, pid, sid) => { // right after paying: ask Stripe directly instead of waiting for its message
@@ -2223,16 +2229,112 @@ const calFormPutRaw = async (env, evId, pid, entry) => {
   }
   return { [pid]: entry };
 };
-// Someone left (or was removed): free their spot, then move the first people on the waitlist up and tell them.
-const calPromote = async (env, ctx, evId) => {
+// ⏳ THE WAITLIST. When a spot opens, everyone waiting gets an email with their own "Take my spot" link; the first to take it (and pay, if the event costs something) gets it.
+// Whoever takes a spot stops getting these; everyone else hears about the next one too. ev.wlRound = how many times spots have opened, ev.wlOpen = spots open when we last looked, r.wlR / wlN / wlAt = the last round, how many emails, when.
+const calSpotTok = (env, evId, pid) => hmacHex(`spot:${env.ADMIN_PASSWORD || ""}`, `${evId}:${pid}`);
+const calHadSpot = (r) => !!r && (r.status === "going" || calHolding(r));
+const calRoom = (ev) => (calCap(ev) ? calCapInfo(ev).spotsLeft : 999);
+const calPaying = (ev) => (ev.rsvps || []).filter((r) => r.status === "unpaid" && Date.now() - (r.at || 0) < CAL_HOLD_MS).length; // new people with the card form open right now
+const calWho = (r) => `${String(r.name || "").trim().toLowerCase()}|${String(r.email || "").trim().toLowerCase()}`;
+const calMailOf = async (env, ent, r) => { const e = okEmail(ent && ent.email) || okEmail(r.email) || okEmail(ent && ent.contact); if (e || String(r.id).startsWith("g:")) return e; const u = await readUser(env, r.id).catch(() => null); return okEmail(u && u.email); };
+const WL_GAP = 10 * 60000; // two people cancelling at once = one email, not two within ten minutes
+// Works out who is due an email now (and marks them, when mark = true). Same rules for the look before and the real thing.
+const calWaitDue = (ev, freed, mark) => {
+  const now = Date.now(), room = calRoom(ev), before = JSON.stringify([ev.wlRound || 0, ev.wlOpen || 0]);
+  let changed = false; // opened the card form (or signed up again) and never paid: back in line
+  for (const r of ev.rsvps || []) { if (r.status === "waitlist" && r.holdAt && !calHolding(r)) { delete r.holdAt; if (room > 0) { freed = true; r.wlSkip = (ev.wlRound || 0) + 1; } changed = true; } else if (r.status === "unpaid" && r.wl && now - (r.at || 0) > CAL_HOLD_MS) { r.status = "waitlist"; r.at = r.wl; delete r.wl; changed = true; } }
+  if (room > 0 && (freed || room > (ev.wlOpen || 0))) ev.wlRound = (ev.wlRound || 0) + 1;
+  ev.wlOpen = room; const round = ev.wlRound || 0, todo = [];
+  if (room > 0) {
+    const inAlready = new Set((ev.rsvps || []).filter((r) => r.status === "going" && r.email).map(calWho));
+    for (const r of ev.rsvps || []) {
+      if (r.status !== "waitlist" || r.holdAt || r.wlR === round || r.wlSkip === round || (r.wlAt && now - r.wlAt < WL_GAP) || (r.email && inAlready.has(calWho(r)))) continue;
+      todo.push(r.id); if (mark) { r.wlR = round; r.wlAt = now; r.wlN = (r.wlN || 0) + 1; }
+    }
+  }
+  return { todo, room, dirty: changed || todo.length > 0 || before !== JSON.stringify([ev.wlRound || 0, ev.wlOpen || 0]) };
+};
+const calSpotMail = (env, ev, p) => {
+  const origin = env.SITE_ORIGIN || "https://4dasistas.ca", t = calTicketBits(env, ev, p.pick, false), n = p.room, url = escapeHtml(p.url);
+  return regMail(origin, { icon: "going", heading: "A spot just opened up!", preheader: [escapeHtml(ev.title), ...t.rows.map((r) => r[2] || r[1])].join(" · "),
+    intro: `Hi ${escapeHtml(calFirst(p.name))}, ${n === 1 ? "there's one spot open" : n < 900 ? `there are ${n} spots open` : "there's room"} at this event. It goes to whoever takes it first.`,
+    body: rmTicket({ ...t, link: url, pill: n === 1 ? "1 spot open" : n < 900 ? `${n} spots open` : "Spots open", stub: p.due ? [["To pay", escapeHtml(p.due)]] : [] }),
+    buttons: rmBtn(url, "Take my spot"), after: `${p.due ? "You pay when you take the spot. " : ""}If it's gone by the time you open this, you stay on the waitlist and we'll email you the next time. Don't need it any more? You can leave the waitlist from the same page.`,
+    footer: "The link is just for you, so please don't share it. Questions? Just reply, or write to admin@4dasistas.ca." });
+};
+const calDueNow = (env, ev, r, ent) => { // what this person still has to do about payment before the spot is theirs
+  const pay = ev.form && ev.form.payment, raw = ent && ent.total != null ? ent.total : r.due, total = raw == null || !Number.isFinite(Number(raw)) ? null : Number(raw);
+  const owes = !!pay && !r.paid && !r.volunteer && !r.receipt && (total > 0 || (total == null && !!pay.required)), need = owes && !pay.later;
+  const card = need && calCardOn(env, ev) && total >= 0.5 && total <= 5000, et = need && !(card && calEtOff(env, ev, total));
+  return { pay, total, owes, need, card, et };
+};
+// freed = someone who had a spot just left. Safe to run any time: it only writes and emails when there is something to do.
+const calWaitRun = async (env, ctx, evId, freed) => {
   try {
-    const ev0 = (await readClubCal(env)).find((e) => e.id === evId); if (!ev0 || ev0.tbd) return;
-    const waiters = (ev0.rsvps || []).filter((r) => r.status === "waitlist").sort((a, b) => (a.at || 0) - (b.at || 0)), moved = [];
-    for (const r of waiters) { if (!calCap(ev0)) { moved.push(r.id); continue; } if (!(await calClaimSpot(env, ev0, r.id, false))) break; moved.push(r.id); } // no limit any more: everyone waiting is in
-    if (!moved.length) return;
-    const ev = await calMutate(env, evId, (e) => { for (const r of e.rsvps || []) if (moved.includes(r.id) && r.status === "waitlist") r.status = "going"; });
-    for (const id of moved) if (!String(id).startsWith("g:") && ev) ctx.waitUntil(sendPushToUser(env, id, { title: "A spot opened up! 🎉", body: `You're now going to ${ev.title} (${ev.date}).`, url: `/#/form/${ev.slug || ev.id}`, cat: "events" }).catch(() => {}));
-  } catch (e) { console.error("calPromote failed", String(e && e.message)); }
+    const peek = (await readClubCal(env)).find((e) => e.id === evId); if (!peek || peek.tbd || calLast(peek) < bmToronto() || !(peek.rsvps || []).some((r) => r.status === "waitlist" || r.wl)) return;
+    if (!calWaitDue(JSON.parse(JSON.stringify(peek)), freed, false).dirty) return;
+    let due = { todo: [], room: 0 }, gone = [];
+    const ev = await calMutate(env, evId, (e) => { gone = (e.rsvps || []).filter((r) => r.status === "waitlist" && r.holdAt && !calHolding(r)).map((r) => r.id); due = calWaitDue(e, freed, true); }); if (!ev) return;
+    for (const id of gone) await calReleaseSpot(env, evId, id);
+    if (!due.todo.length) return;
+    const map = (await readForm(env, evId).catch(() => ({}))) || {}, origin = env.SITE_ORIGIN || "https://4dasistas.ca", mails = [];
+    for (const id of due.todo) {
+      const r = (ev.rsvps || []).find((x) => x.id === id); if (!r) continue; const ent = map[id] || map[r.was] || {}, to = await calMailOf(env, ent, r); if (!to) continue;
+      const d = calDueNow(env, ev, r, ent), url = `${origin}/?spot=${encodeURIComponent(evId)}&g=${encodeURIComponent(id)}&t=${await calSpotTok(env, evId, id)}#/form/${ev.slug || ev.id}`;
+      mails.push({ id, mail: { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [to], subject: `A spot opened up: ${ev.title}`, html: calSpotMail(env, ev, { name: r.name, pick: r.pick, room: due.room, url, due: d.need && d.total > 0 ? `$${d.total.toFixed(2).replace(/\.00$/, "")} CAD` : "" }), reply_to: CAL_ADMIN_MAIL } });
+    }
+    const bad = [];
+    if (env.RESEND_API_KEY) for (let i = 0; i < mails.length; i += 100) { const part = mails.slice(i, i + 100); let okd = false; try { const rs = await postResendMany(env, part.map((x) => x.mail)); okd = rs.ok; if (!okd) console.error("waitlist emails", rs.status, (await rs.text()).slice(0, 200));
+      if (!okd && rs.status >= 400 && rs.status < 500 && rs.status !== 429) { okd = true; for (const [k, x] of part.entries()) { if (k >= 25) { bad.push(x.id); continue; } if (k) await sleepMs(550); const one = await postResend(env, x.mail).catch(() => null); if (!one || !one.ok) bad.push(x.id); } } // one wrong address must not stop everyone else's email
+    } catch (e) { console.error("waitlist emails", String(e)); } if (!okd) bad.push(...part.map((x) => x.id)); }
+    if (bad.length) await calMutate(env, evId, (e) => { for (const r of e.rsvps || []) if (bad.includes(r.id)) { r.wlN = Math.max(0, (r.wlN || 1) - 1); delete r.wlAt; r.wlF = (r.wlF || 0) + 1; if (r.wlF < 4) delete r.wlR; } }); // tried again a few minutes later, three more times at most
+    for (const id of due.todo.filter((x) => !String(x).startsWith("g:")).slice(0, 10)) await sendPushToUser(env, id, { title: "A spot opened up! 🎉", body: `${ev.title}: first to take it gets it.`, url: `/#/form/${ev.slug || ev.id}`, cat: "events" }).catch(() => {});
+  } catch (e) { console.error("waitlist run failed", String(e && e.stack || e)); }
+};
+const calWaitCron = async (env, ctx) => { const today = bmToronto(); for (const e of await readClubCal(env)) if (!e.tbd && calLast(e) >= today && (e.rsvps || []).some((r) => r.status === "waitlist" || r.wl)) await calWaitRun(env, ctx, e.id, false); };
+const calLetInMail = async (env, ctx, ev, r) => { // the organizer let someone in from the waitlist: they get their "You're in" email
+  const map = (await readForm(env, ev.id).catch(() => ({}))) || {}, ent = map[r.id] || map[r.was] || {}, sel = calAddonSelection(ev.form, ent.addons, ent.answers, calBaseOf(ev.form, ent));
+  calConfirmEmail(env, ctx, ev, { ...(String(r.id).startsWith("g:") ? { gid: r.id } : {}), answers: ent.answers || {}, paid: !!(r.paid || r.receipt), name: r.name || ent.name, email: await calMailOf(env, ent, r), status: "going", total: ent.total, addons: sel.labels });
+};
+// The "Take my spot" pop-up (GET) and its buttons (POST). The private token in the email says who it is, so nobody has to log in.
+const calSpotApi = async (request, url, env, ctx, ev, rate, out) => {
+  const M = request.method; let b = {}; if (M === "POST") { try { b = (await request.json()) || {}; } catch {} } else if (M !== "GET") return out({ error: "Not found" }, 404);
+  const g = String((M === "GET" ? url.searchParams.get("g") : b.g) || ""), t = String((M === "GET" ? url.searchParams.get("t") : b.t) || "");
+  if (!/^(g:)?[\w-]{4,40}$/.test(g) || !sameSig(t, await calSpotTok(env, ev.id, g))) return out({ error: "This link isn't valid. Please use the link from your email." }, 403);
+  const r = (ev.rsvps || []).find((x) => x.id === g) || (ev.rsvps || []).find((x) => x.was === g), past = calLast(ev) < bmToronto();
+  if (!r) return out({ error: "You're not on the waitlist for this event any more. You can sign up again on the event page.", gone: true }, 404);
+  const map = (await readForm(env, ev.id).catch(() => ({}))) || {}, ent = map[r.id] || map[r.was] || {}, d = calDueNow(env, ev, r, ent), mineNow = calHolding(r), room = calRoom(ev), busy = calPaying(ev), open = mineNow || room - busy > 0;
+  const event = { title: ev.title, date: ev.date, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), time: ev.time || "" };
+  if (M === "GET") return out({ ok: true, name: r.name || ent.name || "", status: r.status, event, past, open, left: Math.min(99, Math.max(0, room - busy)), busy: !open && room > 0, need: d.need, card: d.card, et: d.et, total: d.total, payLater: d.owes && !d.need, ...(d.need ? { form: { fields: [], payment: { ...d.pay, addons: [], amount: d.total != null ? String(d.total) : d.pay.amount } } } : {}) });
+  if (!rate()) return out({ error: "Slow down a little — try again in a minute" }, 429);
+  if (b.session) return out({ ok: true, paid: !!(r.paid || (await calSessionPaid(env, ctx, ev.id, r.id, b.session)) || (r.was && (await calSessionPaid(env, ctx, ev.id, r.was, b.session)))) });
+  if (r.status === "going") return b.action === "leave" ? out({ error: "You already have a spot. To cancel it, open the event page." }, 409) : out({ ok: true, status: "going" });
+  if (r.status !== "waitlist") return out({ error: "You're not on the waitlist for this event any more." }, 409);
+  if (b.action === "leave") { await calNoteCancel(env, ctx, ev, r.id, r); await calDropRsvp(env, ev.id, r.id); ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, r.id, mineNow)); return out({ ok: true, left: true }); }
+  if (past) return out({ error: "This event has already happened" }, 400);
+  const FULL = { error: busy && room > 0 ? "Someone is paying for that spot right now. Try again in about half an hour. If they don't finish, it can be yours." : "Someone just took that spot. You're still on the waitlist, and we'll email you the next time one opens.", full: true };
+  if (b.receipt && !open) FULL.error = "The spot was taken before your screenshot arrived. You're still on the waitlist. If you already sent the money, email admin@4dasistas.ca and we'll sort it out.";
+  if (!open) return out(FULL, 409);
+  const byCard = d.need && b.payHow === "card", sending = d.need && d.et && b.action === "hold"; let pic = null;
+  if (byCard && !d.card) return out({ error: ET_ONLY_MSG }, 400);
+  if (d.need && !byCard && !sending) { if (!d.et) return out({ error: CARD_ONLY_MSG }, 400); if (!b.receipt) return out({ error: "Please add a screenshot of your e-Transfer to take the spot.", needReceipt: true }, 400); pic = receiptRead(b.receipt); if (!pic) return out({ error: "That picture couldn't be read. Please try another screenshot (JPG or PNG).", needReceipt: true }, 400); }
+  let got = await calClaimSpot(env, ev, r.id, false);
+  if (!got) { await sleepMs(2500); const now = (await readClubCal(env)).find((e) => e.id === ev.id); if (now && calRoom(now) - calPaying(now) > 0) { await calSyncSpots(env, now); got = await calClaimSpot(env, now, r.id, false); } } // the list says there's room but the spot counter disagrees: count again
+  if (!got) return out(FULL, 409);
+  const undo = async (msg, code) => { await calReleaseSpot(env, ev.id, r.id); return out({ error: msg }, code); };
+  if (byCard || sending) {
+    const held = await calMutate(env, ev.id, (e) => { const x = (e.rsvps || []).find((q) => q.id === r.id); if (x && x.status === "waitlist") x.holdAt = Date.now(); e.wlOpen = calRoom(e); }, (e) => { const x = (e.rsvps || []).find((q) => q.id === r.id); return !!x && (x.status !== "waitlist" || !!x.holdAt); });
+    if (!held) return undo("That didn't save. Please try again.", 503);
+    if (sending) return out({ ok: true, held: true });
+    const cs = await calStripeSession(env, ev, r.id, r.name || "Guest", d.total, 31);
+    if (!cs) { await calMutate(env, ev.id, (e) => { const x = (e.rsvps || []).find((q) => q.id === r.id); if (x) delete x.holdAt; }); return undo("Couldn't open the card form. Please try again.", 502); }
+    return out({ ok: true, clientSecret: cs, pk: env.STRIPE_PUBLISHABLE_KEY || "" });
+  }
+  let rid = ""; if (pic) { try { rid = await receiptSave(env, ev.id, r.id, pic); } catch (e) { console.error("receipt", String(e)); return undo("Your screenshot didn't save. Please try again.", 503); } }
+  const done = await calMutate(env, ev.id, (e) => { const x = (e.rsvps || []).find((q) => q.id === r.id); if (!x) return; x.status = "going"; delete x.holdAt; if (rid) { x.claimedPaid = Date.now(); x.receipt = rid; } x.log = [...(Array.isArray(x.log) ? x.log : []), { at: Date.now(), what: rid ? "Took a waitlist spot and uploaded an e-Transfer receipt" : "Took a waitlist spot" }].slice(-30); e.wlOpen = calRoom(e); }, (e) => (e.rsvps || []).some((x) => x.id === r.id && x.status === "going"));
+  if (!done) return undo("That didn't save. Please try again.", 503);
+  await calHoldDone(env, ctx, done, done.rsvps.find((x) => x.id === r.id), { took: true, receiptId: rid || undefined });
+  return out({ ok: true, status: "going" });
 };
 // ❌ A member cancelled their spot: keep their sign-up marked "cancelled", tell the main admin with an on-screen notice (until she taps Got it) AND an email.
 const ADMIN_NOTES_KEY = "adminnotes";
@@ -2247,10 +2349,10 @@ const calNoteCancel = async (env, ctx, ev, uid, prev) => {
     notes.unshift({ id: crypto.randomUUID(), at: Date.now(), kind: "cancel", evId: ev.id, evTitle: ev.title || "", evDate: ev.date || "", name, was: prev.status || "going" });
     await env.SITE_DATA.put(ADMIN_NOTES_KEY, JSON.stringify(notes.slice(0, 100)));
     const origin = env.SITE_ORIGIN || "https://4dasistas.ca";
-    sendAdminEmail(env, ctx, `Cancelled: ${name} → ${ev.title}`, emailShell(env, { emoji: "❌", title: "Registration cancelled", preheader: `${name} → ${ev.title}`, body: `<p style="margin:0 0 6px"><strong>${escapeHtml(name)}</strong> cancelled ${prev.status === "waitlist" ? "their waitlist spot" : "their spot"} for</p><p style="margin:0 0 14px"><strong>${escapeHtml(ev.title)}</strong>${ev.date ? " · " + escapeHtml(ev.date) : ""}</p>${emailBtn(`${origin}/#/admin`, "Open the attendee list")}`, footer: "They are shown as Cancelled in the attendee list. If there was a waitlist, the next person moves up automatically." }));
+    sendAdminEmail(env, ctx, `Cancelled: ${name} → ${ev.title}`, emailShell(env, { emoji: "❌", title: "Registration cancelled", preheader: `${name} → ${ev.title}`, body: `<p style="margin:0 0 6px"><strong>${escapeHtml(name)}</strong> cancelled ${prev.status === "waitlist" ? "their waitlist spot" : "their spot"} for</p><p style="margin:0 0 14px"><strong>${escapeHtml(ev.title)}</strong>${ev.date ? " · " + escapeHtml(ev.date) : ""}</p>${emailBtn(`${origin}/#/admin`, "Open the attendee list")}`, footer: "They are shown as Cancelled in the attendee list. If there's a waitlist, everyone on it gets an email when a spot opens." }));
   } catch (e) { console.error("calNoteCancel failed", String(e && e.message)); }
 };
-const calAfterRemoval = async (env, ctx, evId, pid) => { await calReleaseSpot(env, evId, pid); await calPromote(env, ctx, evId); };
+const calAfterRemoval = async (env, ctx, evId, pid, hadSpot) => { await calReleaseSpot(env, evId, pid); await calWaitRun(env, ctx, evId, !!hadSpot); };
 // Automatic reminders (run from the hourly cron): 2 days before and the morning of (Toronto 8am–8pm), plus ~2 hours before the start
 // when the event has a time like "6:30 PM" — to everyone going who has the app/push on.
 // A few people per run (each push costs several subrequests) with progress kept in KV, so a big event is covered within a few hours.
@@ -3401,7 +3503,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({ error: "Not allowed" }, 405, corsHeaders);
     }
 
-    const calMatch = path.match(/^\/api\/club-calendar(?:\/([^/]+)(\/rsvp|\/form|\/mine|\/attendees|\/interest|\/receipt|\/checkout|\/claim|\/potluck)?)?\/?$/);
+    const calMatch = path.match(/^\/api\/club-calendar(?:\/([^/]+)(\/rsvp|\/form|\/mine|\/attendees|\/interest|\/receipt|\/checkout|\/claim|\/potluck|\/spot)?)?\/?$/);
     if (path === "/api/stripe/webhook" && request.method === "POST") {
       const raw = await request.text();
       if (!(await stripeVerify(env, raw, request.headers.get("Stripe-Signature")))) return jsonResponse({ error: "Bad signature" }, 400, corsHeaders);
@@ -3477,6 +3579,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
           return potluckApi(request, ev, env, { uid: signedIn && signedIn.id.startsWith("m:") ? signedIn.id.slice(2) : "", admin: isAdm, ok: linkOk, link: isAdm ? `${env.SITE_ORIGIN || "https://4dasistas.ca"}/form/${ev.slug || ev.id}/${linkCode}` : "" }, (o, st = 200) => jsonResponse(o, st, { ...corsHeaders, "Cache-Control": "no-store" }),
             { lastDay: calLast, today: () => bmToronto(), rateOk: () => ideaRateOk(ideaIp), cleanName: sanitizePersonName, clean: cleanCalText, same: sameSig, token: (e, id) => hmacHex(`potluck:${env.ADMIN_PASSWORD || ""}`, `${e}:${id}`) });
         }
+        if (calMatch[2] === "/spot") return calSpotApi(request, url, env, ctx, ev, () => ideaRateOk(ideaIp), (o, st = 200) => jsonResponse(o, st, { ...corsHeaders, "Cache-Control": "no-store" }));
         // ?other=1 = "register someone else": handled like a visitor, so it never overwrites the signed-in person's own sign-up. The private /mine link works whoever is signed in.
         const who = url.searchParams.get("other") === "1" || calMatch[2] === "/mine" ? null : signedIn;
         if (calMatch[2] === "/receipt" && M === "POST") { // already signed up and paying by e-Transfer now: members by their login, guests by the private token of their sign-up
@@ -3520,11 +3623,11 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             if (!gr && (ev.rsvps || []).some((x) => x.was === gid)) return jsonResponse({ error: "This registration is on your 4DS profile now. Log in to see or change it." }, 404, corsHeaders);
             if (gr && gr.status === "unpaid") return jsonResponse({ error: "This sign-up isn't finished: the payment didn't go through yet.", unpaid: true }, 409, corsHeaders);
             if (!ge || !gr) return jsonResponse({ error: "We couldn't find your registration — it may have been cancelled. Please sign up again." }, 404, corsHeaders);
-            if (M === "GET") return jsonResponse({ ok: true, name: ge.name, status: gr.status, addons: ge.addons || [], answers: ge.answers || {}, form: await calFormWithLeft(env, ev, ge), event: { title: ev.title, date: ev.date, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), time: ev.time || "" }, past: calLast(ev) < new Date().toISOString().slice(0, 10), pay: ev.form.payment && gr.status === "going" && !gr.paid && !gr.volunteer && (ge.total > 0 || ge.total == null) ? { receipt: !!gr.receipt, total: ge.total ?? null, card: calCardOn(env, ev) && ge.total >= 0.5 } : null }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
+            if (M === "GET") return jsonResponse({ ok: true, name: ge.name, status: gr.status, ...(gr.status === "waitlist" ? { spot: { g: gid, t: await calSpotTok(env, ev.id, gid), open: calHolding(gr) || calRoom(ev) - calPaying(ev) > 0 } } : {}), addons: ge.addons || [], answers: ge.answers || {}, form: await calFormWithLeft(env, ev, ge), event: { title: ev.title, date: ev.date, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), time: ev.time || "" }, past: calLast(ev) < new Date().toISOString().slice(0, 10), pay: ev.form.payment && gr.status === "going" && !gr.paid && !gr.volunteer && (ge.total > 0 || ge.total == null) ? { receipt: !!gr.receipt, total: ge.total ?? null, card: calCardOn(env, ev) && ge.total >= 0.5 } : null }, 200, { ...corsHeaders, "Cache-Control": "no-store" });
             if (!ideaRateOk(ideaIp)) return jsonResponse({ error: "Slow down a little — try again in a minute" }, 429, corsHeaders);
             if (calLast(ev) < new Date().toISOString().slice(0, 10)) return jsonResponse({ error: "This event has already happened" }, 400, corsHeaders);
             if (rb.action === "cancel") {
-              await calNoteCancel(env, ctx, ev, gid, gr); await calDropRsvp(env, ev.id, gid); ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, gid));
+              await calNoteCancel(env, ctx, ev, gid, gr); await calDropRsvp(env, ev.id, gid); ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, gid, calHadSpot(gr)));
               return jsonResponse({ ok: true, cancelled: true }, 200, corsHeaders);
             }
             const gchk = checkCalAnswers(ev.form, rb.answers); if (gchk.error) return jsonResponse({ error: gchk.error }, 400, corsHeaders);
@@ -3577,15 +3680,16 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
               if (Object.keys(map).length >= 1500) return jsonResponse({ error: "This form is full" }, 400, corsHeaders);
               const rc = calReceiptIn(ev, fb, env, chk.answers); if (rc.error) return jsonResponse(rc, 400, corsHeaders);
               const sameP = (r) => r.guest && map[r.id] && String(map[r.id].name || "").toLowerCase() === nm.toLowerCase() && String(map[r.id].email || "").toLowerCase() === gEmail.toLowerCase();
-              const hold = calHold(ev, fb, env, chk.answers), prior = (ev.rsvps || []).find((r) => r.status === "unpaid" && sameP(r)); // tried before but never paid: same sign-up, new try
+              const hold = calHold(ev, fb, env, chk.answers), prior = (ev.rsvps || []).find((r) => (r.status === "unpaid" || (r.status === "waitlist" && !calHolding(r) && calRoom(ev) - calPaying(ev) > 0)) && sameP(r)); // on the waitlist and a spot is open: this takes it · tried before but never paid: same sign-up, new try
               { const ce = await calCapsPre(env, ev, prior ? prior.id : "", chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
               const gid = prior ? prior.id : `g:${crypto.randomUUID().slice(0, 10)}`;
               { const ce = await calClaimPicks(env, ev, gid, chk.answers); if (ce) return jsonResponse({ error: ce }, 409, corsHeaders); }
-              if ((ev.rsvps || []).some((r) => r.status !== "unpaid" && sameP(r))) return jsonResponse({ error: "You're already registered for this event — use the link in your confirmation email to change or cancel it." }, 409, corsHeaders);
+              if (!prior && (ev.rsvps || []).some((r) => r.status === "waitlist" && sameP(r))) return jsonResponse({ error: "You're already on the waitlist for this event. We'll email you each time a spot opens." }, 409, corsHeaders);
+              if ((ev.rsvps || []).some((r) => r.status !== "unpaid" && !(prior && r.id === prior.id) && sameP(r))) return jsonResponse({ error: "You're already registered for this event — use the link in your confirmation email to change or cancel it." }, 409, corsHeaders);
               if (rc.r) { try { fb.receiptId = await receiptSave(env, ev.id, gid, rc.r); } catch (e) { console.error("receipt", String(e)); await calClaimPicks(env, ev, gid, {}); return jsonResponse({ error: "Your screenshot didn't save. Please try again." }, 503, corsHeaders); } }
               { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); await calFormPut(env, ev.id, gid, { ...calBaseNow(ev), ...(hold ? { hold: Date.now() } : {}), name: nm, contact, email: gEmail, answers: chk.answers, at: Date.now(), guest: true, ...(sel.ids.length ? { addons: sel.ids } : {}), ...(sel.total != null ? { total: sel.total } : {}) }); }
               const stG = hold ? "unpaid" : await calSpotStatus(env, ev, gid);
-              await calAddRsvp(env, ev.id, { id: gid, name: nm, email: gEmail, status: stG, ...calPickOf(ev, chk.answers), due: calAddonSelection(ev.form, fb && fb.addons, chk.answers).total, at: Date.now(), guest: true, viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); // shows in the attendee list too
+              await calAddRsvp(env, ev.id, { id: gid, name: nm, email: gEmail, status: stG, ...(prior && hold && (prior.wl || prior.status === "waitlist") ? { wl: prior.wl || prior.at || Date.now() } : {}), ...calPickOf(ev, chk.answers), due: calAddonSelection(ev.form, fb && fb.addons, chk.answers).total, at: Date.now(), guest: true, viaForm: true, ...(fb.receiptId ? { claimedPaid: Date.now(), receipt: fb.receiptId } : {}) }); // shows in the attendee list too
               if (!hold) notifyAdminOfFormSignup(env, ctx, ev, { name: nm, contact: contact + (gEmail ? " · " + gEmail : "") }, chk.answers, calAddonSelection(ev.form, fb && fb.addons, chk.answers), fb);
               if (!hold) { const sel = calAddonSelection(ev.form, fb && fb.addons, chk.answers); calConfirmEmail(env, ctx, ev, { gid, answers: chk.answers, receiptId: fb && fb.receiptId, name: nm, email: gEmail, status: stG, total: sel.total, addons: sel.labels }); }
               return jsonResponse({ ok: true, regId: gid, regTok: await calGuestPayTok(env, ev.id, gid), eventStatus: stG, ...(ev.form.payment && (stG === "going" || hold) ? { payId: gid, payTok: await calGuestPayTok(env, ev.id, gid) } : {}), ...(ev.placePrivate && stG === "going" ? { place: ev.place || "", mapUrl: ev.mapUrl || "" } : {}) }, 200, corsHeaders);
@@ -3614,7 +3718,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (!calMatch[2] && M === "GET") {
           return jsonResponse(calHidePlace(ev, { id: ev.id, slug: ev.slug, ...(potluckOn(ev) ? { potluck: true } : {}), inviteOnly: !!ev.inviteOnly, endDate: ev.endDate || "", altDates: calOpts(ev).slice(1), inviteOk: invOk, ...(linkOk ? { linkOk: true } : {}), signup: ev.signup || "", contactUrl: ev.contactUrl || "", spotsAlert: ev.spotsAlert || null, clubId: ev.clubId, clubIds: calClubs(ev), clubTitle: calClubs(ev).map(clubTitle).filter(Boolean).join(" × "), title: ev.title, date: ev.date, time: ev.time || "", place: ev.place || "", mapUrl: ev.mapUrl || "", desc: ev.desc || "", blocks: ev.blocks || [], theme: ev.theme || null, hosts: ev.hosts || [], signup: ev.signup || "", ...calRsvpOut(ev),
             going: calPublicCap(ev).countHidden ? null : calGoingN(ev), mine: mine ? mine.status : null, myPick: (mine && mine.pick) || "", inClub,
-            holdPay: !!(mine0 && !mine), publicForm: !!ev.form, form: await calFormWithLeft(env, ev, mine && ev.form && uid ? (await readForm(env, ev.id))[uid] : null), priceText: ev.priceText || "", ...calPublicCap(ev), waitPos: mine && mine.status === "waitlist" ? calWaitPos(ev, uid) : 0, claimedPaid: !!(mine && mine.claimedPaid), receipt: !!(mine && mine.receipt), paid: !!(mine && mine.paid), volunteer: !!(mine && mine.volunteer), cardPay: calCardOn(env, ev), myAddons: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).addons || []) : [], myAnswers: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).answers || null) : null }, who.id === "admin" || !!(mine && mine.status === "going")), 200, corsHeaders);
+            holdPay: !!(mine0 && !mine), publicForm: !!ev.form, form: await calFormWithLeft(env, ev, mine && ev.form && uid ? (await readForm(env, ev.id))[uid] : null), priceText: ev.priceText || "", ...calPublicCap(ev), waitPos: mine && mine.status === "waitlist" ? calWaitPos(ev, uid) : 0, ...(mine && mine.status === "waitlist" ? { spot: { g: uid, t: await calSpotTok(env, ev.id, uid), open: calHolding(mine) || calRoom(ev) - calPaying(ev) > 0 } } : {}), claimedPaid: !!(mine && mine.claimedPaid), receipt: !!(mine && mine.receipt), paid: !!(mine && mine.paid), volunteer: !!(mine && mine.volunteer), cardPay: calCardOn(env, ev), myAddons: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).addons || []) : [], myAnswers: ev.form && uid ? (((await readForm(env, ev.id))[uid] || {}).answers || null) : null }, who.id === "admin" || !!(mine && mine.status === "going")), 200, corsHeaders);
         }
         if (calMatch[2] === "/form" && M === "POST") {
           if (!uid) return jsonResponse({ error: "Sign in as a member to fill the form" }, 403, corsHeaders);
@@ -3695,7 +3799,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
             if (pu && !pu.phone) { let rb = {}; try { rb = await request.json(); } catch {} const ph = sanitizePhone(rb && rb.phone); if (!ph) return jsonResponse({ error: PHONE_MSG, needPhone: true }, 400, corsHeaders); pu.phone = ph; await writeUser(env, pu); }
           }
           let status = null;
-          if (M === "DELETE") { const prevR = (ev.rsvps || []).find((r) => r.id === uid); ctx.waitUntil(calNoteCancel(env, ctx, ev, uid, prevR)); const c2 = await calDropRsvp(env, ev.id, uid); ev.rsvps = c2 ? c2.rsvps : (ev.rsvps || []).filter((r) => r.id !== uid); ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, uid)); }
+          if (M === "DELETE") { const prevR = (ev.rsvps || []).find((r) => r.id === uid); ctx.waitUntil(calNoteCancel(env, ctx, ev, uid, prevR)); const c2 = await calDropRsvp(env, ev.id, uid); ev.rsvps = c2 ? c2.rsvps : (ev.rsvps || []).filter((r) => r.id !== uid); ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, uid, calHadSpot(prevR))); }
           else {
             status = inClub ? await calSpotStatus(env, ev, uid) : "pending";
             const c3 = await calAddRsvp(env, ev.id, { id: uid, name: who.name, status, at: Date.now() }); ev.rsvps = c3 ? c3.rsvps : (ev.rsvps || []).filter((r) => r.id !== uid).concat([{ id: uid, name: who.name, status, at: Date.now() }]);
@@ -6412,7 +6516,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       if (r) ev.rsvps = ev.rsvps.filter((x) => x.id !== uid);
       if (ent) { map[uid].cancelledAt = Date.now(); map[uid].cancelledBy = "admin"; await writeForm(env, ev.id, map); } // kept (marked Cancelled), not erased, so the attendee list still counts and shows them
       await writeClubCal(env, all);
-      ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, uid));
+      ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, uid, calHadSpot(r)));
       let emailed = false;
       if (email && env.RESEND_API_KEY) {
         emailed = true;
@@ -6581,7 +6685,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         }
         if (body.publicForm !== undefined) { if (body.publicForm) ev.publicForm = true; else delete ev.publicForm; }
         await writeClubCal(env, all);
-        if (calCap(ev) !== capBefore) ctx.waitUntil((async () => { await calSyncSpots(env, ev); await calPromote(env, ctx, ev.id); })()); // limit changed: rebuild the claims, and let waitlisted people in if there's room now
+        if (calCap(ev) !== capBefore) ctx.waitUntil((async () => { await calSyncSpots(env, ev); await calWaitRun(env, ctx, ev.id, !calCap(ev) || (capBefore > 0 && calCap(ev) > capBefore)); })()); // limit changed: rebuild the claims, and email the waitlist if there's more room now
         return jsonResponse({ ok: true, event: view(ev) }, 200, corsHeaders);
       }
       if (!adminCalMatch[2] && M === "DELETE") { await writeClubCal(env, all.filter((e) => e.id !== ev.id)); await docDel(env, calFormKey(ev.id)).catch(() => {}); if (env.DB) await cohostDrop(env, ev.id).catch((e) => console.error("co-host link clean-up", String(e))); await potluckDrop(env, ev.id).catch((e) => console.error("potluck clean-up", String(e))); await env.SITE_DATA.delete(`calhist:${ev.id}`).catch(() => {}); ctx.waitUntil(calSyncSpots(env, { id: ev.id, capacity: 0 }).catch(() => {})); return jsonResponse({ ok: true }, 200, corsHeaders); }
@@ -6680,7 +6784,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (["paid", "unpaid", "vol", "unvol"].includes(adminCalMatch[3]) && !canForm(ev)) return jsonResponse({ error: "Ask the main admin to give you access to this event's form" }, 403, corsHeaders);
         let freed = false;
         const rlog = (what) => { r.log = [...(Array.isArray(r.log) ? r.log : []), { at: Date.now(), what }].slice(-30); };
-        if (adminCalMatch[3] === "accept") { const wasHeld = r.status === "unpaid"; r.status = "going"; rlog("You let them in"); await calClaimSpot(env, ev, r.id, true); if (wasHeld) await calHoldDone(env, ctx, ev, r, {}); } // the organiser can always let someone in, even over the limit
+        if (adminCalMatch[3] === "accept") { const wasHeld = r.status === "unpaid", wasWait = r.status === "waitlist"; r.status = "going"; delete r.holdAt; delete r.wl; rlog("You let them in"); await calClaimSpot(env, ev, r.id, true); if (wasHeld) await calHoldDone(env, ctx, ev, r, {}); if (wasWait) await calLetInMail(env, ctx, ev, r); } // the organiser can always let someone in, even over the limit
         else if (adminCalMatch[3] === "paid") { const wasPaid = r.paid; r.paid = true; if (!wasPaid) { r.paidAt = Date.now(); if (!r.paidVia) r.paidVia = "admin"; rlog("You marked it paid"); } delete r.claimedPaid; if (!wasPaid && url.searchParams.get("quiet") !== "1") calPaidNotify(env, ctx, ev, r, true); } // quiet: Finance, for events already over
         else if (adminCalMatch[3] === "unpaid") { delete r.paid; delete r.paidAt; delete r.volunteer; if (r.paidVia === "admin" || r.paidVia === "volunteer") delete r.paidVia; rlog("You marked it not paid"); }
         else if (adminCalMatch[3] === "vol") { r.paid = true; r.volunteer = Date.now(); r.paidVia = "volunteer"; r.paidAt = Date.now(); r.paidAmount = 0; delete r.claimedPaid; rlog("You marked her as a volunteer — fee waived"); }
@@ -6691,7 +6795,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         else if (adminCalMatch[3] === "nowa") { delete r.wa; rlog("You unticked the WhatsApp group"); }
         else { ev.rsvps = ev.rsvps.filter((x) => x.id !== r.id); freed = true; }
         await writeClubCal(env, all);
-        if (freed) ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, r.id));
+        if (freed) ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, r.id, calHadSpot(r)));
         return jsonResponse({ ok: true, event: view(ev) }, 200, corsHeaders);
       }
       return jsonResponse({ error: "Not found" }, 404, corsHeaders);
@@ -7212,6 +7316,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
         if (job[0] === "[") { const pairs = JSON.parse(job), now = pairs.shift(); await env.SITE_DATA.put("job:mergedupes", pairs.length ? JSON.stringify(pairs) : "run"); if (now) await mergePair(env, now[0], now[1]); return; }
         const x = await mergeSomeDupes(env); if (!x.left) await env.SITE_DATA.put("job:mergedupes", "done");
       })().catch((e) => console.error("merge duplicates failed", String(e && e.stack || e))));
+      ctx.waitUntil(calWaitCron(env, ctx).catch((e) => console.error("waitlist check failed", String(e && e.message))));
       if (new Date(controller.scheduledTime || Date.now()).getUTCMinutes() !== 25) return;
       // hourly: event reminders (a few people per run)
       ctx.waitUntil(calSendReminders(env, ctx).catch((e) => console.log("event reminders failed", String(e && e.message))));
