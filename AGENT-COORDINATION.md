@@ -1574,3 +1574,8 @@ _(most recent first — add new entries to the top, trim past ~15)_
 ## 2026-12-29 — v631 (Claude) Cancel people who were added by hand
 - calPersonPopup (the pop-up for anyone, incl. people the admin added, who have no form answers) now has "Cancel their registration": "Cancel, no email" (POST cancel-registration with quiet:true) or "Cancel and email them". It reopens the screen it came from (`back`).
 - state.calMgEv = the event whose People/Attendees window is open; name taps use it first, so they also work on the event's own page where state.clubCal isn't loaded.
+
+## 2026-12-30 — v632 (Claude) Phone number on event sign-ups: say why
+- Lujane keeps phone REQUIRED on every event sign-up (site and app). The reason (CAL_PHONE_WHY in index.html) shows under the field and in the one-tap RSVP pop-up, and is repeated on /privacy, /support and in the App Store review notes. Keep them all the same.
+- Privacy page: event sign-ups section and Stripe added; old "availability" mentions removed.
+- 4DS is in App Review: check any change here against the review notes before releasing it.
