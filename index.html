@@ -670,6 +670,15 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
   .potl{ width:100%; margin-top:18px; } .potl-h{ margin:0 0 6px !important; } .potl .potl-l{ list-style:none; margin:0 0 14px; padding:0; text-align:left; } .potl .potl-l li{ display:flex; gap:10px; align-items:center; margin:0; padding:10px 0; border-top:1px solid #f2d8d7; } .potl .potl-l li:first-child{ border-top:0; }
   .potl-t{ flex:1; min-width:0; overflow-wrap:anywhere; } .potl-t b, .potl-t span, .potl-t small{ display:block; } .potl-t small{ color:#776867; font-size:12.5px; line-height:1.4; margin-top:1px; } .potl-b{ display:flex; gap:6px; flex:none; align-items:center; } .potl-b .fb-mini{ min-height:40px; } .potl .potl-l li.potl-ed{ display:block; } .potl-ed .potl-b{ margin-top:10px; }
   .potl-f, .potl-ed{ text-align:left; } .potl-f{ border-top:2px dashed #f2d8d7; padding-top:12px; } .potl label{ display:block; font-weight:700; font-size:14px; margin:0 0 10px; } .potl .fb-card label input.fb-in{ margin-top:4px; font-weight:400; } .potl .club-guide-btn{ min-height:48px; text-align:center; padding:10px 22px; } .potl .ptAdd{ width:100%; } .potl-m{ color:#b3261e; font-size:14px; margin:6px 0 0; min-height:0; } .potl-f .ideas-hint{ margin:6px 0 0; text-align:left; }
+  /* one attendee: name + message button on top, then a line of facts, then buttons that all share one size */
+  .ppl-row{ padding:10px 0 12px; border-top:1px solid rgba(0,0,0,.12); } .ppl-top{ display:flex; align-items:center; gap:8px; }
+  .ppl-name{ flex:1; min-width:0; min-height:44px; padding:4px 0; border:0; background:none; font:inherit; font-size:16px; font-weight:700; line-height:1.3; text-align:left; color:#76220b; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:4px; cursor:pointer; overflow-wrap:anywhere; }
+  .ppl-ask{ flex:none; width:44px; height:44px; padding:0; display:inline-flex; align-items:center; justify-content:center; border:2px solid #25a244; border-radius:50%; background:#fff; color:#1c7f36; cursor:pointer; } .ppl-ask svg{ width:22px; height:22px; } table .ppl-ask{ width:36px; height:36px; }
+  .ppl-info{ font-size:13.5px; line-height:1.45; margin:0; overflow-wrap:anywhere; } .ppl-info small{ color:#776867; font-size:13px; }
+  .ppl-acts{ display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:8px; margin-top:8px; }
+  .ppl-acts > button{ width:100%; min-width:0; min-height:44px; margin:0; padding:6px 8px; border:2px solid #76220b; border-radius:12px; background:#fff; color:#76220b; font:inherit; font-size:14px; font-weight:700; line-height:1.2; text-align:center; cursor:pointer; }
+  .ppl-acts > .g{ border-color:#2a7a4a; color:#2a7a4a; } .ppl-acts > .g.on{ background:#2a7a4a; color:#fff; } .ppl-acts > .x{ border-color:#b3261e; color:#b3261e; }
+  @media (max-width:700px){ .ppl-acts{ grid-template-columns:repeat(2,minmax(0,1fr)); } .ppl-acts > :last-child:nth-child(odd){ grid-column:1 / -1; } }
   .ee-chk{ display:flex; gap:10px; align-items:center; margin:2px 0 10px; font-weight:700; font-size:15px; cursor:pointer; } .ee-chk input{ width:22px; height:22px; flex:none; }
   .ee-circles{ display:flex; flex-wrap:wrap; gap:14px 12px; margin:4px 0 12px; }
   .ee-c{ display:flex; flex-direction:column; align-items:center; gap:4px; width:84px; border:none; background:none; padding:0; cursor:pointer; font:inherit; color:inherit; }
@@ -7569,6 +7578,48 @@ async function calCancelEvent(ev0, onDone){
   });
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.ce-cancel'); if(!b) return; e.stopPropagation(); const ev = (state.clubCal || []).concat(state.clubCalTbd || []).find(x => x.id === b.dataset.ceid); if(ev) calCancelEvent(ev); }, true);
+// ---- One attendee: tap the name for their answers, the round button for a ready-written WhatsApp message. Used in the event pop-up and in the Attendees list.
+const WA_GLYPH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 20.6l1.3-4.4A8.7 8.7 0 1 1 8 19.4z"/><path d="M9 8.4c-.5 2.9 3.2 6.8 6.4 6.6l.7-1.5-2-1.2-1 .9c-1.1-.4-2-1.4-2.4-2.4l.9-.9-1-2z"/></svg>';
+function pplAskHtml(ev, id, name){ return `<button type="button" class="ppl-ask" data-pev="${escapeCm(ev.id)}" data-u="${escapeCm(id)}" data-n="${escapeCm(name)}" aria-label="Message ${escapeCm(name)} on WhatsApp" title="Message on WhatsApp">${WA_GLYPH}</button>`; }
+function pplTopHtml(ev, id, name, extra){ return `<div class="ppl-top"><button type="button" class="ppl-name" data-pev="${escapeCm(ev.id)}" data-u="${escapeCm(id)}" data-n="${escapeCm(name)}">${escapeCm(name)}${extra || ''}</button>${pplAskHtml(ev, id, name)}</div>`; }
+const calPayWords = r => r.volunteer ? '🙋 Volunteer · fee waived' : r.paid ? (r.paidVia === 'stripe' ? '💳 Paid by card' + (r.paidAmount ? ' ' + calMoney(r.paidAmount) : '') : '🏦 e-Transfer · you marked it paid') : r.claimedPaid ? (r.receipt ? '🧾 Uploaded an e-Transfer receipt. Check your bank, then Mark paid' : '⏳ Says e-Transfer sent. Check your bank, then Mark paid') : '❌ Not paid yet';
+function calTimes(r){ // everything that happened to one sign-up, for pplTimeline
+  const tl = (r.log || []).slice(); tl.push({ at: r.at, what: r.added ? 'You added them' : r.viaForm ? 'Signed up and sent the form' : 'Signed up' });
+  if(r.claimedPaid && r.claimedPaid > 1) tl.push({ at: r.claimedPaid, what: 'Said they sent the payment' });
+  if(r.paidAt && !pplNear(r.log || [], r.paidAt)) tl.push({ at: r.paidAt, what: r.paidVia === 'stripe' ? 'Paid by card (Stripe)' : 'Marked paid' });
+  return tl;
+}
+async function calRespLoad(ev, fresh){ // the answers for one event (kept while you look around it)
+  if(!fresh && state.admFormData && state.admFormData.id === ev.id) return state.admFormData.d;
+  const d = await clubCalAdminCall('/' + encodeURIComponent(ev.id) + '/responses', 'GET'); state.admFormData = { id: ev.id, d }; return d;
+}
+async function calAttPhone(ev, id){ // from their profile, else the phone they typed in the form
+  const u = ((await calLoadUsers()) || []).find(x => String(x.id) === String(id)); if(u && u.phone) return u.phone;
+  try { const rr = ((await calRespLoad(ev)).responses || []).find(x => String(x.userId) === String(id)); return String((rr && rr.contact) || '').split('·').map(t => t.trim()).find(t => t && !t.includes('@')) || ''; } catch { return ''; }
+}
+const calEvById = id => (state.clubCal || []).concat(state.clubCalTbd || []).find(x => x.id === id);
+async function calAskOnWa(ev, id, name){ const phone = await calAttPhone(ev, id); if(!state.waTemplates) await loadWaTemplates(); admWaPrompt('Message ' + name, name, phone, waEventMsg('eventAsk', name, ev), 'this message'); }
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('.ppl-ask, .ppl-name[data-pev]'); if(!b) return; e.preventDefault(); e.stopPropagation();
+  const ev = calEvById(b.dataset.pev); if(!ev) return;
+  if(b.classList.contains('ppl-name')) return calPersonPopup(ev, b.dataset.u, b.dataset.n);
+  b.disabled = true; try { await calAskOnWa(ev, b.dataset.u, b.dataset.n); } finally { b.disabled = false; }
+}, true);
+async function calPersonPopup(ev, id, name){ // what they filled in, how they paid, and when
+  const { wrap } = ideaPopup(`<h3 style="margin:0 44px 4px 0;">${escapeCm(name)}</h3><div class="ppl-pop"><p class="av-msg">Loading their answers…</p></div>`), box = wrap.querySelector('.ppl-pop');
+  let d = null, err = ''; try { d = await calRespLoad(ev, true); } catch(x){ err = x.message; }
+  const r = (ev.rsvps || []).find(x => String(x.id) === String(id)) || {}, a = ((d && d.responses) || []).find(x => String(x.userId) === String(id)) || {}, form = (d && d.form) || ev.form, pay = !!(form && form.payment), st = r.status || a.status;
+  const fields = ((form && form.fields) || []).filter(f => f.type !== 'agree'), money = v => calMoney(v, calMoneyParts(form).sym), line = (l, v) => `<div style="padding:8px 0;border-top:1px solid rgba(0,0,0,.08);"><div style="font-size:13px;color:#776867;">${l}</div><div style="font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere;">${v}</div></div>`;
+  const extras = (a.addons || []).map(k => /^tip:/.test(k) ? 'Tip $' + k.slice(4) : (((form.payment || {}).addons || []).find(x => x.id === k) || {}).label || '').filter(Boolean).join(', ');
+  const ans = f => { const v = (a.answers || {})[f.id]; return f.type === 'signature' && /^data:image\/png;base64,/.test(String(v || '')) ? `<img src="${escapeCm(v)}" alt="Signature" style="display:block;max-width:240px;width:100%;background:#fff;border:1px solid #ddd;border-radius:8px;margin-top:4px;">` : escapeCm(admFormFmt(v)) || '<span style="color:#776867;">No answer</span>'; };
+  box.innerHTML = `<p class="ideas-hint" style="text-align:left;margin:0 0 10px;">${{ going: '✅ Going', waitlist: '⏳ Waitlist', pending: '⏳ Waiting for approval', unpaid: '🔒 Didn’t finish paying', cancelled: '❌ Cancelled' }[st] || ''}${a.contact ? ' · ' + escapeCm(a.contact) : ''}</p>
+    ${pay || r.paid ? line('Payment', calPayWords({ ...a, ...r }) + (a.total != null ? ' · Total ' + escapeCm(money(a.total)) : '')) : ''}${extras ? line('Add-ons', escapeCm(extras)) : ''}
+    ${err ? `<p class="av-msg" style="color:#c00;">${escapeCm(err)}</p>` : a.answers && fields.length ? fields.map(f => line(escapeCm(richPlain(f.label)), ans(f))).join('') : `<p class="av-msg">${r.added ? 'You added them yourself, so there are no answers.' : 'No answers. This sign-up had no questions.'}</p>`}
+    ${r.at ? line('When', pplTimeline(calTimes(r))) : ''}
+    <div class="ppl-acts" style="margin-top:14px;"><button type="button" class="ppl-pop-wa g on">Message on WhatsApp</button>${r.receipt ? `<button type="button" class="rcView" data-url="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" data-name="${escapeCm(name)}">See receipt</button>` : ''}${state.cmAdminLoggedIn === true && !String(id).startsWith('g:') ? '<button type="button" class="ppl-pop-prof">Open their profile</button>' : ''}</div>`;
+  box.querySelector('.ppl-pop-wa').addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; try { await calAskOnWa(ev, id, name); } finally { b.disabled = false; } });
+  const pr = box.querySelector('.ppl-pop-prof'); if(pr) pr.addEventListener('click', () => openAdminProfile(id));
+}
 function clubCalManage(ev){
   let usersCache = Array.isArray(state.cmAdminAllUsers) ? state.cmAdminAllUsers : null;
   const { wrap, close } = ideaPopup('');
@@ -7586,14 +7637,17 @@ function clubCalManage(ev){
     }
     const rs = ev.rsvps || [], going = rs.filter(r => r.status === 'going'), pend = rs.filter(r => r.status === 'pending'), held = rs.filter(r => r.status === 'unpaid'), wait = rs.filter(r => r.status === 'waitlist').sort((a, b) => (a.at || 0) - (b.at || 0));
     const past = (calOpts(ev).length ? calLast(ev) : ev.date) < new Date().toISOString().slice(0, 10);
-    const row = (r, pending, wl) => { const hasPay = !!(ev.form && ev.form.payment), how = r.volunteer ? '🙋 Volunteer · fee waived' : r.paid ? (r.paidVia === 'stripe' ? '💳 Paid by card' + (r.paidAmount ? ' ' + calMoney(r.paidAmount) : '') : '🏦 e-Transfer · you marked it paid') : r.claimedPaid ? (r.receipt ? '🧾 Uploaded an e-Transfer receipt — check your bank, then Mark paid' : '⏳ Says e-Transfer sent — check your bank, then Mark paid') : '❌ Not paid yet', tl = (r.log || []).slice(); tl.push({ at: r.at, what: r.added ? 'You added her' : r.viaForm ? 'Signed up and sent the form' : 'Signed up' }); if(r.claimedPaid && r.claimedPaid > 1) tl.push({ at: r.claimedPaid, what: 'Said they sent the payment' }); if(r.paidAt && !pplNear(r.log || [], r.paidAt)) tl.push({ at: r.paidAt, what: r.paidVia === 'stripe' ? 'Paid by card (Stripe)' : 'Marked paid' });
-      return `<div style="padding:6px 0;border-top:1px solid rgba(0,0,0,.1);"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="flex:1;font-weight:600;min-width:120px;">${escapeCm(r.name)}${calPickTag(ev, r)}</span>
-      ${pending ? `<button type="button" class="calrs" data-a="accept" data-u="${escapeCm(r.id)}" style="border:2px solid #2a7a4a;background:#e6f4ea;border-radius:999px;padding:4px 10px;cursor:pointer;">${wl ? '⬆ Let in' : '✓ Accept'}</button>` : ''}${r.receipt ? `<button type="button" class="fb-mini rcView" data-url="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" data-name="${escapeCm(r.name)}">🧾 Receipt</button>` : ''}${!pending && r.claimedPaid && !r.paid && !r.receipt ? '<span title="They say they have paid — tap Mark paid to confirm" style="font-size:12px;background:#fff3cd;border-radius:999px;padding:3px 8px;">💬 says paid</span>' : ''}
-      ${!pending ? `<button type="button" class="calwa" data-k="eventRemind" data-u="${escapeCm(r.id)}" aria-label="WhatsApp reminder" title="WhatsApp reminder" style="border:2px solid #25a244;background:#fff;border-radius:999px;padding:4px 8px;cursor:pointer;">💬</button>` : ''}
-      ${!pending && !r.paid && ev.form && ev.form.payment ? `<button type="button" class="calwa" data-k="payRemind" data-u="${escapeCm(r.id)}" aria-label="Payment reminder" title="Payment reminder on WhatsApp" style="border:2px solid #25a244;background:#fff;border-radius:999px;padding:4px 8px;cursor:pointer;">💳💬</button>` : ''}
-      <button type="button" class="calrs" data-a="${pending ? 'decline' : 'remove'}" data-u="${escapeCm(r.id)}" style="border:2px solid #b3261e;background:#fdecea;border-radius:999px;padding:4px 10px;cursor:pointer;">${pending && !wl ? '✕ Decline' : 'Remove'}</button></div>
-      ${!pending ? `<div style="font-size:13px;margin:3px 0 0;font-weight:700;">${hasPay || r.paid ? how : ''}${r.paidAt ? ' <small style="font-weight:400;color:#776867;">· ' + escapeCm(new Date(r.paidAt).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' })) + '</small>' : ''}</div><div style="margin-top:4px;"><button type="button" class="calrs" data-a="${r.volunteer ? 'unvol' : r.paid ? 'unpaid' : 'paid'}" data-u="${escapeCm(r.id)}" style="border:2px solid #2a7a4a;background:${r.paid ? '#2a7a4a' : '#fff'};color:${r.paid ? '#fff' : '#2a7a4a'};border-radius:999px;padding:4px 10px;cursor:pointer;font-weight:700;">${r.volunteer ? '🙋 Volunteer ✓' : r.paid ? '💳 Paid ✓' : 'Mark paid'}</button></div>` : ''}
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;">${!pending ? `<button type="button" class="calrs" data-a="${r.wa ? 'nowa' : 'wa'}" data-u="${escapeCm(r.id)}" style="border:2px solid #25a244;background:${r.wa ? '#25a244' : '#fff'};color:${r.wa ? '#fff' : '#25a244'};border-radius:999px;padding:4px 10px;cursor:pointer;font-weight:700;">${r.wa ? '☑ In WhatsApp group' : '☐ Add to WhatsApp group'}</button>` : ''}${pplDetails(tl)}</div></div>`; };
+    const row = (r, pending, wl) => {
+      const hasPay = !!(ev.form && ev.form.payment), u = escapeCm(r.id), btn = (a, cls, t) => `<button type="button" class="calrs ${cls}" data-a="${a}" data-u="${u}">${t}</button>`;
+      const acts = [
+        pending ? btn('accept', 'g on', wl ? '⬆ Let in' : '✓ Accept') : btn(r.volunteer ? 'unvol' : r.paid ? 'unpaid' : 'paid', 'g' + (r.paid || r.volunteer ? ' on' : ''), r.volunteer ? 'Volunteer ✓' : r.paid ? 'Paid ✓' : 'Mark paid'),
+        r.receipt ? `<button type="button" class="rcView" data-url="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" data-name="${escapeCm(r.name)}">See receipt</button>` : '',
+        pending ? '' : `<button type="button" class="calwa g" data-k="eventRemind" data-u="${u}">Send reminder</button>`,
+        !pending && !r.paid && hasPay ? `<button type="button" class="calwa g" data-k="payRemind" data-u="${u}">Ask to pay</button>` : '',
+        !pending && ev.waGroup ? btn(r.wa ? 'nowa' : 'wa', 'g' + (r.wa ? ' on' : ''), r.wa ? 'In group chat ✓' : 'Add to group chat') : '',
+        btn(pending ? 'decline' : 'remove', 'x', pending && !wl ? '✕ Decline' : 'Remove')
+      ].filter(Boolean).join('');
+      return `<div class="ppl-row">${pplTopHtml(ev, r.id, r.name, calPickTag(ev, r))}${hasPay || r.paid ? `<p class="ppl-info"><b>${calPayWords(r)}</b>${r.paidAt ? ' <small>· ' + escapeCm(stepsWhen(r.paidAt)) + '</small>' : ''}</p>` : ''}<div class="ppl-acts">${acts}</div></div>`; };
     wrap.querySelector('.idea-pop-card').innerHTML = `<button type="button" class="mem-pop-close" aria-label="Close">✕</button>${tabsHtml()}
       ${calHostsHtml(ev)}<p class="av-msg" style="margin-bottom:4px;">🏷 ${escapeCm(ev.clubTitle)}</p>
       <h3 style="margin:0 0 6px;">${escapeCm(ev.title)}</h3>
@@ -7659,11 +7713,9 @@ function clubCalManage(ev){
     });
     wrap.querySelectorAll('.calwa').forEach(b => b.addEventListener('click', async () => {
       const r = (ev.rsvps || []).find(x => x.id === b.dataset.u); if(!r) return;
-      if(!usersCache){ b.disabled = true; usersCache = await calLoadUsers(); b.disabled = false; }
-      let u = (usersCache || []).find(x => x.id === r.id);
-      if(!(u && u.phone)){ b.disabled = true; try { let d = state.admFormData && state.admFormData.id === ev.id ? state.admFormData.d : null; if(!d){ d = await clubCalAdminCall('/' + encodeURIComponent(ev.id) + '/responses', 'GET'); state.admFormData = { id: ev.id, d }; } const rr = ((d || {}).responses || []).find(x => String(x.userId) === String(r.id)); const c = rr && rr.contact && !String(rr.contact).includes('@') ? rr.contact : (String((rr && rr.contact) || '').split('·').map(t => t.trim()).find(t => t && !t.includes('@')) || ''); if(c) u = Object.assign({}, u || {}, { phone: c }); } catch {} b.disabled = false; }
+      b.disabled = true; const phone = await calAttPhone(ev, r.id); b.disabled = false;
       if(!state.waTemplates) await loadWaTemplates();
-      admWaPrompt(b.dataset.k === 'payRemind' ? '💳 Payment reminder' : '📅 Event reminder', r.name, u && u.phone, waEventMsg(b.dataset.k, r.name, ev, r.due > 0 ? calMoney(r.due, '$') : ''), 'this reminder');
+      admWaPrompt(b.dataset.k === 'payRemind' ? '💳 Payment reminder' : '📅 Event reminder', r.name, phone, waEventMsg(b.dataset.k, r.name, ev, r.due > 0 ? calMoney(r.due, '$') : ''), 'this reminder');
     }));
     wrap.querySelectorAll('.calrs').forEach(b => b.addEventListener('click', async () => {
       const a = b.dataset.a, r0 = (ev.rsvps || []).find(x => x.id === b.dataset.u), snap = r0 ? JSON.parse(JSON.stringify(r0)) : null;
@@ -9226,6 +9278,7 @@ function calEventEditor(ev, opts){
   const sec = (n, id, title, help, inner) => `<div class="pgSec ee-sec" id="${id}"><div class="ee-h"><span class="ee-n">${n}</span><h3>${title}</h3></div>${help ? `<p class="ideas-hint" style="text-align:left;margin:0 0 10px;">${help}</p>` : ''}${inner}</div>`;
   const details = `${lab('Event name')}<input id="cfTitle" type="text" maxlength="80" placeholder="e.g. Pottery night" value="${escapeCm(ev ? ev.title : '')}" style="${F}">
     <label class="ee-chk" style="margin-bottom:2px;"><input type="checkbox" id="cfPotluck" ${ev && calPotOn(ev) ? 'checked' : ''}> 🍲 Potluck list</label><p class="ideas-hint" style="text-align:left;margin:0 0 10px;">People add their name and what they’re bringing. Only people with the potluck link can see it. Turns on by itself when the name says “potluck”.</p><div id="cfPotLink"></div>
+    <label class="ee-chk" style="margin-bottom:2px;"><input type="checkbox" id="cfWaGroup" ${ev && ev.waGroup ? 'checked' : ''}> 💬 This event has a WhatsApp group</label><p class="ideas-hint" style="text-align:left;margin:0 0 10px;">Adds an “Add to group chat” button to each attendee, so you can keep track of who’s in.</p>
     <div class="ee-2"><div>${lab('Date')}<input id="cfDate" type="date" value="${escapeCm(ev && !ev.tbd ? ev.date : (opts.presetDate || ''))}" style="${F}">${lab('Last day (optional — multi-day)')}<input id="cfEndDate" type="date" value="${escapeCm(ev && ev.endDate ? ev.endDate : '')}" style="${F}"></div><div>${lab('Time (optional)')}<input id="cfTime" type="text" maxlength="30" placeholder="e.g. 6:30 – 9 PM" value="${escapeCm(ev ? ev.time : '')}" style="${F}"></div></div>
     <div id="cfAlt"></div>
     <label class="ee-chk"><input type="checkbox" id="cfTbd" ${ev && ev.tbd ? 'checked' : ''}> 🕒 Date to be decided</label>
@@ -9435,7 +9488,7 @@ function calEventEditor(ev, opts){
     const theme = { hide: ['club'], order: ['hosts', 'title', 'date', 'price', 'rsvpby', 'place', 'map', ...photoBlocks.map(b => 'b:' + b.id), 'desc', ...oldBlocks.filter(b => b.id).map(b => 'b:' + b.id), 'spots', 'going', 'action', 'form', 'link'] };
     const payment = mode === 'pay' || (mode !== 'msg' && qs.some(f => f.prices && Object.keys(f.prices).length)) ? (() => { const p = { amount: pay.amount, link: pay.link || '', note: pay.note || '' }; p.required = true; if(pay.later) p.later = true; if(pay.noCard) p.noCard = true; if(pay.noEt) p.noEt = true; if(pay.early && pay.early.amount && pay.early.until) p.early = { ...pay.early }; const ao = pay.addons.filter(a => String(a.label || '').trim() && a.price !== '' && Number.isFinite(Number(a.price))).map(a => ({ id: a.id || nid(), label: String(a.label).trim(), price: Number(a.price) })); if(ao.length) p.addons = ao; if(pay.tip){ p.tip = true; if(pay.tipTo) p.tipTo = pay.tipTo; } return p; })() : undefined;
     const form = mode === 'msg' ? null : calFormWithTerms({ title: form0 && form0.title, fields: qs.map(({ _rows, ...f }) => ({ ...f, label: String(f.label || '').trim() })) }, gTerms, evTerms, payment || null);
-    return { title: val('#cfTitle').trim(), potluck: potSet, tbd, date: tbd ? '' : val('#cfDate'), endDate: tbd ? '' : val('#cfEndDate'), altDates: tbd ? [] : altD.map(o => ({ date: o.date || '', endDate: o.endDate || '' })), time: val('#cfTime').trim(), place: val('#cfPlace'), mapUrl: cleanMapLink(val('#cfMap') || ''), placePrivate: q('#cfPlacePriv').checked,
+    return { title: val('#cfTitle').trim(), potluck: potSet, waGroup: q('#cfWaGroup').checked, tbd, date: tbd ? '' : val('#cfDate'), endDate: tbd ? '' : val('#cfEndDate'), altDates: tbd ? [] : altD.map(o => ({ date: o.date || '', endDate: o.endDate || '' })), time: val('#cfTime').trim(), place: val('#cfPlace'), mapUrl: cleanMapLink(val('#cfMap') || ''), placePrivate: q('#cfPlacePriv').checked,
       spotsAlert: alertMode === 'real' ? { mode: 'real' } : alertMode === 'custom' && parseInt(alertN, 10) >= 1 ? { mode: 'custom', n: parseInt(alertN, 10) } : null,
       capacity: mode === 'msg' ? 0 : (parseInt(keepCap, 10) || 0), rsvpBy: mode === 'msg' || tbd ? '' : keepRsvp, rsvpHide: !showRsvp, clubIds: ids, hosts: hostsOut, blocks, theme, desc: val('#eeDesc'),
       signup: mode === 'msg' ? 'msg' : form ? 'form' : 'rsvp', inviteOnly: inviteOn, contactUrl: mode === 'msg' ? keepContact.trim() : '', form, priceText: payment ? '' : (calIsFreeText(val('#eePrice')) ? (val('#eePrice').trim().slice(0, 30)) : ''), slug: val('#eeSlug').trim() };
@@ -12261,7 +12314,7 @@ function adminClubs(){
 function adminUiOn(){ return state.cmAdminLoggedIn === true || !!state.cmLead; }
 // Everything loaded for the admin screens: forget it on logout so a member who logs in next on this phone never inherits admin data or a half-loaded admin view.
 function admForgetData(){
-  ['admNeeds','cmAdminJoinRequests','cmAdminEventSugs','cmAdminResSugs','apSugs','cmLeads','stepsAdmin','evFormCfg','admFeat','clubCal','clubCalTbd'].forEach(k => { state[k] = null; });
+  ['admNeeds','admRems','admRemGone','cmAdminJoinRequests','cmAdminEventSugs','cmAdminResSugs','apSugs','cmLeads','stepsAdmin','evFormCfg','admFeat','clubCal','clubCalTbd'].forEach(k => { state[k] = null; });
   state.clubCalIsAdminData = false; state.admNeedsLoading = false; state.stepsAdminLoading = false;
   try { location.hash = location.hash.replace(/^#\/admin.*$/, '#/'); } catch {}
 }
@@ -12702,7 +12755,7 @@ function admFormsHtml(){
       <h3 style="margin:10px 0 2px;overflow-wrap:break-word;">${escapeCm(sel.title)}</h3>
       <p class="ideas-hint" style="text-align:left;margin:0 0 8px;">📅 ${escapeCm(calDateLabel(sel.date))}${sel.time ? ' · ⏰ ' + escapeCm(sel.time) : ''}${sel.place ? ' · 📍 ' + escapeCm(sel.place) : ''}</p>
       <div class="fb-row" style="margin-bottom:8px;"><button type="button" class="fb-mini" id="afmEdit">✏️ Edit event &amp; form</button><button type="button" class="fb-mini" id="afmAdd" style="background:#2a7a4a;color:#fff;">➕ Add someone</button><button type="button" class="fb-mini" id="afmInvite" style="background:#25a244;color:#fff;">💬 Invite a member</button><button type="button" class="fb-mini" id="afmRemAll">⏰ Email reminder to everyone going</button>${sel.form ? '<button type="button" class="fb-mini" id="afmPrintBtn" style="background:#76220b;color:#fff;">🖨️ Printable check-in list</button><button type="button" class="fb-mini" id="afmCsv">⬇️ Download CSV</button>' : ''}</div>
-      ${!sel.form ? `<div class="fb-card" style="box-shadow:none;"><p style="margin:0 0 6px;font-weight:800;">👥 ${(sel.rsvps || []).filter(r => r.status === 'going').length} ${sel.date < today ? 'attended' : 'going'}</p>${admSpotsLeftHtml(sel, [], [])}${(sel.rsvps || []).filter(r => r.status === 'going').sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' })).map(r => `<div style="padding:6px 0;border-top:1px solid rgba(0,0,0,.08);">${r.id && !r.guest ? `<button type="button" class="adm-profile-link" data-user-id="${escapeCm(r.id)}" style="border:none;background:none;padding:0;font:inherit;text-decoration:underline;cursor:pointer;">${escapeCm(r.name)}</button>` : escapeCm(r.name)}${r.guest ? ' <small style="color:#776867;">(guest)</small>' : ''}</div>`).join('') || '<p class="av-msg">Nobody yet — tap “Manage attendees” to add people.</p>'}</div>` : `<div id="afmSum"></div>
+      ${!sel.form ? `<div class="fb-card" style="box-shadow:none;"><p style="margin:0 0 6px;font-weight:800;">👥 ${(sel.rsvps || []).filter(r => r.status === 'going').length} ${sel.date < today ? 'attended' : 'going'}</p>${admSpotsLeftHtml(sel, [], [])}${(sel.rsvps || []).filter(r => r.status === 'going').sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' })).map(r => `<div class="ppl-row" style="padding:4px 0;">${pplTopHtml(sel, r.id, r.name, r.guest ? ' <small style="font-weight:400;color:#776867;">(guest)</small>' : '')}</div>`).join('') || '<p class="av-msg">Nobody yet — tap “Manage attendees” to add people.</p>'}</div>` : `<div id="afmSum"></div>
       <input id="afmQ" type="search" placeholder="Search names or answers…" value="${escapeCm(state.admFormQ || '')}" autocomplete="off" style="width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;margin:4px 0 8px;">
       <div id="afmTable"><p class="av-msg">Loading answers…</p></div>`}
     </div>`;
@@ -13036,9 +13089,18 @@ async function wireAdmForms(){
     if(!list.length){ tbl.innerHTML = '<p class="av-msg">No one matches.</p>'; return; }
     const orph = []; fields.filter(x => x.type === 'choice' || x.type === 'multi').forEach(x => { const cnt = {}; rs.forEach(r => { const v = (r.answers || {})[x.id]; (Array.isArray(v) ? v : (v ? [v] : [])).forEach(o => { if(!(x.options || []).includes(o)) cnt[o] = (cnt[o] || 0) + 1; }); }); Object.keys(cnt).forEach(o => orph.push({ f: x, from: o, n: cnt[o] })); });
     const orphHtml = orph.length ? `<div style="margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#fff4d6;border:2px solid #e6c36a;"><b>⚠️ Some answers use an old wording</b><p class="ideas-hint" style="text-align:left;margin:2px 0 6px;">The option was renamed or removed, so these picks no longer match your current options. Choose where each should go:</p>${orph.map((o, k) => `<div style="margin:6px 0;font-size:14px;"><b>${o.n}×</b> “${escapeCm(o.from)}” <small style="color:#776867;">(${escapeCm(richPlain(o.f.label).slice(0, 30))})</small><br><select class="orph-sel" data-k="${k}" style="max-width:100%;padding:6px;border-radius:8px;border:2px solid var(--brand-brown);font:inherit;"><option value="">— move to… —</option>${(o.f.options || []).map(op => `<option value="${escapeCm(op)}">${escapeCm(op)}</option>`).join('')}</select> <button type="button" class="fb-mini orph-go" data-k="${k}">Move</button></div>`).join('')}<div id="orphMsg" style="font-size:13px;min-height:16px;"></div></div>` : '';
+    if(window.innerWidth <= 700){ // phones: one tidy card per person instead of a table that scrolls sideways
+      const sk = state.admFormSortKey ? state.admFormSortKey + '|' + (state.admFormSortDir || 'asc') : '', opt = (v, t) => `<option value="${escapeCm(v)}"${v === sk ? ' selected' : ''}>${escapeCm(t)}</option>`;
+      tbl.innerHTML = orphHtml + `<select id="afmSortSel" aria-label="Sort" style="width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:2px solid var(--brand-brown);background:#fff;font:inherit;font-size:16px;margin-bottom:8px;">${opt('', 'Sort: as they signed up')}${opt('name|asc', 'Name A to Z')}${opt('at|desc', 'Newest sign-up first')}${opt('at|asc', 'Oldest sign-up first')}${fields.map(x => opt('f:' + x.id + '|desc', 'Answered: ' + richPlain(x.label).slice(0, 40))).join('')}</select>
+        ${list.map(r => `<div class="ppl-row"><div class="ppl-top"><button type="button" class="ppl-name afm-row" data-i="${rs.indexOf(r)}">${escapeCm(r.name)}${r.guest ? ' <small style="font-weight:400;color:#776867;">(guest)</small>' : ''}${over(r).length ? ' ⚠️' : ''}</button>${pplAskHtml(ev, r.userId, r.name)}</div>
+          <p class="ppl-info">${stLabel(r)}${pay && r.total != null ? ' · ' + escapeCm(calMoney(r.total, sym)) : ''}${r.at ? ' <small>· ' + escapeCm(admWhen(r.at)) + '</small>' : ''}${r.contact ? '<br><small>' + escapeCm(r.contact) + '</small>' : ''}${!r.paid && r.claimedPaid ? '<br><small style="color:#8a5a00;">Says they paid</small>' : ''}</p>
+          ${isPayable(r) && (pay || r.paid) || r.receipt ? `<div class="ppl-acts">${isPayable(r) && (pay || r.paid) ? `<button type="button" class="afm-pay g${r.paid ? ' on' : ''}" data-uid="${escapeCm(r.userId)}">${r.paid ? 'Paid ✓' : 'Mark paid'}</button>` : ''}${r.receipt ? `<button type="button" class="rcView" data-url="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" data-name="${escapeCm(r.name)}">See receipt</button>` : ''}</div>` : ''}</div>`).join('')}
+        <p class="ideas-hint" style="text-align:left;margin:8px 0 0;">Showing ${list.length} of ${rs.length}. Tap a name to see their answers.</p>`;
+      document.getElementById('afmSortSel').addEventListener('change', e => { const [k, dir] = e.target.value.split('|'); state.admFormSortKey = k || ''; state.admFormSortDir = dir || 'asc'; paint(); });
+    } else
     tbl.innerHTML = orphHtml + `<div style="overflow:auto;max-height:70vh;border:2px solid var(--brand-brown);border-radius:12px;background:#fff;"><table style="border-collapse:collapse;min-width:100%;">
       <thead><tr><th class="afm-sort" data-sort="name" title="Tap to sort A–Z / Z–A" style="${th}left:0;z-index:2;cursor:pointer;">Name${sortMark('name')}</th><th style="${th}">Status</th><th style="${th}">Paid</th>${pay ? `<th style="${th}">Total</th>` : ''}<th style="${th}">Contact</th><th class="afm-sort" data-sort="at" title="Tap to sort earliest / latest" style="${th}cursor:pointer;">Signed up${sortMark('at')}</th>${fields.map(x => `<th class="afm-sort" data-sort="f:${escapeCm(x.id)}" title="${escapeCm(richPlain(x.label))} — tap to sort empty → filled in" style="${th}cursor:pointer;">${escapeCm(richPlain(x.label).slice(0, 40))}${sortMark('f:' + x.id)}</th>`).join('')}</tr></thead>
-      <tbody>${list.map(r => `<tr class="afm-row" data-i="${rs.indexOf(r)}" style="cursor:pointer;"><td style="${td}position:sticky;left:0;background:#fff;font-weight:700;">${escapeCm(r.name)}${r.guest ? ' <small style="font-weight:400;color:#776867;">(guest)</small>' : ''}${over(r).length ? ' <span title="Picked more than the limit">⚠️</span>' : ''}</td><td style="${td}white-space:nowrap;">${stLabel(r)}</td><td style="${td}white-space:nowrap;">${payBtn(r)}</td>${pay ? `<td style="${td}white-space:nowrap;">${r.total != null ? escapeCm(calMoney(r.total, sym)) : ''}</td>` : ''}<td style="${td}">${escapeCm(r.contact || '')}</td><td style="${td}white-space:nowrap;">${escapeCm(admWhen(r.at))}</td>${fields.map(x => `<td style="${td}">${escapeCm(admFormFmt((r.answers || {})[x.id]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <tbody>${list.map(r => `<tr class="afm-row" data-i="${rs.indexOf(r)}" style="cursor:pointer;"><td style="${td}position:sticky;left:0;background:#fff;font-weight:700;"><span style="display:flex;align-items:center;gap:8px;"><span style="flex:1;">${escapeCm(r.name)}${r.guest ? ' <small style="font-weight:400;color:#776867;">(guest)</small>' : ''}${over(r).length ? ' <span title="Picked more than the limit">⚠️</span>' : ''}</span>${pplAskHtml(ev, r.userId, r.name)}</span></td><td style="${td}white-space:nowrap;">${stLabel(r)}</td><td style="${td}white-space:nowrap;">${payBtn(r)}</td>${pay ? `<td style="${td}white-space:nowrap;">${r.total != null ? escapeCm(calMoney(r.total, sym)) : ''}</td>` : ''}<td style="${td}">${escapeCm(r.contact || '')}</td><td style="${td}white-space:nowrap;">${escapeCm(admWhen(r.at))}</td>${fields.map(x => `<td style="${td}">${escapeCm(admFormFmt((r.answers || {})[x.id]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <p class="ideas-hint" style="text-align:left;margin:6px 0 0;">Showing ${list.length} of ${rs.length}. Tap a name to see all their answers. Swipe sideways to see every question.</p>`;
     tbl.querySelectorAll('.afm-pay').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const r = rs.find(x => String(x.userId) === b.dataset.uid); if(r) setPaid(r, b); }));
     tbl.querySelectorAll('.afm-sort').forEach(h => h.addEventListener('click', () => { const k = h.dataset.sort; if(state.admFormSortKey === k) state.admFormSortDir = state.admFormSortDir === 'desc' ? 'asc' : 'desc'; else { state.admFormSortKey = k; state.admFormSortDir = 'asc'; } paint(); }));
@@ -13049,7 +13111,7 @@ async function wireAdmForms(){
       catch(e){ m.style.color = '#c00'; m.textContent = e.message; btn.disabled = false; }
     }));
     openPerson = r => {
-      if(r.noForm) return toManage(); // added by you, so there are no answers to show
+      if(r.noForm) return calPersonPopup(ev, r.userId, r.name); // added by you, so there are no answers to change
       const rp = ideaPopup(`<h3 style="margin:0 0 4px;">${escapeCm(r.name)}</h3><p class="ideas-hint" style="text-align:left;margin:0 0 10px;">${stLabel(r)}${r.contact ? ' · ' + escapeCm(r.contact) : ''}${r.at ? ' · 🕒 Signed up ' + escapeCm(admWhen(r.at)) : ''}${pay ? (r.paid ? ' · <b style="color:#2a7a4a;">💳 Paid</b>' : ' · <span style="color:#b3261e;">not paid</span>') : ''}${r.total != null ? ' · ' + escapeCm(calMoney(r.total, sym)) : ''}</p>
         ${(r.addons || []).length ? `<p style="margin:0 0 8px;"><b>Add-ons:</b> ${escapeCm(aoLabel(r))}</p>` : ''}
         ${r.receipt ? `<div style="margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#fff7e0;border:2px solid #e6c36a;"><b>🧾 e-Transfer receipt</b><br><button type="button" class="rcView" data-url="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" data-name="${escapeCm(r.name)}" aria-label="Open the receipt" style="border:0;background:none;padding:0;margin-top:6px;cursor:pointer;"><img src="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" alt="" loading="lazy" style="display:block;max-height:220px;max-width:100%;border-radius:10px;border:1px solid #e3d2cf;"></button></div>` : ''}
@@ -13092,8 +13154,8 @@ async function wireAdmForms(){
         const m = rp.wrap.querySelector('#afmWaMsg'); e.target.disabled = true; m.style.color = '#776867'; m.textContent = 'Looking up their number…';
         const users = await calLoadUsers(); e.target.disabled = false; m.textContent = '';
         const u = (users || []).find(x => String(x.id) === String(r.userId || r.id)) || {}, phone = u.phone || (/^[+\d\s().-]{7,}$/.test(r.contact || '') ? r.contact : '');
-        const first = String(r.name || '').split(' ')[0] || '';
-        admWaPrompt('💬 Message ' + (r.name || ''), r.name, phone, `Salam ${first}, for your registration in ${ev.title} I want to ask `, 'this message');
+        if(!state.waTemplates) await loadWaTemplates();
+        admWaPrompt('💬 Message ' + (r.name || ''), r.name, phone, waEventMsg('eventAsk', r.name, ev), 'this message');
       });
       [['#afmUpd','updated'],['#afmRem','reminder']].forEach(([sel, mode]) => rp.wrap.querySelector(sel).addEventListener('click', () => admEmailEditor(ev, [{ id: r.userId, name: r.name }], mode)));
       rp.wrap.querySelector('#afmResend').addEventListener('click', async e => {
@@ -13144,14 +13206,14 @@ document.addEventListener('toggle', e => {
   if(d && d.classList && d.classList.contains('adm-sec')) (state.admOpen = state.admOpen || {})[d.dataset.sec] = d.open;
 }, true);
 // ONE notifications section: join requests + submitted events + submitted resources together.
-function admSubCount(){ return (state.cmAdminEventSugs || []).length + (state.cmAdminResSugs || []).length + (state.apSugs || []).length; } // submitted events / resources waiting for approval
+function admSubCount(){ return (state.admRems || []).length + (state.cmAdminEventSugs || []).length + (state.cmAdminResSugs || []).length + (state.apSugs || []).length; } // submitted events / resources waiting for approval
 function admJoinCount(){ return joinPeople(state.cmAdminJoinRequests).length; } // people asking to join a club
 function admInboxCount(){
   return admJoinCount() + admSubCount();
 }
 function inboxAdminHtml(lead, mode){ // mode 'subs' = submitted events/resources only, 'joins' = club requests only, else both
   const n = mode === 'subs' ? admSubCount() : mode === 'joins' ? admJoinCount() : admInboxCount();
-  const body = [mode !== 'subs' && (state.cmAdminJoinRequests || []).length ? joinRequestsAdminHtml() : '', (!lead && mode !== 'joins' && (state.cmAdminEventSugs || []).length) ? eventSuggestionsAdminHtml() : '', (!lead && mode !== 'joins' && (state.cmAdminResSugs || []).length) ? resourceSuggestionsAdminHtml() : '', (!lead && mode !== 'joins') ? apSugHtml() : ''].join('');
+  const body = [!lead && mode !== 'joins' ? remindersAdminHtml() : '', mode !== 'subs' && (state.cmAdminJoinRequests || []).length ? joinRequestsAdminHtml() : '', (!lead && mode !== 'joins' && (state.cmAdminEventSugs || []).length) ? eventSuggestionsAdminHtml() : '', (!lead && mode !== 'joins' && (state.cmAdminResSugs || []).length) ? resourceSuggestionsAdminHtml() : '', (!lead && mode !== 'joins') ? apSugHtml() : ''].join('');
   const refresh = `<button type="button" class="club-guide-btn" id="inboxRefresh" style="padding:6px 14px;font-size:12px;margin:0 0 8px;">↻ Check for new</button><span style="display:block;font-size:11px;color:#776867;line-height:1.4;margin:0 0 8px;">Refreshes when you open this page — ${mode === 'joins' ? 'you also get one email a day at 12 pm when someone new signed up.' : 'you also get one email per person, a few minutes after they send it.'}</span>`;
   return admSec('inbox', `${mode === 'subs' ? '📥 Submissions' : mode === 'joins' ? '🙋 Club requests' : '🔔 Notifications'}${n ? `<span class="adm-badge">${n}</span>` : ''}`, refresh + (n ? body : '<p class="av-msg" style="margin:0;">Nothing waiting — you\'re all caught up. 🎉</p>'), n > 0, 'flat');
 }
@@ -13572,6 +13634,36 @@ async function cmAdminLoadEventSuggestions(){
     state.cmAdminEventSugs = res.ok ? sugOpen((await res.json()).suggestions) : [];
   } catch { state.cmAdminEventSugs = []; }
 }
+// ⏰ Reminder emails for 4DS events (3 days before + the day of). Nobody is emailed until Send is tapped; Skip only drops that one.
+const remKey = x => [x.ev, x.kind, x.day].join('|'), remWhen = x => x.days <= 0 ? 'Today' : x.days === 1 ? 'Tomorrow' : 'In ' + x.days + ' days';
+function remindersAdminHtml(){
+  const list = state.admRems || []; if(!list.length) return '';
+  return `<div class="cp-box"><h4 style="margin:0 0 2px;">⏰ Event reminders (${list.length})</h4><p class="ideas-hint" style="text-align:left;margin:0;">An email to everyone going. Nothing goes out until you tap Send.</p>
+    ${list.map(x => { const k = escapeCm(remKey(x)); return `<div class="ppl-row rem-card" data-k="${k}"><b style="display:block;font-size:16px;overflow-wrap:anywhere;">${escapeCm(x.title)}</b><p class="ppl-info">${x.kind === 'day' ? 'Day-of reminder' : '3-day reminder'} · <b>${remWhen(x)}</b> <small>(${escapeCm(x.when)}${x.time ? ', ' + escapeCm(x.time) : ''})</small></p>
+      <div class="ppl-acts"><button type="button" class="rem-go g on" data-k="${k}">${x.sending ? 'Finish sending' : `Send to ${x.n} ${x.n === 1 ? 'person' : 'people'}`}</button><button type="button" class="rem-see" data-k="${k}">See the email</button>${x.sending ? '' : `<button type="button" class="rem-skip x" data-k="${k}">Skip this one</button>`}</div><p class="ppl-info rem-msg" role="status" style="margin-top:6px;"></p></div>`; }).join('')}</div>`;
+}
+async function remLoad(){ try { const r = await fetch('/api/admin/event-reminders', { credentials:'include', cache:'no-store' }); if(r.ok) state.admRems = (await r.json()).items || []; } catch {} }
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('.rem-go, .rem-see, .rem-skip, .rem-undo'); if(!b) return;
+  const x = (state.admRems || []).concat(state.admRemGone || []).find(i => remKey(i) === b.dataset.k), card = b.closest('.rem-card'); if(!x) return;
+  const say = (t, bad) => { const m = card && card.querySelector('.rem-msg'); if(m){ m.style.color = bad ? '#b3261e' : '#2a7a4a'; m.textContent = t; } }, lock = on => card && card.querySelectorAll('button').forEach(y => { y.disabled = on; });
+  const call = async action => { const r = await fetch('/api/admin/event-reminders', { method:'POST', credentials:'include', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ ev: x.ev, kind: x.kind, day: x.day, action }) }), d = await r.json().catch(() => ({})); if(!r.ok) throw new Error(d.error || 'That didn’t work. Please try again.'); return d; };
+  const gone = () => { state.admRemGone = [x]; state.admRems = (state.admRems || []).filter(i => remKey(i) !== remKey(x)); };
+  lock(true);
+  try {
+    if(b.classList.contains('rem-see')){
+      const d = await call('preview'); lock(false);
+      const { wrap } = ideaPopup(`<h3 style="margin:0 44px 2px 0;">${escapeCm(d.subject)}</h3><p class="ideas-hint" style="text-align:left;margin:0 0 8px;">This is ${escapeCm(d.name)}’s copy. Everyone gets their own name and answers.</p><iframe title="The email" sandbox style="width:100%;height:62vh;border:2px solid #f2d8d7;border-radius:12px;background:#fff;"></iframe>`);
+      wrap.querySelector('iframe').srcdoc = d.html; return;
+    }
+    if(b.classList.contains('rem-skip')){ await call('skip'); gone(); if(card) card.innerHTML = `<div class="ppl-top"><span style="flex:1;min-width:0;">Skipped: ${escapeCm(x.title)}</span><button type="button" class="fb-mini rem-undo" data-k="${escapeCm(remKey(x))}">Undo</button></div>`; return; }
+    if(b.classList.contains('rem-undo')){ await call('unskip'); await remLoad(); return render(); }
+    say('Sending…'); let d = await call('send'), n = 0;
+    while(d.left > 0 && n++ < 200){ say(`Sending… ${d.total - d.left} of ${d.total}`); d = await call('send'); }
+    gone(); const miss = [d.noEmail.length ? 'No email on file for ' + d.noEmail.join(', ') + '.' : '', d.failed.length ? 'It didn’t go through for ' + d.failed.join(', ') + '.' : ''].filter(Boolean).join(' ');
+    if(card) card.innerHTML = `<p class="ppl-info">${d.sent ? `<b style="color:#2a7a4a;">✓ Sent to ${d.sent} ${d.sent === 1 ? 'person' : 'people'}</b>` : '<b>Nobody was emailed</b>'} · ${escapeCm(x.title)}${miss ? '<br>' + escapeCm(miss) + ' You can message them from the event’s People tab.' : ''}</p>`;
+  } catch(err){ lock(false); say(err.message, true); }
+});
 function eventSuggestionsAdminHtml(){
   const list = state.cmAdminEventSugs;
   if(!list) return '';
@@ -13638,6 +13730,7 @@ const WA_DEFAULTS = {
   welcome: "Hi {first}! 🌸 Welcome to 4DASISTAS — we're so happy you're here! Log in with your username and PIN at 4dasistas.ca, add your availability, and say hi in your club 💛",
   stayRemind: "Hi {first}! 🌸 The squads are now full clubs on 4DASISTAS! Please log in here and tell us which ones you want to stay in: {link}\n\nThere's no limit on how many clubs you can join — but inactive members who don't communicate in the group will be removed 💛",
   eventRemind: "Hi {first}! 🌸 Friendly reminder about {event} on {date}{time}{place} — we're looking forward to seeing you! 💛 4dasistas.ca/#/clubs",
+  eventAsk: "Salam {first}! I wanted to ask you about {event}: ",
   payRemind: "Hi {first}! 💳 A gentle reminder that your payment for {event} ({amount}) is still outstanding. Thank you! 💛",
   joinDecline: "Hi {first}, thanks for requesting the {club} club on 4DASISTAS. We couldn't approve it this time — message us if you have questions.",
 };
@@ -13667,8 +13760,9 @@ function waTemplatesAdminHtml(){
     ${f('welcome', '👋 Welcome a new member', 'The "💬 WhatsApp" buttons on a profile. Use {first} / {name}.')}
     ${f('joinAccept', '✅ Club request accepted — welcome + rules', 'Offered after you accept a club request. {club} = club, {link} = the club\'s WhatsApp group link.')}
     ${f('stayRemind', '🪁 Squads → clubs reminder', 'Sent from “Squads moving to clubs”. {link} = the confirm link.')}
-    ${f('eventRemind', '📅 Event reminder (per person)', 'The 💬 button next to each attendee in an event. {event}, {date}, {time}, {place}.')}
-    ${f('payRemind', '💳 Payment reminder (per person)', 'The 💳 button next to someone who hasn\'t paid. {event}, {amount}.')}
+    ${f('eventAsk', '💬 Ask an attendee something', 'The round WhatsApp button next to each attendee. You finish the sentence in WhatsApp. {event}, {date}.')}
+    ${f('eventRemind', '📅 Event reminder (per person)', 'The “Send reminder” button under each attendee in an event. {event}, {date}, {time}, {place}.')}
+    ${f('payRemind', '💳 Payment reminder (per person)', 'The “Ask to pay” button under someone who hasn\'t paid. {event}, {amount}.')}
     ${f('joinDecline', '❌ Club request declined', 'Offered after you decline a join request.')}
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;"><button type="button" class="club-guide-btn" id="waTplSave" style="background:var(--blush);">Save wording</button><button type="button" class="club-guide-btn" id="waTplReset" style="padding:6px 14px;font-size:12px;">Reset all to default</button></div>
     <span id="waTplStatus" style="font-size:12px;display:block;margin-top:6px;"></span></div>`;
@@ -13812,7 +13906,8 @@ async function admNotifPoll(){
   if(state.cmAdminLoggedIn !== true) return;
   admNotif.lastPoll = Date.now();
   const get = async u => { try { const r = await fetch(u, { credentials:'include' }); return r.ok ? await r.json() : null; } catch { return null; } };
-  const [j, e, rs, ap] = await Promise.all([get('/api/admin/join-requests'), get('/api/admin/event-suggestions'), get('/api/admin/resource-suggestions'), get('/api/admin/apply-suggestions')]);
+  const [j, e, rs, ap, rem] = await Promise.all([get('/api/admin/join-requests'), get('/api/admin/event-suggestions'), get('/api/admin/resource-suggestions'), get('/api/admin/apply-suggestions'), get('/api/admin/event-reminders')]);
+  if(rem){ const was = (state.admRems || []).map(remKey).join(); state.admRems = rem.items || []; if(was !== state.admRems.map(remKey).join() && state.tab === 'admin') setTimeout(render, 0); }
   if(ap){ const gone = new Set(state.apSugGone || []), list = (ap.suggestions || []).filter(x => !gone.has(x.id)), was = (state.apSugs || []).map(x => x.id).join(); state.apSugs = list; if(was !== list.map(x => x.id).join() && state.tab === 'admin') setTimeout(render, 0); } // job / volunteer postings count as submissions
   if(!j && !e && !rs){ admNotif.failed = true; if(state.tab === 'admin') render(); return; }
   admNotif.failed = false; admNotif.done = true;
@@ -14489,7 +14584,7 @@ function admNeedsHtml(){
   if(state.admGroup !== 'todo') return ''; // only on the Submissions tab
   if(!state.admNeeds){ admNeedsLoad(); return ''; }
   const n = state.admNeeds, inbox = admInboxCount();
-  const chips = [[admSubCount(), '📥', 'submissions to approve', 'todo'], [admJoinCount(), '🙋', 'club join requests', 'settings'], [n.pendingRsvps, '⏳', 'RSVPs to approve', 'events'], [n.tbdKeen, '🕒', 'undated events with interest', 'events'], [n.dupes, '🧬', 'possible duplicate accounts', 'people']].filter(c => c[0] > 0);
+  const chips = [[admSubCount(), '📥', 'submissions waiting', 'todo'], [admJoinCount(), '🙋', 'club join requests', 'settings'], [n.pendingRsvps, '⏳', 'RSVPs to approve', 'events'], [n.tbdKeen, '🕒', 'undated events with interest', 'events'], [n.dupes, '🧬', 'possible duplicate accounts', 'people']].filter(c => c[0] > 0);
   return `<div class="cp-box" style="margin:10px 0;padding:10px 12px;"><p style="margin:0 0 6px;font-weight:800;">${chips.length ? '🔔 Needs you' : !admNotif.done ? (admNotif.failed ? '⚠️ Couldn\'t check just now.' + (state.admGroup === 'todo' ? ' Tap Refresh.' : '') + '' : '⏳ Checking what needs you…') : '✅ Nothing needs you right now'} ${state.admGroup === 'todo' ? '<button type="button" class="fb-mini" id="admNeedsRefresh" style="float:right;font-weight:600;">🔄 Refresh</button>' : ''}</p>${chips.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${chips.map(([c, ic, l, g]) => `<button type="button" class="filter-chip adm-need" data-needgroup="${g}" style="min-height:40px;">${ic} <b>${c}</b> ${l}</button>`).join('')}</div>` : ''}<button type="button" class="adm-need-refresh" style="margin-top:6px;border:none;background:none;color:#776867;font-size:12px;text-decoration:underline;cursor:pointer;">↻ refresh</button></div>`;
 }
 // 📝 Sign ups tab: edit the public sign-up / log-in form (title, intro, which questions show, good-to-knows) + see club requests.
@@ -14533,7 +14628,7 @@ function admGroupTilesHtml(lead, cur){
   const tile = (id, icon, title, hint, badge) => `<button type="button" class="adm-tile${cur === id ? ' on' : ''}" data-group="${id}" aria-pressed="${cur === id}"><span class="adm-tile-ic">${icon}</span><span class="adm-tile-t">${title}</span><span class="adm-tile-h">${hint}</span>${badge ? `<span class="adm-badge adm-tile-b">${badge}</span>` : ''}</button>`;
   const n = state.admNeeds || {};
   return `<nav class="adm-tiles" aria-label="Admin sections">
-    ${lead ? '' : tile('todo', inkBubble('mailbox', '#e2ddf4', '#6b5aa8'), 'Submissions', 'Events, resources &amp; job postings to approve', admSubCount())}
+    ${lead ? '' : tile('todo', inkBubble('mailbox', '#e2ddf4', '#6b5aa8'), 'Submissions', 'Event reminders to send, plus events, resources &amp; job postings to approve', admSubCount())}
     ${tile('events', inkBubble('tearcal', '#d6e8f7', '#4f7aa3'), '4DS Calendar', lead ? 'Sign-ups · forms · answers' : 'Hosted events · calendar · sign-ups · payments', (n.pendingRsvps || 0))}
     ${lead ? '' : tile('calendar', inkBubble('megaphone', '#cfe8dc', '#3b7a62'), 'Public Calendar', 'Add &amp; edit public events', '')}
     ${lead ? '' : tile('resources', inkBubble('street', '#fbd9c6', '#b3592f'), 'Resources', 'Businesses · genres', (state.cmAdminResSugs || []).length || '')}
@@ -15437,7 +15532,7 @@ function wireClubAdminPanel(){
   const reloadProfiles = document.getElementById('admReloadProfiles');
   if(reloadProfiles) reloadProfiles.addEventListener('click', async () => { reloadProfiles.disabled = true; reloadProfiles.textContent = 'Loading…'; await cmAdminLoadAllMembers(); render(); });
   const inboxRefresh = document.getElementById('inboxRefresh');
-  if(inboxRefresh) inboxRefresh.addEventListener('click', async () => { inboxRefresh.disabled = true; inboxRefresh.textContent = 'Checking…'; await Promise.all([cmAdminLoadAllMembers(), apSugLoad()]); render(); });
+  if(inboxRefresh) inboxRefresh.addEventListener('click', async () => { inboxRefresh.disabled = true; inboxRefresh.textContent = 'Checking…'; await Promise.all([cmAdminLoadAllMembers(), apSugLoad(), remLoad()]); render(); });
   document.querySelectorAll('.adm-sort').forEach(b => b.addEventListener('click', () => { if((state.cmAdminMemberSort || 'alpha') === b.dataset.sort) state.cmAdminMemberDir = state.cmAdminMemberDir === 'rev' ? 'fwd' : 'rev'; else { state.cmAdminMemberSort = b.dataset.sort; state.cmAdminMemberDir = 'fwd'; } render(); }));
   const memberSearch = document.getElementById('admMemberSearch');
   if(memberSearch && !memberSearch.dataset.wired){

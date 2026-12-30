@@ -89,6 +89,7 @@
 import { financeApi, financeBackup } from "./finance.js";
 import { regMail, rmTicket, rmBox, rmList, rmBtn, rmLink } from "./regmail.js";
 import { cohostNotify, cohostApi, cohostAdmin, cohostDrop, cohostPage } from "./cohost.js";
+import { remindersApi, remindersCron } from "./reminders.js";
 import { potluckApi, potluckOn, potluckDrop, potluckForget, potluckMove } from "./potluck.js";
 import { receiptRead, receiptSave, receiptMove, receiptDrop, receiptFiles, receiptResponse } from "./receipts.js";
 
@@ -1881,7 +1882,8 @@ const calConfirmEmail = (env, ctx, ev, p) => ctx.waitUntil((async () => {
       after: mineUrl ? "The “View or change my answers” link is just for you, so please don't share it." : "",
       footer: "Keep this email as your confirmation. Questions? Just reply, or write to admin@4dasistas.ca." });
     const att = await receiptFiles(env, p.receiptId, p.name);
-    await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [p.email], subject: p.subject ? String(p.subject).slice(0, 150) : p.mode === "updated" ? `Updated: ${ev.title}` : p.mode === "reminder" ? `Reminder: ${ev.title}` : `${wl ? "Waitlist" : "Registration confirmed"}: ${ev.title}`, html, reply_to: CAL_ADMIN_MAIL, ...(att.length ? { attachments: att } : {}) });
+    const rs = await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [p.email], subject: p.subject ? String(p.subject).slice(0, 150) : p.mode === "updated" ? `Updated: ${ev.title}` : p.mode === "reminder" ? `Reminder: ${ev.title}` : `${wl ? "Waitlist" : "Registration confirmed"}: ${ev.title}`, html, reply_to: CAL_ADMIN_MAIL, ...(att.length ? { attachments: att } : {}) });
+    return rs.ok;
   } catch (e) { console.error("registration email failed", String(e && e.message || e)); }
 })());
 // 💛 A cancelled spot, or a cancelled event (dates = every date this person had, for a repeating event).
@@ -2281,11 +2283,31 @@ const emailQRun = async (env, ctx) => {
     await env.SITE_DATA.put(emailQKey(evId), JSON.stringify(q));
   }
 };
+const calStartMin = (t) => { const m = String(t || "").match(/(\d{1,2})(?::(\d{2}))?\s*(a\.?m|p\.?m)?/i); if (!m) return null; let h = Number(m[1]) % 12; const ap = (m[3] || "").toLowerCase(); if (ap.startsWith("p") || (!ap && h >= 1 && h < 8)) h += 12; return h * 60 + Number(m[2] || 0); };
+// What the reminder queue needs from here (see reminders.js).
+const torontoMin = () => { const [h, m] = new Date().toLocaleString("en-GB", { timeZone: "America/Toronto", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).split(":").map(Number); return h * 60 + m; };
+const remArgs = (ev, r, ent, w) => ({ mode: "reminder", customMsg: w.message, subject: w.subject, answers: (ent && ent.answers) || {}, name: (ent && ent.name) || r.name || "", status: "going", paid: !!r.paid, total: ent ? ent.total : undefined, ...(ent && String(r.id).startsWith("g:") ? { gid: r.id } : {}), addons: (((ev.form && ev.form.payment) || {}).addons || []).filter((a) => ((ent && ent.addons) || []).includes(a.id)).map((a) => a.label) });
+const remRun = async (env, ev, p) => { let job = null; calConfirmEmail(env, { waitUntil: (x) => { job = x; } }, ev, p); return job; };
+const remKit = () => ({ today: bmToronto, nowMin: torontoMin, startMin: calStartMin, calEach, readClubCal, readForm, when: (ev) => calWhen(ev),
+  mail: async (env, ev, r, ent, w) => { // "sent" | "noemail" | "failed"
+    let email = okEmail(ent && ent.email) || okEmail(ent && ent.contact) || okEmail(r.email);
+    if (!email && !String(r.id).startsWith("g:")) { const u = await readUser(env, r.id); email = okEmail(u && u.email); }
+    if (!email) return "noemail";
+    const p = { ...remArgs(ev, r, ent, w), email }; let ok = await remRun(env, ev, p);
+    if (ok === false) { await sleepMs(1500); ok = await remRun(env, ev, p); } // refused (too many at once): one more try
+    return ok ? "sent" : "failed";
+  },
+  preview: async (env, ev, r, ent, w) => { const cap = []; await remRun({ ...env, __capture: cap, RESEND_API_KEY: "preview" }, ev, { ...remArgs(ev, r, ent, w), email: "preview@example.com" }); return { subject: (cap[0] || {}).subject || "", html: (cap[0] || {}).html || "", name: r.name || "" }; },
+  tell: async (env, list) => {
+    if (!env.RESEND_API_KEY || !env.ADMIN_NOTIFY_EMAIL) return; const n = list.length;
+    const res = await postResend(env, { from: env.FROM_EMAIL || "4DASISTAS <updates@4dasistas.ca>", to: [env.ADMIN_NOTIFY_EMAIL], subject: n === 1 ? `Send this reminder? ${list[0].title}` : `${n} event reminders are waiting for your OK`,
+      html: emailShell(env, { emoji: "⏰", title: n === 1 ? "A reminder is waiting for your OK" : `${n} reminders are waiting for your OK`, preheader: list.map((x) => x.title).join(", ").slice(0, 200), body: `${list.map((x) => `<p style="margin:0 0 12px"><strong>${escapeHtml(x.title)}</strong><br><span style="color:#776867">${escapeHtml(x.when[0].toUpperCase() + x.when.slice(1))} · ${x.n} going</span></p>`).join("")}<p style="margin:16px 0 4px">${emailBtn((env.SITE_ORIGIN || "https://4dasistas.ca") + "/#/admin", "Send or skip →")}</p>`, footer: "Nothing is sent to anyone until you tap Send on the Submissions page." }) });
+    if (!res.ok) console.error("reminder notice refused", res.status);
+  } });
 const calSendReminders = async (env, ctx) => {
   const hr = Number(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto", hour: "2-digit", hour12: false })) % 24;
   const daytime = hr >= 8 && hr < 20;
   const nowMin = hr * 60 + Number(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto", minute: "2-digit" }));
-  const startMin = (t) => { const m = String(t || "").match(/(\d{1,2})(?::(\d{2}))?\s*(a\.?m|p\.?m)?/i); if (!m) return null; let h = Number(m[1]) % 12; const ap = (m[3] || "").toLowerCase(); if (ap.startsWith("p") || (!ap && h >= 1 && h < 8)) h += 12; return h * 60 + Number(m[2] || 0); };
   const todayT = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const soonT = new Date(Date.parse(todayT + "T12:00:00Z") + 2 * 86400000).toISOString().slice(0, 10);
   let budget = 10;
@@ -2301,7 +2323,7 @@ const calSendReminders = async (env, ctx) => {
   for (const ev of calEach(await readClubCal(env))) {
     if (budget <= 0) break;
     if (ev.tbd || !ev.date || (ev.date !== todayT && ev.date !== soonT)) continue;
-    const sm = ev.date === todayT ? startMin(ev.time) : null, hoursSoon = sm != null && nowMin > sm - 150 && nowMin <= sm - 45;
+    const sm = ev.date === todayT ? calStartMin(ev.time) : null, hoursSoon = sm != null && nowMin > sm - 150 && nowMin <= sm - 45;
     if (!daytime && !hoursSoon) continue;
     const kind = hoursSoon ? "hours" : ev.date === todayT ? "day" : "soon", key = `evrem:${ev.id}${ev.remKey || ""}:${kind}`;
     let st = {}; try { st = JSON.parse((await env.SITE_DATA.get(key)) || "{}") || {}; } catch {}
@@ -2326,7 +2348,7 @@ const calContactUrl = (v) => { const t = String(v || "").trim(); if (!t) return 
 const calClosed = (ev) => !!(ev && !ev.tbd && /^\d{4}-\d{2}-\d{2}$/.test(ev.rsvpBy || "") && bmToronto() > ev.rsvpBy);
 const calRsvpOut = (ev) => ({ rsvpBy: ev.rsvpHide ? "" : ev.rsvpBy || "", closed: calClosed(ev) });
 const calFields = (b) => calNormDates(calFieldsRaw(b), b.altDates);
-const calFieldsRaw = (b) => ({ rsvpHide: b.rsvpHide === true, mapUrl: b.mapUrl ? (isGoogleMapsUrl(b.mapUrl) || "") : "", title: cleanCalText(b.title, 80), potluck: typeof b.potluck === "boolean" ? b.potluck : undefined, date: String(b.date || ""), time: cleanCalText(b.time, 30), place: cleanCalText(b.place, 200), rsvpBy: /^\d{4}-\d{2}-\d{2}$/.test(String(b.rsvpBy || "")) ? String(b.rsvpBy) : "", desc: String(b.desc || "").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, " ").trim().slice(0, 3000), capacity: Math.max(0, Math.min(5000, parseInt(b.capacity, 10) || 0)), placePrivate: b.placePrivate === true, signup: ["rsvp", "form", "msg"].includes(b.signup) ? b.signup : "", contactUrl: calContactUrl(b.contactUrl), spotsAlert: calSpotsAlert(b.spotsAlert), priceText: cleanCalText(b.priceText, 30), inviteOnly: b.inviteOnly === true, endDate: (/^\d{4}-\d{2}-\d{2}$/.test(String(b.endDate || "")) && String(b.endDate) > String(b.date || "") && (Date.parse(String(b.endDate)) - Date.parse(String(b.date))) <= 30 * 86400000) ? String(b.endDate) : "" })
+const calFieldsRaw = (b) => ({ rsvpHide: b.rsvpHide === true, mapUrl: b.mapUrl ? (isGoogleMapsUrl(b.mapUrl) || "") : "", title: cleanCalText(b.title, 80), potluck: typeof b.potluck === "boolean" ? b.potluck : undefined, date: String(b.date || ""), time: cleanCalText(b.time, 30), place: cleanCalText(b.place, 200), rsvpBy: /^\d{4}-\d{2}-\d{2}$/.test(String(b.rsvpBy || "")) ? String(b.rsvpBy) : "", desc: String(b.desc || "").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, " ").trim().slice(0, 3000), capacity: Math.max(0, Math.min(5000, parseInt(b.capacity, 10) || 0)), placePrivate: b.placePrivate === true, signup: ["rsvp", "form", "msg"].includes(b.signup) ? b.signup : "", contactUrl: calContactUrl(b.contactUrl), spotsAlert: calSpotsAlert(b.spotsAlert), priceText: cleanCalText(b.priceText, 30), inviteOnly: b.inviteOnly === true, waGroup: b.waGroup === true, endDate: (/^\d{4}-\d{2}-\d{2}$/.test(String(b.endDate || "")) && String(b.endDate) > String(b.date || "") && (Date.parse(String(b.endDate)) - Date.parse(String(b.date))) <= 30 * 86400000) ? String(b.endDate) : "" })
 // 🔒 "Only people who signed up see the location": blank the place / map (and map blocks) for everyone else.
 const calHidePlace = (ev, out, canSee) => { if (!ev.placePrivate || canSee) return { ...out, placePrivate: !!ev.placePrivate }; return { ...out, place: "", mapUrl: "", placeHidden: true, placePrivate: true, blocks: (out.blocks || []).filter((b) => b && b.type !== "map") }; };;
 // 📅 "Pick your weekend": an event can be offered on several dates (altDates = the other ones; `date` is always the earliest). People choose one, or say any of them works.
@@ -3776,6 +3798,10 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     if (path === "/api/event-form-config" && request.method === "GET") return jsonResponse(await readEventFormCfg(), 200, { ...corsHeaders, "Cache-Control": "no-store" });
     // SECURITY: the admin routes between here and the main admin guard further down run BEFORE that guard, so they check the main-admin session themselves.
     if ((path === "/api/admin/event-form-config" || path.startsWith("/api/admin/featured") || path.startsWith("/api/admin/club-leader-emails") || path === "/api/admin/needs" || path === "/api/admin/steps" || path === "/api/admin/step-rounds" || path === "/api/admin/stay-status" || path.startsWith("/api/admin/step-pledges") || path.startsWith("/api/admin/step-participants") || path.startsWith("/api/admin/badminton/")) && !(await isAdminRequest(env, request))) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
+    if (path === "/api/admin/event-reminders") { // ⏰ reminder emails waiting for Send / Skip (main admin only)
+      if (!(await isAdminRequest(env, request))) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
+      return remindersApi(request, env, (o, st = 200) => jsonResponse(o, st, { ...corsHeaders, "Cache-Control": "no-store" }), remKit());
+    }
     if (path === "/api/admin/club-leader-emails" && request.method === "GET") return jsonResponse(await readLeaderEmails(env), 200, { ...corsHeaders, "Cache-Control": "no-store" });
     { const lm = path.match(/^\/api\/admin\/club-leader-emails\/([^/]+)\/?$/);
       if (lm && request.method === "PUT") {
@@ -6142,7 +6168,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       return jsonResponse({ ok: true }, 200, corsHeaders);
     }
     // Wording of the WhatsApp messages the admin sends (availability reminder, notifications nudge, club accepted / declined). {first} {name} {club} are filled in.
-    const WA_KEYS = ["remind", "notif", "joinAccept", "joinDecline", "newPeriod", "welcome", "eventRemind", "payRemind", "stayRemind"];
+    const WA_KEYS = ["remind", "notif", "joinAccept", "joinDecline", "newPeriod", "welcome", "eventRemind", "payRemind", "stayRemind", "eventAsk"];
     if (path === "/api/admin/wa-templates" && request.method === "GET") {
       let t = {}; try { t = JSON.parse((await env.SITE_DATA.get("watemplates")) || "{}") || {}; } catch {}
       return jsonResponse({ templates: t }, 200, corsHeaders);
@@ -6479,7 +6505,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       const canEv = (e) => calClubs(e).some(canClub) || canForm(e);
       const roster = await readClubRoster(env);
       const clubTitle = (id) => (roster.find((c) => c.id === id) || {}).title || "";
-      const view = (e) => ({ ...(typeof e.potluck === "boolean" ? { potluck: e.potluck } : {}), priceText: e.priceText || "", placePrivate: !!e.placePrivate, inviteOnly: !!e.inviteOnly, endDate: e.endDate || "", altDates: e.altDates || [], signup: e.signup || "", contactUrl: e.contactUrl || "", spotsAlert: e.spotsAlert || null, id: e.id, slug: e.slug || "", clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, time: e.time || "", place: e.place || "", mapUrl: e.mapUrl || "", desc: e.desc || "", blocks: e.blocks || [], theme: e.theme || null, hosts: e.hosts || [], editToken: canForm(e) ? (e.editToken || "") : "", histN: e.histN || 0, rsvpBy: e.rsvpBy || "", rsvpHide: !!e.rsvpHide, form: canForm(e) ? (e.form || null) : null, hasForm: !!e.form, canForm: canForm(e), ...(leadCtx ? {} : { formLeads: e.formLeads || [] }), publicForm: !!e.publicForm, capacity: calCap(e), rsvps: e.rsvps || [], ...(e.tbd ? { tbd: true, interest: e.interest || [] } : {}) });
+      const view = (e) => ({ ...(typeof e.potluck === "boolean" ? { potluck: e.potluck } : {}), waGroup: !!e.waGroup, priceText: e.priceText || "", placePrivate: !!e.placePrivate, inviteOnly: !!e.inviteOnly, endDate: e.endDate || "", altDates: e.altDates || [], signup: e.signup || "", contactUrl: e.contactUrl || "", spotsAlert: e.spotsAlert || null, id: e.id, slug: e.slug || "", clubId: e.clubId, clubIds: calClubs(e), clubTitle: calClubs(e).map(clubTitle).filter(Boolean).join(" × "), title: e.title, date: e.date, time: e.time || "", place: e.place || "", mapUrl: e.mapUrl || "", desc: e.desc || "", blocks: e.blocks || [], theme: e.theme || null, hosts: e.hosts || [], editToken: canForm(e) ? (e.editToken || "") : "", histN: e.histN || 0, rsvpBy: e.rsvpBy || "", rsvpHide: !!e.rsvpHide, form: canForm(e) ? (e.form || null) : null, hasForm: !!e.form, canForm: canForm(e), ...(leadCtx ? {} : { formLeads: e.formLeads || [] }), publicForm: !!e.publicForm, capacity: calCap(e), rsvps: e.rsvps || [], ...(e.tbd ? { tbd: true, interest: e.interest || [] } : {}) });
       const all = await readClubCal(env);
       if (!adminCalMatch[1] && M === "GET") { const links = await bmCalLinks(env, all); return jsonResponse({ events: all.filter(canEv).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ ...view(e), ...(links.get(e.id) || {}) })) }, 200, corsHeaders); }
       let body = {};
@@ -7171,6 +7197,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
   async scheduled(controller, env, ctx) {
     if (controller.cron === "*/5 * * * *") {
       ctx.waitUntil(adminQFlush(env).catch((e) => console.log("admin emails failed", String(e && e.message))));
+      ctx.waitUntil(remindersCron(env, remKit()).catch((e) => console.error("event reminder queue failed", String(e && e.message))));
       ctx.waitUntil(clubDailySend(env, controller.scheduledTime || Date.now()).catch((e) => console.error("club daily email failed", String(e && e.message))));
       ctx.waitUntil((async () => { // duplicate accounts, a few at a time: "run" (set every night) = exact copies; a list of [id, id] = pairs the admin confirmed
         const job = (await env.SITE_DATA.get("job:mergedupes")) || ""; if (job !== "run" && job[0] !== "[") return;
