@@ -6518,7 +6518,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
       await writeClubCal(env, all);
       ctx.waitUntil(calAfterRemoval(env, ctx, ev.id, uid, calHadSpot(r)));
       let emailed = false;
-      if (email && env.RESEND_API_KEY) {
+      if (email && env.RESEND_API_KEY && b.quiet !== true) { // quiet: "Cancel, no email"
         emailed = true;
         const origin = env.SITE_ORIGIN || "https://4dasistas.ca";
         const html = regCancelMail(env, ev, { name, pick: r && r.pick, heading: "Your spot was cancelled", intro: "we're so sorry, we can't keep your spot for this event, so your registration has been cancelled.", note: reason });

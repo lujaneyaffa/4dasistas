@@ -7649,11 +7649,11 @@ const calEvById = id => (state.clubCal || []).concat(state.clubCalTbd || []).fin
 async function calAskOnWa(ev, id, name){ const phone = await calAttPhone(ev, id); if(!state.waTemplates) await loadWaTemplates(); admWaPrompt('Message ' + name, name, phone, waEventMsg('eventAsk', name, ev), 'this message'); }
 document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('.ppl-ask, .ppl-name[data-pev]'); if(!b) return; e.preventDefault(); e.stopPropagation();
-  const ev = calEvById(b.dataset.pev); if(!ev) return;
+  const ev = state.calMgEv && state.calMgEv.id === b.dataset.pev ? state.calMgEv : calEvById(b.dataset.pev); if(!ev) return; // the event on screen first: on its own page the calendar may not be loaded
   if(b.classList.contains('ppl-name')) return calPersonPopup(ev, b.dataset.u, b.dataset.n);
   b.disabled = true; try { await calAskOnWa(ev, b.dataset.u, b.dataset.n); } finally { b.disabled = false; }
 }, true);
-async function calPersonPopup(ev, id, name){ // what they filled in, how they paid, and when
+async function calPersonPopup(ev, id, name, back){ // what they filled in, how they paid, and when
   const { wrap } = ideaPopup(`<h3 style="margin:0 44px 4px 0;">${escapeCm(name)}</h3><div class="ppl-pop"><p class="av-msg">Loading their answers…</p></div>`), box = wrap.querySelector('.ppl-pop');
   let d = null, err = ''; try { d = await calRespLoad(ev, true); } catch(x){ err = x.message; }
   const r = (ev.rsvps || []).find(x => String(x.id) === String(id)) || {}, a = ((d && d.responses) || []).find(x => String(x.userId) === String(id)) || {}, form = (d && d.form) || ev.form, pay = !!(form && form.payment), st = r.status || a.status;
@@ -7664,11 +7664,25 @@ async function calPersonPopup(ev, id, name){ // what they filled in, how they pa
     ${pay || r.paid ? line('Payment', calPayWords({ ...a, ...r }) + (a.total != null ? ' · Total ' + escapeCm(money(a.total)) : '')) : ''}${extras ? line('Add-ons', escapeCm(extras)) : ''}
     ${err ? `<p class="av-msg" style="color:#c00;">${escapeCm(err)}</p>` : a.answers && fields.length ? fields.map(f => line(escapeCm(richPlain(f.label)), ans(f))).join('') : `<p class="av-msg">${r.added ? 'You added them yourself, so there are no answers.' : 'No answers. This sign-up had no questions.'}</p>`}
     ${r.at ? line('When', pplTimeline(calTimes(r))) : ''}
-    <div class="ppl-acts" style="margin-top:14px;"><button type="button" class="ppl-pop-wa g on">Message on WhatsApp</button>${r.receipt ? `<button type="button" class="rcView" data-url="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" data-name="${escapeCm(name)}">See receipt</button>` : ''}${state.cmAdminLoggedIn === true && !String(id).startsWith('g:') ? '<button type="button" class="ppl-pop-prof">Open their profile</button>' : ''}</div>`;
+    <div class="ppl-acts" style="margin-top:14px;"><button type="button" class="ppl-pop-wa g on">Message on WhatsApp</button>${r.receipt ? `<button type="button" class="rcView" data-url="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" data-name="${escapeCm(name)}">See receipt</button>` : ''}${state.cmAdminLoggedIn === true && !String(id).startsWith('g:') ? '<button type="button" class="ppl-pop-prof">Open their profile</button>' : ''}</div>
+    ${r.id && st !== 'cancelled' ? `<div style="margin-top:14px;padding:10px 12px;border-radius:12px;background:#fdecea;border:2px solid #f3b8b3;"><b style="color:#b3261e;">Cancel their registration</b><p class="ideas-hint" style="text-align:left;margin:2px 0 8px;">They come off the list and their spot is freed. Anyone on the waitlist gets an email about it.</p><div class="ppl-acts"><button type="button" class="ppl-pop-cx x" data-q="1">Cancel, no email</button><button type="button" class="ppl-pop-cx x">Cancel and email them</button></div><div class="ppl-pop-cxm" role="status" style="font-size:13px;margin-top:6px;"></div></div>` : ''}`;
+  box.querySelectorAll('.ppl-pop-cx').forEach(b => b.addEventListener('click', async () => {
+    const quiet = b.dataset.q === '1', m = box.querySelector('.ppl-pop-cxm'), all = box.querySelectorAll('.ppl-pop-cx');
+    if(!confirm(`Cancel ${name}’s registration for “${ev.title}”?\n\n${quiet ? 'They won’t be emailed.' : 'They’ll get an email saying their spot was cancelled.'}`)) return;
+    all.forEach(x => { x.disabled = true; }); m.style.color = '#776867'; m.textContent = 'Cancelling…';
+    try {
+      const j = await clubCalAdminCall('/' + encodeURIComponent(ev.id) + '/cancel-registration', 'POST', { userId: id, quiet });
+      ev.rsvps = (j.event && j.event.rsvps) || []; const c = calEvById(ev.id); if(c) c.rsvps = ev.rsvps;
+      state.admFormData = null; document.querySelectorAll('.mem-pop').forEach(x => x.remove());
+      if(back) back(c || ev); else { state.calMgTab = 'people'; clubCalManage(c || ev); }
+      admToastLite(`✓ ${name} is off the list` + (j.emailed ? ' and was emailed' : quiet ? '' : '. No email address, so nobody was emailed'));
+    } catch(x){ m.style.color = '#c00'; m.textContent = x.message; all.forEach(y => { y.disabled = false; }); }
+  }));
   box.querySelector('.ppl-pop-wa').addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; try { await calAskOnWa(ev, id, name); } finally { b.disabled = false; } });
   const pr = box.querySelector('.ppl-pop-prof'); if(pr) pr.addEventListener('click', () => openAdminProfile(id));
 }
 function clubCalManage(ev){
+  state.calMgEv = ev;
   let usersCache = Array.isArray(state.cmAdminAllUsers) ? state.cmAdminAllUsers : null;
   const { wrap, close } = ideaPopup('');
   admRememberOpen(wrap, 'manage:' + ev.id);
@@ -12773,6 +12787,7 @@ function admCeListHtml(){
 }
 // A pop-up with the table of everyone signed up to one event (answers, status, payment) — same table the old "Event attendees" tab had.
 function openAttendeesPopup(ev){
+  state.calMgEv = ev;
   state.admFormSel = ev.id; state.admFormQ = ''; state.admFormFilter = 'all'; state.admFormData = null;
   const html = admFormsHtml(); if(!html.includes('afmBack')) return;
   const { wrap, close } = ideaPopup(html);
@@ -13187,7 +13202,7 @@ async function wireAdmForms(){
       catch(e){ m.style.color = '#c00'; m.textContent = e.message; btn.disabled = false; }
     }));
     openPerson = r => {
-      if(r.noForm) return calPersonPopup(ev, r.userId, r.name); // added by you, so there are no answers to change
+      if(r.noForm) return calPersonPopup(ev, r.userId, r.name, openAttendeesPopup); // added by you, so there are no answers to change
       const rp = ideaPopup(`<h3 style="margin:0 0 4px;">${escapeCm(r.name)}</h3><p class="ideas-hint" style="text-align:left;margin:0 0 10px;">${stLabel(r)}${r.contact ? ' · ' + escapeCm(r.contact) : ''}${r.at ? ' · 🕒 Signed up ' + escapeCm(admWhen(r.at)) : ''}${pay ? (r.paid ? ' · <b style="color:#2a7a4a;">💳 Paid</b>' : ' · <span style="color:#b3261e;">not paid</span>') : ''}${r.total != null ? ' · ' + escapeCm(calMoney(r.total, sym)) : ''}</p>
         ${(r.addons || []).length ? `<p style="margin:0 0 8px;"><b>Add-ons:</b> ${escapeCm(aoLabel(r))}</p>` : ''}
         ${r.receipt ? `<div style="margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#fff7e0;border:2px solid #e6c36a;"><b>🧾 e-Transfer receipt</b><br><button type="button" class="rcView" data-url="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" data-name="${escapeCm(r.name)}" aria-label="Open the receipt" style="border:0;background:none;padding:0;margin-top:6px;cursor:pointer;"><img src="${escapeCm(calReceiptUrl(ev.id, r.receipt))}" alt="" loading="lazy" style="display:block;max-height:220px;max-width:100%;border-radius:10px;border:1px solid #e3d2cf;"></button></div>` : ''}

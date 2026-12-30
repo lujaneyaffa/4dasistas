@@ -1570,3 +1570,7 @@ _(most recent first — add new entries to the top, trim past ~15)_
 - Nobody is moved up automatically any more (calPromote is gone). When a spot opens (cancel, remove, more spots), calWaitRun emails EVERY waitlisted person a private link `/?spot=<ev>&g=<pid>&t=<token>`; pop-up calSpotPop, route /api/club-calendar/:id/spot (GET = state, POST action take | hold | leave). Whoever takes a spot stops getting emails; the rest get one each time a spot opens.
 - State on the event: wlRound (times spots opened), wlOpen (open spots last seen). On the sign-up: wlR, wlAt, wlN (emails sent, shown to the admin), wlSkip, holdAt (paying now: spot kept 35 min, counted as taken in calCapInfo and cal_spots), wl (was waiting, tried to pay through the normal form).
 - Paid events: the spot is only theirs once the card goes through or an e-Transfer screenshot is added. calWaitCron (every 5 min) frees abandoned holds and retries failed emails (max 4 tries). Admin "Let in" still works over the limit and now sends the "You're in" email.
+
+## 2026-12-29 — v631 (Claude) Cancel people who were added by hand
+- calPersonPopup (the pop-up for anyone, incl. people the admin added, who have no form answers) now has "Cancel their registration": "Cancel, no email" (POST cancel-registration with quiet:true) or "Cancel and email them". It reopens the screen it came from (`back`).
+- state.calMgEv = the event whose People/Attendees window is open; name taps use it first, so they also work on the event's own page where state.clubCal isn't loaded.
