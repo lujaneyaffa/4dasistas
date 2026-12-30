@@ -78,5 +78,40 @@ window.BmFair = (function(){
     return L.slice(0, k || 3).map(function(x){ var g = Math.round(Math.abs(gap(x.t, o.r))), iss = check(x.t, o), fr = [x.t.slice(0, 2), x.t.slice(2)].filter(function(m){ return !duo(o, m).length; }), l1 = o.T[o.T.length - 1], rest = x.t.filter(function(p){ return !l1 || !has(both(l1), p); }).length;
       return { t: x.t, why: [fr.length ? fr.map(function(m){ return m.map(o.nm).join(' & '); }).join(' and ') + ' never played together' : 'no new pairs left: fairest repeat', g <= 3 ? 'very even' : g < 8 ? 'fairly even' : 'a bit one-sided', rest === 4 ? 'all rested' : rest + ' of 4 rested'], red: iss.some(function(i){ return i.red; }) }; });
   }
-  return { rate: rate, explain: explain, check: check, suggest: suggest, src: src };
+  /* someone can't play: work out ALL the games still to come again, together, for the people who are here.
+     o: { N: number of games, pool: [ids here], fixed: { gameIndex: [4 ids] } (played or on court, never changed), orig: [[ids]], G: games on other nights, season: { id: games this season } }
+     Order of importance: everyone plays the same number of games, nobody 3 in a row, no partner twice, new partners first, even teams, short waits. */
+  function plan(o, ms){
+    var P = o.pool.slice(), id = P.slice(), n = P.length, i, j, k; if(n < 4) return null;
+    for(k in o.fixed) o.fixed[k].forEach(function(p){ if(!has(id, p)) id.push(p); });
+    o.G.forEach(function(g){ both(g).forEach(function(p){ if(!has(id, p)) id.push(p); }); });
+    var M = id.length, ix = {}, r = rate(o.G), R = id.map(function(p){ return r[p] || 0; }), was = id.map(function(){ return 0; }), opp = [], lp = [], all = (1 << n) - 1; id.forEach(function(p, q){ ix[p] = q; });
+    for(i = 0; i < M; i++){ opp.push([]); lp.push([]); for(j = 0; j < M; j++){ opp[i].push(0); lp[i].push(0); } }
+    o.G.forEach(function(g){ var a = g.a.map(function(p){ return ix[p]; }), b = g.b.map(function(p){ return ix[p]; }), m = g.plan ? 5 : g.as - g.bs; [a, b].forEach(function(t){ if(t.length === 2){ was[t[0]] |= 1 << t[1]; was[t[1]] |= 1 << t[0]; lp[t[0]][t[1]] = lp[t[1]][t[0]] = Math.max(lp[t[0]][t[1]], m); } }); a.forEach(function(x){ b.forEach(function(y){ opp[x][y]++; opp[y][x]++; }); }); });
+    var se = P.map(function(p){ return (o.season && o.season[p]) || 0; }), av = se.reduce(function(x, y){ return x + y; }, 0) / n, free = [], S = [], keep = [];
+    for(i = 0; i < o.N; i++){ var f = o.fixed[i]; keep.push(((o.orig && o.orig[i]) || []).reduce(function(m, p){ return p in ix ? m | (1 << ix[p]) : m; }, 0)); if(f){ S.push(f.map(function(p){ return ix[p]; })); } else { free.push(i); S.push(null); } }
+    if(!free.length) return null;
+    var cost = function(S){
+      var c = 0, tn = was.slice(), nt = [], cnt = [], last = [], run = [], op = {}, fours = [], q, g, t, m1 = 0, a, b, x, y, z; for(q = 0; q < M; q++){ nt.push(0); cnt.push(0); last.push(-1); run.push(0); }
+      for(g = 0; g < S.length; g++){ t = S[g]; var fx = !!o.fixed[g], mask = 0;
+        for(q = 0; q < 4; q++){ x = t[q]; mask |= 1 << x; cnt[x]++; run[x] = last[x] === g - 1 && g ? run[x] + 1 : 1; if(!fx){ if(run[x] > 2) c += 200; else if(run[x] === 2) c += 3; if(last[x] >= 0 && g - last[x] > 2) c += 6 * (g - last[x] - 2); if(last[x] < 0 && g > 3) c += 4 * (g - 3); if(!(keep[g] & (1 << x))) c += .6; } last[x] = g; }
+        for(q = 0; q < 4; q += 2){ a = t[q]; b = t[q + 1]; if(!fx){ if(nt[a] & (1 << b)) c += 110; else if(tn[a] & (1 << b)) c += ((all & ~tn[a] & ~(1 << a)) && (all & ~tn[b] & ~(1 << b)) ? 60 : 8) + lp[a][b] * .5; } }
+        for(q = 0; q < 4; q += 2){ a = t[q]; b = t[q + 1]; nt[a] |= 1 << b; nt[b] |= 1 << a; tn[a] |= 1 << b; tn[b] |= 1 << a; }
+        for(x = 0; x < 2; x++) for(y = 2; y < 4; y++){ z = t[x] < t[y] ? t[x] * 32 + t[y] : t[y] * 32 + t[x]; if(!fx) c += (op[z] || 0) * 2 + opp[t[x]][t[y]] * .5; op[z] = (op[z] || 0) + 1; }
+        if(!fx){ var d = Math.abs(R[t[0]] + R[t[1]] - R[t[2]] - R[t[3]]); c += Math.pow(d, 1.35) * .6 + (d >= 7.9 ? 60 : 0); for(z = 0, q = 0; q < fours.length; q++) if(fours[q] === mask) z++; c += z > 1 ? 80 : z * 10; }
+        fours.push(mask); }
+      for(q = 0; q < n; q++) c += cnt[q] * cnt[q] * 40 + cnt[q] * (se[q] - av) * .8;
+      return c; };
+    var rnd = function(m){ return Math.floor(Math.random() * m); }, best = null, bc = Infinity, end = Date.now() + (ms || 500), tries = 0;
+    while(tries < 3 || Date.now() < end){ if(++tries > 40) break;
+      var cur = S.map(function(t){ if(t) return t.slice(); var l = P.map(function(_, q){ return q; }), u = []; while(u.length < 4) u.push(l.splice(rnd(l.length), 1)[0]); return u; }), cc = cost(cur), T = 60, STEP = 6000, s;
+      for(s = 0; s < STEP; s++, T = 60 * Math.pow(.008, s / STEP)){ var g = free[rnd(free.length)], w = Math.random(), h, A = cur[g], B, x, y, old;
+        if(w < .5 && n > 4){ do { x = rnd(n); } while(A.indexOf(x) > -1); y = rnd(4); old = A[y]; A[y] = x; var c1 = cost(cur); if(c1 <= cc || Math.random() < Math.exp((cc - c1) / T)) cc = c1; else A[y] = old; }
+        else if(w < .7){ x = rnd(2); y = 2 + rnd(2); old = A[x]; A[x] = A[y]; A[y] = old; c1 = cost(cur); if(c1 <= cc || Math.random() < Math.exp((cc - c1) / T)) cc = c1; else { old = A[x]; A[x] = A[y]; A[y] = old; } }
+        else { h = free[rnd(free.length)]; if(h === g) continue; B = cur[h]; if(w < .85){ cur[g] = B; cur[h] = A; c1 = cost(cur); if(c1 <= cc || Math.random() < Math.exp((cc - c1) / T)) cc = c1; else { cur[g] = A; cur[h] = B; } }
+          else { x = rnd(4); y = rnd(4); if(A.indexOf(B[y]) > -1 || B.indexOf(A[x]) > -1) continue; old = A[x]; A[x] = B[y]; B[y] = old; c1 = cost(cur); if(c1 <= cc || Math.random() < Math.exp((cc - c1) / T)) cc = c1; else { old = A[x]; A[x] = B[y]; B[y] = old; } } }
+        if(cc < bc - 1e-9){ bc = cc; best = cur.map(function(t){ return t.slice(); }); } } }
+    return best.map(function(t){ return t.map(function(q){ return id[q]; }); });
+  }
+  return { rate: rate, explain: explain, check: check, suggest: suggest, plan: plan, src: src };
 })();
