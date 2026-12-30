@@ -624,17 +624,17 @@ const applyClean = (x) => {
     jobType: ["full", "part", "contract", "intern"].includes(x && x.jobType) ? x.jobType : x && x.kind === "internship" ? "intern" : "",
     title: cl(x && x.title, 120), org: cl(x && x.org, 100), location: cl(x && x.location, 100),
     mode: ["In person", "Hybrid", "Remote"].includes(x && x.mode) ? x.mode : "", pay: cl(x && x.pay, 80), deadline: /^\d{4}-\d{2}-\d{2}$/.test(String(x && x.deadline)) ? x.deadline : "",
-    desc: cl(x && x.desc, 3000), link: url(x && x.link), logo: applyLogoOk(x && x.logo), posted: Number(x && x.posted) > 0 ? Number(x.posted) : Date.now() };
+    desc: cl(x && x.desc, 3000), link: url(x && x.link), site: url(x && x.site), closed: !!(x && x.closed === true), logo: applyLogoOk(x && x.logo), posted: Number(x && x.posted) > 0 ? Number(x.posted) : Date.now() };
 };
 // no saved logo: use the organization's own website icon when the apply link is on their own site (not a form / social / link page)
 const applySiteLogo = (link) => { try { const h = new URL(link).hostname.replace(/^www\./, ""); return /(^|\.)(google|forms\.gle|gle|linktr|instagram|facebook|linkedin|tiktok|indeed|eventbrite|typeform|jotform|canva|bit|tinyurl|youtube|whatsapp|airtable|notion|workable|bamboohr|greenhouse|lever)\b/.test(h) ? "" : `https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://${h}&size=256`; } catch { return ""; } };
 const applyRead = async (env) => {
   let list = []; try { list = JSON.parse((await env.SITE_DATA.get("apply:list")) || "[]") || []; } catch {}
-  const seen = new Set(), org = (x) => String(x.org || "").trim().toLowerCase(), known = { ...APPLY_ORG_LOGOS };
-  list.forEach((x) => { if (APPLY_LOW_RES.test(x.logo || "")) delete x.logo; if (x.logo && org(x)) known[org(x)] = x.logo; });
+  const seen = new Set(), org = (x) => String(x.org || "").trim().toLowerCase(), known = { ...APPLY_ORG_LOGOS }, sites = {};
+  list.forEach((x) => { if (x.site && org(x)) sites[org(x)] = x.site; if (APPLY_LOW_RES.test(x.logo || "")) delete x.logo; if (x.logo && org(x)) known[org(x)] = x.logo; });
   return list.map((x, i) => { // some old postings were saved with no id of their own, so editing one would have replaced them all
     let id = String(x.id || ""); if (!id || id === "undefined" || seen.has(id)) id = `p${i}${Number(x.posted || 0).toString(36)}`; seen.add(id);
-    return { ...x, id, logo: x.logo || known[org(x)] || applySiteLogo(x.link) };
+    return { ...x, id, site: x.site || sites[org(x)] || "", closed: x.closed === true, logo: x.logo || known[org(x)] || applySiteLogo(x.link) };
   });
 };
 
@@ -4016,7 +4016,7 @@ if(PRE==='deny')$('btnDeny').scrollIntoView({block:'center'});if(PRE==='edit')$(
     }
     if (path === "/api/apply/suggest" && request.method === "POST") { // anyone can send a posting in; it waits for approval
       let b = {}; try { b = await request.json(); } catch { return jsonResponse({ error: "Invalid request" }, 400, corsHeaders); }
-      const item = applyClean({ ...b, id: "", posted: Date.now() });
+      const item = applyClean({ ...b, id: "", closed: false, posted: Date.now() });
       const orgKey = item.org.toLowerCase(), knownLogo = APPLY_ORG_LOGOS[orgKey] || ((await applyRead(env)).find((x) => x.org.toLowerCase() === orgKey) || {}).logo || "";
       if (!item.logo) item.logo = knownLogo;
       if (item.title.length < 3) return jsonResponse({ error: "Add the title of the role" }, 400, corsHeaders);

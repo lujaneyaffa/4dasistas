@@ -1579,3 +1579,8 @@ _(most recent first — add new entries to the top, trim past ~15)_
 - Lujane keeps phone REQUIRED on every event sign-up (site and app). The reason (CAL_PHONE_WHY in index.html) shows under the field and in the one-tap RSVP pop-up, and is repeated on /privacy, /support and in the App Store review notes. Keep them all the same.
 - Privacy page: event sign-ups section and Stripe added; old "availability" mentions removed.
 - 4DS is in App Review: check any change here against the review notes before releasing it.
+
+## 2026-12-30 — v633 (Claude) Postings: closed ones stay up in grey
+- A posting is closed when `closed` is true (admin tick box "Posting closed" in the editor) or its deadline has passed: applyClosed(x). It is never removed: grey card, "Posting closed", and "Official site ↗" (x.site, shared between postings of the same organization; falls back to the apply link unless that is a form).
+- Posting cards use data-ap, not data-id (the site-wide tap handler was turning the address into #/event/<posting id>).
+- List lives in KV `apply:list`. Lujane's rule: keep finished postings, never delete them. No closing date given = check the employer's own page and form.

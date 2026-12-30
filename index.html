@@ -957,7 +957,7 @@ function loadLib(url){ return _libs[url] = _libs[url] || new Promise((ok, no) =>
 .ap-search{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:2px solid var(--brand-brown);font:inherit;font-size:16px;margin-bottom:8px;}
 .ap-chipsrow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
 .ap-card{display:flex;gap:12px;background:#fff;border:2px solid rgba(118,34,11,.18);border-radius:16px;padding:14px;margin-bottom:10px;}
-.ap-closed{opacity:.6;filter:grayscale(.5);}
+.ap-card.ap-closed{background:#ececec;border-color:#cfcfcf;}.ap-closed .ap-logo{filter:grayscale(1);opacity:.55;}.ap-closed .ap-title,.ap-closed .ap-org,.ap-closed .ap-meta,.ap-closed .ap-desc,.ap-closed .ap-ago{color:#6b6b6b;}.ap-closed .ap-chip{background:#dedede;color:#5c5c5c;}.ap-closed .ap-chip.ap-shut,.ap-chip.ap-shut{background:#5c5c5c;color:#fff;}.ap-btn.ap-org-btn{background:#fff;color:#4a4a4a;border:2px solid #8a8a8a;}
 .ap-logo{flex:none;width:52px;height:52px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;}
 .ap-main{flex:1;min-width:0;}
 .ap-title{font-weight:800;font-size:17px;color:#0a66c2;overflow-wrap:anywhere;}
@@ -11248,6 +11248,13 @@ function weekPageHtml(){
 const APPLY_TYPES = { volunteer:'Volunteer', full:'Full-time', part:'Part-time', contract:'Contract', intern:'Internship/Co-op' };
 // older postings: "internship" used to be its own kind, and some only say the type in their title
 const applyType = x => { if(x.kind === 'volunteer') return 'volunteer'; if(x.jobType) return x.jobType; if(x.kind === 'internship') return 'intern'; const t = x.title || ''; return /\bintern(ship)?\b|\bco-?op\b/i.test(t) ? 'intern' : /part[- ]?time/i.test(t) ? 'part' : /full[- ]?time/i.test(t) ? 'full' : /\bcontract\b/i.test(t) ? 'contract' : ''; };
+// closed = the admin ticked "Posting closed", or its date has passed. It stays on the page in grey, with the organization's official site instead of Apply.
+const applyClosed = x => !!x.closed || !!(x.deadline && x.deadline < new Date().toLocaleDateString('en-CA'));
+const applyFormLink = u => /^https?:\/\/([^\/]*\.)?(forms\.gle|docs\.google\.com|forms\.office\.com|typeform\.com|jotform\.com)\//i.test(u || ''); // a closed form is no use to anyone
+function applyBtnHtml(x){
+  if(!applyClosed(x)) return x.link ? `<a class="ap-btn" href="${escapeCm(x.link)}" target="_blank" rel="noopener noreferrer">Apply ↗</a>` : '';
+  const u = x.site || (applyFormLink(x.link) ? '' : x.link); return u ? `<a class="ap-btn ap-org-btn" href="${escapeCm(u)}" target="_blank" rel="noopener noreferrer" aria-label="Official site of ${escapeCm(x.org || 'the organization')}">Official site ↗</a>` : '';
+}
 async function applyLoad(force){
   if(state.applyLoading || (state.applyItems && !force)) return; state.applyLoading = true;
   try { const r = await fetch('/api/apply', { cache:'no-store' }); state.applyItems = r.ok ? (await r.json()).items || [] : []; } catch { state.applyItems = state.applyItems || []; }
@@ -11261,25 +11268,25 @@ function applyLogoHtml(x){
   const wide = /ymsisters\.com\/.*site-logo/.test(x.logo || ''); // the round mark sits at the left of this wide picture
   return `<div class="ap-logo">${x.logo ? `<img src="${escapeCm(x.logo)}" alt="" referrerpolicy="no-referrer"${wide ? ' style="position:absolute;width:315%;height:auto;max-width:none;left:0;top:-39%;"' : ''} onload="if(Math.max(this.naturalWidth,this.naturalHeight)<${APPLY_LOGO_MIN})this.parentNode.textContent='${safe}'" onerror="this.parentNode.textContent='${safe}'">` : ch}</div>`;
 }
-function applyCardHtml(x){
-  const t = applyType(x), type = APPLY_TYPES[t], today = new Date().toLocaleDateString('en-CA'), closed = x.deadline && x.deadline < today, adm = state.cmAdminLoggedIn === true;
-  return `<div class="ap-card${closed ? ' ap-closed' : ''}" data-id="${escapeCm(x.id)}">${applyLogoHtml(x)}
+function applyCardHtml(x){ // data-ap, never data-id: a site-wide tap handler opens #/event/<data-id>
+  const t = applyType(x), type = APPLY_TYPES[t], closed = applyClosed(x), adm = state.cmAdminLoggedIn === true;
+  return `<div class="ap-card${closed ? ' ap-closed' : ''}" data-ap="${escapeCm(x.id)}">${applyLogoHtml(x)}
     <div class="ap-main"><div class="ap-title">${escapeCm(x.title)}</div><div class="ap-org">${escapeCm(x.org || '')}</div><div class="ap-meta">${[x.location, x.mode].filter(Boolean).map(escapeCm).join(' · ') || '&nbsp;'}</div>
-      <div class="ap-chips"><span class="ap-chip ap-k-${t === 'volunteer' ? 'volunteer' : 'job'}">${t === 'volunteer' ? '🙋' : '💼'} ${type || 'Job'}</span>${x.deadline ? `<span class="ap-chip" style="${closed ? '' : 'background:#fff1e0;color:#a85500;'}">${closed ? '⛔ Closed' : '⏰ ' + escapeCm(ideaLongDate(x.deadline))}</span>` : ''}${x.pay ? `<span class="ap-chip">💵 ${escapeCm(x.pay)}</span>` : ''}</div>
+      <div class="ap-chips"><span class="ap-chip ap-k-${t === 'volunteer' ? 'volunteer' : 'job'}">${t === 'volunteer' ? '🙋' : '💼'} ${type || 'Job'}</span>${closed ? '<span class="ap-chip ap-shut">Posting closed</span>' : x.deadline ? `<span class="ap-chip" style="background:#fff1e0;color:#a85500;">⏰ ${escapeCm(ideaLongDate(x.deadline))}</span>` : ''}${x.pay ? `<span class="ap-chip">💵 ${escapeCm(x.pay)}</span>` : ''}</div>
       ${x.desc ? `<div class="ap-desc">${escapeCm(x.desc.replace(/\s+/g, ' ').trim())}</div>` : ''}
-      <div class="ap-foot"><span class="ap-ago">${applyAgo(x.posted)}</span>${x.link && !closed ? `<a class="ap-btn" href="${escapeCm(x.link)}" target="_blank" rel="noopener noreferrer">Apply ↗</a>` : ''}${adm ? `<button type="button" class="fb-mini ap-edit" data-id="${escapeCm(x.id)}">✏️ Edit</button>` : ''}</div></div></div>`;
+      <div class="ap-foot"><span class="ap-ago">${applyAgo(x.posted)}</span>${applyBtnHtml(x)}${adm ? `<button type="button" class="fb-mini ap-edit" data-ap="${escapeCm(x.id)}">✏️ Edit</button>` : ''}</div></div></div>`;
 }
 function applyDetails(x){
-  const closed = x.deadline && x.deadline < new Date().toLocaleDateString('en-CA'), type = APPLY_TYPES[applyType(x)];
-  ideaPopup(`<div style="text-align:center;"><div style="display:flex;flex-direction:column;gap:8px;align-items:center;margin:4px 0 10px;">${applyLogoHtml(x)}<div style="min-width:0;"><h3 style="margin:0;">${escapeCm(x.title)}</h3><b>${escapeCm(x.org || '')}</b></div></div>
-    <p style="margin:0 0 8px;color:#776867;">${[x.location, x.mode, type, x.pay, x.deadline ? 'Apply by ' + ideaLongDate(x.deadline) : ''].filter(Boolean).map(escapeCm).join(' · ')}</p>
-    <div style="line-height:1.65;overflow-wrap:anywhere;margin:0 auto 14px;max-width:34em;">${escapeCm((x.desc || '').trim()).replace(/\n{3,}/g, '\n\n').replace(/\n/g, '<br>')}</div>${x.link && !closed ? `<a class="ap-btn" href="${escapeCm(x.link)}" target="_blank" rel="noopener noreferrer">Apply ↗</a>` : ''}</div>`);
+  const closed = applyClosed(x), type = APPLY_TYPES[applyType(x)];
+  ideaPopup(`<div style="text-align:center;"><div style="display:flex;flex-direction:column;gap:8px;align-items:center;margin:4px 0 10px;">${applyLogoHtml(x)}<div style="min-width:0;"><h3 style="margin:0;">${escapeCm(x.title)}</h3><b>${escapeCm(x.org || '')}</b></div></div>${closed ? '<p style="margin:0 0 8px;"><span class="ap-chip ap-shut">Posting closed</span></p>' : ''}
+    <p style="margin:0 0 8px;color:#776867;">${[x.location, x.mode, type, x.pay, x.deadline && !(closed && x.deadline >= new Date().toLocaleDateString('en-CA')) ? (closed ? 'Closed ' : 'Apply by ') + ideaLongDate(x.deadline) : ''].filter(Boolean).map(escapeCm).join(' · ')}</p>
+    <div style="line-height:1.65;overflow-wrap:anywhere;margin:0 auto 14px;max-width:34em;">${escapeCm((x.desc || '').trim()).replace(/\n{3,}/g, '\n\n').replace(/\n/g, '<br>')}</div>${applyBtnHtml(x)}</div>`);
 }
 const applyView = () => state.apView || 'grid'; // the page always opens in grid view; a switch lasts only until the app is closed
 function applyShown(){
-  const t = state.applyT || '', q = (state.applyQ || '').trim().toLowerCase(), sort = state.applySort || 'new', today = new Date().toLocaleDateString('en-CA');
+  const t = state.applyT || '', q = (state.applyQ || '').trim().toLowerCase(), sort = state.applySort || 'new';
   return (state.applyItems || []).filter(x => (!t || applyType(x) === t) && (!q || [x.title, x.org, x.location, x.desc].join(' ').toLowerCase().includes(q)))
-    .sort((a, b) => ((a.deadline && a.deadline < today) - (b.deadline && b.deadline < today)) || (sort === 'old' ? a.posted - b.posted : sort === 'due' ? String(a.deadline || '9999').localeCompare(String(b.deadline || '9999')) || b.posted - a.posted : b.posted - a.posted));
+    .sort((a, b) => (applyClosed(a) - applyClosed(b)) || (sort === 'old' ? a.posted - b.posted : sort === 'due' ? String(a.deadline || '9999').localeCompare(String(b.deadline || '9999')) || b.posted - a.posted : b.posted - a.posted));
 }
 /* postings sent in by people, waiting for the main admin */
 async function apSugLoad(){
@@ -11342,7 +11349,7 @@ function applyEditor(x, mode){
     ${lab('Title')}<input id="apT" style="${inp}" value="${escapeCm(v.title || '')}">${lab('Organization')}<input id="apO" style="${inp}" value="${escapeCm(v.org || '')}">
     ${lab('Company logo (required)')}<div style="display:flex;gap:10px;align-items:center;margin-bottom:6px;"><img id="apLogoPrev" src="${escapeCm(v.logo || '')}" alt="" style="width:56px;height:56px;object-fit:contain;border:1px solid #ddd;border-radius:10px;background:#fff;${v.logo ? '' : 'display:none;'}"><input id="apLogo" type="file" accept="image/*" style="font:inherit;min-width:0;"></div>
     ${lab('City / location')}<input id="apL" style="${inp}" value="${escapeCm(v.location || '')}"><div style="display:flex;gap:8px;"><div style="flex:1;">${lab('Where')}<select id="apM" style="${inp}"><option value="">—</option><option>In person</option><option>Hybrid</option><option>Remote</option></select></div><div style="flex:1;">${lab('Pay (optional)')}<input id="apP" style="${inp}" value="${escapeCm(v.pay || '')}" placeholder="$22/hr"></div></div>
-    ${lab('Apply by (optional)')}<input id="apD" type="date" style="${inp}" value="${escapeCm(v.deadline || '')}">${lab('Apply link (their website or the Instagram post)')}<input id="apLink" type="url" style="${inp}" value="${escapeCm(v.link || '')}" placeholder="https://…">
+    ${lab('Apply by (optional)')}<input id="apD" type="date" style="${inp}" value="${escapeCm(v.deadline || '')}">${lab('Apply link (their website or the Instagram post)')}<input id="apLink" type="url" style="${inp}" value="${escapeCm(v.link || '')}" placeholder="https://…">${lab('Organization’s official website (optional)')}<input id="apSite" type="url" style="${inp}" value="${escapeCm(v.site || '')}" placeholder="https://…">${admin && !review ? `<label style="display:flex;gap:8px;align-items:center;font-weight:700;margin:4px 0 6px;"><input id="apShut" type="checkbox" style="width:22px;height:22px;flex:none;margin:0;"${v.closed ? ' checked' : ''}> Posting closed (stays up in grey)</label>` : ''}
     ${lab('Description — paste the caption')}<textarea id="apDesc" rows="6" style="${inp}">${escapeCm(v.desc || '')}</textarea><div id="apMsg" style="color:#b3261e;font-size:13px;min-height:16px;"></div>
     <div style="display:flex;gap:8px;"><button type="button" class="club-guide-btn" id="apSave" style="flex:1;text-align:center;justify-content:center;background:var(--brand-rose);color:#fff;">${review ? '✅ Approve' : sugg ? 'Send it in' : 'Save'}</button>${nw || review ? '' : '<button type="button" class="club-guide-btn" id="apDel" style="background:#fdecea;">🗑 Delete</button>'}</div>`);
   wrap.querySelector('#apJ').value = applyType(v); wrap.querySelector('#apM').value = v.mode || '';
@@ -11351,7 +11358,7 @@ function applyEditor(x, mode){
   wrap.querySelector('#apLogo').addEventListener('change', async e => { const file = e.target.files[0]; if(!file) return; try { logo = await applyLogoShrink(file); const p = wrap.querySelector('#apLogoPrev'); p.src = logo; p.style.display = ''; } catch(err){ wrap.querySelector('#apMsg').textContent = err.message; } });
   wrap.querySelector('#apSave').addEventListener('click', async ev => {
     const btn = ev.currentTarget, g = i => wrap.querySelector(i).value.trim(), say = m => { wrap.querySelector('#apMsg').textContent = m; };
-    const item = { id: v.id, kind: g('#apJ') === 'volunteer' ? 'volunteer' : 'job', jobType: g('#apJ') === 'volunteer' ? '' : g('#apJ'), title: g('#apT'), org: g('#apO'), location: g('#apL'), mode: g('#apM'), pay: g('#apP'), deadline: g('#apD'), link: g('#apLink'), desc: g('#apDesc'), logo, posted: v.posted || Date.now() };
+    const item = { id: v.id, kind: g('#apJ') === 'volunteer' ? 'volunteer' : 'job', jobType: g('#apJ') === 'volunteer' ? '' : g('#apJ'), title: g('#apT'), org: g('#apO'), location: g('#apL'), mode: g('#apM'), pay: g('#apP'), deadline: g('#apD'), link: g('#apLink'), site: g('#apSite'), closed: !!(wrap.querySelector('#apShut') || {}).checked, desc: g('#apDesc'), logo, posted: v.posted || Date.now() };
     if(!logo){ const same = (state.applyItems || []).find(q => q.logo && (q.org || '').toLowerCase() === item.org.toLowerCase()); if(same) item.logo = same.logo; }
     if(!item.title) return say('Add a title'); if(!item.org) return say('Add the company or organization'); if(!item.logo) return say('Add the company logo'); if(sugg && !item.link) return say('Add a link to apply');
     btn.disabled = true;
@@ -11369,7 +11376,7 @@ function applyEditor(x, mode){
 function wireApplyPage(){
   const find = id => (state.applyItems || []).find(x => x.id === id), reset = () => { state.apI = 0; render(); };
   const a = document.getElementById('apAdd'); if(a) a.addEventListener('click', () => applyEditor(null));
-  document.querySelectorAll('.ap-edit').forEach(b => b.addEventListener('click', () => applyEditor(find(b.dataset.id))));
+  document.querySelectorAll('.ap-edit').forEach(b => b.addEventListener('click', () => applyEditor(find(b.dataset.ap))));
   document.querySelectorAll('.ap-view').forEach(b => b.addEventListener('click', () => { state.apView = b.dataset.v; render(); }));
   { const ty = document.getElementById('apType'); if(ty) ty.addEventListener('change', () => { state.applyT = ty.value; reset(); }); }
   { const so = document.getElementById('apSort'); if(so) so.addEventListener('change', () => { state.applySort = so.value; reset(); }); }
@@ -11377,11 +11384,11 @@ function wireApplyPage(){
   document.querySelectorAll('.ap-step').forEach(b => b.addEventListener('click', () => step(Number(b.dataset.d))));
   document.querySelectorAll('#apList .ap-card').forEach(c => {
     let x0 = null, dx = 0, swiped = false;
-    c.addEventListener('click', e => { if(swiped || e.target.closest('a,button')) return; const x = find(c.dataset.id); if(x) applyDetails(x); });
+    c.addEventListener('click', e => { if(swiped || e.target.closest('a,button')) return; const x = find(c.dataset.ap); if(x) applyDetails(x); });
     if(!c.closest('.ap-single')) return;
     c.addEventListener('pointerdown', e => { if(e.target.closest('a,button')) return; x0 = e.clientX; dx = 0; swiped = false; c.style.transition = 'none'; try { c.setPointerCapture(e.pointerId); } catch {} });
     c.addEventListener('pointermove', e => { if(x0 === null) return; dx = e.clientX - x0; if(Math.abs(dx) > 8) swiped = true; c.style.transform = `translateX(${dx}px) rotate(${dx / 25}deg)`; });
-    const end = () => { if(x0 === null) return; x0 = null; c.style.transition = 'transform .2s'; c.style.transform = ''; if(dx < -80) step(1); else if(dx > 80){ const x = find(c.dataset.id); if(x) applyDetails(x); } };
+    const end = () => { if(x0 === null) return; x0 = null; c.style.transition = 'transform .2s'; c.style.transform = ''; if(dx < -80) step(1); else if(dx > 80){ const x = find(c.dataset.ap); if(x) applyDetails(x); } };
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', () => { dx = 0; end(); });
   });
   const q = document.getElementById('apSearch'); if(q) q.addEventListener('input', () => { state.applyQ = q.value; state.apI = 0; const pos = q.selectionStart; render(); const n = document.getElementById('apSearch'); if(n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } });
